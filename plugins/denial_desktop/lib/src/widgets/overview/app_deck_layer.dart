@@ -16,6 +16,7 @@ import 'package:denial_flutter_sdk/motion.dart';
 import 'package:denial_flutter_sdk/rendering.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 
+import '../../features/mobile/mobile_popup_surfaces.dart';
 import '../phone_scheme.dart';
 import 'overview_card_label.dart';
 import 'overview_geometry.dart';
@@ -42,9 +43,13 @@ class AppDeckLayer extends StatefulWidget {
     required this.onOpenWindow,
     this.onMoveWindowToDesk,
     this.onScreenshot,
+    this.dialogsOf,
   });
 
   final AppDeck deck;
+
+  /// An app's open dialogs, which its card shows over it as the screen does.
+  final List<DenialWindow> Function(DenialWindow window)? dialogsOf;
 
   /// The open apps.
   final List<DenialWindow> windows;
@@ -401,6 +406,9 @@ class _AppDeckLayerState extends State<AppDeckLayer>
                         onMoveToDesk: widget.onMoveWindowToDesk,
                         onScreenshot: widget.onScreenshot,
                         clearAll: _clearAll,
+                        dialogs:
+                            widget.dialogsOf?.call(window) ??
+                            const <DenialWindow>[],
                       ),
                   if (!geometry.landscape &&
                       deck.length > 0 &&
@@ -460,9 +468,11 @@ class _DeckCard extends StatefulWidget {
     this.onMoveToDesk,
     this.onScreenshot,
     required this.clearAll,
+    this.dialogs = const <DenialWindow>[],
   });
 
   final DenialWindow window;
+  final List<DenialWindow> dialogs;
   final ValueListenable<WindowPose> pose;
 
   /// Takes the app's screenshot, from its chip's menu.
@@ -691,10 +701,13 @@ class _DeckCardState extends State<_DeckCard> with TickerProviderStateMixin {
             motion: _pose,
             child: PosedWindow(
               pose: _pose,
-              child: WindowSurface(
-                window: widget.window,
-                contentPadding: ReferenceShellMetrics.appInsets(
-                  MediaQuery.sizeOf(context),
+              child: _withDialogs(
+                context,
+                WindowSurface(
+                  window: widget.window,
+                  contentPadding: ReferenceShellMetrics.appInsets(
+                    MediaQuery.sizeOf(context),
+                  ),
                 ),
               ),
             ),
@@ -740,6 +753,33 @@ class _DeckCardState extends State<_DeckCard> with TickerProviderStateMixin {
               ),
             ),
           ),
+      ],
+    );
+  }
+
+  /// The app with its dialogs over it, dimmed as on the screen.
+  Widget _withDialogs(BuildContext context, Widget app) {
+    final dialogs = widget.dialogs;
+    if (dialogs.isEmpty) return app;
+    final size = MediaQuery.sizeOf(context);
+    final topInset = ReferenceShellMetrics.appInsets(size).top;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        app,
+        const ColoredBox(color: Color(0x52000000)),
+        for (final dialog in dialogs)
+          if (mobileDialogRect(
+                dialog: dialog,
+                viewSize: size,
+                topInset: topInset,
+              )
+              case final rect?)
+            Positioned.fromRect(
+              key: ValueKey<int>(dialog.objectId),
+              rect: rect,
+              child: WindowSurfaceTree(window: dialog, includePopups: true),
+            ),
       ],
     );
   }

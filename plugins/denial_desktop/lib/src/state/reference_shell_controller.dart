@@ -52,6 +52,11 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
 
   @override
   set state(ReferenceShellState value) {
+    // A dialog in front keeps its app in front: they are one task, and the
+    // app is neither left (minimized) nor replaced on the stage.
+    final front = value.foregroundObjectId;
+    final task = value.platform.taskRootOf(front);
+    if (task != front) value = value.copyWith(foregroundObjectId: task);
     final previous = stateOrNull;
     final previousForeground = previous?.foregroundObjectId;
     _noteRecent(value);
@@ -844,7 +849,15 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
       case MobileBackTarget.app:
         final window = state.primaryWindow;
         if (window == null) return false;
-        _platform.navigateBack(window);
+        // Back cancels the dialog on top, as on Android. Desktop dialogs
+        // ignore the Back key, so it is asked to close, as its close
+        // button would.
+        final dialog = state.primaryDialogs.lastOrNull;
+        if (dialog != null) {
+          _platform.closeWindow(dialog);
+        } else {
+          _platform.navigateBack(window);
+        }
     }
     return true;
   }

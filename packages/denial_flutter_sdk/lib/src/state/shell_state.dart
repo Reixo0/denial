@@ -39,6 +39,21 @@ class ShellState {
       _windowIndex.appsByObjectId;
   List<DenialWindow> get positionedPopupSurfaces =>
       _windowIndex.positionedPopupSurfaces;
+
+  /// The open apps that are tasks of their own, without their dialogs.
+  List<DenialWindow> get taskWindows => _windowIndex.tasks;
+  Map<int, DenialWindow> get taskWindowsByObjectId =>
+      _windowIndex.tasksByObjectId;
+
+  /// The task a window belongs to: its app if it is a dialog, else itself.
+  int? taskRootOf(int? objectId) =>
+      objectId == null ? null : _windowIndex.dialogRoots[objectId] ?? objectId;
+
+  /// A task's dialogs, bottom to top.
+  /// The same list for one snapshot, so selectors can compare it.
+  List<DenialWindow> dialogsOf(int taskObjectId) =>
+      _windowIndex.dialogsByRoot[taskObjectId] ?? const <DenialWindow>[];
+
   final List<DenialWindow> layerSurfaces;
   final int windowSnapshotSequence;
   final bool locked;

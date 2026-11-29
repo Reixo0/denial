@@ -31,6 +31,7 @@ class MobilePrimaryWindowLayer extends ConsumerWidget {
           window: state.primaryWindow,
           homeActive: state.homeTransitionActive,
           popups: state.positionedPopupSurfaces,
+          dialogs: state.primaryDialogs,
         ),
       ),
     );
@@ -71,6 +72,33 @@ class MobilePrimaryWindowLayer extends ConsumerWidget {
                       opacity: hidden ? 0.0 : 1.0,
                     ),
                   ),
+                  // The app's dialogs sit centred over it, which Android's
+                  // dim (Material's 32 %) sets apart; the input layout gives
+                  // them the touches.
+                  if (!hidden && visual.dialogs.isNotEmpty) ...[
+                    const Positioned.fill(
+                      child: IgnorePointer(
+                        child: ColoredBox(color: Color(0x52000000)),
+                      ),
+                    ),
+                    for (final dialog in visual.dialogs)
+                      if (mobileDialogRect(
+                            dialog: dialog,
+                            viewSize: view,
+                            topInset: topInset,
+                          )
+                          case final rect?)
+                        Positioned.fromRect(
+                          key: ValueKey<int>(dialog.objectId),
+                          rect: rect,
+                          child: IgnorePointer(
+                            child: WindowSurfaceTree(
+                              window: dialog,
+                              includePopups: true,
+                            ),
+                          ),
+                        ),
+                  ],
                   // The app's X11 menus and tooltips, which it places beside
                   // its window; the input layout routes their touches.
                   if (!hidden)
@@ -80,6 +108,7 @@ class MobilePrimaryWindowLayer extends ConsumerWidget {
                             popup: popup,
                             viewSize: view,
                             topInset: topInset,
+                            dialogs: visual.dialogs,
                           )
                           case final rect?)
                         Positioned.fromRect(
@@ -122,12 +151,17 @@ class MobileAppDeckLayer extends ConsumerWidget {
     );
     final controller = ref.read(referenceShellProvider.notifier);
     final deskBeside = ref.watch(phoneDeskProvider) != null;
+    // A new window snapshot brings the apps' dialogs to their cards.
+    final platform = ref.watch(
+      referenceShellProvider.select((state) => state.platform),
+    );
     return AppDeckLayer(
       deck: controller.deck,
       // The phone's apps; beside a desk the desk's stay off the deck.
       windows: ref.watch(
         referenceShellProvider.select((state) => state.openAppWindows),
       ),
+      dialogsOf: (window) => platform.dialogsOf(window.objectId),
       recents: recents,
       backdrop: backdrop,
       onPresentationChanged: onPresentationChanged,

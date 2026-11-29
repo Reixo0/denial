@@ -47,6 +47,54 @@ final class ShellWindowIndex {
   late final List<DenialWindow> positionedPopupSurfaces = List.unmodifiable(
     windows.where((window) => window.isPopupSurface && window.geometry != null),
   );
+
+  /// Each dialog's app: an app window whose transient parents lead to
+  /// another app window maps to the last of them. A phone shows a dialog
+  /// over its app, as one task, as Android does.
+  late final Map<int, int> dialogRoots = () {
+    final roots = <int, int>{};
+    for (final window in apps) {
+      var parentId = window.transientParentObjectId;
+      int? root;
+      // A malformed transient cycle must not loop: each step is one app.
+      for (var step = 0; parentId != null && step < apps.length; step++) {
+        final parent = _byObjectId[parentId];
+        if (parent == null || !parent.isUserApp) break;
+        root = parent.objectId;
+        parentId = parent.transientParentObjectId;
+      }
+      if (root != null && root != window.objectId) {
+        roots[window.objectId] = root;
+      }
+    }
+    return Map<int, int>.unmodifiable(roots);
+  }();
+
+  /// Each task's dialogs, bottom to top, one list per snapshot.
+  late final Map<int, List<DenialWindow>> dialogsByRoot = () {
+    final byRoot = <int, List<DenialWindow>>{};
+    for (final window in apps) {
+      final root = dialogRoots[window.objectId];
+      if (root != null) (byRoot[root] ??= <DenialWindow>[]).add(window);
+    }
+    return Map<int, List<DenialWindow>>.unmodifiable({
+      for (final MapEntry(:key, :value) in byRoot.entries)
+        key: List<DenialWindow>.unmodifiable(value),
+    });
+  }();
+
+  /// The apps that are tasks of their own: every app but the dialogs.
+  late final List<DenialWindow> tasks = dialogRoots.isEmpty
+      ? apps
+      : List.unmodifiable(
+          apps.where((window) => !dialogRoots.containsKey(window.objectId)),
+        );
+  late final Map<int, DenialWindow> tasksByObjectId = dialogRoots.isEmpty
+      ? appsByObjectId
+      : UnmodifiableMapView({
+          for (final window in tasks) window.objectId: window,
+        });
+
   // These maps are created internally and never exposed or mutated.
   final Map<int, DenialWindow> _byObjectId;
   final Map<int, DenialWindow> _byWindowId;

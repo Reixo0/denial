@@ -52,6 +52,10 @@ class _InputLayoutPublisherState extends ConsumerState<InputLayoutPublisher> {
         (state) => (
           overviewVisible: state.overviewVisible,
           inputWindow: state.inputWindow,
+          // A dialog opening or closing moves the app's touches to it and
+          // back; menus and tooltips take theirs.
+          dialogs: state.primaryDialogs,
+          popups: state.positionedPopupSurfaces,
           launchRequestId: state.launchRequest?.requestId,
           launchingObjectId: state.launchingObjectId,
           // The shade's input region does not follow its drag.

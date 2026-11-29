@@ -70,7 +70,7 @@ class ReferenceShellState {
       edgePanelDragActive: false,
       edgePanelViewportScroll: 0.0,
       lockLayerVisible: platform.locked,
-      foregroundObjectId: platform.foregroundObjectId,
+      foregroundObjectId: platform.taskRootOf(platform.foregroundObjectId),
       launchingObjectId: null,
       launchRequest: null,
       homeTransitionActive: false,
@@ -97,9 +97,12 @@ class ReferenceShellState {
       : <DenialWindow>[...platform.openAppWindows, ...desk.openAppWindows];
 
   List<DenialWindow> get windows => platform.windows;
-  List<DenialWindow> get openAppWindows => platform.openAppWindows;
+
+  /// The phone's tasks: its apps without their dialogs, which show over
+  /// their app ([primaryDialogs]) instead of as apps of their own.
+  List<DenialWindow> get openAppWindows => platform.taskWindows;
   Map<int, DenialWindow> get openAppWindowsByObjectId =>
-      platform.openAppWindowsByObjectId;
+      platform.taskWindowsByObjectId;
   List<DenialWindow> get positionedPopupSurfaces =>
       platform.positionedPopupSurfaces;
   List<DenialWindow> get layerSurfaces => platform.layerSurfaces;
@@ -256,6 +259,19 @@ class ReferenceShellState {
     }
 
     return foregroundWindow;
+  }
+
+  /// The front app's open dialogs, bottom to top, drawn over it.
+  List<DenialWindow> get primaryDialogs {
+    final window = primaryWindow;
+    if (window == null) return const <DenialWindow>[];
+    final dialogs = platform.dialogsOf(window.objectId);
+    // The snapshot's own list where it can be, so selectors can compare it.
+    if (!dialogs.any((dialog) => dialog.minimized)) return dialogs;
+    return [
+      for (final dialog in dialogs)
+        if (!dialog.minimized) dialog,
+    ];
   }
 
   /// The foreground app lays itself out around the on-screen keyboard

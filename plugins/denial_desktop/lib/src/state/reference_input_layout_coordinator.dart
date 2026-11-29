@@ -214,7 +214,31 @@ class ReferenceInputLayoutCoordinator {
               ),
           ];
 
-    final inputRegions = inputWindow == null
+    // A dialog is modal: it takes the touches and the app behind it none.
+    final dialogs = inputWindow == null || shellOwnsCanvas
+        ? const <DenialWindow>[]
+        : state.primaryDialogs;
+    final dialogRegions = <InputWindowRegion>[
+      for (final (index, dialog) in dialogs.reversed.indexed)
+        for (final region in _inputRegionsForWindow(
+          window: dialog,
+          viewSize: viewSize,
+          contentOffset: contentOffset,
+          inputBottom: inputBottom,
+          topInset: topInset,
+        ))
+          InputWindowRegion(
+            window: region.window,
+            surfaceId: region.surfaceId,
+            rect: region.rect,
+            sourceRect: region.sourceRect,
+            z: region.z + 100000000 * (dialogs.length - index),
+            visible: region.visible,
+            hitTest: region.hitTest,
+            geometryLocked: region.geometryLocked,
+          ),
+    ];
+    final inputRegions = inputWindow == null || dialogs.isNotEmpty
         ? const <InputWindowRegion>[]
         : _inputRegionsForWindow(
             window: inputWindow,
@@ -233,6 +257,7 @@ class ReferenceInputLayoutCoordinator {
                 popup: popup,
                 viewSize: viewSize,
                 topInset: topInset,
+                dialogs: dialogs,
               )?.shift(Offset(0.0, -contentOffset))
               case final rect? when !rect.intersect(canvas).isEmpty)
             InputWindowRegion(
@@ -248,7 +273,7 @@ class ReferenceInputLayoutCoordinator {
     _publishInputLayout(
       viewSize: viewSize,
       shellRegions: shellRegions,
-      windows: [...popupRegions, ...inputRegions],
+      windows: [...popupRegions, ...dialogRegions, ...inputRegions],
       softwareKeyboardRegions: softwareKeyboardRegions(
         scrollStripVisible: scrollStripVisible,
       ),
