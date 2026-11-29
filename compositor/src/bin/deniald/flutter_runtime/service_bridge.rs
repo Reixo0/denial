@@ -314,6 +314,59 @@ impl FlutterRuntime {
         Ok(())
     }
 
+    /// Show the frame frozen before a rotation as an external texture,
+    /// replacing an earlier one.
+    pub fn register_rotation_texture(
+        &mut self,
+        dmabuf: Dmabuf,
+        revision: u64,
+    ) -> Result<i64, Box<dyn Error>> {
+        self.unregister_rotation_texture()?;
+        let texture_id = (1..=i64::MAX)
+            .rev()
+            .find(|texture_id| !self.registered_external_textures.contains(texture_id))
+            .ok_or("Flutter external texture identifiers are exhausted")?;
+        self.host().engine().register_external_texture(texture_id)?;
+        self.registered_external_textures.insert(texture_id);
+        self.changed_texture_scratch.clear();
+        self.handler.set_external_texture_sources(
+            [ExternalTextureFrame::from_owned_dmabuf(
+                texture_id, dmabuf, revision,
+            )],
+            &mut self.changed_texture_scratch,
+        );
+        self.stage_changed_textures();
+        self.rotation_texture_id = Some(texture_id);
+        Ok(texture_id)
+    }
+
+    pub fn unregister_rotation_texture(&mut self) -> Result<(), Box<dyn Error>> {
+        let Some(texture_id) = self.rotation_texture_id.take() else {
+            return Ok(());
+        };
+        self.unregister_external_texture(texture_id)?;
+        self.pending_frame_texture_ids
+            .retain(|pending| *pending != texture_id);
+        self.registered_external_textures.remove(&texture_id);
+        Ok(())
+    }
+
+    pub fn send_rotation_started(
+        &mut self,
+        texture_id: i64,
+        quarter_turns: i8,
+        back_luma: u8,
+    ) -> Result<(), Box<dyn Error>> {
+        let engine = self
+            .host
+            .as_ref()
+            .expect("Flutter runtime is shutting down")
+            .engine();
+        let event = self.wire.encode_rotation_action(texture_id, quarter_turns, back_luma)?;
+        engine.send_platform_message(wire::TO_FLUTTER_CHANNEL, event)?;
+        Ok(())
+    }
+
     pub fn send_screenshot_action(
         &mut self,
         action: wire::ShellAction,

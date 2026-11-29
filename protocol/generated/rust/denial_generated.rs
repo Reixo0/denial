@@ -797,10 +797,10 @@ impl flatbuffers::SimpleToVerifyInSlice for WindowActionKind {}
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
 pub const ENUM_MIN_SHELL_ACTION_KIND: u8 = 0;
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-pub const ENUM_MAX_SHELL_ACTION_KIND: u8 = 19;
+pub const ENUM_MAX_SHELL_ACTION_KIND: u8 = 20;
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
 #[allow(non_camel_case_types)]
-pub const ENUM_VALUES_SHELL_ACTION_KIND: [ShellActionKind; 20] = [
+pub const ENUM_VALUES_SHELL_ACTION_KIND: [ShellActionKind; 21] = [
   ShellActionKind::Applications,
   ShellActionKind::Overview,
   ShellActionKind::WindowSwitcherNext,
@@ -821,6 +821,7 @@ pub const ENUM_VALUES_SHELL_ACTION_KIND: [ShellActionKind; 20] = [
   ShellActionKind::FocusDown,
   ShellActionKind::ScreenshotCaptured,
   ShellActionKind::PowerMenu,
+  ShellActionKind::RotationStarted,
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -848,9 +849,10 @@ impl ShellActionKind {
   pub const FocusDown: Self = Self(17);
   pub const ScreenshotCaptured: Self = Self(18);
   pub const PowerMenu: Self = Self(19);
+  pub const RotationStarted: Self = Self(20);
 
   pub const ENUM_MIN: u8 = 0;
-  pub const ENUM_MAX: u8 = 19;
+  pub const ENUM_MAX: u8 = 20;
   pub const ENUM_VALUES: &'static [Self] = &[
     Self::Applications,
     Self::Overview,
@@ -872,6 +874,7 @@ impl ShellActionKind {
     Self::FocusDown,
     Self::ScreenshotCaptured,
     Self::PowerMenu,
+    Self::RotationStarted,
   ];
   /// Returns the variant's name or "" if unknown.
   pub fn variant_name(self) -> Option<&'static str> {
@@ -896,6 +899,7 @@ impl ShellActionKind {
       Self::FocusDown => Some("FocusDown"),
       Self::ScreenshotCaptured => Some("ScreenshotCaptured"),
       Self::PowerMenu => Some("PowerMenu"),
+      Self::RotationStarted => Some("RotationStarted"),
       _ => None,
     }
   }
@@ -2512,13 +2516,14 @@ impl flatbuffers::SimpleToVerifyInSlice for CursorStateKind {}
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
 pub const ENUM_MIN_INPUT_EDGE: u8 = 0;
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-pub const ENUM_MAX_INPUT_EDGE: u8 = 2;
+pub const ENUM_MAX_INPUT_EDGE: u8 = 3;
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
 #[allow(non_camel_case_types)]
-pub const ENUM_VALUES_INPUT_EDGE: [InputEdge; 3] = [
+pub const ENUM_VALUES_INPUT_EDGE: [InputEdge; 4] = [
   InputEdge::Left,
   InputEdge::Right,
   InputEdge::Top,
+  InputEdge::Bottom,
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -2529,13 +2534,15 @@ impl InputEdge {
   pub const Left: Self = Self(0);
   pub const Right: Self = Self(1);
   pub const Top: Self = Self(2);
+  pub const Bottom: Self = Self(3);
 
   pub const ENUM_MIN: u8 = 0;
-  pub const ENUM_MAX: u8 = 2;
+  pub const ENUM_MAX: u8 = 3;
   pub const ENUM_VALUES: &'static [Self] = &[
     Self::Left,
     Self::Right,
     Self::Top,
+    Self::Bottom,
   ];
   /// Returns the variant's name or "" if unknown.
   pub fn variant_name(self) -> Option<&'static str> {
@@ -2543,6 +2550,7 @@ impl InputEdge {
       Self::Left => Some("Left"),
       Self::Right => Some("Right"),
       Self::Top => Some("Top"),
+      Self::Bottom => Some("Bottom"),
       _ => None,
     }
   }
@@ -4644,6 +4652,7 @@ impl<'a> Window<'a> {
   pub const VT_PET_DRAGGED: flatbuffers::VOffsetT = 104;
   pub const VT_CLIENT_TEXTURE: flatbuffers::VOffsetT = 106;
   pub const VT_KEYBOARD_INSET: flatbuffers::VOffsetT = 108;
+  pub const VT_HIDDEN_BARS: flatbuffers::VOffsetT = 110;
 
   #[inline]
   pub unsafe fn init_from_table(table: flatbuffers::Table<'a>) -> Self {
@@ -4682,6 +4691,7 @@ impl<'a> Window<'a> {
     builder.add_window_id(args.window_id);
     builder.add_surface_id(args.surface_id);
     builder.add_object_id(args.object_id);
+    builder.add_hidden_bars(args.hidden_bars);
     if let Some(x) = args.client_texture { builder.add_client_texture(x); }
     builder.add_pet_holds(args.pet_holds);
     builder.add_held_hold(args.held_hold);
@@ -5083,6 +5093,13 @@ impl<'a> Window<'a> {
     // which contains a valid value in this slot
     unsafe { self._tab.get::<bool>(Window::VT_KEYBOARD_INSET, Some(false)).unwrap()}
   }
+  #[inline]
+  pub fn hidden_bars(&self) -> u32 {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<u32>(Window::VT_HIDDEN_BARS, Some(0)).unwrap()}
+  }
 }
 
 impl flatbuffers::Verifiable for Window<'_> {
@@ -5145,6 +5162,7 @@ impl flatbuffers::Verifiable for Window<'_> {
      .visit_field::<bool>("pet_dragged", Self::VT_PET_DRAGGED, false)?
      .visit_field::<flatbuffers::ForwardsUOffset<ClientTexture>>("client_texture", Self::VT_CLIENT_TEXTURE, false)?
      .visit_field::<bool>("keyboard_inset", Self::VT_KEYBOARD_INSET, false)?
+     .visit_field::<u32>("hidden_bars", Self::VT_HIDDEN_BARS, false)?
      .finish();
     Ok(())
   }
@@ -5203,6 +5221,7 @@ pub struct WindowArgs<'a> {
     pub pet_dragged: bool,
     pub client_texture: Option<flatbuffers::WIPOffset<ClientTexture<'a>>>,
     pub keyboard_inset: bool,
+    pub hidden_bars: u32,
 }
 impl<'a> Default for WindowArgs<'a> {
   #[inline]
@@ -5261,6 +5280,7 @@ impl<'a> Default for WindowArgs<'a> {
       pet_dragged: false,
       client_texture: None,
       keyboard_inset: false,
+      hidden_bars: 0,
     }
   }
 }
@@ -5483,6 +5503,10 @@ impl<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> WindowBuilder<'a, 'b, A> {
     self.fbb_.push_slot::<bool>(Window::VT_KEYBOARD_INSET, keyboard_inset, false);
   }
   #[inline]
+  pub fn add_hidden_bars(&mut self, hidden_bars: u32) {
+    self.fbb_.push_slot::<u32>(Window::VT_HIDDEN_BARS, hidden_bars, 0);
+  }
+  #[inline]
   pub fn new(_fbb: &'b mut flatbuffers::FlatBufferBuilder<'a, A>) -> WindowBuilder<'a, 'b, A> {
     let start = _fbb.start_table();
     WindowBuilder {
@@ -5553,6 +5577,7 @@ impl core::fmt::Debug for Window<'_> {
       ds.field("pet_dragged", &self.pet_dragged());
       ds.field("client_texture", &self.client_texture());
       ds.field("keyboard_inset", &self.keyboard_inset());
+      ds.field("hidden_bars", &self.hidden_bars());
       ds.finish()
   }
 }
@@ -6839,6 +6864,8 @@ impl<'a> ShellAction<'a> {
   pub const VT_HAS_MONITOR_ID: flatbuffers::VOffsetT = 8;
   pub const VT_TEXTURE_ID: flatbuffers::VOffsetT = 10;
   pub const VT_WORKSPACE_ID: flatbuffers::VOffsetT = 12;
+  pub const VT_QUARTER_TURNS: flatbuffers::VOffsetT = 14;
+  pub const VT_BACK_LUMA: flatbuffers::VOffsetT = 16;
 
   #[inline]
   pub unsafe fn init_from_table(table: flatbuffers::Table<'a>) -> Self {
@@ -6853,6 +6880,8 @@ impl<'a> ShellAction<'a> {
     builder.add_texture_id(args.texture_id);
     builder.add_monitor_id(args.monitor_id);
     builder.add_workspace_id(args.workspace_id);
+    builder.add_back_luma(args.back_luma);
+    builder.add_quarter_turns(args.quarter_turns);
     builder.add_has_monitor_id(args.has_monitor_id);
     builder.add_action(args.action);
     builder.finish()
@@ -6894,6 +6923,20 @@ impl<'a> ShellAction<'a> {
     // which contains a valid value in this slot
     unsafe { self._tab.get::<u32>(ShellAction::VT_WORKSPACE_ID, Some(1)).unwrap()}
   }
+  #[inline]
+  pub fn quarter_turns(&self) -> i8 {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<i8>(ShellAction::VT_QUARTER_TURNS, Some(0)).unwrap()}
+  }
+  #[inline]
+  pub fn back_luma(&self) -> u8 {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<u8>(ShellAction::VT_BACK_LUMA, Some(0)).unwrap()}
+  }
 }
 
 impl flatbuffers::Verifiable for ShellAction<'_> {
@@ -6908,6 +6951,8 @@ impl flatbuffers::Verifiable for ShellAction<'_> {
      .visit_field::<bool>("has_monitor_id", Self::VT_HAS_MONITOR_ID, false)?
      .visit_field::<i64>("texture_id", Self::VT_TEXTURE_ID, false)?
      .visit_field::<u32>("workspace_id", Self::VT_WORKSPACE_ID, false)?
+     .visit_field::<i8>("quarter_turns", Self::VT_QUARTER_TURNS, false)?
+     .visit_field::<u8>("back_luma", Self::VT_BACK_LUMA, false)?
      .finish();
     Ok(())
   }
@@ -6918,6 +6963,8 @@ pub struct ShellActionArgs {
     pub has_monitor_id: bool,
     pub texture_id: i64,
     pub workspace_id: u32,
+    pub quarter_turns: i8,
+    pub back_luma: u8,
 }
 impl<'a> Default for ShellActionArgs {
   #[inline]
@@ -6928,6 +6975,8 @@ impl<'a> Default for ShellActionArgs {
       has_monitor_id: false,
       texture_id: 0,
       workspace_id: 1,
+      quarter_turns: 0,
+      back_luma: 0,
     }
   }
 }
@@ -6958,6 +7007,14 @@ impl<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> ShellActionBuilder<'a, 'b, A> {
     self.fbb_.push_slot::<u32>(ShellAction::VT_WORKSPACE_ID, workspace_id, 1);
   }
   #[inline]
+  pub fn add_quarter_turns(&mut self, quarter_turns: i8) {
+    self.fbb_.push_slot::<i8>(ShellAction::VT_QUARTER_TURNS, quarter_turns, 0);
+  }
+  #[inline]
+  pub fn add_back_luma(&mut self, back_luma: u8) {
+    self.fbb_.push_slot::<u8>(ShellAction::VT_BACK_LUMA, back_luma, 0);
+  }
+  #[inline]
   pub fn new(_fbb: &'b mut flatbuffers::FlatBufferBuilder<'a, A>) -> ShellActionBuilder<'a, 'b, A> {
     let start = _fbb.start_table();
     ShellActionBuilder {
@@ -6980,6 +7037,8 @@ impl core::fmt::Debug for ShellAction<'_> {
       ds.field("has_monitor_id", &self.has_monitor_id());
       ds.field("texture_id", &self.texture_id());
       ds.field("workspace_id", &self.workspace_id());
+      ds.field("quarter_turns", &self.quarter_turns());
+      ds.field("back_luma", &self.back_luma());
       ds.finish()
   }
 }

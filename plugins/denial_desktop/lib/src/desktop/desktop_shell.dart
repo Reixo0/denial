@@ -147,7 +147,9 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
         ref.read(screenshotSelectionProvider.notifier).done(event.requestId);
       case DenialShellAction.screenshotCaptured:
       case DenialShellAction.powerMenu:
-        // The mobile shell's flash and power menu; the desktop shows nothing.
+      case DenialShellAction.rotationStarted:
+        // The mobile shell's flash, power menu and rotation; the desktop
+        // shows nothing.
         break;
       case DenialShellAction.clientPointerPressed:
         dismissOpenSystemTrayMenu(ref);

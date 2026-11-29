@@ -53,6 +53,7 @@ class ReferenceShellState {
     required this.launchRequest,
     required this.homeTransitionActive,
     required this.appSwitchOrder,
+    this.systemBarsRevealed = false,
   });
 
   factory ReferenceShellState.initial(ShellState platform) {
@@ -146,6 +147,31 @@ class ReferenceShellState {
   /// the live order would only alternate between the two most recent apps.
   final List<int> appSwitchOrder;
 
+  /// An edge swipe shows the bars the app in front hides, for a moment, over
+  /// it (Android's transient bars in immersive mode).
+  final bool systemBarsRevealed;
+
+  /// The bars the app in front hides (Android's immersive mode), while
+  /// nothing of the shell covers it: `DenialWindow.hiddenStatusBar` and
+  /// `hiddenNavigationBar` bits.
+  int get hiddenSystemBars {
+    if (lockLayerVisible || overviewVisible || homeTransitionActive) return 0;
+    return primaryWindow?.hiddenBars ?? 0;
+  }
+
+  /// The app hides the status bar and no edge swipe shows it now.
+  bool get statusBarHidden =>
+      !systemBarsRevealed &&
+      hiddenSystemBars & DenialWindow.hiddenStatusBar != 0;
+
+  /// The app hides the gesture handle and no edge swipe shows it now.
+  bool get navigationBarHidden =>
+      !systemBarsRevealed &&
+      hiddenSystemBars & DenialWindow.hiddenNavigationBar != 0;
+
+  /// The bars show over an app that hides them, on a dark scrim.
+  bool get systemBarsTransient => systemBarsRevealed && hiddenSystemBars != 0;
+
   /// The shade is open or held partly open.
   bool get quickSettingsEngaged => quickSettingsVisible || quickSettingsDragged;
 
@@ -180,6 +206,7 @@ class ReferenceShellState {
     bool clearLaunchRequest = false,
     bool? homeTransitionActive,
     List<int>? appSwitchOrder,
+    bool? systemBarsRevealed,
   }) {
     return ReferenceShellState._(
       platform: platform ?? this.platform,
@@ -207,6 +234,7 @@ class ReferenceShellState {
           : launchRequest ?? this.launchRequest,
       homeTransitionActive: homeTransitionActive ?? this.homeTransitionActive,
       appSwitchOrder: appSwitchOrder ?? this.appSwitchOrder,
+      systemBarsRevealed: systemBarsRevealed ?? this.systemBarsRevealed,
     );
   }
 

@@ -10,11 +10,11 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:denial_flutter_sdk/rendering.dart' show CompositedTranslation;
 import 'package:denial_flutter_sdk/system_services.dart'
     show hapticsServiceProvider;
 
-import 'liquid_pill.dart';
+import 'home_handle.dart';
+import 'shade/status_bar.dart' show systemBarsOverLight;
 
 /// The home pill at the bottom of the screen. As in Launcher3, a lift that
 /// pauses arms recents, with a tap of the haptic motor, and opens it on
@@ -40,9 +40,6 @@ class _BottomGestureHandleState extends ConsumerState<BottomGestureHandle>
   static const double _switchFlickVelocity = 720.0;
   static const double _axisLockRatio = 1.18;
 
-  /// The pill's own feedback: how far a lift goes for its full stretch.
-  static const double _recentsArmFraction = 0.06;
-
   // Launcher3's MotionPauseDetector and end targets, in dp and dp per ms
   // (motion_pause_detector_*, quickstep_fling_threshold_speed).
   static const double _speedVerySlow = 0.0285;
@@ -53,24 +50,19 @@ class _BottomGestureHandleState extends ConsumerState<BottomGestureHandle>
   static const double _pauseMinLiftDp = 36;
   static const double _flingDp = 0.5;
 
-  // The pill follows the drag without rebuilding: its lift moves a retained
-  // layer, and only a change of [_armed] rebuilds it.
+  // The handle follows the drag without rebuilding: only its fade changes.
   late final ValueListenable<Offset> _drag;
-  final _lift = ValueNotifier(Offset.zero);
 
   /// Android hides the handle while an app is lifted from it.
   final _handleOpacity = ValueNotifier(1.0);
   late final Animation<double> _handleFade = Animation.fromValueListenable(
     _handleOpacity,
   );
-  final _armed = ValueNotifier(false);
-
-  /// How the pill looks: liquid that follows the finger. It never decides
-  /// anything about the gesture.
-  late final PillLiquid _liquid = PillLiquid(this);
   bool _overviewVisible = false;
-  bool _hasSwitchTarget = false;
-  double _recentsArmTravel = double.infinity;
+
+  /// This pan only showed the hidden bars (Android's transient bars): it
+  /// does nothing else.
+  bool _revealOnly = false;
   bool _recentsArmed = false;
 
   /// Logical pixels per Android dp.
@@ -98,19 +90,10 @@ class _BottomGestureHandleState extends ConsumerState<BottomGestureHandle>
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _liquid.reduced = MediaQuery.disableAnimationsOf(context);
-  }
-
-  @override
   void dispose() {
     _pauseTimer?.cancel();
-    _liquid.dispose();
     _drag.removeListener(_dragged);
-    _lift.dispose();
     _handleOpacity.dispose();
-    _armed.dispose();
     super.dispose();
   }
 
@@ -177,28 +160,12 @@ class _BottomGestureHandleState extends ConsumerState<BottomGestureHandle>
   }
 
   void _syncPill() {
-    final drag = _drag.value;
-    final lift = (-drag.dy / ReferenceShellMetrics.gesturePillLiftTravel).clamp(
-      0.0,
-      1.0,
-    );
-    _lift.value = Offset(0, -lift * 8.0);
-    final up = -drag.dy;
+    // Android's handle stays where it is and fades while an app is lifted
+    // from it; it has no armed look.
+    final up = -_drag.value.dy;
     _handleOpacity.value = _overviewVisible
         ? 1.0
         : (1 - up / (_pauseMinLiftDp * _dp)).clamp(0.0, 1.0);
-    // Android's handle has no armed look: only closing recents and a
-    // sideways switch show one.
-    _armed.value = _overviewVisible
-        ? drag.dy > _closeDistance
-        : _horizontalSwitchArmed(drag, hasTarget: _hasSwitchTarget);
-    final progress = _overviewVisible
-        ? drag.dy / _closeDistance
-        : [
-            up / _recentsArmTravel,
-            if (_hasSwitchTarget) drag.dx.abs() / _switchDistance,
-          ].reduce((a, b) => a > b ? a : b);
-    _liquid.arm(progress, armed: _armed.value);
   }
 
   @override
@@ -207,67 +174,102 @@ class _BottomGestureHandleState extends ConsumerState<BottomGestureHandle>
       referenceShellProvider.select(
         (state) => (
           overviewVisible: state.overviewVisible,
-          hasSwitchTarget: state.canSwitchApps,
+          hidden: state.navigationBarHidden,
         ),
       ),
     );
     _overviewVisible = shell.overviewVisible;
-    _hasSwitchTarget = shell.hasSwitchTarget;
     final size = MediaQuery.sizeOf(context);
-    _recentsArmTravel = size.height * _recentsArmFraction;
     _dp = math.max(1.0, size.shortestSide / (1216 * 160 / 468));
     _syncPill();
     final controller = ref.read(referenceShellProvider.notifier);
 
+    final zone = ReferenceShellMetrics.bottomGestureHeight(size);
     return Positioned(
       left: 0,
       right: 0,
-      bottom: ReferenceShellMetrics.gestureBottomInset,
-      child: Center(
-        child: RepaintBoundary(
-          child: Listener(
-            onPointerDown: (event) => _liquid.touch(
-              event.localPosition.dx -
-                  ReferenceShellMetrics.gestureHitWidth / 2,
+      bottom: 0,
+      height: zone,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          // The bottom edge but its keyboard corner works the bar, as
+          // Android's whole gesture zone does.
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: math.max(
+              0.0,
+              size.width - ReferenceShellMetrics.edgePanelGestureWidth,
             ),
-            // A tap, or a swipe the pan has not settled yet.
-            onPointerUp: (_) => _liquid.release(PillRelease.settle),
-            onPointerCancel: (_) => _liquid.release(PillRelease.settle),
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onPanStart: (_) {
+                // Over an app that hides the bar, the first swipe only shows
+                // the bars; the next one goes home or to recents.
+                _revealOnly = ref
+                    .read(referenceShellProvider)
+                    .navigationBarHidden;
+                if (_revealOnly) {
+                  controller.revealSystemBars();
+                  return;
+                }
                 _beginPanTracking();
                 _resetPause();
                 controller.resetGestureDrag();
               },
               onPanUpdate: (details) {
+                if (_revealOnly) return;
                 _trackPan(details.delta);
                 _checkPause(
                   _panVelocity.getVelocity().pixelsPerSecond.dy / _dp / 1000,
                 );
                 controller.updateGestureDrag(details.delta);
-                _liquid.drag(
-                  _panTravel,
-                  _panVelocity.getVelocity().pixelsPerSecond.dx,
-                );
               },
               onPanCancel: () {
+                if (_revealOnly) {
+                  _revealOnly = false;
+                  return;
+                }
                 _resetPause();
                 controller.resetGestureDrag();
-                _liquid.release(PillRelease.settle);
               },
-              onPanEnd: (details) => _handlePanEnd(controller, details),
-              child: SizedBox(
-                width: ReferenceShellMetrics.gestureHitWidth,
-                height: ReferenceShellMetrics.gestureHitHeight,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 20),
-                  child: Center(
+              onPanEnd: (details) {
+                if (_revealOnly) {
+                  _revealOnly = false;
+                  return;
+                }
+                _handlePanEnd(controller, details);
+              },
+              child: const SizedBox.expand(),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: AndroidHomeHandle.bottomDp * _dp,
+            child: IgnorePointer(
+              child: Center(
+                child: RepaintBoundary(
+                  // InsetsController's bar animations: out over 340 ms
+                  // (FAST_OUT_LINEAR_IN), back over 275 ms; the bar moves
+                  // its own height, 24 dp, past the edge.
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween<double>(end: shell.hidden ? 1 : 0),
+                    duration: Duration(milliseconds: shell.hidden ? 340 : 275),
+                    curve: shell.hidden
+                        ? const Cubic(0.4, 0, 1, 1)
+                        : const Cubic(0.4, 0, 0.2, 1),
+                    builder: (context, hidden, handle) => Transform.translate(
+                      offset: Offset(0, hidden * 24 * _dp),
+                      child: handle,
+                    ),
                     child: FadeTransition(
                       opacity: _handleFade,
-                      child: CompositedTranslation(
-                        translation: _lift,
-                        child: LiquidPill(liquid: _liquid),
+                      child: AndroidHomeHandle(
+                        dp: _dp,
+                        overLight: systemBarsOverLight(context, ref),
                       ),
                     ),
                   ),
@@ -275,7 +277,7 @@ class _BottomGestureHandleState extends ConsumerState<BottomGestureHandle>
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -292,12 +294,8 @@ class _BottomGestureHandleState extends ConsumerState<BottomGestureHandle>
       _panVelocity.getVelocity().pixelsPerSecond,
       details.velocity.pixelsPerSecond,
     );
-    final acted = _resolvePan(controller, drag, velocity);
+    _resolvePan(controller, drag, velocity);
     _resetPause();
-    _liquid.release(
-      acted ? PillRelease.launch : PillRelease.settle,
-      velocity: velocity,
-    );
   }
 
   /// Whether the swipe did something: closed recents, moved the row, went
@@ -385,14 +383,6 @@ class _BottomGestureHandleState extends ConsumerState<BottomGestureHandle>
       a.dx.abs() >= b.dx.abs() ? a.dx : b.dx,
       a.dy.abs() >= b.dy.abs() ? a.dy : b.dy,
     );
-  }
-
-  bool _horizontalSwitchArmed(Offset drag, {required bool hasTarget}) {
-    if (!hasTarget) {
-      return false;
-    }
-    return drag.dx.abs() > _switchDistance &&
-        drag.dx.abs() > drag.dy.abs() * _axisLockRatio;
   }
 
   /// A short sideways flick, too quick for the axis to lock, still switches.

@@ -1190,6 +1190,7 @@ pub(super) fn apply_automatic_orientation(
     rotation: OutputTransform,
     events: &mut RuntimeState,
     flutter: &mut flutter_runtime::FlutterRuntime,
+    transition: flutter_runtime::OutputGeometryTransition,
 ) -> Result<(), Box<dyn Error>> {
     let mut staged_configuration = configuration.clone();
     staged_configuration.sensor_rotation = rotation;
@@ -1218,7 +1219,7 @@ pub(super) fn apply_automatic_orientation(
         ResidentGeometry {
             outputs,
             configuration: staged_configuration,
-            transition: flutter_runtime::OutputGeometryTransition::AnimatedRotation,
+            transition,
         },
         events,
         flutter,

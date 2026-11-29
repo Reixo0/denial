@@ -251,6 +251,35 @@ impl WireBridge {
             workspace_id,
             0,
             None,
+            0,
+            0,
+        )?;
+        Ok(self.outbound_builder.finished_data())
+    }
+
+    /// The display turned: the shell animates from the frozen frame in
+    /// `texture_id` (ShellAction::RotationStarted).
+    pub fn encode_rotation_action(
+        &mut self,
+        texture_id: i64,
+        quarter_turns: i8,
+        back_luma: u8,
+    ) -> Result<&[u8], WireError> {
+        if texture_id <= 0 || !(-2..=2).contains(&quarter_turns) || quarter_turns == 0 {
+            return Err(WireError::Identity);
+        }
+        let sequence = self.take_sequence();
+        self.outbound_builder.reset();
+        encode_shell_action(
+            &mut self.outbound_builder,
+            sequence,
+            ShellAction::RotationStarted,
+            None,
+            None,
+            0,
+            Some(texture_id),
+            quarter_turns,
+            back_luma,
         )?;
         Ok(self.outbound_builder.finished_data())
     }
@@ -284,6 +313,8 @@ impl WireBridge {
             None,
             request_id,
             texture_id,
+            0,
+            0,
         )?;
         Ok(self.outbound_builder.finished_data())
     }
@@ -756,6 +787,7 @@ fn create_window_snapshot<'a>(
                 pet_holds: description.pet.map_or(0, |pet| pet.holds),
                 pet_dragged: description.pet.is_some_and(|pet| pet.dragged),
                 keyboard_inset: description.keyboard_inset,
+                hidden_bars: description.hidden_bars,
                 ..Default::default()
             },
         ));
@@ -891,6 +923,8 @@ fn encode_shell_action(
     workspace_id: Option<u8>,
     request_id: u64,
     texture_id: Option<i64>,
+    quarter_turns: i8,
+    back_luma: u8,
 ) -> Result<(), WireError> {
     let action = fb::ShellAction::create(
         builder,
@@ -900,6 +934,8 @@ fn encode_shell_action(
             has_monitor_id: monitor_id.is_some(),
             texture_id: texture_id.unwrap_or(0),
             workspace_id: u32::from(workspace_id.unwrap_or(1)),
+            quarter_turns,
+            back_luma,
         },
     );
     let envelope = fb::Envelope::create(

@@ -129,7 +129,12 @@ void _launchLocal(
     availableBounds.left,
     availableBounds.top + statusBarHeight,
     availableBounds.width,
-    math.max(64.0, availableBounds.height - statusBarHeight),
+    math.max(
+      64.0,
+      availableBounds.height -
+          statusBarHeight -
+          ReferenceShellMetrics.appNavigationInset(MediaQuery.sizeOf(context)),
+    ),
   );
   final title = app.titleFor(context);
   final launcher = ref.read(localFlutterApplicationLauncherProvider);

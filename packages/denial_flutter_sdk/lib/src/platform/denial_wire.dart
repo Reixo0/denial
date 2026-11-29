@@ -205,6 +205,7 @@ class DenialWireCodec {
             InputEdge.left => generated.InputEdge.Left,
             InputEdge.right => generated.InputEdge.Right,
             InputEdge.top => generated.InputEdge.Top,
+            InputEdge.bottom => generated.InputEdge.Bottom,
           },
         ),
       );
@@ -1700,6 +1701,7 @@ class DenialWireCodec {
               )
             : null,
         keyboardInset: window.keyboardInset,
+        hiddenBars: window.hiddenBars,
       );
       // FlatBuffers getters parse their field on each access. Validate the
       // materialized snapshot so geometry and layer fields are read only once.

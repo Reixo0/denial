@@ -59,6 +59,7 @@ impl EdgeSwipeCandidate {
             InputEdge::Left => (delta.x, delta.y.abs()),
             InputEdge::Right => (-delta.x, delta.y.abs()),
             InputEdge::Top => (delta.y, delta.x.abs()),
+            InputEdge::Bottom => (-delta.y, delta.x.abs()),
         };
         if inward >= CLAIM_DISTANCE && along <= inward * ALONG_PER_INWARD {
             EdgeSwipeDecision::Claim

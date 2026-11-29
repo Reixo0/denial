@@ -168,6 +168,8 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
       _launchRequestTimer = null;
       _appSwitchOrderTimer?.cancel();
       _appSwitchOrderTimer = null;
+      _systemBarsTimer?.cancel();
+      _systemBarsTimer = null;
       unawaited(_textInputStateSubscription?.cancel());
       _textInputStateSubscription = null;
     });
@@ -318,6 +320,7 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
   int _nextLaunchRequestId = 1;
   Timer? _launchRequestTimer;
   Timer? _appSwitchOrderTimer;
+  Timer? _systemBarsTimer;
   bool _automaticSoftwareKeyboard = false;
   final Set<String> _legacyTextInputAppIds = <String>{};
   final Set<String> _backgroundLaunchAppIds = <String>{};
@@ -1025,6 +1028,26 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
   /// the apps in the order they were last used.
   void _finishNearRest() {
     if (_deck.presenting.value && _deck.nearRest) _deck.finish();
+  }
+
+  /// Android's AutoHideController: transient bars hide again 2250 ms after
+  /// the swipe that showed them.
+  static const Duration _systemBarsAutoHide = Duration(milliseconds: 2250);
+
+  /// An edge swipe over an app that hides the bars (immersive mode) shows
+  /// them for a moment instead of acting: Android's transient bars. Both
+  /// bars come, whichever edge was swiped (SHOW_TYPES_FOR_SWIPE).
+  void revealSystemBars() {
+    _systemBarsTimer?.cancel();
+    _systemBarsTimer = Timer(_systemBarsAutoHide, () {
+      _systemBarsTimer = null;
+      if (state.systemBarsRevealed) {
+        state = state.copyWith(systemBarsRevealed: false);
+      }
+    });
+    if (!state.systemBarsRevealed) {
+      state = state.copyWith(systemBarsRevealed: true);
+    }
   }
 
   /// The lift has pulled far enough to open recents on release: the other

@@ -1566,6 +1566,7 @@ impl WaylandFrontend {
                 opacity_class,
                 pet: None,
                 keyboard_inset: self.keyboard_inset_surface(&surface),
+                hidden_bars: super::insets::hidden_bars(&surface),
             };
             if let Some(previous) = windows.get_mut(window_count) {
                 *previous = description;
@@ -1675,6 +1676,7 @@ impl WaylandFrontend {
                 opacity_class: WindowOpacityClass::FullyOpaque,
                 pet: None,
                 keyboard_inset: false,
+                hidden_bars: 0,
             };
             if let Some(previous) = windows.get_mut(window_count) {
                 *previous = description;
@@ -1857,6 +1859,7 @@ impl WaylandFrontend {
                     opacity_class: WindowOpacityClass::ContentTranslucent,
                     pet,
                     keyboard_inset: false,
+                    hidden_bars: 0,
                 };
                 if let Some(previous) = windows.get_mut(window_count) {
                     *previous = description;
@@ -1997,6 +2000,7 @@ impl WaylandFrontend {
                     opacity_class: WindowOpacityClass::ContentTranslucent,
                     pet: None,
                     keyboard_inset: false,
+                    hidden_bars: 0,
                 };
                 if let Some(previous) = windows.get_mut(window_count) {
                     *previous = description;

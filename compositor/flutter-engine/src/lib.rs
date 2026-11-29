@@ -29,6 +29,9 @@ pub struct ExternalTexturePresentation {
     pub background: [f64; 4],
     /// Fallback when no source texel is available; no CPU colour sampling.
     pub background_argb: u32,
+    /// The source row 5 above its bottom, stretched down under the destination.
+    /// Empty draws nothing.
+    pub bottom_background: [f64; 4],
 }
 
 type TexturePresentationCallback =

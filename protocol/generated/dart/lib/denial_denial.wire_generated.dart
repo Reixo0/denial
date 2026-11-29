@@ -343,7 +343,8 @@ enum ShellActionKind {
   FocusUp(16),
   FocusDown(17),
   ScreenshotCaptured(18),
-  PowerMenu(19);
+  PowerMenu(19),
+  RotationStarted(20);
 
   final int value;
   const ShellActionKind(this.value);
@@ -370,6 +371,7 @@ enum ShellActionKind {
       case 17: return ShellActionKind.FocusDown;
       case 18: return ShellActionKind.ScreenshotCaptured;
       case 19: return ShellActionKind.PowerMenu;
+      case 20: return ShellActionKind.RotationStarted;
       default: throw StateError('Invalid value $value for bit flag enum');
     }
   }
@@ -378,7 +380,7 @@ enum ShellActionKind {
       value == null ? null : ShellActionKind.fromValue(value);
 
   static const int minValue = 0;
-  static const int maxValue = 19;
+  static const int maxValue = 20;
   static const fb.Reader<ShellActionKind> reader = _ShellActionKindReader();
 }
 
@@ -1056,7 +1058,8 @@ class _CursorStateKindReader extends fb.Reader<CursorStateKind> {
 enum InputEdge {
   Left(0),
   Right(1),
-  Top(2);
+  Top(2),
+  Bottom(3);
 
   final int value;
   const InputEdge(this.value);
@@ -1066,6 +1069,7 @@ enum InputEdge {
       case 0: return InputEdge.Left;
       case 1: return InputEdge.Right;
       case 2: return InputEdge.Top;
+      case 3: return InputEdge.Bottom;
       default: throw StateError('Invalid value $value for bit flag enum');
     }
   }
@@ -1074,7 +1078,7 @@ enum InputEdge {
       value == null ? null : InputEdge.fromValue(value);
 
   static const int minValue = 0;
-  static const int maxValue = 2;
+  static const int maxValue = 3;
   static const fb.Reader<InputEdge> reader = _InputEdgeReader();
 }
 
@@ -2187,10 +2191,11 @@ class Window {
   bool get petDragged => const fb.BoolReader().vTableGet(_bc, _bcOffset, 104, false);
   ClientTexture? get clientTexture => ClientTexture.reader.vTableGetNullable(_bc, _bcOffset, 106);
   bool get keyboardInset => const fb.BoolReader().vTableGet(_bc, _bcOffset, 108, false);
+  int get hiddenBars => const fb.Uint32Reader().vTableGet(_bc, _bcOffset, 110, 0);
 
   @override
   String toString() {
-    return 'Window{objectId: ${objectId}, objectKind: ${objectKind}, surfaceId: ${surfaceId}, windowId: ${windowId}, textureId: ${textureId}, title: ${title}, appId: ${appId}, width: ${width}, height: ${height}, surfaceX: ${surfaceX}, surfaceY: ${surfaceY}, surfaceWidth: ${surfaceWidth}, surfaceHeight: ${surfaceHeight}, textureSourceX: ${textureSourceX}, textureSourceY: ${textureSourceY}, textureSourceWidth: ${textureSourceWidth}, textureSourceHeight: ${textureSourceHeight}, geometryX: ${geometryX}, geometryY: ${geometryY}, geometryWidth: ${geometryWidth}, geometryHeight: ${geometryHeight}, monitorId: ${monitorId}, transform: ${transform}, scale120: ${scale120}, statusColorArgb: ${statusColorArgb}, hasStatusColor: ${hasStatusColor}, contentX: ${contentX}, contentY: ${contentY}, contentWidth: ${contentWidth}, contentHeight: ${contentHeight}, surfaces: ${surfaces}, pinned: ${pinned}, suppressAnimations: ${suppressAnimations}, serverSideDecorated: ${serverSideDecorated}, opacity: ${opacity}, contentKind: ${contentKind}, opacityClass: ${opacityClass}, workspaceId: ${workspaceId}, minimized: ${minimized}, fullscreen: ${fullscreen}, maximized: ${maximized}, transientParentId: ${transientParentId}, heldByWindowId: ${heldByWindowId}, heldHold: ${heldHold}, heldShare: ${heldShare}, petAnchorX: ${petAnchorX}, petAnchorY: ${petAnchorY}, petBelow: ${petBelow}, pet: ${pet}, petHolds: ${petHolds}, petDragged: ${petDragged}, clientTexture: ${clientTexture}, keyboardInset: ${keyboardInset}}';
+    return 'Window{objectId: ${objectId}, objectKind: ${objectKind}, surfaceId: ${surfaceId}, windowId: ${windowId}, textureId: ${textureId}, title: ${title}, appId: ${appId}, width: ${width}, height: ${height}, surfaceX: ${surfaceX}, surfaceY: ${surfaceY}, surfaceWidth: ${surfaceWidth}, surfaceHeight: ${surfaceHeight}, textureSourceX: ${textureSourceX}, textureSourceY: ${textureSourceY}, textureSourceWidth: ${textureSourceWidth}, textureSourceHeight: ${textureSourceHeight}, geometryX: ${geometryX}, geometryY: ${geometryY}, geometryWidth: ${geometryWidth}, geometryHeight: ${geometryHeight}, monitorId: ${monitorId}, transform: ${transform}, scale120: ${scale120}, statusColorArgb: ${statusColorArgb}, hasStatusColor: ${hasStatusColor}, contentX: ${contentX}, contentY: ${contentY}, contentWidth: ${contentWidth}, contentHeight: ${contentHeight}, surfaces: ${surfaces}, pinned: ${pinned}, suppressAnimations: ${suppressAnimations}, serverSideDecorated: ${serverSideDecorated}, opacity: ${opacity}, contentKind: ${contentKind}, opacityClass: ${opacityClass}, workspaceId: ${workspaceId}, minimized: ${minimized}, fullscreen: ${fullscreen}, maximized: ${maximized}, transientParentId: ${transientParentId}, heldByWindowId: ${heldByWindowId}, heldHold: ${heldHold}, heldShare: ${heldShare}, petAnchorX: ${petAnchorX}, petAnchorY: ${petAnchorY}, petBelow: ${petBelow}, pet: ${pet}, petHolds: ${petHolds}, petDragged: ${petDragged}, clientTexture: ${clientTexture}, keyboardInset: ${keyboardInset}, hiddenBars: ${hiddenBars}}';
   }
 }
 
@@ -2208,7 +2213,7 @@ class WindowBuilder {
   final fb.Builder fbBuilder;
 
   void begin() {
-    fbBuilder.startTable(53);
+    fbBuilder.startTable(54);
   }
 
   int addObjectId(int? objectId) {
@@ -2423,6 +2428,10 @@ class WindowBuilder {
     fbBuilder.addBool(52, keyboardInset);
     return fbBuilder.offset;
   }
+  int addHiddenBars(int? hiddenBars) {
+    fbBuilder.addUint32(53, hiddenBars);
+    return fbBuilder.offset;
+  }
 
   int finish() {
     return fbBuilder.endTable();
@@ -2483,6 +2492,7 @@ class WindowObjectBuilder extends fb.ObjectBuilder {
   final bool? _petDragged;
   final ClientTextureObjectBuilder? _clientTexture;
   final bool? _keyboardInset;
+  final int? _hiddenBars;
 
   WindowObjectBuilder({
     int? objectId,
@@ -2538,6 +2548,7 @@ class WindowObjectBuilder extends fb.ObjectBuilder {
     bool? petDragged,
     ClientTextureObjectBuilder? clientTexture,
     bool? keyboardInset,
+    int? hiddenBars,
   })
       : _objectId = objectId,
         _objectKind = objectKind,
@@ -2591,7 +2602,8 @@ class WindowObjectBuilder extends fb.ObjectBuilder {
         _petHolds = petHolds,
         _petDragged = petDragged,
         _clientTexture = clientTexture,
-        _keyboardInset = keyboardInset;
+        _keyboardInset = keyboardInset,
+        _hiddenBars = hiddenBars;
 
   /// Finish building, and store into the [fbBuilder].
   @override
@@ -2603,7 +2615,7 @@ class WindowObjectBuilder extends fb.ObjectBuilder {
     final int? surfacesOffset = _surfaces == null ? null
         : fbBuilder.writeList(_surfaces!.map((b) => b.getOrCreateOffset(fbBuilder)).toList());
     final int? clientTextureOffset = _clientTexture?.getOrCreateOffset(fbBuilder);
-    fbBuilder.startTable(53);
+    fbBuilder.startTable(54);
     fbBuilder.addUint64(0, _objectId);
     fbBuilder.addUint8(1, _objectKind?.value);
     fbBuilder.addUint64(2, _surfaceId);
@@ -2657,6 +2669,7 @@ class WindowObjectBuilder extends fb.ObjectBuilder {
     fbBuilder.addBool(50, _petDragged);
     fbBuilder.addOffset(51, clientTextureOffset);
     fbBuilder.addBool(52, _keyboardInset);
+    fbBuilder.addUint32(53, _hiddenBars);
     return fbBuilder.endTable();
   }
 
@@ -3507,10 +3520,12 @@ class ShellAction {
   bool get hasMonitorId => const fb.BoolReader().vTableGet(_bc, _bcOffset, 8, false);
   int get textureId => const fb.Int64Reader().vTableGet(_bc, _bcOffset, 10, 0);
   int get workspaceId => const fb.Uint32Reader().vTableGet(_bc, _bcOffset, 12, 1);
+  int get quarterTurns => const fb.Int8Reader().vTableGet(_bc, _bcOffset, 14, 0);
+  int get backLuma => const fb.Uint8Reader().vTableGet(_bc, _bcOffset, 16, 0);
 
   @override
   String toString() {
-    return 'ShellAction{action: ${action}, monitorId: ${monitorId}, hasMonitorId: ${hasMonitorId}, textureId: ${textureId}, workspaceId: ${workspaceId}}';
+    return 'ShellAction{action: ${action}, monitorId: ${monitorId}, hasMonitorId: ${hasMonitorId}, textureId: ${textureId}, workspaceId: ${workspaceId}, quarterTurns: ${quarterTurns}, backLuma: ${backLuma}}';
   }
 }
 
@@ -3528,7 +3543,7 @@ class ShellActionBuilder {
   final fb.Builder fbBuilder;
 
   void begin() {
-    fbBuilder.startTable(5);
+    fbBuilder.startTable(7);
   }
 
   int addAction(ShellActionKind? action) {
@@ -3551,6 +3566,14 @@ class ShellActionBuilder {
     fbBuilder.addUint32(4, workspaceId);
     return fbBuilder.offset;
   }
+  int addQuarterTurns(int? quarterTurns) {
+    fbBuilder.addInt8(5, quarterTurns);
+    return fbBuilder.offset;
+  }
+  int addBackLuma(int? backLuma) {
+    fbBuilder.addUint8(6, backLuma);
+    return fbBuilder.offset;
+  }
 
   int finish() {
     return fbBuilder.endTable();
@@ -3563,6 +3586,8 @@ class ShellActionObjectBuilder extends fb.ObjectBuilder {
   final bool? _hasMonitorId;
   final int? _textureId;
   final int? _workspaceId;
+  final int? _quarterTurns;
+  final int? _backLuma;
 
   ShellActionObjectBuilder({
     ShellActionKind? action,
@@ -3570,22 +3595,28 @@ class ShellActionObjectBuilder extends fb.ObjectBuilder {
     bool? hasMonitorId,
     int? textureId,
     int? workspaceId,
+    int? quarterTurns,
+    int? backLuma,
   })
       : _action = action,
         _monitorId = monitorId,
         _hasMonitorId = hasMonitorId,
         _textureId = textureId,
-        _workspaceId = workspaceId;
+        _workspaceId = workspaceId,
+        _quarterTurns = quarterTurns,
+        _backLuma = backLuma;
 
   /// Finish building, and store into the [fbBuilder].
   @override
   int finish(fb.Builder fbBuilder) {
-    fbBuilder.startTable(5);
+    fbBuilder.startTable(7);
     fbBuilder.addUint8(0, _action?.value);
     fbBuilder.addInt64(1, _monitorId);
     fbBuilder.addBool(2, _hasMonitorId);
     fbBuilder.addInt64(3, _textureId);
     fbBuilder.addUint32(4, _workspaceId);
+    fbBuilder.addInt8(5, _quarterTurns);
+    fbBuilder.addUint8(6, _backLuma);
     return fbBuilder.endTable();
   }
 

@@ -107,8 +107,22 @@ fn initial_desktop_geometry(
 
 /// Matches the mobile status bar's logical height. Output scaling is applied
 /// by the ordinary client configure/viewport and native texture projection.
-/// A landscape output shows no status bar, so its windows get no inset.
-pub(super) const MOBILE_STATUS_INSET: i32 = 48;
+/// The bars a mobile window leaves free, as Android lays out an app that does
+/// not draw behind its system bars: the status bar on top (27.7 dp) and the
+/// gesture navigation bar at the bottom (24 dp), in both orientations. The dp
+/// are the shell's: the output's short side is 1216 px at 468 dpi.
+const MOBILE_STATUS_DP: f64 = 27.7;
+const MOBILE_NAVIGATION_DP: f64 = 24.0;
+const MOBILE_SHORT_SIDE_DP: f64 = 1216.0 * 160.0 / 468.0;
+
+/// The (top, bottom) bars of an output, in its logical pixels.
+fn mobile_bar_insets(output: Rectangle<i32, Logical>) -> (i32, i32) {
+    let dp = (f64::from(output.size.w.min(output.size.h)) / MOBILE_SHORT_SIDE_DP).max(1.0);
+    let room = (output.size.h - 1).max(0);
+    let top = ((MOBILE_STATUS_DP * dp).round() as i32).min(room);
+    let bottom = ((MOBILE_NAVIGATION_DP * dp).round() as i32).min(room - top);
+    (top, bottom.max(0))
+}
 
 struct SelfManagedInsets;
 
@@ -116,6 +130,36 @@ pub(super) fn self_managed(surface: &WlSurface) -> bool {
     with_states(surface, |states| {
         states.data_map.get::<SelfManagedInsets>().is_some()
     })
+}
+
+/// The system bars a surface's client hides while it is in front
+/// (denial-insets-v1 set_hidden_bars): bit 0 the status bar, bit 1 the
+/// navigation bar.
+struct HiddenBars(std::sync::Mutex<u32>);
+
+const HIDDEN_BARS_ALL: u32 = 0b11;
+
+pub(super) fn hidden_bars(surface: &WlSurface) -> u32 {
+    with_states(surface, |states| {
+        states
+            .data_map
+            .get::<HiddenBars>()
+            .and_then(|bars| bars.0.lock().ok().map(|value| *value))
+            .unwrap_or(0)
+    })
+}
+
+fn set_hidden_bars(surface: &WlSurface, bars: u32) {
+    with_states(surface, |states| {
+        states
+            .data_map
+            .insert_if_missing_threadsafe(|| HiddenBars(std::sync::Mutex::new(0)));
+        if let Some(stored) = states.data_map.get::<HiddenBars>()
+            && let Ok(mut value) = stored.0.lock()
+        {
+            *value = bars;
+        }
+    });
 }
 
 /// Surfaces laid out around the on-screen keyboard instead of being lifted
@@ -134,7 +178,7 @@ struct KeyboardInset {
 }
 
 pub(super) fn init(display: &DisplayHandle) {
-    display.create_global::<RuntimeState, DenialInsetsManagerV1, _>(2, ());
+    display.create_global::<RuntimeState, DenialInsetsManagerV1, _>(3, ());
 }
 
 impl GlobalDispatch<DenialInsetsManagerV1, ()> for RuntimeState {
@@ -207,6 +251,15 @@ impl Dispatch<DenialInsetsManagerV1, ()> for RuntimeState {
                 });
                 // The shell stops lifting the surface's window.
                 state.scene_sync.mark_dirty();
+            }
+            denial_insets_manager_v1::Request::SetHiddenBars { surface, bars } => {
+                let bars = bars & HIDDEN_BARS_ALL;
+                if hidden_bars(&surface) != bars {
+                    tracing::debug!(surface = ?surface.id(), bars, "window hides system bars");
+                    set_hidden_bars(&surface, bars);
+                    // The shell hides or shows its bars for the window.
+                    state.scene_sync.mark_dirty();
+                }
             }
             denial_insets_manager_v1::Request::Destroy => {}
         }
@@ -408,13 +461,14 @@ impl WaylandFrontend {
             .or_else(|| self.phone_output())
             .map(|output| output.logical_geometry)
             .or_else(|| self.fallback_output_geometry())?;
-        let top = if self_managed(&root) || geometry.size.w > geometry.size.h {
-            0
+        // As on an Android phone the bars show in both orientations.
+        let (top, bottom) = if self_managed(&root) {
+            (0, 0)
         } else {
-            MOBILE_STATUS_INSET.min((geometry.size.h - 1).max(0))
+            mobile_bar_insets(geometry)
         };
         geometry.loc.y += top;
-        geometry.size.h -= top;
+        geometry.size.h -= top + bottom;
         Some(geometry)
     }
 
@@ -437,12 +491,17 @@ impl WaylandFrontend {
         );
     }
 
-    pub(super) fn mobile_window_inset(&self, window: &Window) -> i32 {
+    /// The (top, bottom) strips the window leaves to the bars.
+    pub(super) fn mobile_window_inset(&self, window: &Window) -> (i32, i32) {
         let Some(geometry) = self.mobile_window_geometry(window) else {
-            return 0;
+            return (0, 0);
         };
-        self.output_for_geometry(geometry).map_or(0, |output| {
-            (geometry.loc.y - output.logical_geometry.loc.y).max(0)
+        self.output_for_geometry(geometry).map_or((0, 0), |output| {
+            let screen = output.logical_geometry;
+            (
+                (geometry.loc.y - screen.loc.y).max(0),
+                (screen.loc.y + screen.size.h - geometry.loc.y - geometry.size.h).max(0),
+            )
         })
     }
 }
@@ -458,8 +517,8 @@ impl WaylandFrontend {
         layers: &mut [SurfaceLayerDescription],
         textures: &mut [ExternalTextureFrame],
     ) -> Rectangle<i32, Logical> {
-        let top = self.mobile_window_inset(window);
-        if top <= 0 {
+        let (top, bottom) = self.mobile_window_inset(window);
+        if top <= 0 && bottom <= 0 {
             return content;
         }
         let Some(root_id) = self
@@ -476,7 +535,11 @@ impl WaylandFrontend {
         };
         let frame = Rectangle::new(
             (content.loc.x, content.loc.y - top).into(),
-            (content.size.w, content.size.h.saturating_add(top)).into(),
+            (
+                content.size.w,
+                content.size.h.saturating_add(top).saturating_add(bottom),
+            )
+                .into(),
         );
         let scale = self
             .output_for_geometry(self.window_geometry_target(window))
@@ -519,20 +582,26 @@ impl WaylandFrontend {
                 root.texture_source_height,
             ],
         );
+        let destination = [
+            (root.surface_x - f64::from(frame.loc.x)) * sx,
+            (root.surface_y - f64::from(frame.loc.y)) * sy,
+            root.surface_width * sx,
+            root.surface_height * sy,
+        ];
+        // The app covers all but the bars' strips. The canvas splits at the
+        // app's middle: the status strip takes the app's top colour and the
+        // navigation strip its bottom colour, as Android apps draw both.
+        let split = (destination[1] + destination[3] / 2.0).clamp(0.0, height);
         let presentation = denial_flutter_engine::ExternalTexturePresentation {
             struct_size: std::mem::size_of::<denial_flutter_engine::ExternalTexturePresentation>(),
             width,
             height,
             source,
-            destination: [
-                (root.surface_x - f64::from(frame.loc.x)) * sx,
-                (root.surface_y - f64::from(frame.loc.y)) * sy,
-                root.surface_width * sx,
-                root.surface_height * sy,
-            ],
-            background: [0.0, 0.0, width, f64::from(top) * sy],
+            destination,
+            background: [0.0, 0.0, width, split],
             // The engine samples the current app image; black is the empty-source fallback.
             background_argb: 0xff000000,
+            bottom_background: [0.0, split, width, height - split],
         };
         if let Some(texture) = root_texture {
             texture.presentation = Some(presentation);
@@ -547,8 +616,83 @@ impl WaylandFrontend {
         root.texture_source_y = 0.0;
         root.texture_source_width = width;
         root.texture_source_height = height;
+        extend_bottom_subsurface(layers, textures, root_id, content, frame, scale);
         frame
     }
+}
+
+/// Clients such as Firefox draw everything in a subsurface over an empty
+/// root, so the root has no bottom colour to give. The topmost subsurface
+/// that reaches the content's bottom edge gets its own canvas, extended down
+/// over the navigation strip, which continues its bottom row like the root's.
+fn extend_bottom_subsurface(
+    layers: &mut [SurfaceLayerDescription],
+    textures: &mut [ExternalTextureFrame],
+    root_id: u64,
+    content: Rectangle<i32, Logical>,
+    frame: Rectangle<i32, Logical>,
+    scale: f64,
+) {
+    let content_bottom = f64::from(content.loc.y + content.size.h);
+    let frame_bottom = f64::from(frame.loc.y + frame.size.h);
+    if frame_bottom <= content_bottom {
+        return;
+    }
+    let middle = f64::from(content.loc.x) + f64::from(content.size.w) / 2.0;
+    let Some(layer) = layers
+        .iter_mut()
+        .filter(|layer| {
+            layer.popup_root_surface_id == 0
+                && layer.surface_id != root_id
+                && layer.texture_id > 0
+                && layer.surface_width > 0.0
+                && layer.surface_height > 0.0
+                && layer.surface_x <= middle
+                && layer.surface_x + layer.surface_width >= middle
+                && layer.surface_y + layer.surface_height >= content_bottom - 0.5
+        })
+        .max_by_key(|layer| layer.composition_order)
+    else {
+        return;
+    };
+    let Some(texture) = textures
+        .iter_mut()
+        .find(|texture| texture.texture_id == layer.surface_id as i64)
+    else {
+        return;
+    };
+    let source = super::surface_pipeline::canvas_rect_to_buffer(
+        texture.presentation.as_ref(),
+        [
+            layer.texture_source_x,
+            layer.texture_source_y,
+            layer.texture_source_width,
+            layer.texture_source_height,
+        ],
+    );
+    let extended = frame_bottom - layer.surface_y;
+    let width = (layer.surface_width * scale).round().max(1.0);
+    let height = (extended * scale).round().max(1.0);
+    let content_height = (layer.surface_height * scale).round().clamp(1.0, height);
+    let split = content_height / 2.0;
+    texture.presentation = Some(denial_flutter_engine::ExternalTexturePresentation {
+        struct_size: std::mem::size_of::<denial_flutter_engine::ExternalTexturePresentation>(),
+        width,
+        height,
+        source,
+        destination: [0.0, 0.0, width, content_height],
+        // No top background: the subsurface's own pixels stay as they are.
+        background_argb: 0xff000000,
+        bottom_background: [0.0, split, width, height - split],
+        ..Default::default()
+    });
+    layer.width = width as u32;
+    layer.height = height as u32;
+    layer.surface_height = extended;
+    layer.texture_source_x = 0.0;
+    layer.texture_source_y = 0.0;
+    layer.texture_source_width = width;
+    layer.texture_source_height = height;
 }
 
 fn clip_layer_to_content(

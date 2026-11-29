@@ -9,8 +9,9 @@ class ReferenceShellMetrics {
 
   /// Upward drag over which the home pill rises to its full lift.
   static const double gesturePillLiftTravel = 280.0;
-  static const double edgePanelGestureWidth = 220.0;
-  static const double edgePanelGestureHeight = 18.0;
+
+  /// The keyboard corner's width, about 66 dp on the phone.
+  static const double edgePanelGestureWidth = 96.0;
 
   /// The keyboard's suggestion strip, on top of the keys.
   static const double oskSuggestionStripHeight = 64.0;
@@ -28,14 +29,34 @@ class ReferenceShellMetrics {
   static const double appSwitchGap = 18.0;
   static const double statusBarHeight = 48.0;
 
-  /// A landscape view shows no status bar: its strip only pulls the shade
-  /// down, and apps use the full height, as deniald configures them.
-  static bool statusBarShown(Size viewSize) =>
-      viewSize.width <= viewSize.height;
+  /// As on an Android phone, the status bar shows in both orientations;
+  /// apps that hide it (immersive mode) get the full height instead.
+  static bool statusBarShown(Size viewSize) => true;
 
-  /// The top of the view an app leaves to the status bar.
-  static double appStatusInset(Size viewSize) =>
-      statusBarShown(viewSize) ? statusBarHeight : 0.0;
+  /// The top of the view an app leaves to the status bar: 27.7 dp, as
+  /// deniald gives Wayland apps and Droidloom gives Android apps.
+  static double appStatusInset(Size viewSize) => statusBarShown(viewSize)
+      ? (27.7 * _androidDp(viewSize)).roundToDouble()
+      : 0.0;
+
+  /// The bottom of the view an app leaves to the gesture navigation bar:
+  /// Android's navigation_bar_height, 24 dp.
+  static double appNavigationInset(Size viewSize) =>
+      (24 * _androidDp(viewSize)).roundToDouble();
+
+  /// What an app leaves to the system bars.
+  static EdgeInsets appInsets(Size viewSize) => EdgeInsets.only(
+    top: appStatusInset(viewSize),
+    bottom: appNavigationInset(viewSize),
+  );
+
+  /// Logical pixels per Android dp: the short side is 1216 px at 468 dpi.
+  static double _androidDp(Size viewSize) {
+    final side = viewSize.shortestSide;
+    if (!side.isFinite || side <= 0) return 1;
+    final dp = side / (1216 * 160 / 468);
+    return dp < 1 ? 1 : dp;
+  }
 
   static const double statusDragHeight = statusBarHeight;
   static const double quickSettingsPanelHeight = 488.0;
@@ -49,21 +70,33 @@ class ReferenceShellMetrics {
   static double quickSettingsDragScale(Size viewSize) =>
       quickSettingsDragDistance / quickSettingsPanelExtent(viewSize);
 
+  /// Android's bottom gesture zone (navigation_bar_gesture_height, 32 dp)
+  /// across the screen; Denial keeps its bottom-right corner for pulling the
+  /// keyboard up.
+  static double bottomGestureHeight(Size viewSize) => 32 * _androidDp(viewSize);
+
+  /// Where a swipe works the navigation bar: the bottom edge but its
+  /// keyboard corner.
   static Rect gestureRect(Size viewSize) {
-    final width = gestureHitWidth.clamp(0.0, viewSize.width);
-    final left = (viewSize.width - width) / 2.0;
-    final top = viewSize.height - gestureHitHeight - gestureBottomInset;
-    return Rect.fromLTWH(left, top, width, gestureHitHeight);
+    final height = bottomGestureHeight(viewSize).clamp(0.0, viewSize.height);
+    final corner = edgePanelGestureWidth.clamp(0.0, viewSize.width);
+    return Rect.fromLTWH(
+      0,
+      viewSize.height - height,
+      viewSize.width - corner,
+      height,
+    );
   }
 
+  /// The bottom-right corner that pulls the keyboard up.
   static Rect edgePanelGestureRect(Size viewSize) {
     final width = edgePanelGestureWidth.clamp(0.0, viewSize.width);
-    final top = viewSize.height - edgePanelGestureHeight - gestureBottomInset;
+    final height = bottomGestureHeight(viewSize).clamp(0.0, viewSize.height);
     return Rect.fromLTWH(
       viewSize.width - width,
-      top,
+      viewSize.height - height,
       width,
-      edgePanelGestureHeight,
+      height,
     );
   }
 

@@ -333,6 +333,7 @@ impl FlutterRuntime {
             render_view_scratch: Vec::with_capacity(render_output_count),
             render_texture_scratch: Vec::new(),
             screenshot_texture_id: None,
+            rotation_texture_id: None,
             pending_screenshot_frame: None,
             scene_texture_id_scratch: Vec::new(),
             window_close_texture_leases: WindowCloseTextureLeases::default(),

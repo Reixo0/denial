@@ -50,6 +50,9 @@ class _StatusGeometry {
   static const double _centre = 13.85;
   static const double _side = 20;
 
+  /// The bar itself, as tall as the status bar inset apps get.
+  double get height => topPadding + 2 * _centre * dp;
+
   /// The status row, in screen coordinates.
   List<Widget> foreground(Color color) {
     final top = topPadding;
@@ -232,7 +235,18 @@ class _ShadeStatusBarState extends ConsumerState<ShadeStatusBar> {
   @override
   Widget build(BuildContext context) {
     final expansion = widget.expansion;
-    final foreground = _statusForeground(context, ref);
+    final bars = ref.watch(
+      referenceShellProvider.select(
+        (state) => (
+          hidden: state.statusBarHidden,
+          transient: state.systemBarsTransient,
+        ),
+      ),
+    );
+    // Transient bars sit on Android's semi-transparent scrim, light on dark.
+    final foreground = bars.transient
+        ? const Color(0xFFFFFFFF)
+        : _statusForeground(context, ref);
     final progress = expansion.panel;
     final geometry = _StatusGeometry.of(context);
     // The lock screen draws its own status bar (Android's
@@ -270,11 +284,21 @@ class _ShadeStatusBarState extends ConsumerState<ShadeStatusBar> {
           },
           child: ShadeDragDetector(
             behavior: HitTestBehavior.opaque,
-            onStart: (_) => _owns = expansion.beginDrag(
-              fromStatusBar: true,
-              fingers: _pointers,
-              barHeight: geometry.hitHeight,
-            ),
+            onStart: (_) {
+              // Over an app that hides the bar, the first swipe only shows
+              // the bars (Android's transient bars); the next one pulls.
+              final shell = ref.read(referenceShellProvider);
+              if (shell.statusBarHidden) {
+                ref.read(referenceShellProvider.notifier).revealSystemBars();
+                _owns = false;
+                return;
+              }
+              _owns = expansion.beginDrag(
+                fromStatusBar: true,
+                fingers: _pointers,
+                barHeight: geometry.hitHeight,
+              );
+            },
             onUpdate: (details) {
               if (_owns) expansion.dragBy(details.delta.dy);
             },
@@ -305,10 +329,26 @@ class _ShadeStatusBarState extends ConsumerState<ShadeStatusBar> {
                   if (covered >= 1 || !shown) return const SizedBox.expand();
                   return Opacity(opacity: 1 - covered, child: row);
                 },
-                child: Stack(
-                  fit: StackFit.expand,
-                  clipBehavior: Clip.none,
-                  children: geometry.foreground(foreground),
+                child: _SystemBarSlide(
+                  hidden: bars.hidden,
+                  from: const Offset(0, -1),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    clipBehavior: Clip.none,
+                    children: [
+                      if (bars.transient)
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          top: 0,
+                          height: geometry.height,
+                          child: const ColoredBox(
+                            color: systemBarTransientScrim,
+                          ),
+                        ),
+                      ...geometry.foreground(foreground),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -317,6 +357,33 @@ class _ShadeStatusBarState extends ConsumerState<ShadeStatusBar> {
       ),
     );
   }
+}
+
+/// Android's semi-transparent system bar (system_bar_background_semi_transparent),
+/// behind bars shown transiently over an app that hides them.
+const Color systemBarTransientScrim = Color(0x66000000);
+
+/// A system bar the app in front hides moves out past its edge, and back in
+/// when an edge swipe shows it: InsetsController's bar animations, in over
+/// 275 ms (SYSTEM_INSETS_INTERPOLATOR) and out over 340 ms (FAST_OUT_LINEAR_IN).
+class _SystemBarSlide extends StatelessWidget {
+  const _SystemBarSlide({
+    required this.hidden,
+    required this.from,
+    required this.child,
+  });
+
+  final bool hidden;
+  final Offset from;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedSlide(
+    offset: hidden ? from : Offset.zero,
+    duration: Duration(milliseconds: hidden ? 340 : 275),
+    curve: hidden ? const Cubic(0.4, 0, 1, 1) : const Cubic(0.4, 0, 0.2, 1),
+    child: child,
+  );
 }
 
 /// Android's status bar clock: 14 sp medium in the icon colour
@@ -363,6 +430,12 @@ class _StatusCluster extends ConsumerWidget {
     scale: dp,
   );
 }
+
+/// Whether the system bars sit over light content, so they draw dark: the
+/// status bar's rule, which the gesture handle shares (Android samples the
+/// region under each; Denial knows the app's bar colour instead).
+bool systemBarsOverLight(BuildContext context, WidgetRef ref) =>
+    _statusForeground(context, ref).computeLuminance() < 0.5;
 
 Color _statusForegroundFor(ShellColorScheme colors, int? statusColorArgb) {
   if (statusColorArgb == null) {

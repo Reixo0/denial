@@ -388,6 +388,7 @@ pub enum ShellAction {
     FocusDown,
     ScreenshotCaptured,
     PowerMenu,
+    RotationStarted,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -427,6 +428,7 @@ impl ShellAction {
             Self::FocusDown => fb::ShellActionKind::FocusDown,
             Self::ScreenshotCaptured => fb::ShellActionKind::ScreenshotCaptured,
             Self::PowerMenu => fb::ShellActionKind::PowerMenu,
+            Self::RotationStarted => fb::ShellActionKind::RotationStarted,
         }
     }
 }
@@ -518,6 +520,7 @@ pub enum InputEdge {
     Left,
     Right,
     Top,
+    Bottom,
 }
 
 /// A touch starting in `rect` over a client stays with that client until it
@@ -787,6 +790,8 @@ pub struct WindowDescription {
     /// The client lays the window out around the on-screen keyboard
     /// (denial-insets-v1), so the mobile shell does not lift it.
     pub keyboard_inset: bool,
+    /// System bars the client hides while the window is in front.
+    pub hidden_bars: u32,
 }
 
 /// A desktop pet (denial-pet-v1) as the shell knows it. A held pet is drawn

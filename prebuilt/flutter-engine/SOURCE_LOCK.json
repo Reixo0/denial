@@ -3,7 +3,7 @@
   "flutter": {
     "repository": "https://github.com/Reixo0/flutter.git",
     "branch": "nx809j/3.47.5",
-    "revision": "b428710e2eda949d0c206878e6d95ecb9f99b032",
+    "revision": "0e33b865f751dc9d0b013007e45d74fd380d4ba0",
     "upstream_revision": "6a19cca56475dbfba1478ee68d7bd0c2ef891da1"
   },
   "skia": {

@@ -238,6 +238,7 @@ class DenialWindow {
     this.opacityClass = DenialWindowOpacityClass.contentTranslucent,
     this.pet,
     this.keyboardInset = false,
+    this.hiddenBars = 0,
   });
 
   final int objectId;
@@ -292,6 +293,17 @@ class DenialWindow {
   /// (denial-insets-v1 keyboard inset), so the mobile shell leaves it in
   /// place while the keyboard is shown instead of lifting it.
   final bool keyboardInset;
+
+  /// The system bars the client hides while this window is in front, as
+  /// Android's immersive mode (denial-insets-v1 set_hidden_bars): see
+  /// [hidesStatusBar] and [hidesNavigationBar].
+  final int hiddenBars;
+
+  static const int hiddenStatusBar = 1;
+  static const int hiddenNavigationBar = 2;
+
+  bool get hidesStatusBar => hiddenBars & hiddenStatusBar != 0;
+  bool get hidesNavigationBar => hiddenBars & hiddenNavigationBar != 0;
 
   /// The window holding this layer surface, if it is a pet one holds. A held
   /// pet is drawn and hit with that window instead of in its layer's plane.
@@ -554,6 +566,7 @@ class DenialWindow {
         other.opacityClass == opacityClass &&
         other.pet == pet &&
         other.keyboardInset == keyboardInset &&
+        other.hiddenBars == hiddenBars &&
         listEquals(other.surfaceLayers, surfaceLayers);
   }
 
@@ -610,6 +623,7 @@ class DenialWindow {
     contentKind,
     pet,
     keyboardInset,
+    hiddenBars,
     ...surfaceLayers,
   ]);
 }

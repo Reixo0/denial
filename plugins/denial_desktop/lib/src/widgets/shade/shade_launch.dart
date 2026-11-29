@@ -511,8 +511,8 @@ class _ShadeLaunchLayerState extends ConsumerState<ShadeLaunchLayer>
                             pose: run.pose,
                             child: WindowSurface(
                               window: window,
-                              contentPadding: EdgeInsets.only(
-                                top: ReferenceShellMetrics.appStatusInset(size),
+                              contentPadding: ReferenceShellMetrics.appInsets(
+                                size,
                               ),
                             ),
                           ),

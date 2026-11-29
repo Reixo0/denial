@@ -88,7 +88,9 @@ pub(super) fn reproduces_presentation(presentation: &ExternalTexturePresentation
     }
     let [x, y, width, height] = presentation.source;
     let canvas = [0.0, 0.0, presentation.width, presentation.height];
-    let paints_background = presentation.background[2] > 0.0 && presentation.background[3] > 0.0;
+    let paints = |rect: [f64; 4]| rect[2] > 0.0 && rect[3] > 0.0;
+    let paints_background =
+        paints(presentation.background) || paints(presentation.bottom_background);
     presentation.width.is_finite()
         && presentation.height.is_finite()
         && presentation.height > 0.0

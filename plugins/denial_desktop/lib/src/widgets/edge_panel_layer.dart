@@ -282,9 +282,11 @@ class _EdgePanelGestureTarget extends ConsumerWidget {
     final controller = ref.read(referenceShellProvider.notifier);
     return Positioned(
       right: 0,
-      bottom: ReferenceShellMetrics.gestureBottomInset,
+      bottom: 0,
       width: ReferenceShellMetrics.edgePanelGestureWidth,
-      height: ReferenceShellMetrics.edgePanelGestureHeight,
+      height: ReferenceShellMetrics.bottomGestureHeight(
+        MediaQuery.sizeOf(context),
+      ),
       child: TextFieldTapRegion(
         child: IgnorePointer(
           ignoring: edgePanelVisible,

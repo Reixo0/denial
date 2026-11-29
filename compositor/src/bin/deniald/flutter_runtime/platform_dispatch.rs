@@ -11,6 +11,7 @@ impl FlutterRuntime {
             if self.scene_texture_ids.contains(&texture_id)
                 || self.retains_cursor_texture(texture_id)
                 || self.screenshot_texture_id == Some(texture_id)
+                || self.rotation_texture_id == Some(texture_id)
                 || self.window_close_texture_leases.retains_texture(texture_id)
                 || !self.registered_external_textures.contains(&texture_id)
             {

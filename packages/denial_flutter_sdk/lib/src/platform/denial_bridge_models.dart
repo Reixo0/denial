@@ -25,6 +25,11 @@ enum DenialShellAction {
 
   /// The power button was held: the phone shows its power menu.
   powerMenu,
+
+  /// The display just turned: [DenialShellActionEvent.textureId] holds the
+  /// frame shown before, and [DenialShellActionEvent.quarterTurns] the
+  /// clockwise quarter turns that stand the new layout as the old one stood.
+  rotationStarted,
 }
 
 class DenialShellActionEvent {
@@ -34,6 +39,8 @@ class DenialShellActionEvent {
     required this.requestId,
     required this.textureId,
     required this.workspaceId,
+    this.quarterTurns = 0,
+    this.backLuma = 0,
   });
 
   final DenialShellAction action;
@@ -41,6 +48,11 @@ class DenialShellActionEvent {
   final int requestId;
   final int? textureId;
   final int? workspaceId;
+  final int quarterTurns;
+
+  /// [DenialShellAction.rotationStarted]: the frozen frame's border luma,
+  /// 0-255, the grey behind the turning layers.
+  final int backLuma;
 }
 
 // The bridge and services share these immutable snapshots without remapping.

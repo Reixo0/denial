@@ -25,6 +25,7 @@ import 'package:denial_flutter_sdk/wallpaper.dart';
 
 import '../widgets/input_layout_publisher.dart';
 import '../widgets/mobile_screenshot_flash.dart';
+import '../widgets/screen_rotation_animation.dart';
 import '../widgets/session/power_session_surface.dart';
 import '../widgets/pixel_volume_dialog.dart';
 import '../widgets/low_battery_notification_binding.dart';
@@ -319,38 +320,41 @@ class _ProfileScene extends StatelessWidget {
   Widget build(BuildContext context) {
     return switch (profile) {
       ReferenceShellProfile.mobile => InputLayoutPublisher(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            ShellPopupHost(
-              // The shade's dialogs open over it.
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  ShellSecureStage(
-                    useConfiguredLockAnimation:
-                        policyProfile == ReferenceShellProfile.desktop,
-                    scene: Stack(
-                      fit: StackFit.expand,
-                      children: [scene.content, ...scene.overlays],
+        // Android's screen rotation turns everything on the phone.
+        child: ScreenRotationAnimation(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              ShellPopupHost(
+                // The shade's dialogs open over it.
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ShellSecureStage(
+                      useConfiguredLockAnimation:
+                          policyProfile == ReferenceShellProfile.desktop,
+                      scene: Stack(
+                        fit: StackFit.expand,
+                        children: [scene.content, ...scene.overlays],
+                      ),
+                      chrome: scene.chrome,
                     ),
-                    chrome: scene.chrome,
-                  ),
-                  ?scene.overLock,
-                ],
+                    ?scene.overLock,
+                  ],
+                ),
               ),
-            ),
-            const MobileSystemOverlayLayer(),
-            const SystemKeyboardLayer(),
-            // Over everything on the phone, like the lock screen it comes
-            // from.
-            const UnlockedAmbientDisplay(),
-            // Volume shows over the lock screen too, as on any phone.
-            const PixelVolumeDialog(),
-            // Above everything, the lock screen included.
-            const MobileScreenshotFlash(),
-            const PowerMenuShortcut(),
-          ],
+              const MobileSystemOverlayLayer(),
+              const SystemKeyboardLayer(),
+              // Over everything on the phone, like the lock screen it comes
+              // from.
+              const UnlockedAmbientDisplay(),
+              // Volume shows over the lock screen too, as on any phone.
+              const PixelVolumeDialog(),
+              // Above everything, the lock screen included.
+              const MobileScreenshotFlash(),
+              const PowerMenuShortcut(),
+            ],
+          ),
         ),
       ),
       ReferenceShellProfile.desktop => DesktopInputLayoutPublisher(

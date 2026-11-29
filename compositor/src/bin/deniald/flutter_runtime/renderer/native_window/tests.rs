@@ -237,7 +237,11 @@ fn a_cover_without_a_current_buffer_shows_what_it_covers() {
     let mut surfaces = vec![
         surface(1, plan.canvas, [3356, 2260]),
         surface(2, plan.canvas, [3356, 2260]),
-        surface(3, ClientRect::new(100.0, 100.0, 200.0, 200.0).unwrap(), [400, 400]),
+        surface(
+            3,
+            ClientRect::new(100.0, 100.0, 200.0, 200.0).unwrap(),
+            [400, 400],
+        ),
     ];
     surfaces[1].opaque = true;
     let plan = NativeWindowPlan::new(1, plan.canvas, 2.0, &surfaces).unwrap();

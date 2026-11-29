@@ -28,10 +28,8 @@ class MobilePrimaryWindowStage extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           WindowContentRect(
-            contentPadding: EdgeInsets.only(
-              top: ReferenceShellMetrics.appStatusInset(
-                MediaQuery.sizeOf(context),
-              ),
+            contentPadding: ReferenceShellMetrics.appInsets(
+              MediaQuery.sizeOf(context),
             ),
             key: ValueKey<int>(window.objectId),
             window: window,

@@ -125,6 +125,8 @@ final class BridgeEventsClient {
           wire.ShellActionKind.ScreenshotCaptured =>
             DenialShellAction.screenshotCaptured,
           wire.ShellActionKind.PowerMenu => DenialShellAction.powerMenu,
+          wire.ShellActionKind.RotationStarted =>
+            DenialShellAction.rotationStarted,
         };
         if (!_shellActions.isClosed) {
           _shellActions.add(
@@ -140,6 +142,8 @@ final class BridgeEventsClient {
                       payload.workspaceId > 0
                   ? payload.workspaceId
                   : null,
+              quarterTurns: payload.quarterTurns,
+              backLuma: payload.backLuma,
             ),
           );
         }

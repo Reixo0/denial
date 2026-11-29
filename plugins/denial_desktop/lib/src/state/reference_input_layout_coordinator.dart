@@ -168,9 +168,13 @@ class ReferenceInputLayoutCoordinator {
         interactions.capturesFullScene;
     final scrollStripVisible =
         state.edgePanelVisible && (shellOwnsCanvas || appLifted);
-    // A landscape view shows no status bar, so over an app its strip lets
-    // touches through and claims only a pull down from the top edge.
-    final statusEdge = !ReferenceShellMetrics.statusBarShown(viewSize);
+    // Over an app that hides the status bar (immersive mode) its strip lets
+    // touches through and claims only a pull down from the top edge, which
+    // shows the bars for a moment. The same for the gesture handle.
+    final statusEdge =
+        !ReferenceShellMetrics.statusBarShown(viewSize) ||
+        state.statusBarHidden;
+    final navigationEdge = state.navigationBarHidden;
     final shellRegions = <Rect>[
       if (shellOwnsCanvas)
         canvas
@@ -181,7 +185,7 @@ class ReferenceInputLayoutCoordinator {
           ReferenceShellMetrics.edgePanelScrollStripRect(viewSize),
       ] else ...[
         if (!statusEdge) ReferenceShellMetrics.statusRect(viewSize),
-        ReferenceShellMetrics.gestureRect(viewSize),
+        if (!navigationEdge) ReferenceShellMetrics.gestureRect(viewSize),
         ReferenceShellMetrics.edgePanelGestureRect(viewSize),
       ],
       // Child regions are in scene coordinates.
@@ -190,7 +194,7 @@ class ReferenceInputLayoutCoordinator {
           region.shift(-_sceneOrigin).intersect(canvas),
     ];
 
-    // Back swipes and landscape pull-downs start over the app and are handed
+    // Back swipes and pulls from hidden bars start over the app and are handed
     // to the shell's strips once they move inward. Elsewhere the shell owns
     // the whole canvas.
     final edgeSwipeRegions = shellRegions.contains(canvas)
@@ -201,6 +205,11 @@ class ReferenceInputLayoutCoordinator {
               InputEdgeSwipeRegion(
                 rect: ReferenceShellMetrics.statusRect(viewSize),
                 edge: InputEdge.top,
+              ),
+            if (navigationEdge && !edgePanelActive)
+              InputEdgeSwipeRegion(
+                rect: ReferenceShellMetrics.gestureRect(viewSize),
+                edge: InputEdge.bottom,
               ),
           ];
 

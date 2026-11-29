@@ -263,6 +263,9 @@ struct Session<'a, 'event_loop> {
     frame_scheduler: frame_scheduler::FrameScheduler,
     volition_events: output_scheduler::VolitionEvents,
     screenshot_manager: Option<screenshot::ScreenshotManager>,
+    /// The frame frozen at the last rotation, shown by the shell while it
+    /// turns, and when it is released.
+    rotation_freeze: Option<(kms_state::ScreenshotBuffer, Instant)>,
     background: BackgroundCadences,
     ui_floor: cpu_scheduling::UiFloor,
     refresh_policy: refresh_policy::RefreshPolicy,
@@ -1039,6 +1042,7 @@ pub(super) fn run_flutter_event_loop(
         frame_scheduler,
         volition_events,
         screenshot_manager,
+        rotation_freeze: None,
         background,
         ui_floor,
         refresh_policy: refresh_policy::RefreshPolicy::new(),

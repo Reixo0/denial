@@ -1,11 +1,17 @@
 # Native mobile app insets
 
-The mobile compositor reserves **48 logical pixels** above ordinary app
-content, matching the current status bar. Output scaling converts that to
-physical pixels. For a 400×900 logical output at 2× scale, the client receives
-a 400×852 configure and can supply an 800×1704 buffer; its presented window
-canvas is 800×1800, including a 96-pixel status strip. The larger canvas is
-metadata, not a larger allocation.
+As Android lays out an app that does not draw behind its system bars, the
+mobile compositor leaves the status bar's **27.7 dp** above ordinary app
+content and the gesture navigation bar's **24 dp** below it, in both
+orientations. The dp are the shell's: the output's short side is 1216 px at
+468 dpi, so a 608×1344 logical phone output (2× scale) leaves 41 and 35
+logical pixels. The client is configured to the space between; its presented
+window canvas covers the whole output, with both strips filled from the app's
+top-left texel. The larger canvas is metadata, not a larger allocation.
+
+Android apps get the same bars from Droidloom as Android insets (see
+Droidloom's `docs/contracts/navigation-insets.md`) and declare themselves
+self-managed.
 
 ## Client declaration
 
@@ -208,3 +214,12 @@ visually. `deployment-verified.json` beside the candidate records acceptance.
 Activation was observed after reboot; this does not establish a successful
 session handoff or fix the known kernel hang. No unit tests, benchmarks or
 agent visual validation were performed for the colour change.
+
+## Hidden bars
+
+Version 3 adds `set_hidden_bars(wl_surface, bars)`: the bars (1 status,
+2 navigation) the application hides while the surface is in front, as
+Android's immersive mode. deniald marks the window `hidden_bars` in the scene
+snapshot; the shell slides those bars out, and an edge swipe shows both for
+2.25 s over the app (Android's transient bars) before a second swipe acts.
+Droidloom sends it for the front window of each Android task.

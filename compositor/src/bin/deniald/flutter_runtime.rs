@@ -572,6 +572,8 @@ pub struct FlutterRuntime {
     render_view_scratch: Vec<i64>,
     render_texture_scratch: Vec<i64>,
     screenshot_texture_id: Option<i64>,
+    /// The frame frozen at the last rotation, which the shell turns away.
+    rotation_texture_id: Option<i64>,
     pending_screenshot_frame: Option<(OutputId, u64)>,
     scene_texture_id_scratch: Vec<i64>,
     window_close_texture_leases: WindowCloseTextureLeases,

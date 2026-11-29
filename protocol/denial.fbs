@@ -106,7 +106,13 @@ enum ShellActionKind : ubyte {
   // A full-screen screenshot was just captured; the shell may show it.
   ScreenshotCaptured = 18,
   // The power button was held: the shell shows its power menu.
-  PowerMenu = 19
+  PowerMenu = 19,
+  // The display just turned. texture_id holds the frame shown before, in the
+  // old orientation; quarter_turns is the clockwise quarter turns that bring
+  // the new layout back to how the old one stood. The shell keeps the frame
+  // over the new layout until it is drawn, then animates the turn as Android
+  // does. deniald releases the texture a few seconds later.
+  RotationStarted = 20
 }
 
 enum KeyboardCommandKind : ubyte {
@@ -318,7 +324,9 @@ struct InputWindowRegion {
 enum InputEdge : ubyte {
   Left = 0,
   Right = 1,
-  Top = 2
+  Top = 2,
+  // Appended for compatibility: a swipe up from the bottom edge.
+  Bottom = 3
 }
 
 // A touch that starts inside rect over a client window is delivered to that
@@ -486,6 +494,10 @@ table Window {
   // on-screen keyboard (denial-insets-v1 get_keyboard_inset), so the mobile
   // shell must not lift it while the keyboard is shown.
   keyboard_inset:bool;
+  // Appended for compatibility. The system bars the client hides while this
+  // window is in front, as Android's immersive mode (denial-insets-v1
+  // set_hidden_bars): bit 0 the status bar, bit 1 the navigation bar.
+  hidden_bars:uint;
 }
 
 table WindowSnapshot {
@@ -594,6 +606,11 @@ table ShellAction {
   texture_id:long;
   // WorkspaceChanged only. One-based and scoped by monitor_id.
   workspace_id:uint = 1;
+  // Appended for compatibility. RotationStarted only.
+  quarter_turns:byte;
+  // RotationStarted only: the frozen frame's border luma, 0-255, the grey
+  // Android puts behind the turning layers (TransitionAnimation.getBorderLuma).
+  back_luma:ubyte;
 }
 
 // Rust-authoritative software cursor state. Flutter cursor intents and

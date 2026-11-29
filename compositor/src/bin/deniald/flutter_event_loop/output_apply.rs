@@ -2,6 +2,8 @@
 //! staging, applying, confirming and publishing them.
 
 use super::*;
+use smithay::backend::allocator::dmabuf::Dmabuf;
+use smithay::utils::{Physical, Rectangle, Size};
 
 /// What restores the outputs if the user does not confirm a configuration in
 /// time.
@@ -630,8 +632,18 @@ impl Session<'_, '_> {
             frame_scheduler,
             flutter,
             events,
+            renderer,
+            allocator,
+            rotation_freeze,
             ..
         } = self;
+        if rotation_freeze
+            .as_ref()
+            .is_some_and(|(_, at)| now.saturating_duration_since(*at) >= ROTATION_FREEZE_HOLD)
+        {
+            flutter.unregister_rotation_texture()?;
+            *rotation_freeze = None;
+        }
         let pending_sensor_rotation = *pending_sensor_rotation;
         let frontend = events.frontend();
         // As on Android: with home rotation off, home and the lock screen stay
@@ -662,6 +674,21 @@ impl Session<'_, '_> {
         {
             return Ok(());
         }
+        // Android's rotation: the frame shown now is frozen and handed to the
+        // shell, the new layout applies at once underneath, and the shell
+        // turns both (ScreenRotationAnimation). Without a frozen frame the
+        // compositor turns the live scene itself.
+        let old_transform = scanouts
+            .iter()
+            .find(|scanout| output_topology::orientation_sensor_output(&scanout.output.name))
+            .map(|scanout| scanout.output.transform);
+        let frozen = freeze_rotation_frame(
+            renderer, allocator, topology, scheduler, swapchain, flutter,
+        );
+        if let Err(error) = &frozen {
+            warn!(%error, "could not freeze the frame before rotating");
+        }
+        let frozen = frozen.ok().flatten();
         scheduler.prepare_reconfiguration(scanouts, events)?;
         apply_automatic_orientation(
             scanouts,
@@ -671,7 +698,28 @@ impl Session<'_, '_> {
             requested_rotation,
             events,
             flutter,
+            if frozen.is_some() {
+                flutter_runtime::OutputGeometryTransition::Immediate
+            } else {
+                flutter_runtime::OutputGeometryTransition::AnimatedRotation
+            },
         )?;
+        if let Some((buffer, texture_id, back_luma)) = frozen {
+            let new_transform = scanouts
+                .iter()
+                .find(|scanout| output_topology::orientation_sensor_output(&scanout.output.name))
+                .map(|scanout| scanout.output.transform);
+            let turns = match (old_transform, new_transform) {
+                (Some(old), Some(new)) => rotation_quarter_turns(old, new),
+                _ => 0,
+            };
+            if turns == 0 {
+                flutter.unregister_rotation_texture()?;
+            } else {
+                flutter.send_rotation_started(texture_id, turns, back_luma)?;
+                *rotation_freeze = Some((buffer, now));
+            }
+        }
         if let Some(pending) = active_output_confirmation.as_mut() {
             pending.rollback_configuration.sensor_rotation = requested_rotation;
         }
@@ -789,5 +837,103 @@ impl Session<'_, '_> {
             }
         }
         Ok(snapshot)
+    }
+}
+
+/// How long the frame frozen at a rotation stays: Android waits for the apps
+/// to draw the new orientation (the shell gives up after 2 s) and then turns
+/// for at most 383 ms.
+const ROTATION_FREEZE_HOLD: Duration = Duration::from_millis(3000);
+
+/// Copies the phone's current frame into a texture for the shell, as
+/// Android's rotation screenshot. Only when the phone is the only output:
+/// the frame is the whole desktop atlas.
+fn freeze_rotation_frame(
+    renderer: &mut GlesRenderer,
+    allocator: &mut GbmAllocator<DrmDeviceFd>,
+    topology: &TopologyManager,
+    scheduler: &output_scheduler::OutputScheduler,
+    swapchain: &RenderSwapchains,
+    flutter: &mut flutter_runtime::FlutterRuntime,
+) -> Result<Option<(kms_state::ScreenshotBuffer, i64, u8)>, Box<dyn Error>> {
+    let snapshot = topology.snapshot();
+    let Some(atlas) = AtlasPlan::for_snapshot(&snapshot) else {
+        return Ok(None);
+    };
+    let [output] = atlas.outputs.as_slice() else {
+        return Ok(None);
+    };
+    let swapchains = swapchain
+        .outputs()
+        .ok_or("rotation freeze has no physical output pools")?;
+    let mut sources = screenshot_composite_sources(scheduler, swapchains, &atlas)?;
+    let modifier = screenshot_buffer_modifier(scheduler, swapchains, output.id)?;
+    let mut buffer = kms_state::ScreenshotBuffer::allocate(allocator, atlas.pixel_size, modifier)?;
+    let size = Size::<i32, Physical>::from((
+        i32::try_from(atlas.pixel_size.width)?,
+        i32::try_from(atlas.pixel_size.height)?,
+    ));
+    wayland_frontend::compose_output_targets_to_atlas(renderer, &mut sources, size, &mut buffer.dmabuf)?;
+    let back_luma = border_luma(renderer, &mut buffer.dmabuf, size).unwrap_or_else(|error| {
+        warn!(%error, "could not read the frozen frame's border");
+        0
+    });
+    let texture_id = flutter.register_rotation_texture(buffer.dmabuf.clone(), 1)?;
+    Ok(Some((buffer, texture_id, back_luma)))
+}
+
+/// TransitionAnimation.getBorderLuma: the mean luminance of the frame's
+/// outermost rows and columns, as a grey level.
+fn border_luma(
+    renderer: &mut GlesRenderer,
+    frame: &mut Dmabuf,
+    size: Size<i32, Physical>,
+) -> Result<u8, Box<dyn Error>> {
+    let (w, h) = (size.w, size.h);
+    if w < 2 || h < 2 {
+        return Ok(0);
+    }
+    let strips = [
+        Rectangle::<i32, Physical>::new((0, 0).into(), (w, 1).into()),
+        Rectangle::new((0, h - 1).into(), (w, 1).into()),
+        Rectangle::new((0, 1).into(), (1, h - 2).into()),
+        Rectangle::new((w - 1, 1).into(), (1, h - 2).into()),
+    ];
+    let linear = |c: u8| {
+        let c = f64::from(c) / 255.0;
+        if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+    };
+    let (mut sum, mut count) = (0.0_f64, 0_u64);
+    for strip in strips {
+        let pixels = wayland_frontend::copy_atlas_region_to_memory(renderer, frame, size, strip)?;
+        // Xrgb8888 in memory: blue, green, red, unused.
+        for pixel in pixels.chunks_exact(4) {
+            sum += 0.2126 * linear(pixel[2]) + 0.7152 * linear(pixel[1]) + 0.0722 * linear(pixel[0]);
+            count += 1;
+        }
+    }
+    if count == 0 {
+        return Ok(0);
+    }
+    Ok(((sum / count as f64).clamp(0.0, 1.0) * 255.0).round() as u8)
+}
+
+/// Clockwise quarter turns, in Flutter's y-down screen, that bring the layout
+/// of `new` back to how `old` stood: the shell starts the new layout there.
+fn rotation_quarter_turns(old: OutputTransform, new: OutputTransform) -> i8 {
+    // Wayland's transforms turn counter-clockwise.
+    let turns = |transform: OutputTransform| -> i8 {
+        match transform {
+            OutputTransform::Rotate90 | OutputTransform::Flipped90 => -1,
+            OutputTransform::Rotate180 | OutputTransform::Flipped180 => 2,
+            OutputTransform::Rotate270 | OutputTransform::Flipped270 => 1,
+            _ => 0,
+        }
+    };
+    match (turns(new) - turns(old)).rem_euclid(4) {
+        1 => -1,
+        2 => 2,
+        3 => 1,
+        _ => 0,
     }
 }

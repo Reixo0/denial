@@ -693,10 +693,8 @@ class _DeckCardState extends State<_DeckCard> with TickerProviderStateMixin {
               pose: _pose,
               child: WindowSurface(
                 window: widget.window,
-                contentPadding: EdgeInsets.only(
-                  top: ReferenceShellMetrics.appStatusInset(
-                    MediaQuery.sizeOf(context),
-                  ),
+                contentPadding: ReferenceShellMetrics.appInsets(
+                  MediaQuery.sizeOf(context),
                 ),
               ),
             ),
