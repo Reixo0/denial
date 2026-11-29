@@ -8,6 +8,8 @@ pub(super) mod fingerprint_settings;
 mod gatekeeper;
 #[path = "authentication/lock_capability.rs"]
 mod lock_capability;
+#[path = "authentication/pam_helper.rs"]
+pub(super) mod pam_helper;
 #[path = "authentication/pin.rs"]
 pub(super) mod pin;
 #[path = "authentication/session_lock.rs"]
@@ -715,9 +717,9 @@ fn configured_pam_service() -> String {
 }
 
 fn default_backend() -> Box<dyn AuthenticationBackend> {
-    match PamBackend::load() {
+    match pam_helper::HelperBackend::load() {
         Ok(backend) => {
-            info!("Denial native authentication connected through PAM");
+            info!("Denial native authentication connected through PAM in a helper process");
             Box::new(backend)
         }
         Err(error) => {
@@ -1423,6 +1425,12 @@ fn run_authentication_worker(
         let Some(work) = work else {
             continue;
         };
+        // Where an attempt stops shows in the log if one ever hangs again.
+        info!(
+            attempt = work.attempt_id,
+            pin = pin.is_some(),
+            "authentication attempt started"
+        );
 
         let conversation_shared = Arc::clone(shared);
         let mut conversation = move |style: PromptStyle, message: &str| {
@@ -1437,6 +1445,11 @@ fn run_authentication_worker(
             }
             None => backend.authenticate(username, &mut conversation, &cancelled),
         };
+        info!(
+            attempt = work.attempt_id,
+            ?result,
+            "authentication attempt finished"
+        );
 
         {
             let mut state = lock_unpoisoned(&shared.state);

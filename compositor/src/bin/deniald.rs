@@ -406,6 +406,14 @@ fn main() {
         }
         return;
     }
+    // Before any thread starts: PAM forks this process (pam_helper.rs).
+    #[cfg(feature = "flutter")]
+    {
+        let arguments: Vec<_> = std::env::args_os().skip(1).take(3).collect();
+        if arguments.len() == 2 && arguments[0] == "--pam-helper" {
+            authentication::pam_helper::run(&arguments[1].to_string_lossy());
+        }
+    }
     #[cfg(feature = "flutter")]
     if std::env::args_os()
         .skip(1)
