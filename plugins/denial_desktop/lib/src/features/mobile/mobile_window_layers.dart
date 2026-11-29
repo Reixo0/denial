@@ -82,22 +82,11 @@ class MobilePrimaryWindowLayer extends ConsumerWidget {
                       ),
                     ),
                     for (final dialog in visual.dialogs)
-                      if (mobileDialogRect(
-                            dialog: dialog,
-                            viewSize: view,
-                            topInset: topInset,
-                          )
-                          case final rect?)
-                        Positioned.fromRect(
-                          key: ValueKey<int>(dialog.objectId),
-                          rect: rect,
-                          child: IgnorePointer(
-                            child: WindowSurfaceTree(
-                              window: dialog,
-                              includePopups: true,
-                            ),
-                          ),
-                        ),
+                      ?mobilePositionedDialog(
+                        dialog: dialog,
+                        viewSize: view,
+                        topInset: topInset,
+                      ),
                   ],
                   // The app's X11 menus and tooltips, which it places beside
                   // its window; the input layout routes their touches.

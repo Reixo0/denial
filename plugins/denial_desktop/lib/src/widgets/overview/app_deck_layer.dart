@@ -769,17 +769,11 @@ class _DeckCardState extends State<_DeckCard> with TickerProviderStateMixin {
         app,
         const ColoredBox(color: Color(0x52000000)),
         for (final dialog in dialogs)
-          if (mobileDialogRect(
-                dialog: dialog,
-                viewSize: size,
-                topInset: topInset,
-              )
-              case final rect?)
-            Positioned.fromRect(
-              key: ValueKey<int>(dialog.objectId),
-              rect: rect,
-              child: WindowSurfaceTree(window: dialog, includePopups: true),
-            ),
+          ?mobilePositionedDialog(
+            dialog: dialog,
+            viewSize: size,
+            topInset: topInset,
+          ),
       ],
     );
   }

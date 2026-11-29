@@ -1,6 +1,7 @@
-import 'dart:ui' show Offset, Rect, Size;
+import 'package:flutter/widgets.dart';
 
 import 'package:denial_flutter_sdk/models.dart';
+import 'package:denial_flutter_sdk/rendering.dart' show WindowSurfaceTree;
 
 /// Where [window]'s frame lies in the mobile scene: the app in front fills
 /// the area below [topInset], a dialog sits centred over it at its own size,
@@ -43,6 +44,66 @@ Rect? mobileDialogRect({
     placed.top + (content.top - frame.top) * scale,
     content.width * scale,
     content.height * scale,
+  );
+}
+
+/// A dialog's content drawn at [content] in the scene. Its surfaces map
+/// onto its whole frame ([frame], title bar included), so the frame is laid
+/// out around the content and clipped to it: drawing the frame into the
+/// content rect would squeeze the dialog against its touches.
+class MobileDialogSurface extends StatelessWidget {
+  const MobileDialogSurface({
+    super.key,
+    required this.dialog,
+    required this.frame,
+    required this.content,
+  });
+
+  final DenialWindow dialog;
+  final Rect frame;
+  final Rect content;
+
+  @override
+  Widget build(BuildContext context) => ClipRect(
+    child: Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fromRect(
+          rect: frame.shift(-content.topLeft),
+          child: WindowSurfaceTree(window: dialog, includePopups: true),
+        ),
+      ],
+    ),
+  );
+}
+
+/// The dialog drawn over its app at its place in a scene of [viewSize].
+Widget? mobilePositionedDialog({
+  required DenialWindow dialog,
+  required Size viewSize,
+  required double topInset,
+}) {
+  final frame = mobileWindowSceneFrame(
+    window: dialog,
+    viewSize: viewSize,
+    topInset: topInset,
+  );
+  final content = mobileDialogRect(
+    dialog: dialog,
+    viewSize: viewSize,
+    topInset: topInset,
+  );
+  if (frame == null || content == null) return null;
+  return Positioned.fromRect(
+    key: ValueKey<int>(dialog.objectId),
+    rect: content,
+    child: IgnorePointer(
+      child: MobileDialogSurface(
+        dialog: dialog,
+        frame: frame,
+        content: content,
+      ),
+    ),
   );
 }
 
