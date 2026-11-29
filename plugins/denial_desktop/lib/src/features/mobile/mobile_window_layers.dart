@@ -13,6 +13,9 @@ import '../../state/quick_settings.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:denial_flutter_sdk/rendering.dart' show WindowSurfaceTree;
+
+import 'mobile_popup_surfaces.dart';
 import 'mobile_primary_window_stage.dart';
 import '../../state/phone_desk.dart';
 
@@ -27,6 +30,7 @@ class MobilePrimaryWindowLayer extends ConsumerWidget {
         (state) => (
           window: state.primaryWindow,
           homeActive: state.homeTransitionActive,
+          popups: state.positionedPopupSurfaces,
         ),
       ),
     );
@@ -54,12 +58,43 @@ class MobilePrimaryWindowLayer extends ConsumerWidget {
               child: stage,
             ),
           ),
-          child: Padding(
-            padding: EdgeInsets.only(top: topInset),
-            child: MobilePrimaryWindowStage(
-              currentWindow: window,
-              opacity: hidden ? 0.0 : 1.0,
-            ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final view = constraints.biggest;
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.only(top: topInset),
+                    child: MobilePrimaryWindowStage(
+                      currentWindow: window,
+                      opacity: hidden ? 0.0 : 1.0,
+                    ),
+                  ),
+                  // The app's X11 menus and tooltips, which it places beside
+                  // its window; the input layout routes their touches.
+                  if (!hidden)
+                    for (final popup in visual.popups)
+                      if (mobilePopupSurfaceRect(
+                            app: window,
+                            popup: popup,
+                            viewSize: view,
+                            topInset: topInset,
+                          )
+                          case final rect?)
+                        Positioned.fromRect(
+                          key: ValueKey<int>(popup.objectId),
+                          rect: rect,
+                          child: IgnorePointer(
+                            child: WindowSurfaceTree(
+                              window: popup,
+                              includePopups: true,
+                            ),
+                          ),
+                        ),
+                ],
+              );
+            },
           ),
         );
       },

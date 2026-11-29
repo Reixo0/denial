@@ -34,6 +34,7 @@ class MobilePrimaryWindowStage extends StatelessWidget {
             key: ValueKey<int>(window.objectId),
             window: window,
             active: true,
+            centerDialogs: true,
           ),
         ],
       ),

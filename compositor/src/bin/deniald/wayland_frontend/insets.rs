@@ -521,6 +521,16 @@ impl WaylandFrontend {
         if top <= 0 && bottom <= 0 {
             return content;
         }
+        // A window that kept a smaller size of its own (a fixed-size dialog)
+        // is shown centred at that size, without the bars' strips. One that
+        // took the phone's size in either dimension, as between a rotation
+        // and its new buffer, keeps them.
+        if let Some(target) = self.mobile_window_geometry(window)
+            && (content.size.w - target.size.w).abs() > 2
+            && (content.size.h - target.size.h).abs() > 2
+        {
+            return content;
+        }
         let Some(root_id) = self
             .window_root_surface(window)
             .and_then(|root| self.surface_id(&root))

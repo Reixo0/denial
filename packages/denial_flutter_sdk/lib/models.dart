@@ -15,6 +15,8 @@ export 'src/models/audio.dart'
         AudioOutputDevice,
         AudioRole,
         AudioRoleLevel;
+export 'src/models/mobile_window_fit.dart'
+    show mobileWindowFrameRect, mobileWindowFillsParent;
 export 'src/models/clipboard_history.dart'
     show
         ClipboardHistoryContentKind,

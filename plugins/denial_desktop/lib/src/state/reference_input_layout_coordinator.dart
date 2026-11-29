@@ -5,6 +5,7 @@ import 'package:denial_flutter_sdk/input.dart';
 import 'package:denial_flutter_sdk/models.dart';
 import 'package:denial_flutter_sdk/platform.dart';
 
+import '../features/mobile/mobile_popup_surfaces.dart';
 import 'phone_desk_input.dart';
 import 'reference_shell_state.dart';
 import 'reference_shell_metrics.dart';
@@ -223,10 +224,31 @@ class ReferenceInputLayoutCoordinator {
             topInset: topInset,
           );
 
+    // The app's X11 menus lie beside its window, above it.
+    final popupRegions = <InputWindowRegion>[
+      if (inputWindow != null && !shellOwnsCanvas)
+        for (final popup in state.positionedPopupSurfaces)
+          if (mobilePopupSurfaceRect(
+                app: inputWindow,
+                popup: popup,
+                viewSize: viewSize,
+                topInset: topInset,
+              )?.shift(Offset(0.0, -contentOffset))
+              case final rect? when !rect.intersect(canvas).isEmpty)
+            InputWindowRegion(
+              window: popup,
+              surfaceId: popup.objectId,
+              rect: rect,
+              sourceRect: popup.contentCoordinateRect,
+              z: 1000000000,
+              geometryLocked: true,
+            ),
+    ];
+
     _publishInputLayout(
       viewSize: viewSize,
       shellRegions: shellRegions,
-      windows: inputRegions,
+      windows: [...popupRegions, ...inputRegions],
       softwareKeyboardRegions: softwareKeyboardRegions(
         scrollStripVisible: scrollStripVisible,
       ),
@@ -266,12 +288,17 @@ class ReferenceInputLayoutCoordinator {
     }
     // Match the texture's top-centred BoxFit.cover, including the interval
     // between an output configure and the client's replacement buffer.
-    final widthScale = viewSize.width / frame.width;
-    final heightScale =
-        (viewSize.height - topInset).clamp(0.0, viewSize.height) / frame.height;
-    final scale = widthScale > heightScale ? widthScale : heightScale;
-    final frameLeft = (viewSize.width - frame.width * scale) / 2.0;
-    final frameTop = topInset - contentOffset;
+    // A smaller fixed-size window (a dialog) sits centred at its own size.
+    final placed = mobileWindowFrameRect(
+      frame.size,
+      Size(
+        viewSize.width,
+        (viewSize.height - topInset).clamp(0.0, viewSize.height),
+      ),
+    );
+    final scale = placed.width / frame.width;
+    final frameLeft = placed.left;
+    final frameTop = topInset + placed.top - contentOffset;
     final fullContentRect = Rect.fromLTWH(
       frameLeft,
       frameTop,

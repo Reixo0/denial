@@ -26,6 +26,7 @@ class WindowContentRect extends ConsumerWidget {
     this.active = false,
     this.applyBackdrop = true,
     this.contentPadding = EdgeInsets.zero,
+    this.centerDialogs = false,
   });
 
   final DenialWindow window;
@@ -36,6 +37,9 @@ class WindowContentRect extends ConsumerWidget {
   /// Insets supplied by the shell for in-bundle application content.
   final EdgeInsets contentPadding;
 
+  /// See [WindowTextureRect.centerDialogs].
+  final bool centerDialogs;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (!window.isLocalFlutter) {
@@ -43,6 +47,7 @@ class WindowContentRect extends ConsumerWidget {
         window: window,
         borderRadius: borderRadius,
         applyBackdrop: applyBackdrop,
+        centerDialogs: centerDialogs,
       );
     }
 
