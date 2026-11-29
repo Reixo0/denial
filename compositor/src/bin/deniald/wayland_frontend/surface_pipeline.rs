@@ -1566,7 +1566,7 @@ impl WaylandFrontend {
                 opacity_class,
                 pet: None,
                 keyboard_inset: self.keyboard_inset_surface(&surface),
-                hidden_bars: super::insets::hidden_bars(&surface),
+                hidden_bars: self.window_hidden_bars(window, &surface),
             };
             if let Some(previous) = windows.get_mut(window_count) {
                 *previous = description;

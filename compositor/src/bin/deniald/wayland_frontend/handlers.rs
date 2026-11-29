@@ -2220,6 +2220,10 @@ impl XdgShellHandler for RuntimeState {
         surface: ToplevelSurface,
         output: Option<wl_output::WlOutput>,
     ) {
+        // Kept for a window that is not mapped yet (set before its first
+        // commit); the phone layout reads it when it places the window.
+        #[cfg(feature = "flutter")]
+        super::insets::set_mobile_fullscreen_requested(surface.wl_surface(), true);
         let window = self
             .wayland
             .as_ref()
@@ -2234,6 +2238,8 @@ impl XdgShellHandler for RuntimeState {
     }
 
     fn unfullscreen_request(&mut self, surface: ToplevelSurface) {
+        #[cfg(feature = "flutter")]
+        super::insets::set_mobile_fullscreen_requested(surface.wl_surface(), false);
         let window = self
             .wayland
             .as_ref()

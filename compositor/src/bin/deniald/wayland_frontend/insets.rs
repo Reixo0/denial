@@ -37,9 +37,16 @@ use protocol::server::denial_keyboard_inset_v1::{self, DenialKeyboardInsetV1};
 mod tests;
 
 fn configure_mobile_toplevel(toplevel: &ToplevelSurface, size: Size<i32, Logical>) {
+    let fullscreen = mobile_fullscreen_requested(toplevel.wl_surface());
     toplevel.with_pending_state(|pending| {
         pending.size = Some(size);
-        pending.states.unset(xdg_toplevel::State::Fullscreen);
+        // A client that asked for fullscreen gets the whole screen and is
+        // told so; the shell hides its bars as for Android's immersive mode.
+        if fullscreen {
+            pending.states.set(xdg_toplevel::State::Fullscreen);
+        } else {
+            pending.states.unset(xdg_toplevel::State::Fullscreen);
+        }
         pending.states.unset(xdg_toplevel::State::Maximized);
         // Mobile clients fill their assigned rectangle, including dialogs and
         // clients managing their own insets. Leave unrelated state bits alone.
@@ -125,6 +132,34 @@ fn mobile_bar_insets(output: Rectangle<i32, Logical>) -> (i32, i32) {
 }
 
 struct SelfManagedInsets;
+
+/// An xdg client asked for fullscreen (set_fullscreen). On the phone it then
+/// covers the whole screen and the shell hides its bars while it is in front,
+/// as Android's immersive mode. X11 clients keep this in _NET_WM_STATE.
+struct MobileFullscreen(std::sync::Mutex<bool>);
+
+pub(super) fn mobile_fullscreen_requested(surface: &WlSurface) -> bool {
+    with_states(surface, |states| {
+        states
+            .data_map
+            .get::<MobileFullscreen>()
+            .and_then(|value| value.0.lock().ok().map(|value| *value))
+            .unwrap_or(false)
+    })
+}
+
+pub(super) fn set_mobile_fullscreen_requested(surface: &WlSurface, fullscreen: bool) {
+    with_states(surface, |states| {
+        states
+            .data_map
+            .insert_if_missing_threadsafe(|| MobileFullscreen(std::sync::Mutex::new(false)));
+        if let Some(stored) = states.data_map.get::<MobileFullscreen>()
+            && let Ok(mut value) = stored.0.lock()
+        {
+            *value = fullscreen;
+        }
+    });
+}
 
 pub(super) fn self_managed(surface: &WlSurface) -> bool {
     with_states(surface, |states| {
@@ -461,8 +496,9 @@ impl WaylandFrontend {
             .or_else(|| self.phone_output())
             .map(|output| output.logical_geometry)
             .or_else(|| self.fallback_output_geometry())?;
-        // As on an Android phone the bars show in both orientations.
-        let (top, bottom) = if self_managed(&root) {
+        // As on an Android phone the bars show in both orientations, except
+        // over a fullscreen window, which covers the whole screen.
+        let (top, bottom) = if self_managed(&root) || self.mobile_window_fullscreen(window) {
             (0, 0)
         } else {
             mobile_bar_insets(geometry)
@@ -470,6 +506,47 @@ impl WaylandFrontend {
         geometry.loc.y += top;
         geometry.size.h -= top + bottom;
         Some(geometry)
+    }
+
+    /// The window asked for fullscreen: xdg set_fullscreen, or an X11
+    /// _NET_WM_STATE_FULLSCREEN set before or after mapping.
+    pub(super) fn mobile_window_fullscreen(&self, window: &Window) -> bool {
+        #[cfg(feature = "xwayland")]
+        if let Some(surface) = window.x11_surface() {
+            return surface.is_fullscreen();
+        }
+        self.window_root_surface(window)
+            .is_some_and(|root| mobile_fullscreen_requested(&root))
+    }
+
+    /// Enters or leaves fullscreen for a phone window: it takes the whole
+    /// screen and the shell hides its bars (an edge swipe shows them).
+    pub(super) fn set_mobile_window_fullscreen(&mut self, window: &Window, fullscreen: bool) {
+        #[cfg(feature = "xwayland")]
+        if let Some(surface) = window.x11_surface() {
+            if let Err(error) = surface.set_fullscreen(fullscreen) {
+                tracing::warn!(%error, "could not set X11 fullscreen state");
+            }
+        }
+        if let Some(root) = self.window_root_surface(window) {
+            set_mobile_fullscreen_requested(&root, fullscreen);
+        }
+        tracing::debug!(fullscreen, "phone window fullscreen");
+        self.configure_mobile_window(window);
+    }
+
+    /// The system bars the window hides while it is in front: those its
+    /// client hides (denial-insets-v1), or both while it is fullscreen.
+    pub(super) fn window_hidden_bars(&self, window: &Window, surface: &WlSurface) -> u32 {
+        let bars = hidden_bars(surface);
+        if self.mobile_shell
+            && self.mobile_window_fullscreen(window)
+            && self.mobile_window_geometry(window).is_some()
+        {
+            bars | HIDDEN_BARS_ALL
+        } else {
+            bars
+        }
     }
 
     pub(super) fn configure_mobile_window(&mut self, window: &Window) {

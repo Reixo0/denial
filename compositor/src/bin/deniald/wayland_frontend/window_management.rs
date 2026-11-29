@@ -2658,6 +2658,25 @@ pub(super) fn apply_managed_client_state_request(
     window: &Window,
     request: ManagedClientStateRequest,
 ) -> bool {
+    // On the phone a fullscreen request takes the whole screen and hides the
+    // shell's bars (Android's immersive mode) instead of being refused.
+    #[cfg(feature = "flutter")]
+    if matches!(
+        request,
+        ManagedClientStateRequest::Fullscreen(_) | ManagedClientStateRequest::Unfullscreen
+    ) && state
+        .wayland
+        .as_ref()
+        .is_some_and(|frontend| frontend.mobile_window_geometry(window).is_some())
+    {
+        let fullscreen = matches!(request, ManagedClientStateRequest::Fullscreen(_));
+        state
+            .frontend_mut()
+            .set_mobile_window_fullscreen(window, fullscreen);
+        state.scene_sync.mark_dirty();
+        return true;
+    }
+
     #[cfg(feature = "flutter")]
     if let Some(exact) = state
         .wayland
