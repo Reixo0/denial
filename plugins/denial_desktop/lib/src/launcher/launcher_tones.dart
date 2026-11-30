@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
-import 'package:material_color_utilities/material_color_utilities.dart';
+
+import '../core/color/monet/monet.dart';
 
 import 'package:denial_flutter_sdk/settings.dart' show ShellPaletteStyle;
 import 'package:denial_flutter_sdk/shell_theme.dart';
@@ -100,7 +101,7 @@ class LauncherTones {
   final Color accent;
 
   static Color _tone(TonalPalette palette, int tone) =>
-      Color(palette.get(tone));
+      Color(palette.tone(tone));
 
   static final Map<(int, bool, ShellPaletteStyle), LauncherTones> _cache = {};
 
