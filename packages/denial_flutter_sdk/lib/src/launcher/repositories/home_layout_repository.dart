@@ -10,7 +10,13 @@ class HomeSavedLayouts {
     this.unassigned,
     this.dock = const [],
     this.hidden = const [],
+    this.columns,
+    this.rows,
   });
+
+  /// The grid the layouts were saved for; null in files from before.
+  final int? columns;
+  final int? rows;
 
   final Map<HomeOrientation, List<HomeLayoutSlot?>> layouts;
 
@@ -61,6 +67,8 @@ class HomeLayoutRepository {
         unassigned: read('slots'),
         dock: readIds('dock'),
         hidden: readIds('hidden'),
+        columns: decoded['columns'] is int ? decoded['columns'] as int : null,
+        rows: decoded['rows'] is int ? decoded['rows'] as int : null,
       );
     } on Object {
       return const HomeSavedLayouts();
@@ -79,6 +87,8 @@ class HomeLayoutRepository {
         if (saved.unassigned case final slots?) 'slots': encode(slots),
         'dock': saved.dock,
         'hidden': saved.hidden,
+        'columns': ?saved.columns,
+        'rows': ?saved.rows,
       });
       await file.writeAsString('$payload\n', flush: true);
     } on Object {

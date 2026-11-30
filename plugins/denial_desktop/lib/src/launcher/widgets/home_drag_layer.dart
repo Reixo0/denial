@@ -140,9 +140,7 @@ class _HomeDragLayerState extends State<HomeDragLayer>
     if (drag == null) return const SizedBox.shrink();
     final item = drag.item;
     // Icons travel without their labels; a widget travels as it is.
-    final size = item.resizable
-        ? drag.size
-        : const Size.square(HomeTileMetrics.icon);
+    final size = item.resizable ? drag.size : Size.square(HomeTileMetrics.icon);
     return IgnorePointer(
       child: RectFollower(
         rect: _rect,

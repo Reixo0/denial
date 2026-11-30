@@ -107,7 +107,7 @@ class HomeGridItem {
   static const int defaultClockColSpan = 2;
   static const int defaultClockRowSpan = 1;
   static const int clockMinColSpan = 2;
-  static const int clockMaxColSpan = 4;
+  static const int clockMaxColSpan = 5;
   static const int clockMinRowSpan = 1;
   static const int clockMaxRowSpan = 3;
 

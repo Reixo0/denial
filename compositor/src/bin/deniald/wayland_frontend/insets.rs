@@ -675,20 +675,22 @@ impl WaylandFrontend {
             root.surface_width * sx,
             root.surface_height * sy,
         ];
-        // The app covers all but the bars' strips. The canvas splits at the
-        // app's middle: the status strip takes the app's top colour and the
-        // navigation strip its bottom colour, as Android apps draw both.
-        let split = (destination[1] + destination[3] / 2.0).clamp(0.0, height);
+        // The app covers all but the bars' strips: the status strip takes the
+        // app's top colour and the navigation strip its bottom colour, as
+        // Android apps draw both. The strips stay outside the app: under a
+        // translucent app they would show through it as extra layers.
+        let top = destination[1].clamp(0.0, height);
+        let bottom = (destination[1] + destination[3]).clamp(top, height);
         let presentation = denial_flutter_engine::ExternalTexturePresentation {
             struct_size: std::mem::size_of::<denial_flutter_engine::ExternalTexturePresentation>(),
             width,
             height,
             source,
             destination,
-            background: [0.0, 0.0, width, split],
+            background: [0.0, 0.0, width, top],
             // The engine samples the current app image; black is the empty-source fallback.
             background_argb: 0xff000000,
-            bottom_background: [0.0, split, width, height - split],
+            bottom_background: [0.0, bottom, width, height - bottom],
         };
         if let Some(texture) = root_texture {
             texture.presentation = Some(presentation);
@@ -761,7 +763,6 @@ fn extend_bottom_subsurface(
     let width = (layer.surface_width * scale).round().max(1.0);
     let height = (extended * scale).round().max(1.0);
     let content_height = (layer.surface_height * scale).round().clamp(1.0, height);
-    let split = content_height / 2.0;
     texture.presentation = Some(denial_flutter_engine::ExternalTexturePresentation {
         struct_size: std::mem::size_of::<denial_flutter_engine::ExternalTexturePresentation>(),
         width,
@@ -770,7 +771,8 @@ fn extend_bottom_subsurface(
         destination: [0.0, 0.0, width, content_height],
         // No top background: the subsurface's own pixels stay as they are.
         background_argb: 0xff000000,
-        bottom_background: [0.0, split, width, height - split],
+        // Only the strip under the subsurface, not under its own pixels.
+        bottom_background: [0.0, content_height, width, height - content_height],
         ..Default::default()
     });
     layer.width = width as u32;

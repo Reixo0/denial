@@ -6,7 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:denial_flutter_sdk/applications.dart';
 
+import '../launcher_profile.dart';
 import 'home_app_tile.dart';
+import 'home_at_a_glance.dart';
 
 /// Any home item at its tile's size.
 class HomeGridItemCard extends ConsumerWidget {
@@ -24,6 +26,13 @@ class HomeGridItemCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return switch (item.type) {
+      // On an upright phone the first row is Lawnchair's At a Glance.
+      HomeGridItemType.clock
+          when PhoneHomeMetrics.applies(MediaQuery.sizeOf(context)) =>
+        HomeAtAGlance(
+          clock: ref.watch(homeClockProvider),
+          dp: PhoneHomeMetrics(MediaQuery.sizeOf(context)).dp,
+        ),
       HomeGridItemType.clock => HomeClockWidget(
         clock: ref.watch(homeClockProvider),
       ),

@@ -1,7 +1,9 @@
+import 'dart:math' as math;
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:denial_flutter_sdk/applications.dart';
@@ -10,6 +12,8 @@ import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/motion.dart' show ShellSprings;
 import 'package:denial_flutter_sdk/models.dart';
 import 'package:denial_flutter_sdk/rendering.dart';
+import 'package:denial_flutter_sdk/settings.dart';
+import 'package:denial_flutter_sdk/state.dart';
 
 import '../state/home_back.dart';
 import '../state/reference_shell_controller.dart';
@@ -25,11 +29,13 @@ import 'home_item_menu.dart';
 import 'home_launch.dart';
 import 'home_pager.dart';
 import 'home_resize_controller.dart';
+import 'launcher_profile.dart';
 import 'widgets/home_app_drawer.dart';
 import 'widgets/home_backdrop.dart';
 import 'widgets/home_dock.dart';
 import 'widgets/home_drag_layer.dart';
 import 'widgets/home_folder_panel.dart';
+import 'widgets/home_spring_loaded.dart';
 import 'widgets/home_resize_frame.dart';
 
 /// The mobile home screen: paged apps, folders and widgets over the
@@ -71,13 +77,13 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
 
   /// Where the pages go: above the dock, or beside it when sideways.
   static EdgeInsets _contentPadding({required bool sideways}) => sideways
-      ? const EdgeInsets.fromLTRB(
+      ? EdgeInsets.fromLTRB(
           0,
           _top,
           _dockSide + HomeDockGeometry.thickness + 4,
           4,
         )
-      : const EdgeInsets.fromLTRB(
+      : EdgeInsets.fromLTRB(
           0,
           _top,
           0,
@@ -89,7 +95,7 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
 
   /// A held icon lifts first; its menu follows if the finger stays put, so
   /// starting a drag never flashes it.
-  static const Duration _menuDelay = Duration(milliseconds: 350);
+  static const Duration _menuDelay = Duration.zero;
 
   /// A swipe this fast opens or closes the app drawer however short it was;
   /// slower, it has to travel a quarter of the screen.
@@ -111,6 +117,13 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
 
   /// The menu of the held icon, while it shows.
   final _menu = ValueNotifier<HomeItemMenuRequest?>(null);
+
+  /// Lawnchair's home options, opened by holding home's background: where
+  /// the finger held, while they show.
+  final _options = ValueNotifier<Offset?>(null);
+  final _optionsKey = GlobalKey();
+  Timer? _optionsTimer;
+  Offset? _optionsStart;
 
   /// Where the finger was when it held an icon; null once it moved on to
   /// drag.
@@ -185,6 +198,8 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
     _locator.detach(_iconFor);
     FocusManager.instance.removeListener(_focusChanged);
     _menuTimer?.cancel();
+    _cancelOptionsHold();
+    _options.dispose();
     _editing.dispose();
     drag.dispose();
     resize.dispose();
@@ -227,7 +242,12 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
     );
   }
 
-  int _dockCapacity() => _uprightColumns;
+  int _dockCapacity() {
+    final size = _boxOf(_surfaceKey)?.size;
+    return size != null && PhoneHomeMetrics.applies(size)
+        ? LauncherProfile.current.dockIcons
+        : _uprightColumns;
+  }
 
   RenderBox? _boxOf(GlobalKey key) {
     final box = key.currentContext?.findRenderObject();
@@ -241,7 +261,19 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
   @override
   Rect gridToGlobal(Rect rect) {
     final box = _boxOf(_viewportKey);
-    return box == null ? rect : rect.shift(box.localToGlobal(Offset.zero));
+    // Through any scale the pages are drawn at (a drag shrinks them).
+    return box == null
+        ? rect
+        : MatrixUtils.transformRect(box.getTransformTo(null), rect);
+  }
+
+  @override
+  Rect? get removeTarget {
+    final size = _boxOf(_surfaceKey)?.size;
+    if (size == null || !PhoneHomeMetrics.applies(size)) return null;
+    final surface = _boxOf(_surfaceKey)!;
+    return PhoneHomeMetrics(size).removeTarget
+        .shift(surface.localToGlobal(Offset.zero));
   }
 
   Rect _globalToSurface(Rect rect) {
@@ -315,6 +347,13 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
   void launch(HomeGridItem app, Rect iconRect) {
     if (_swallowTap || drag.active) return;
     unawaited(launchHomeApp(context, ref, app, iconRect));
+    // Launcher3 closes floating views (an open folder) once the app has
+    // covered home, so home comes back with it closed.
+    if (folders.open.value != null) {
+      Future<void>.delayed(const Duration(milliseconds: 600), () {
+        if (mounted) folders.close();
+      });
+    }
   }
 
   @override
@@ -343,6 +382,18 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
       return;
     }
     resize.exit();
+    final request = HomeItemMenuRequest(
+      item: item,
+      place: inDock
+          ? HomeItemPlace.dock
+          : inFolder
+          ? HomeItemPlace.folder
+          : HomeItemPlace.grid,
+      iconRect: HomeTileMetrics.iconRectIn(tileRect),
+    );
+    // Launcher3: a folder has no menu and drags at once; an app opens its
+    // menu and home stays as it is until the finger moves on.
+    final menu = !item.isFolder && _actionsFor(request).isNotEmpty;
     drag.start(
       item: item,
       source: index,
@@ -350,19 +401,10 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
       inDock: inDock,
       tileRect: tileRect,
       global: pointer,
+      preDrag: menu,
     );
-    _holdForMenu(
-      HomeItemMenuRequest(
-        item: item,
-        place: inDock
-            ? HomeItemPlace.dock
-            : inFolder
-            ? HomeItemPlace.folder
-            : HomeItemPlace.grid,
-        iconRect: HomeTileMetrics.iconRectIn(tileRect),
-      ),
-      pointer,
-    );
+    if (!menu) return;
+    _holdForMenu(request, pointer);
   }
 
   // Menu and drawer ----------------------------------------------------------
@@ -407,6 +449,53 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
     final request = _menu.value;
     _menu.value = null;
     if (request != null) action.invoke(request, this);
+  }
+
+  bool _onOptions(Offset global) {
+    final box = _optionsKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return false;
+    return (box.localToGlobal(Offset.zero) & box.size).contains(global);
+  }
+
+  void _cancelOptionsHold() {
+    _optionsTimer?.cancel();
+    _optionsTimer = null;
+    _optionsStart = null;
+  }
+
+  List<HomeOption> _homeOptions() {
+    void close(VoidCallback action) {
+      _options.value = null;
+      action();
+    }
+
+    // Phone Settings, on one of its pages (`denial-phone-settings <page>`).
+    void settings(String page) => ref
+        .read(denialBridgeProvider)
+        .launchApplication(<String>['denial-phone-settings', page]);
+    return [
+      (
+        icon: Icons.palette_outlined,
+        label: 'Wallpaper & style',
+        onSelected: () => close(() => settings('style')),
+      ),
+      if (!gridController.hasClock)
+        (
+          icon: Icons.widgets_outlined,
+          label: 'Widgets',
+          onSelected: () => close(gridController.restoreClock),
+        ),
+      (
+        icon: Icons.apps_rounded,
+        label: 'Apps list',
+        onSelected: () => close(() => _settleDrawer(1)),
+      ),
+      (
+        icon: Icons.home_outlined,
+        label: 'Home settings',
+        onSelected: () => close(() => settings('homescreen')),
+      ),
+    ];
   }
 
   bool _onMenu(Offset global) {
@@ -606,6 +695,10 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
     if (_pointer != null) return;
     _pointer = event.pointer;
     _swallowTap = false;
+    if (_options.value != null && !_onOptions(event.position)) {
+      _options.value = null;
+      _swallowTap = true;
+    }
     if (_menu.value != null && !_onMenu(event.position)) {
       // A press away from the menu only closes it.
       _menu.value = null;
@@ -622,16 +715,38 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
         folders.open.value == null &&
         !_onItem(event.position);
     _taps.down(event, onBackground: onBackground);
+    _cancelOptionsHold();
+    final size = _boxOf(_surfaceKey)?.size;
+    if (onBackground &&
+        _options.value == null &&
+        size != null &&
+        PhoneHomeMetrics.applies(size)) {
+      // ViewConfiguration.getLongPressTimeout.
+      _optionsStart = event.position;
+      _optionsTimer = Timer(const Duration(milliseconds: 400), () {
+        _optionsTimer = null;
+        if (!mounted || _pointer != event.pointer || drag.active) return;
+        _taps.reset();
+        HapticFeedback.heavyImpact();
+        _options.value = _optionsStart;
+      });
+    }
   }
 
   void _pointerMove(PointerMoveEvent event) {
     if (event.pointer != _pointer) return;
     _taps.move(event);
+    final optionsStart = _optionsStart;
+    if (optionsStart != null &&
+        (event.position - optionsStart).distance > _menuSlop) {
+      _cancelOptionsHold();
+    }
     final menuHold = _menuHold;
     if (menuHold != null && (event.position - menuHold).distance > _menuSlop) {
       final drawerHold = _drawerHold;
       _clearHold();
       _menu.value = null;
+      drag.endPreDrag();
       if (drawerHold != null) {
         _dragFromDrawer(drawerHold.app, drawerHold.iconRect, menuHold);
       }
@@ -656,6 +771,7 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
   void _pointerUp(PointerEvent event) {
     if (event.pointer != _pointer) return;
     _pointer = null;
+    _cancelOptionsHold();
     _heldWidget = null;
     // A hold released where it began keeps its menu open, and the icon
     // goes back to its place.
@@ -713,6 +829,31 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
     }
     final grid = this.grid;
     if (grid == null || drag.active) return;
+    if (PhoneHomeMetrics.applies(_boxOf(_surfaceKey)?.size ?? Size.zero)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) gridController.regrid(geometry.columns, geometry.rows);
+      });
+    }
+    // Lawnchair's At a Glance spans the whole first row, whatever the
+    // column count.
+    final clock = grid.slots.indexWhere(
+      (item) => item?.id == HomeGridItem.clockId,
+    );
+    if (clock >= 0 &&
+        PhoneHomeMetrics.applies(_boxOf(_surfaceKey)?.size ?? Size.zero) &&
+        grid.slots[clock]!.colSpan != geometry.columns) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          gridController.resizeSlot(
+            clock,
+            clock,
+            geometry.columns,
+            1,
+            geometry.pageSize,
+          );
+        }
+      });
+    }
     if (geometry.orientation != gridController.orientation) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
@@ -786,10 +927,91 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
 
   // Building -----------------------------------------------------------------
 
+  /// Launcher3's spring-loaded state while an item is dragged on an upright
+  /// phone: the pages shrink, outlined; Remove shows at the top; the cell the
+  /// drop would land in is outlined.
+  Widget _springLoaded(PhoneHomeMetrics? phone, Widget pages) {
+    if (phone == null) return pages;
+    return HomeSpringLoaded(
+      drag: drag.drag,
+      metrics: phone,
+      pages: _pages,
+      // The pages a drag can reach: the last one is the empty one it adds.
+      pageCount: () {
+        final grid = this.grid;
+        final geometry = _geometry;
+        if (grid == null || geometry == null) return 1;
+        return HomeGridLayout.pageCountForSlots(grid.slots, geometry.pageSize) +
+            (drag.active ? 1 : 0);
+      },
+      activePage: () => drag.pageUnderDrag,
+      outlinePlace: (target) => _outlinePlace(target, phone),
+      child: pages,
+    );
+  }
+
+  /// Launcher3's drop outline (CellLayout.visualizeDropLocation): the
+  /// target cell less min(its margin around the icon, 6 dp) on each side,
+  /// on its page as the pager shows it now; or the dock place.
+  HomeOutlinePlace? _outlinePlace(
+    HomeDropTarget target,
+    PhoneHomeMetrics phone,
+  ) {
+    final geometry = _geometry;
+    final grid = this.grid;
+    if (geometry == null || grid == null) return null;
+    Rect inset(Rect cell) {
+      final icon = HomeTileMetrics.iconBox;
+      final x = math.min((cell.width - icon) / 2, 6 * phone.dp);
+      final y = math.min((cell.height - icon) / 2, 6 * phone.dp);
+      final dx = math.max(x, 0.0), dy = math.max(y, 0.0);
+      return Rect.fromLTRB(
+        cell.left + dx,
+        cell.top + dy,
+        cell.right - dx,
+        cell.bottom - dy,
+      );
+    }
+
+    switch (target.kind) {
+      case HomeDropKind.cell:
+        final page = target.index ~/ geometry.pageSize;
+        final scroll = _pages.hasClients && _pages.position.hasPixels
+            ? _pages.position.pixels
+            : grid.page * geometry.width;
+        final cell = geometry
+            .rectAt(target.index)
+            .shift(Offset(page * geometry.width - scroll, phone.workspaceTop));
+        return (rect: inset(cell), onPages: true);
+      case HomeDropKind.dock:
+        final dock = this.dock;
+        final surface = _boxOf(_surfaceKey);
+        final current = drag.drag.value;
+        if (dock == null || surface == null || current == null) return null;
+        final others = grid.dock.length - (current.inDock ? 1 : 0);
+        final count = others < dock.capacity ? others + 1 : others;
+        final bounds = dock.bounds.shift(surface.globalToLocal(Offset.zero));
+        final local = HomeDockGeometry(bounds: bounds, capacity: dock.capacity);
+        final cell = Rect.fromCenter(
+          center: Offset(
+            local.iconRect(target.index, count).center.dx,
+            bounds.center.dy,
+          ),
+          width: bounds.width / math.max(count, 1),
+          height: bounds.height,
+        );
+        return (rect: inset(cell), onPages: false);
+      default:
+        return null;
+    }
+  }
+
   Widget? _content;
   List<HomeGridItem?>? _contentSlots;
   bool? _contentError;
   bool? _contentSideways;
+  Size? _contentSize;
+  LauncherProfile? _contentProfile;
 
   /// The same grid widget while its slots hold: visibility, interactivity and
   /// opacity changes then rebuild only the wrappers above it, not each tile.
@@ -797,29 +1019,46 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
     List<HomeGridItem?>? slots,
     bool hasError, {
     required bool sideways,
+    required Size size,
   }) {
+    final phone = PhoneHomeMetrics.applies(size)
+        ? PhoneHomeMetrics(size, profile: LauncherProfile.current)
+        : null;
     if (_content == null ||
         !identical(slots, _contentSlots) ||
         hasError != _contentError ||
-        sideways != _contentSideways) {
+        sideways != _contentSideways ||
+        size != _contentSize ||
+        LauncherProfile.current != _contentProfile) {
+      _contentProfile = LauncherProfile.current;
       _contentSlots = slots;
       _contentError = hasError;
       _contentSideways = sideways;
+      _contentSize = size;
       final dock = HomeDock(key: _dockKey, capacity: _dockCapacity);
       _content = HomeInteractionScope(
         interactions: this,
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Padding(
-              padding: _contentPadding(sideways: sideways),
-              child: HomePager(
-                slots: slots,
-                hasError: hasError,
-                controller: _pages,
-                viewportKey: _viewportKey,
-                onLayout: _layout,
-                onPageChanged: _pageChanged,
+            _springLoaded(
+              phone,
+              Padding(
+                padding: phone != null
+                    ? EdgeInsets.only(
+                        top: phone.pages.top,
+                        bottom: size.height - phone.pages.bottom,
+                      )
+                    : _contentPadding(sideways: sideways),
+                child: HomePager(
+                  phone: phone,
+                  slots: slots,
+                  hasError: hasError,
+                  controller: _pages,
+                  viewportKey: _viewportKey,
+                  onLayout: _layout,
+                  onPageChanged: _pageChanged,
+                ),
               ),
             ),
             Positioned.fill(
@@ -828,7 +1067,19 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
                 gridToLocal: _gridToSurface,
               ),
             ),
-            if (sideways)
+            if (phone != null)
+              // Lawnchair's dock: no plate, one icon centred under each
+              // column. HomeDockGeometry spreads icons from 1 px inside its
+              // bounds with a 2 px wider step, so these bounds land each
+              // centre on its column's.
+              Positioned(
+                left: phone.side + 1,
+                right: phone.side + 1,
+                top: phone.dockTop,
+                height: phone.dockHeight,
+                child: dock,
+              )
+            else if (sideways)
               Positioned(
                 top: _top,
                 bottom: _dockBottom,
@@ -862,10 +1113,15 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
     );
     final opacity = widget.contentOpacity;
     final size = MediaQuery.sizeOf(context);
+    // Lawnchair's Home screen settings, from the Settings app.
+    LauncherProfile.current = LauncherProfile.of(
+      ref.watch(shellSettingsProvider.select((settings) => settings.home)),
+    );
     final content = _contentFor(
       contents.slots,
       contents.hasError,
       sideways: size.width > size.height,
+      size: size,
     );
     final surface = Offstage(
       offstage: !widget.active,
@@ -902,6 +1158,16 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
                       _releaseDrawer(velocity, opening: false),
                   onLaunch: _launchFromDrawer,
                   onHold: _holdInDrawer,
+                ),
+                ValueListenableBuilder<Offset?>(
+                  valueListenable: _options,
+                  builder: (context, at, _) => at == null
+                      ? const SizedBox.shrink()
+                      : HomeOptionsMenu(
+                          at: _globalToSurface(at & Size.zero).topLeft,
+                          options: _homeOptions(),
+                          menuKey: _optionsKey,
+                        ),
                 ),
                 ValueListenableBuilder<HomeItemMenuRequest?>(
                   valueListenable: _menu,

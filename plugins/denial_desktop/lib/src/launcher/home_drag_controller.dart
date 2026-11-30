@@ -19,6 +19,9 @@ enum HomeDropKind {
 
   /// To a position in the dock.
   dock,
+
+  /// Onto Launcher3's Remove drop target: off home, into the drawer only.
+  remove,
 }
 
 typedef HomeDropTarget = ({HomeDropKind kind, int index});
@@ -43,6 +46,7 @@ class HomeDrag {
     this.displacedId,
     this.displacement = Offset.zero,
     this.landing,
+    this.preDrag = false,
   });
 
   final HomeGridItem item;
@@ -73,12 +77,17 @@ class HomeDrag {
   /// Set once released.
   final HomeLanding? landing;
 
+  /// Held but not moved yet, with the item's menu open: Launcher3 keeps
+  /// home as it is until the finger moves on (DragOptions.preDragCondition).
+  final bool preDrag;
+
   HomeDrag copyWith({
     HomeDropTarget? target,
     bool clearTarget = false,
     String? displacedId,
     Offset displacement = Offset.zero,
     HomeLanding? landing,
+    bool? preDrag,
   }) {
     return HomeDrag(
       item: item,
@@ -92,6 +101,7 @@ class HomeDrag {
       displacedId: displacedId,
       displacement: displacement,
       landing: landing,
+      preDrag: preDrag ?? this.preDrag,
     );
   }
 }
@@ -143,6 +153,7 @@ class HomeDragController {
     bool fromDrawer = false,
     required Rect tileRect,
     required Offset global,
+    bool preDrag = false,
   }) {
     _stopTimers();
     // A tile still landing settles at once.
@@ -156,8 +167,22 @@ class HomeDragController {
       fromDrawer: fromDrawer,
       size: tileRect.size,
       grip: global - tileRect.topLeft,
+      preDrag: preDrag,
     );
     _retarget();
+  }
+
+  /// The finger moved on from a held item's menu: the drag really starts.
+  void endPreDrag() {
+    final current = drag.value;
+    if (current == null || !current.preDrag || current.landing != null) return;
+    drag.value = current.copyWith(
+      target: current.target,
+      clearTarget: current.target == null,
+      displacedId: current.displacedId,
+      displacement: current.displacement,
+      preDrag: false,
+    );
   }
 
   void move(Offset global) {
@@ -259,6 +284,15 @@ class HomeDragController {
       folder.close();
     }
 
+    final remove = _host.removeTarget;
+    if (remove != null &&
+        !current.offHome &&
+        remove.inflate(24).contains(pointer.value)) {
+      _cancelDwells();
+      _setTarget((kind: HomeDropKind.remove, index: 0));
+      return;
+    }
+
     final dock = _host.dock;
     if (dock != null && dock.bounds.inflate(12).contains(pointer.value)) {
       _cancelDwells();
@@ -266,8 +300,23 @@ class HomeDragController {
       return;
     }
 
-    final tile =
-        _host.globalToGrid(pointer.value) - current.grip & current.size;
+    // The held tile's screen rect in grid coordinates, corner by corner:
+    // the pages may be drawn shrunk (spring-loaded) while the tile is not.
+    final held = pointer.value - current.grip & current.size;
+    var tile = Rect.fromPoints(
+      _host.globalToGrid(held.topLeft),
+      _host.globalToGrid(held.bottomRight),
+    );
+    // Over a neighbouring page peeking in at a side, its cells are the
+    // targets, as Launcher3 makes the page under the drag the drop layout.
+    final page = _pageUnder(grid, geometry);
+    if (page != grid.page) {
+      tile = tile.shift(Offset((grid.page - page) * geometry.width, 0));
+      _cancelDwells();
+      final cell = _cellTarget(current, grid, geometry, tile, page: page);
+      if (cell != current.target) _setTarget(cell, preview: false);
+      return;
+    }
     final candidate = _mergeCandidateAt(current, grid, geometry, tile);
     if (candidate != null) {
       if (current.target == (kind: HomeDropKind.merge, index: candidate)) {
@@ -352,15 +401,46 @@ class HomeDragController {
     return (center - icon.center).distance <= reach ? anchor : null;
   }
 
-  /// The free or tradeable cell the tile overlaps most.
+  /// The page under the finger: the shown one, or a neighbour peeking in
+  /// beside it while the pages are shrunk. The page a drag adds counts.
+  int _pageUnder(HomeGridState grid, HomeGridGeometry geometry) {
+    final x = _host.globalToGrid(pointer.value).dx;
+    final delta = x < 0
+        ? -1
+        : x >= geometry.width
+        ? 1
+        : 0;
+    final last = HomeGridLayout.pageCountForSlots(
+      grid.slots,
+      geometry.pageSize,
+    );
+    return (grid.page + delta).clamp(0, last);
+  }
+
+  /// The page the drag is over, for its panel's outline; null over the
+  /// dock or the drop targets.
+  int? get pageUnderDrag {
+    final current = drag.value;
+    final grid = _host.grid;
+    final geometry = _host.geometry;
+    if (current == null || grid == null || geometry == null) return null;
+    if (current.target?.kind case HomeDropKind.dock || HomeDropKind.remove) {
+      return null;
+    }
+    return _pageUnder(grid, geometry);
+  }
+
+  /// The free or tradeable cell the tile overlaps most, on [page] (the
+  /// shown one by default).
   HomeDropTarget? _cellTarget(
     HomeDrag drag,
     HomeGridState grid,
     HomeGridGeometry geometry,
-    Rect tile,
-  ) {
+    Rect tile, {
+    int? page,
+  }) {
     final item = drag.item;
-    final pageStart = grid.page * geometry.pageSize;
+    final pageStart = (page ?? grid.page) * geometry.pageSize;
     int? best;
     var bestOverlap = 0.0;
     var bestDistance = double.infinity;
@@ -380,12 +460,14 @@ class HomeDragController {
         if (overlap <= 0) continue;
         final allowed = drag.inFolder || drag.inDock || drag.offHome
             ? HomeGridLayout.anchorForCell(index, grid.slots) == null
-            : HomeGridLayout.canMoveSlot(
-                grid.slots,
-                drag.source,
-                index,
-                geometry.pageSize,
-              );
+            // Its own cell takes it back where it was, as on Android.
+            : index == drag.source ||
+                  HomeGridLayout.canMoveSlot(
+                    grid.slots,
+                    drag.source,
+                    index,
+                    geometry.pageSize,
+                  );
         if (!allowed) continue;
         final distance = (tile.center - candidate.center).distanceSquared;
         if (overlap > bestOverlap ||
@@ -453,8 +535,12 @@ class HomeDragController {
     final center = global - current.grip + current.size.center(Offset.zero);
     // Moving along the dock never turns the page.
     final overDock = _host.dock?.bounds.contains(global) ?? false;
+    final grid = _host.grid;
+    final under = grid == null ? null : _pageUnder(grid, geometry);
     final direction = overDock
         ? 0
+        : under != null && under != grid!.page
+        ? (under - grid.page).sign
         : center.dx < viewport.left + pageEdge
         ? -1
         : center.dx > viewport.right - pageEdge
@@ -486,6 +572,17 @@ class HomeDragController {
     final pageSize = geometry.pageSize;
 
     switch (target) {
+      case (kind: HomeDropKind.remove, index: _):
+        controller.removeFromHome(appId);
+        // Launcher3 shrinks it away into the target.
+        return (
+          rect: Rect.fromCenter(
+            center: pointer.value,
+            width: HomeTileMetrics.icon * 0.2,
+            height: HomeTileMetrics.icon * 0.2,
+          ),
+          absorbed: true,
+        );
       case (kind: HomeDropKind.folder, :final index):
         controller.reorderFolder(drag.source, appId, index);
         final layout = _host.folders.layout;

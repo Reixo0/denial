@@ -4,6 +4,9 @@ import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/rendering.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 
+import '../launcher_profile.dart';
+import 'launcher_icon_shape.dart';
+
 /// An application's home icon at the size its parent gives it: the desktop
 /// icon file, or a local application's glyph in the accent color.
 ///
@@ -33,20 +36,41 @@ class LauncherIcon extends StatelessWidget {
   final bool rasterize;
 
   /// A glyph fills this share of the icon box, as in the 85 px home icon.
-  static const double glyphFraction = 72 / 85;
+  /// An icon with no adaptive version (a Linux app's, a shell app's glyph),
+  /// as Lawnchair wraps it (BaseIconFactory.wrapToAdaptiveIcon with
+  /// prefs_wrapAdaptive on): a white circle (wrapper background at the
+  /// default lightness 1), the icon scaled by LEGACY_ICON_SCALE (0.7 of the
+  /// icon) and IconNormalizer's fit for a full square (~0.85), over the 0.92
+  /// the circle takes of the icon.
+  static const double legacyFraction = 0.7 * 0.85 / 0.92;
+
+  /// Droidloom's Android icons, already masked by AdaptiveIconDrawable.
+  bool get _adaptive {
+    final path = iconPath;
+    if (path == null) return false;
+    return path.split('/').last.startsWith('droidloom-');
+  }
 
   @override
   Widget build(BuildContext context) {
     final glyph = icon;
     if (glyph == null) {
-      return AppIconImage(iconPath: iconPath);
+      // Android icons come from Droidloom already masked, filling their
+      // bitmap: Lawnchair's system shape on a Pixel is a circle.
+      final path = iconPath;
+      if (_adaptive) return ClipOval(child: AppIconImage(iconPath: path));
+      // Lawnchair's "Auto-adapt icons" (prefs_wrapAdaptive).
+      if (LauncherProfile.current.wrapIcons || path == null) {
+        return _LegacyWrap(child: AppIconImage(iconPath: path));
+      }
+      return LauncherUnwrappedIcon(iconPath: path);
     }
     final symbol = ExcludeSemantics(
-      child: LayoutBuilder(
-        builder: (context, constraints) => Center(
-          child: Icon(
+      child: _LegacyWrap(
+        child: LayoutBuilder(
+          builder: (context, constraints) => Icon(
             glyph,
-            size: constraints.biggest.shortestSide * glyphFraction,
+            size: constraints.biggest.shortestSide,
             color: ShellTheme.of(context).accentPalette.primary,
           ),
         ),
@@ -62,3 +86,26 @@ class LauncherIcon extends StatelessWidget {
 }
 
 final _alwaysSnapshot = SnapshotController(allowSnapshotting: true);
+
+class _LegacyWrap extends StatelessWidget {
+  const _LegacyWrap({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: Color(0xffffffff),
+        shape: BoxShape.circle,
+      ),
+      child: Center(
+        child: FractionallySizedBox(
+          widthFactor: LauncherIcon.legacyFraction,
+          heightFactor: LauncherIcon.legacyFraction,
+          child: child,
+        ),
+      ),
+    );
+  }
+}

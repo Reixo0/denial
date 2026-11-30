@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:denial_flutter_sdk/applications.dart';
 
 import '../home_grid_geometry.dart';
+import '../launcher_tones.dart';
 import 'launcher_icon.dart';
 
 /// The icon of an app or folder on home, filling its parent's square.
@@ -26,40 +27,51 @@ class HomeFolderIcon extends StatelessWidget {
 
   final List<HomeGridItem> apps;
 
-  static const int _side = 3;
+  /// Launcher3's folder icon (ClippedFolderIconLayoutRule): the first four
+  /// apps 2 x 2 on a faint circle, measured on Lawnchair 16: each 0.42 of
+  /// the icon across, their centres 0.235 of it from the middle; on an
+  /// opaque circle of the folder preview colour.
+  static const double miniFraction = 0.42;
+  static const double miniOffset = 0.235;
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest.shortestSide;
-        final padding = size * 0.13;
-        final gap = size * 0.05;
-        final mini = (size - padding * 2 - gap * (_side - 1)) / _side;
-        return HomeFolderPlate(
-          child: Padding(
-            padding: EdgeInsets.all(padding),
-            child: Stack(
-              children: [
-                for (var index = 0; index < apps.length && index < 9; index++)
-                  Positioned(
-                    left: (index % _side) * (mini + gap),
-                    top: (index ~/ _side) * (mini + gap),
-                    width: mini,
-                    height: mini,
-                    child: LauncherIcon.of(apps[index]),
-                  ),
-              ],
+        final mini = size * miniFraction;
+        final center = size / 2;
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: LauncherTones.of(context).folderPreview,
+                  shape: BoxShape.circle,
+                ),
+              ),
             ),
-          ),
+            for (var index = 0; index < apps.length && index < 4; index++)
+              Positioned(
+                left:
+                    center +
+                    (index.isEven ? -1 : 1) * size * miniOffset -
+                    mini / 2,
+                top:
+                    center +
+                    (index < 2 ? -1 : 1) * size * miniOffset -
+                    mini / 2,
+                width: mini,
+                height: mini,
+                child: LauncherIcon.of(apps[index]),
+              ),
+          ],
         );
       },
     );
   }
 }
 
-/// The translucent rounded square behind a folder's apps. A merge target
-/// grows one behind its icon before it becomes a folder.
 class HomeFolderPlate extends StatelessWidget {
   const HomeFolderPlate({super.key, this.child});
 

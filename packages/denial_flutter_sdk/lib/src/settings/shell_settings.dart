@@ -24,6 +24,19 @@ import 'package:denial_flutter_sdk/tokens.dart';
 /// screen's (the home screen's when it has none of its own), or the user.
 enum ShellAccentSource { wallpaper, lockWallpaper, custom }
 
+/// The phone's Material You palette style, after Android's theme styles
+/// (SystemUI ThemeOverlayController: the styles it accepts, Tonal spot by
+/// default). The desktop does not read it.
+enum ShellPaletteStyle {
+  tonalSpot,
+  vibrant,
+  expressive,
+  spritz,
+  rainbow,
+  fruitSalad,
+  monochromatic,
+}
+
 enum DesktopColorSchemePreference {
   preferDark,
   preferLight,
@@ -133,6 +146,7 @@ class ShellAppearanceSettings {
     this.cursorSize = shellCursorDefaultSize,
     this.cursorThemeId = 'bibata_modern_ice',
     this.allowClientCursorSurfaces = true,
+    this.paletteStyle = ShellPaletteStyle.tonalSpot,
   });
 
   final DesktopColorSchemePreference colorSchemePreference;
@@ -158,6 +172,9 @@ class ShellAppearanceSettings {
   final String cursorThemeId;
   final bool allowClientCursorSurfaces;
 
+  /// The phone's palette style from the accent seed.
+  final ShellPaletteStyle paletteStyle;
+
   ShellAppearanceSettings copyWith({
     DesktopColorSchemePreference? colorSchemePreference,
     ShellAccentSource? accentSource,
@@ -178,6 +195,7 @@ class ShellAppearanceSettings {
     double? cursorSize,
     String? cursorThemeId,
     bool? allowClientCursorSurfaces,
+    ShellPaletteStyle? paletteStyle,
   }) {
     return ShellAppearanceSettings(
       colorSchemePreference:
@@ -206,6 +224,7 @@ class ShellAppearanceSettings {
       cursorThemeId: cursorThemeId ?? this.cursorThemeId,
       allowClientCursorSurfaces:
           allowClientCursorSurfaces ?? this.allowClientCursorSurfaces,
+      paletteStyle: paletteStyle ?? this.paletteStyle,
     );
   }
 
@@ -230,7 +249,8 @@ class ShellAppearanceSettings {
         other.unfocusedWindowOpacity == unfocusedWindowOpacity &&
         other.cursorSize == cursorSize &&
         other.cursorThemeId == cursorThemeId &&
-        other.allowClientCursorSurfaces == allowClientCursorSurfaces;
+        other.allowClientCursorSurfaces == allowClientCursorSurfaces &&
+        other.paletteStyle == paletteStyle;
   }
 
   @override
@@ -254,6 +274,7 @@ class ShellAppearanceSettings {
     cursorSize,
     cursorThemeId,
     allowClientCursorSurfaces,
+    paletteStyle,
   );
 }
 
@@ -507,24 +528,120 @@ class ShellOverlaySettings {
       Object.hash(launcher, dashboard, notifications, systemHud);
 }
 
-/// The phone's home.
+/// The phone's home: Lawnchair's Home screen and Dock settings, defaulting
+/// to the owner's Lawnchair setup (5 x 6 grid, dock of 5, labels on home but
+/// not in the dock, the time in At a Glance).
 @immutable
 class ShellHomeSettings {
-  const ShellHomeSettings({this.blurStrength = 1});
+  const ShellHomeSettings({
+    this.blurStrength = 1,
+    this.columns = 5,
+    this.rows = 6,
+    this.dockIcons = 5,
+    this.showLabels = true,
+    this.showDock = true,
+    this.glanceShowsTime = true,
+    this.wrapIcons = false,
+    this.iconSizeFactor = 1,
+    this.labelSizeFactor = 1,
+  });
 
   /// How much of its blur everything in the shell has, 0 none, 1 all of it
   /// ([ShellThemeData.blurStrength]).
   final double blurStrength;
 
-  ShellHomeSettings copyWith({double? blurStrength}) =>
-      ShellHomeSettings(blurStrength: blurStrength ?? this.blurStrength);
+  /// Lawnchair's `pref_workspaceColumns`, 3 to 7.
+  final int columns;
+
+  /// Lawnchair's `pref_workspaceRows`, 3 to 9.
+  final int rows;
+
+  /// Lawnchair's `pref_hotseatColumns`, 3 to 7.
+  final int dockIcons;
+
+  /// Lawnchair's `show_icon_labels_on_home_screen`.
+  final bool showLabels;
+
+  /// Lawnchair's `pref_show_hotseat`.
+  final bool showDock;
+
+  /// Lawnchair's `smartspace_show_time`.
+  final bool glanceShowsTime;
+
+  /// Lawnchair's "Auto-adapt icons" (prefs_wrapAdaptive): icons without an
+  /// adaptive version on a white circle. Off: drawn as they are.
+  final bool wrapIcons;
+
+  /// Lawnchair's `home_icon_size_factor`, 0.5 to 1.5.
+  final double iconSizeFactor;
+
+  /// Lawnchair's `home_icon_label_size_factor`, 0.5 to 1.5.
+  final double labelSizeFactor;
+
+  ShellHomeSettings copyWith({
+    double? blurStrength,
+    int? columns,
+    int? rows,
+    int? dockIcons,
+    bool? showLabels,
+    bool? showDock,
+    bool? glanceShowsTime,
+    bool? wrapIcons,
+    double? iconSizeFactor,
+    double? labelSizeFactor,
+  }) => ShellHomeSettings(
+    blurStrength: blurStrength ?? this.blurStrength,
+    columns: columns ?? this.columns,
+    rows: rows ?? this.rows,
+    dockIcons: dockIcons ?? this.dockIcons,
+    showLabels: showLabels ?? this.showLabels,
+    showDock: showDock ?? this.showDock,
+    glanceShowsTime: glanceShowsTime ?? this.glanceShowsTime,
+    wrapIcons: wrapIcons ?? this.wrapIcons,
+    iconSizeFactor: iconSizeFactor ?? this.iconSizeFactor,
+    labelSizeFactor: labelSizeFactor ?? this.labelSizeFactor,
+  );
+
+  Map<String, Object> toJson() => <String, Object>{
+    'blurStrength': blurStrength,
+    'columns': columns,
+    'rows': rows,
+    'dockIcons': dockIcons,
+    'showLabels': showLabels,
+    'showDock': showDock,
+    'glanceShowsTime': glanceShowsTime,
+    'wrapIcons': wrapIcons,
+    'iconSizeFactor': iconSizeFactor,
+    'labelSizeFactor': labelSizeFactor,
+  };
 
   @override
   bool operator ==(Object other) =>
-      other is ShellHomeSettings && other.blurStrength == blurStrength;
+      other is ShellHomeSettings &&
+      other.blurStrength == blurStrength &&
+      other.columns == columns &&
+      other.rows == rows &&
+      other.dockIcons == dockIcons &&
+      other.showLabels == showLabels &&
+      other.showDock == showDock &&
+      other.glanceShowsTime == glanceShowsTime &&
+      other.wrapIcons == wrapIcons &&
+      other.iconSizeFactor == iconSizeFactor &&
+      other.labelSizeFactor == labelSizeFactor;
 
   @override
-  int get hashCode => blurStrength.hashCode;
+  int get hashCode => Object.hash(
+    blurStrength,
+    columns,
+    rows,
+    dockIcons,
+    showLabels,
+    showDock,
+    glanceShowsTime,
+    wrapIcons,
+    iconSizeFactor,
+    labelSizeFactor,
+  );
 }
 
 @immutable
@@ -1296,6 +1413,9 @@ class ShellSettings {
         section['allowClientCursorSurfaces'] =
             appearance.allowClientCursorSurfaces;
       }
+      if (appearance.paletteStyle != before.paletteStyle) {
+        section['paletteStyle'] = appearance.paletteStyle.name;
+      }
       patch['appearance'] = section;
     }
 
@@ -1398,7 +1518,7 @@ class ShellSettings {
     }
 
     if (home != previous.home) {
-      patch['home'] = <String, Object?>{'blurStrength': home.blurStrength};
+      patch['home'] = home.toJson();
     }
 
     if (lockScreen != previous.lockScreen) {
@@ -1511,6 +1631,7 @@ class ShellSettings {
         'cursorSize': appearance.cursorSize,
         'cursorThemeId': appearance.cursorThemeId,
         'allowClientCursorSurfaces': appearance.allowClientCursorSurfaces,
+        'paletteStyle': appearance.paletteStyle.name,
       },
       'layout': <String, Object?>{
         'windowLayout': layout.windowLayout.name,
@@ -1544,7 +1665,7 @@ class ShellSettings {
         'panelTravel': animations.panelTravel,
         'animateLockScreen': animations.animateLockScreen,
       },
-      'home': <String, Object>{'blurStrength': home.blurStrength},
+      'home': home.toJson(),
       'lockScreen': <String, Object>{
         'useSystemWallpaper': lockScreen.useSystemWallpaper,
         'dimAmount': lockScreen.dimAmount,
@@ -1767,6 +1888,11 @@ class ShellSettings {
             appearanceJson['allowClientCursorSurfaces'] is bool
             ? appearanceJson['allowClientCursorSurfaces'] as bool
             : defaults.appearance.allowClientCursorSurfaces,
+        paletteStyle: _enumValue(
+          ShellPaletteStyle.values,
+          appearanceJson['paletteStyle'],
+          defaults.appearance.paletteStyle,
+        ),
       ),
       layout: ShellLayoutSettings(
         keyboardResizeStep: layoutJson['keyboardResizeStep'] is String
@@ -1896,6 +2022,48 @@ class ShellSettings {
           defaults.home.blurStrength,
           0,
           1,
+        ),
+        columns: _number(
+          homeJson['columns'],
+          defaults.home.columns.toDouble(),
+          3,
+          7,
+        ).round(),
+        rows: _number(
+          homeJson['rows'],
+          defaults.home.rows.toDouble(),
+          3,
+          9,
+        ).round(),
+        dockIcons: _number(
+          homeJson['dockIcons'],
+          defaults.home.dockIcons.toDouble(),
+          3,
+          7,
+        ).round(),
+        showLabels: homeJson['showLabels'] is bool
+            ? homeJson['showLabels'] as bool
+            : defaults.home.showLabels,
+        showDock: homeJson['showDock'] is bool
+            ? homeJson['showDock'] as bool
+            : defaults.home.showDock,
+        glanceShowsTime: homeJson['glanceShowsTime'] is bool
+            ? homeJson['glanceShowsTime'] as bool
+            : defaults.home.glanceShowsTime,
+        wrapIcons: homeJson['wrapIcons'] is bool
+            ? homeJson['wrapIcons'] as bool
+            : defaults.home.wrapIcons,
+        iconSizeFactor: _number(
+          homeJson['iconSizeFactor'],
+          defaults.home.iconSizeFactor,
+          0.5,
+          1.5,
+        ),
+        labelSizeFactor: _number(
+          homeJson['labelSizeFactor'],
+          defaults.home.labelSizeFactor,
+          0.5,
+          1.5,
         ),
       ),
       lockScreen: ShellLockScreenSettings(

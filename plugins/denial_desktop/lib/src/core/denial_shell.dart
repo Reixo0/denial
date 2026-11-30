@@ -42,6 +42,7 @@ import 'package:denial_flutter_sdk/shell.dart';
 import 'shell_runtime_bindings.dart';
 import 'shell_secure_stage.dart';
 import '../widgets/lock/lock_screen_layer.dart';
+import '../widgets/phone_scheme.dart' show PhonePalette;
 
 const _shellDragDevices = <PointerDeviceKind>{
   PointerDeviceKind.touch,
@@ -197,14 +198,17 @@ class DenialShell extends ConsumerWidget {
         duration: Duration(
           milliseconds: (200 * presentation.animationDurationScale).round(),
         ),
-        child: DenialLocalizationScope(
-          locale: presentation.locale,
-          twentyFourHourClock: presentation.twentyFourHourClock,
-          child: LowBatteryNotificationBinding(
-            child: RgbLightsBinding(
-              child: _ShellEnvironment(
-                profile: effectivePresentation,
-                child: DesktopBenchmarkBinding(child: content),
+        child: PhonePalette(
+          style: appearance.paletteStyle,
+          child: DenialLocalizationScope(
+            locale: presentation.locale,
+            twentyFourHourClock: presentation.twentyFourHourClock,
+            child: LowBatteryNotificationBinding(
+              child: RgbLightsBinding(
+                child: _ShellEnvironment(
+                  profile: effectivePresentation,
+                  child: DesktopBenchmarkBinding(child: content),
+                ),
               ),
             ),
           ),

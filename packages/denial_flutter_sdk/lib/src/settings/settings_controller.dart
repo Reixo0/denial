@@ -214,6 +214,9 @@ class ShellSettingsController extends Notifier<ShellSettings> {
     _updateAppearance(fontFamily: family);
   }
 
+  /// Lawnchair's Home screen settings.
+  void setHome(ShellHomeSettings value) => _update(state.copyWith(home: value));
+
   void setCornerRadiusScale(double value) {
     _updateAppearance(
       cornerRadiusScale: value

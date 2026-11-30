@@ -10,6 +10,7 @@ import '../home_interactions.dart';
 import 'home_app_tile.dart';
 import 'home_grid_page.dart';
 import 'home_item_icon.dart';
+import 'home_notification_dots.dart';
 
 /// The row of apps below home's pages. It stays as the pages turn.
 ///
@@ -61,9 +62,19 @@ class HomeDock extends ConsumerWidget {
     final places = <HomeGridItem?>[...dock];
     String? traded;
     if (drag != null && drag.landing == null) {
-      if (drag.inDock) places.removeWhere((app) => app?.id == drag.item.id);
       final target = drag.target;
-      if (target != null && target.kind == HomeDropKind.dock) {
+      final overDock = target != null && target.kind == HomeDropKind.dock;
+      if (drag.inDock) {
+        final from = places.indexWhere((app) => app?.id == drag.item.id);
+        // Launcher3's hotseat keeps a dragged app's place empty until the
+        // drag moves along the dock.
+        if (overDock || from < 0) {
+          places.removeWhere((app) => app?.id == drag.item.id);
+        } else {
+          places[from] = null;
+        }
+      }
+      if (overDock) {
         if (drag.inDock || dock.length < capacity()) {
           places.insert(target.index.clamp(0, places.length), null);
         } else if (target.index < places.length) {
@@ -164,7 +175,20 @@ class _DockIcon extends StatelessWidget {
             : AnimatedOpacity(
                 opacity: traded ? 0.45 : 1,
                 duration: const Duration(milliseconds: 160),
-                child: RepaintBoundary(child: HomeItemIcon(item: app)),
+                child: LayoutBuilder(
+                  builder: (context, constraints) => Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Positioned.fill(
+                        child: RepaintBoundary(child: HomeItemIcon(item: app)),
+                      ),
+                      HomeNotificationDot(
+                        item: app,
+                        stack: constraints.biggest.shortestSide,
+                      ),
+                    ],
+                  ),
+                ),
               ),
       ),
     );

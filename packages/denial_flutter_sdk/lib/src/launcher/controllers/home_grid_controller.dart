@@ -158,6 +158,8 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
     try {
       final apps = await _loadApplications(appsRepository, reason: 'initial');
       final saved = await layoutRepository.readSavedLayouts();
+      _gridColumns = saved.columns ?? 5;
+      _gridRows = saved.rows ?? 6;
       // Portrait first, which is where a phone starts.
       final orientation = HomeOrientation.values
           .where(saved.layouts.containsKey)
@@ -166,12 +168,26 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
           ? saved.unassigned
           : saved.layouts[orientation];
       final catalog = HomeGridLayout.catalogFor(apps, localApps);
-      final dock = HomeGridLayout.dockForApps(apps, localApps, saved.dock);
-      final hidden = _installed(saved.hidden, catalog).difference(_idsOf(dock));
+      // Nothing saved yet: start as Lawnchair does, with the date across the
+      // top row, the usual apps in the dock and every other app in the
+      // drawer only.
+      final fresh =
+          saved.layouts.isEmpty &&
+          saved.unassigned == null &&
+          saved.dock.isEmpty &&
+          saved.hidden.isEmpty;
+      final dock = HomeGridLayout.dockForApps(
+        apps,
+        localApps,
+        fresh ? HomeGridLayout.defaultDockIds(apps) : saved.dock,
+      );
+      final hidden = fresh
+          ? {for (final item in catalog) item.id}.difference(_idsOf(dock))
+          : _installed(saved.hidden, catalog).difference(_idsOf(dock));
       final slots = HomeGridLayout.initialSlotsForApps(
         apps,
         localApps,
-        savedLayout,
+        fresh ? HomeGridLayout.freshLayout() : savedLayout,
         exclude: {..._idsOf(dock), ...hidden},
       );
       HomeGridState loaded() => HomeGridState(
@@ -615,6 +631,51 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
     _save(next.slots, next.dock, hidden);
   }
 
+  /// The grid the slots are laid out for. Files from before the grid was
+  /// saved were all written for Lawnchair's 5 x 6.
+  int _gridColumns = 5;
+  int _gridRows = 6;
+
+  /// Home's grid became [columns] (already [HomeGridLayout.columns]) by
+  /// [rows]: the items move as Launcher3 migrates a grid.
+  void regrid(int columns, int rows) {
+    final current = state.asData?.value;
+    if (current == null || (columns == _gridColumns && rows == _gridRows)) {
+      return;
+    }
+    final slots = HomeGridLayout.regridSlots(
+      current.slots,
+      fromColumns: _gridColumns,
+      fromRows: _gridRows,
+      toRows: rows,
+    );
+    _gridColumns = columns;
+    _gridRows = rows;
+    state = AsyncData(current.copyWith(slots: slots));
+    _save(slots, current.dock, current.hidden);
+  }
+
+  /// Whether home shows its clock widget.
+  bool get hasClock =>
+      state.asData?.value.slots.any(
+        (item) => item?.id == HomeGridItem.clockId,
+      ) ??
+      true;
+
+  /// Puts the clock widget back across a row on the first free cells it
+  /// fits: home's one widget, as Lawnchair's Widgets menu adds one.
+  void restoreClock() {
+    final current = state.asData?.value;
+    if (current == null || hasClock) return;
+    final clock = HomeGridItem.clock(
+      colSpan: HomeGridLayout.columns,
+      rowSpan: 1,
+    );
+    final slots = HomeGridLayout.placeItemInFirstFreeSlot(current.slots, clock);
+    state = AsyncData(current.copyWith(slots: slots));
+    _save(slots, current.dock, current.hidden);
+  }
+
   /// Puts the app [id], taken off home before, back on its first free cell
   /// from [fromIndex] on.
   void addToHome(String id, int fromIndex) {
@@ -741,11 +802,15 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
                     unassigned: layout,
                     dock: dockIds,
                     hidden: hiddenIds,
+                    columns: _gridColumns,
+                    rows: _gridRows,
                   )
                 : HomeSavedLayouts(
                     layouts: {..._layouts},
                     dock: dockIds,
                     hidden: hiddenIds,
+                    columns: _gridColumns,
+                    rows: _gridRows,
                   ),
           ),
     );

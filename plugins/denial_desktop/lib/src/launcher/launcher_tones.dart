@@ -1,0 +1,117 @@
+import 'package:flutter/widgets.dart';
+import 'package:material_color_utilities/material_color_utilities.dart';
+
+import 'package:denial_flutter_sdk/settings.dart' show ShellPaletteStyle;
+import 'package:denial_flutter_sdk/shell_theme.dart';
+
+import '../widgets/phone_scheme.dart';
+
+/// Launcher3's colours from Android's system palette, as Lawnchair 16
+/// resolves them (ColorTokens.kt). The palettes are Monet's from the accent
+/// seed (the wallpaper's colour, or the user's) in the phone's palette
+/// style: Accent1-3 are the primary, secondary and tertiary palettes,
+/// Neutral1-2 the neutral and neutral variant ones, shade N00 tone 100 - N.
+/// On Denial's dark default every tone below reproduces the colour sampled
+/// from Lawnchair 16 on the emulator.
+@immutable
+class LauncherTones {
+  LauncherTones._(DynamicScheme scheme, {required bool dark})
+    // Notification dot: system_accent3_100 dark, 200 light
+    // (notification_dot_color_dark/light).
+    : dot = _tone(scheme.tertiaryPalette, dark ? 90 : 80),
+      // Closed folder circle: Neutral1_900 at L* 12 dark, Accent2_200 light
+      // (FolderPreviewColor), opaque
+      // (config_default_folder_preview_background_opacity 1.0).
+      folderPreview = _tone(
+        dark ? scheme.neutralPalette : scheme.secondaryPalette,
+        dark ? 12 : 80,
+      ),
+      // Open folder card: Neutral2_900 at L* 12 dark, Neutral1_50 at L* 94
+      // light (FolderBackgroundColor).
+      folderBackground = _tone(
+        dark ? scheme.neutralVariantPalette : scheme.neutralPalette,
+        dark ? 12 : 94,
+      ),
+      // Drag panels, outlines and the Remove pill: Accent1_100 over a dark
+      // wallpaper (WorkspaceAccentColor).
+      workspaceAccent = _tone(scheme.primaryPalette, 90),
+      // Text on the hovered Remove pill: Accent1_900 over a dark wallpaper
+      // (DropTargetHoverTextColor; not red).
+      dropTargetHoverText = _tone(scheme.primaryPalette, 10),
+      // The drag scrim over the wallpaper: Neutral1_900
+      // (WallpaperPopupScrim).
+      dragScrim = _tone(scheme.neutralPalette, 10),
+      // App and options popups: Neutral2_800 dark, Accent2_50 light
+      // (PopupColorPrimary, which ArrowPopup uses instead of stock
+      // Launcher3's surfaceContainer). Sampled #2E3038.
+      popup = dark
+          ? _tone(scheme.neutralVariantPalette, 20)
+          : _tone(scheme.secondaryPalette, 95),
+      // The popup's arrow: the popup colour at L* 20 dark, 98 light
+      // (PopupArrow = PopupShadeFirst).
+      popupArrow = dark
+          ? _tone(scheme.neutralVariantPalette, 20)
+          : _tone(scheme.secondaryPalette, 98),
+      // Popup text and icons: onSurface. Sampled #E3E2E9.
+      popupForeground = _tone(scheme.neutralPalette, dark ? 90 : 10),
+      // The all apps sheet: the Accent2 family Lawnchair's sheet falls back
+      // to (BottomSheetBackgroundColorBlurFallback, Accent2_800 dark,
+      // Accent2_200 light). Dark at tone 17, as sampled over the blur
+      // (#242936); light (needs Lawnchair 16 check) at Accent2_50.
+      drawerSheet = _tone(scheme.secondaryPalette, dark ? 17 : 95),
+      // The sheet's handle: sampled #E4E5F0, Neutral2 at tone 90; light
+      // (needs Lawnchair 16 check) outlineVariant.
+      drawerHandle = _tone(scheme.neutralVariantPalette, dark ? 90 : 80),
+      // Drawer labels and the "All apps" divider: onSurfaceVariant. Sampled
+      // #C4C6D0.
+      drawerSecondary = _tone(scheme.neutralVariantPalette, dark ? 80 : 30),
+      // The search pill: Neutral1_800 dark, Neutral2 at L* 98 light
+      // (SearchboxHighlight). Sampled #2F3035.
+      searchPill = dark
+          ? _tone(scheme.neutralPalette, 20)
+          : _tone(scheme.neutralVariantPalette, 98),
+      // The pill's search icon: Neutral1 at tone 80 dark (sampled #C7C7CF),
+      // onSurfaceVariant light.
+      searchIcon = dark
+          ? _tone(scheme.neutralPalette, 80)
+          : _tone(scheme.neutralVariantPalette, 30),
+      // Typed text: onSurface.
+      searchText = _tone(scheme.neutralPalette, dark ? 90 : 10),
+      // Fast scroller thumb and the search cursor: the theme's colorAccent,
+      // Accent1_100 dark, Accent1_600 light (RecyclerViewFastScroller).
+      // Sampled #D9E2FF.
+      accent = _tone(scheme.primaryPalette, dark ? 90 : 40);
+
+  final Color dot;
+  final Color folderPreview;
+  final Color folderBackground;
+  final Color workspaceAccent;
+  final Color dropTargetHoverText;
+  final Color dragScrim;
+  final Color popup;
+  final Color popupArrow;
+  final Color popupForeground;
+  final Color drawerSheet;
+  final Color drawerHandle;
+  final Color drawerSecondary;
+  final Color searchPill;
+  final Color searchIcon;
+  final Color searchText;
+  final Color accent;
+
+  static Color _tone(TonalPalette palette, int tone) =>
+      Color(palette.get(tone));
+
+  static final Map<(int, bool, ShellPaletteStyle), LauncherTones> _cache = {};
+
+  static LauncherTones of(BuildContext context) {
+    final theme = ShellTheme.of(context);
+    final dark = theme.colors.brightness == Brightness.dark;
+    final style = PhonePalette.styleOf(context);
+    final seed = theme.accentSeed.withValues(alpha: 1);
+    return _cache[(seed.toARGB32(), dark, style)] ??= LauncherTones._(
+      phoneDynamicScheme(seed, style, dark: dark),
+      dark: dark,
+    );
+  }
+}

@@ -17,10 +17,13 @@ class HomeGridLayout {
   /// Column count for the current viewport. 4 is the phone-tuned baseline;
   /// [columnsForViewport] raises it on wide panels (set once per layout pass
   /// by the home surface) so pages stay full-bleed instead of overflowing rows.
-  static int columns = 4;
+  static int columns = 5;
 
   static const double gridGap = 22;
-  static const int minPages = 2;
+
+  /// As in Launcher3, home has as many pages as its items fill; an empty
+  /// page appears only while an item is dragged past the last.
+  static const int minPages = 1;
 
   /// Tile content is fixed-size (92px icon + label ~= 131 tall), so cells
   /// gain nothing from growing: cap their footprint and let wide panels get
@@ -172,6 +175,41 @@ class HomeGridLayout {
     return next;
   }
 
+  /// A first home: the clock across the top row, as Lawnchair's At a
+  /// Glance, and nothing else on the grid.
+  static List<HomeLayoutSlot?> freshLayout() => [
+    HomeLayoutSlot(id: HomeGridItem.clockId, colSpan: columns, rowSpan: 1),
+  ];
+
+  /// A first dock, as on a phone: phone, messages, browser, camera and
+  /// settings, each the first installed app that fits.
+  static List<String> defaultDockIds(List<DesktopApp> apps) {
+    String? pick(bool Function(DesktopApp app) fits) {
+      for (final app in apps) {
+        if (fits(app)) return 'app:${app.id}';
+      }
+      return null;
+    }
+
+    bool named(DesktopApp app, String name) => app.name.toLowerCase() == name;
+    bool android(DesktopApp app) => app.id.startsWith('droidloom-');
+    return [
+      ?pick((app) => app.categories.contains('Telephony')),
+      ?(pick((app) => named(app, 'messages')) ??
+          pick((app) => app.categories.contains('InstantMessaging'))),
+      ?(pick((app) => android(app) && named(app, 'chrome')) ??
+          pick(
+            (app) =>
+                app.categories.contains('WebBrowser') &&
+                !app.categories.contains('KDE'),
+          )),
+      ?(pick((app) => named(app, 'camera')) ??
+          pick((app) => app.categories.contains('Photography'))),
+      ?(pick((app) => app.id == 'org.denialwm.Settings.desktop') ??
+          pick((app) => app.categories.contains('Settings'))),
+    ];
+  }
+
   /// Every installed app, in no particular order.
   static List<HomeGridItem> catalogFor(
     List<DesktopApp> apps,
@@ -242,6 +280,57 @@ class HomeGridLayout {
       next = ensureListLength(next, cellsFor(index, item).last + 1);
       next[index] = item;
       index += 1;
+    }
+    return next;
+  }
+
+  /// [slots] laid out for [fromColumns] x [fromRows] pages, moved to the
+  /// current columns and [toRows], as Launcher3's GridSizeMigration does:
+  /// each item keeps its page, row and column where it still fits; the rest
+  /// go to the first free cells of their page, or after. Widgets shrink to
+  /// fit a page.
+  static List<HomeGridItem?> regridSlots(
+    List<HomeGridItem?> slots, {
+    required int fromColumns,
+    required int fromRows,
+    required int toRows,
+  }) {
+    final toColumns = columns;
+    final fromPage = fromColumns * fromRows;
+    final toPage = toColumns * toRows;
+    var next = <HomeGridItem?>[];
+    final spilled = <({int page, HomeGridItem item})>[];
+    void place(int index, HomeGridItem item) {
+      next = ensureListLength(next, cellsFor(index, item).last + 1);
+      next[index] = item;
+    }
+
+    for (var index = 0; index < slots.length; index++) {
+      final slot = slots[index];
+      if (slot == null) continue;
+      final page = index ~/ fromPage;
+      final local = index % fromPage;
+      final row = local ~/ fromColumns;
+      final column = local % fromColumns;
+      final item = slot.resize(
+        colSpan: math.min(slot.colSpan, toColumns),
+        rowSpan: math.min(slot.rowSpan, toRows),
+      );
+      final target = page * toPage + row * toColumns + column;
+      if (column + item.colSpan <= toColumns &&
+          row + item.rowSpan <= toRows &&
+          canPlaceAt(next, target, item, toPage, ignoreAnchors: const {})) {
+        place(target, item);
+      } else {
+        spilled.add((page: page, item: item));
+      }
+    }
+    for (final (:page, :item) in spilled) {
+      var index = page * toPage;
+      while (!canPlaceAt(next, index, item, toPage, ignoreAnchors: const {})) {
+        index += 1;
+      }
+      place(index, item);
     }
     return next;
   }

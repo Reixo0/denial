@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import 'package:denial_flutter_sdk/shell_theme.dart';
 
+import '../phone_scheme.dart' show phoneShadeScrim;
 import 'shade_expansion_motion.dart';
 
 import 'package:denial_flutter_sdk/glass_configuration.dart';
@@ -26,9 +27,9 @@ class ShadeBackdropScene extends SingleChildRenderObjectWidget {
   /// dims the scene with [dim] itself, so this neither dims nor filters.
   final bool cached;
 
-  /// Dims the scene beneath an open shade, scaled by its blur fraction.
-  // Android's classic shade scrim (shade_panel_scrim: #404040 at 0.4).
-  static const Color dim = Color(0x66404040);
+  /// Dims the scene beneath an open shade, scaled by its blur fraction:
+  /// the phone scheme's shade scrim ([phoneShadeScrim]).
+  static const Color dim = phoneShadeScrim;
 
   static bool sharesBlur(BuildContext context) =>
       context.findAncestorRenderObjectOfType<RenderShadeBackdropScene>() !=

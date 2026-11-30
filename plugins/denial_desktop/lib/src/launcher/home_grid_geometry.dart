@@ -4,11 +4,19 @@ import 'package:flutter/widgets.dart';
 
 import 'package:denial_flutter_sdk/applications.dart';
 
+import 'launcher_profile.dart';
+
 /// Fixed sizes of an app or folder tile: its icon above its label.
 abstract final class HomeTileMetrics {
-  static const double iconBox = 92;
-  static const double icon = 85;
-  static const double labelGap = 9;
+  /// Lawnchair's 65 dp icon (iconImageSize) times home_icon_size_factor, at
+  /// the phone's 1.4625 logical px per dp; its shape fills 0.92 of it
+  /// (IconNormalizer.ICON_VISIBLE_AREA_FACTOR), which is what [icon] draws.
+  static double get iconBox => 95 * LauncherProfile.current.iconSizeFactor;
+  static double get icon => 87.5 * LauncherProfile.current.iconSizeFactor;
+
+  /// Icon to label: 137 px between their centres on the emulator at factor
+  /// 1 (Launcher3 scales the drawable padding with the icon).
+  static double get labelGap => 11 * LauncherProfile.current.iconSizeFactor;
 
   /// Width over height of a cell on a phone.
   static const double cellAspectRatio = 0.78;
@@ -17,9 +25,24 @@ abstract final class HomeTileMetrics {
   /// shrinks into an icon, relative to the icon's size.
   static const double iconRadiusFraction = 0.24;
 
+  /// One line of label (Launcher3 shows a single line on home), times
+  /// home_icon_label_size_factor.
+  static double get labelLine => 20 * LauncherProfile.current.labelSizeFactor;
+
+  /// Icon, gap and label: what a tile centres in its cell.
+  static double get contentHeight => iconBox + labelGap + labelLine;
+
+  /// How far down its cell a tile's content starts: centred, as Launcher3's
+  /// BubbleTextView centres icon and label (cellYPaddingPx).
+  static double contentTop(double cellHeight) =>
+      math.max(0, (cellHeight - contentHeight) / 2);
+
   /// Where a tile anchored in [cell] draws its icon.
   static Rect iconRectIn(Rect cell) => Rect.fromCenter(
-    center: Offset(cell.center.dx, cell.top + iconBox / 2),
+    center: Offset(
+      cell.center.dx,
+      cell.top + contentTop(cell.height) + iconBox / 2,
+    ),
     width: icon,
     height: icon,
   );
@@ -71,6 +94,23 @@ class HomeGridGeometry {
       orientation: size.width > size.height
           ? HomeOrientation.landscape
           : HomeOrientation.portrait,
+    );
+  }
+
+  /// Lawnchair's grid on an upright phone: [LauncherProfile.columns] by
+  /// [LauncherProfile.rows] cells filling the workspace of [metrics] edge to
+  /// edge, with no space between them (Launcher3's non-scalable grid).
+  factory HomeGridGeometry.phone(PhoneHomeMetrics metrics, double width) {
+    final profile = metrics.profile;
+    return HomeGridGeometry(
+      columns: profile.columns,
+      rows: profile.rows,
+      tileSize: Size(
+        (width - metrics.side * 2) / profile.columns,
+        metrics.workspaceHeight / profile.rows,
+      ),
+      inset: metrics.side,
+      gap: 0,
     );
   }
 
@@ -155,7 +195,7 @@ class HomeDockGeometry {
   static const double padding = 12;
 
   /// The plate's thickness across its apps.
-  static const double thickness = HomeTileMetrics.icon + padding * 2;
+  static double get thickness => HomeTileMetrics.icon + padding * 2;
 
   /// The grid columns' inset inside the plate.
   static const double inset = 10;

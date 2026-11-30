@@ -65,6 +65,10 @@ abstract interface class HomeGridHost {
   /// The dock's layout, in global coordinates; null before its first.
   HomeDockGeometry? get dock;
 
+  /// Launcher3's Remove drop target while a drag shows it, in global
+  /// coordinates; null where home has none.
+  Rect? get removeTarget;
+
   Offset globalToGrid(Offset global);
   Rect gridToGlobal(Rect rect);
 
