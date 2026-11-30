@@ -48,7 +48,6 @@ part 'notification_reveal.dart';
 part 'notification_card_controls.dart';
 part 'notification_transition.dart';
 part 'mobile_notification_banner.dart';
-part 'mobile_notification_card.dart';
 part 'pixel_notification_card.dart';
 
 class NotificationBannerLayer extends ConsumerWidget {

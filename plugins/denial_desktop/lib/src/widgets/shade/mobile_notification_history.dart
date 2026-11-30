@@ -38,7 +38,7 @@ import 'shade_launch.dart' show openPhoneSettingsFromShade;
 import 'shade_stack_layout.dart' show ShadeListScroll;
 
 /// A separate scrollable notification stack for the notification page.
-/// Only a completed close rearms the staggered entrance, never a drag reversal.
+/// Only a completed close collapses it again, never a drag reversal.
 class MobileNotificationHistory extends ConsumerStatefulWidget {
   const MobileNotificationHistory({
     required this.progress,
@@ -63,7 +63,7 @@ class MobileNotificationHistory extends ConsumerStatefulWidget {
   final ShadeExpansion expansion;
 
   /// The shell is in its closed state (neither open nor actively dragging).
-  /// The animation must also reach zero before the next entrance is armed.
+  /// The animation must also reach zero before the stack collapses.
   final bool closed;
   final bool active;
 
@@ -266,7 +266,7 @@ class _MobileNotificationHistoryState
   Timer? _seenTimer;
 
   /// Everything that moves a card on screen without repainting it, for the
-  /// cached glass slices: the shade, the entrance, scrolling, and row layout
+  /// cached glass slices: the shade, scrolling, and row layout
   /// or dismissal. The same merge while the shade progress is unchanged.
   Listenable _motionFor(Animation<double> progress) {
     if (!identical(progress, _motionProgress)) {
@@ -415,7 +415,6 @@ class _MobileNotificationHistoryState
                         sliver: NotificationShadeList(
                           topPadding: widget.topPadding,
                           progress: widget.progress,
-                          entrance: kAlwaysCompleteAnimation,
                           opaqueRows: cachedGlass,
                           onRowsMoved: _rowMotion.moved,
                           onExtent: _onExtent,

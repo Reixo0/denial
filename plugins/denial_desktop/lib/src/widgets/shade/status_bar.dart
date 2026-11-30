@@ -21,7 +21,6 @@ import '../notification_media.dart'
 import 'shade_drag_detector.dart';
 import 'shade_expansion.dart';
 import 'shade_expansion_motion.dart';
-import 'shade_reference_geometry.dart';
 import 'quick_settings_panel.dart' show PixelShadeViewport;
 import 'status_glyphs.dart';
 
@@ -31,17 +30,20 @@ import 'status_glyphs.dart';
 class _StatusGeometry {
   _StatusGeometry.of(BuildContext context)
     : topPadding = MediaQuery.paddingOf(context).top,
-      referenceScale = colorOsShadeScaleForViewport(MediaQuery.sizeOf(context)),
       dp = PixelShadeViewport.scaleFor(MediaQuery.sizeOf(context));
 
   final double topPadding;
-  final double referenceScale;
 
   /// Logical pixels per Android dp.
   final double dp;
 
-  double get expandedTop => math.max(40 * referenceScale, topPadding);
-  double get expandedHeight => 18 * referenceScale;
+  /// The drag strip, in dp. These keep the size it had when it was laid out
+  /// in the old 406 2/3-unit reference width (40 and 18 units there).
+  static const double _dragTop = 40.89;
+  static const double _dragHeight = 18.40;
+
+  double get expandedTop => math.max(_dragTop * dp, topPadding);
+  double get expandedHeight => _dragHeight * dp;
   double get hitHeight => math.max(
     topPadding + ReferenceShellMetrics.statusBarHeight,
     expandedTop + expandedHeight,

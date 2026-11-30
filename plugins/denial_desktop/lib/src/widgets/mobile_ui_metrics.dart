@@ -1,19 +1,17 @@
 import 'package:flutter/widgets.dart';
 
-import 'shade/shade_reference_geometry.dart';
-
-/// Resolves painted mobile dimensions independently of reference-page scale.
+/// Resolves painted mobile dimensions for the notification card.
 ///
-/// The ColorOS shade lays out against a fixed reference viewport and scales
-/// that viewport to the device. Text is already counter-scaled by its
-/// [MediaQuery]. Mobile artwork, insets, controls, and radii must use
-/// [visual] for the same reason or their apparent size changes between a
-/// heads-up notification and the notification shade.
+/// The ColorOS reference-scale wrapper this once undid is gone (it was never
+/// inserted, so the scale was always 1), and [visual] passes dimensions
+/// through unchanged. The protected notification card
+/// (`notification_card.dart`, `notification_card_controls.dart`) still
+/// calls it, so the file stays until Track B sets that card's geometry.
 final class MobileUiMetrics {
   const MobileUiMetrics._(this._visualScale);
 
   factory MobileUiMetrics.of(BuildContext context) =>
-      MobileUiMetrics._(ShadeReferenceGeometry.inverseScaleOf(context));
+      const MobileUiMetrics._(1);
 
   final double _visualScale;
 

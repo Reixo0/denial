@@ -24,7 +24,6 @@ import 'package:denial_flutter_sdk/rendering.dart'
 import 'package:denial_flutter_sdk/shell_theme.dart';
 
 import '../connectivity/bluetooth_detail_surface.dart';
-import '../connectivity/wifi_detail_surface.dart';
 import '../connectivity/mobile_data_tile.dart';
 import '../phone_scheme.dart';
 import '../session/power_session_surface.dart';
@@ -1265,4 +1264,44 @@ class _EditButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The Wi-Fi tile's subtitle.
+String wifiStatusLabel(NetworkConnectivityState state, AppLocalizations l10n) {
+  final snapshot = state.snapshot;
+  if (state.initializing) {
+    return l10n.wifiLoadingService;
+  }
+  if (!snapshot.serviceAvailable) {
+    return l10n.wifiServiceUnavailableShort;
+  }
+  if (!snapshot.wifiDeviceAvailable) {
+    return l10n.wifiNoAdapter;
+  }
+  if (!snapshot.wirelessHardwareEnabled) {
+    return l10n.wifiHardwareDisabled;
+  }
+  if (!snapshot.wirelessEnabled) {
+    return l10n.commonOff;
+  }
+  final connected = snapshot.connectedNetwork?.ssid;
+  return switch (snapshot.status) {
+    NetworkConnectivityStatus.connecting => l10n.commonConnecting,
+    NetworkConnectivityStatus.online => connected ?? l10n.commonOnline,
+    NetworkConnectivityStatus.captivePortal =>
+      connected == null
+          ? l10n.wifiSignInRequired
+          : l10n.wifiNamedStatus(connected, l10n.wifiSignInRequired),
+    NetworkConnectivityStatus.limited =>
+      connected == null
+          ? l10n.wifiLimitedConnection
+          : l10n.wifiNamedStatus(connected, l10n.commonLimited),
+    NetworkConnectivityStatus.local =>
+      connected == null
+          ? l10n.wifiLocalConnection
+          : l10n.wifiNamedStatus(connected, l10n.wifiLocalOnly),
+    NetworkConnectivityStatus.disconnected => l10n.commonNotConnected,
+    NetworkConnectivityStatus.disabled => l10n.commonOff,
+    NetworkConnectivityStatus.unavailable => l10n.commonUnavailable,
+  };
 }

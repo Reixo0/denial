@@ -94,9 +94,8 @@ abstract final class LockShadeHandover {
 /// While [progress] is below 1 the rows sit at their positions times
 /// [AndroidStackExpansion.squish] (the rows clip themselves to the same
 /// fraction), and the whole stack rises toward the top of the screen as
-/// Android's `stackY` does. [entrance] invalidates the cached silhouettes.
-/// Neither animation rebuilds or resizes notification cards or scroll
-/// extent.
+/// Android's `stackY` does. It never rebuilds or resizes notification cards
+/// or scroll extent.
 ///
 /// Rows that overlap while the stack compresses stack by direction: opening
 /// from closed, each row lies over the ones below it; closing from open, the
@@ -106,7 +105,6 @@ class NotificationShadeList extends SliverList {
   const NotificationShadeList({
     required super.delegate,
     required this.progress,
-    required this.entrance,
     this.topPadding = 0,
     this.opaqueRows = false,
     this.onRowsMoved,
@@ -115,14 +113,12 @@ class NotificationShadeList extends SliverList {
   });
 
   final Animation<double> progress;
-  final Animation<double> entrance;
 
   /// The padding above this sliver: the stack's resting top on the screen,
   /// where the list starts.
   final double topPadding;
 
-  /// The rows paint opaque material. Once [entrance] has revealed them they
-  /// hide one another by paint order alone, without per-row clips.
+  /// The rows paint opaque material: they hide one another by paint order alone, without per-row clips.
   final bool opaqueRows;
 
   /// Called whenever rows may have moved without this list repainting them:
@@ -163,7 +159,6 @@ class NotificationShadeList extends SliverList {
   RenderSliverList createRenderObject(BuildContext context) =>
       _RenderNotificationShadeList(
           progress,
-          entrance,
           childManager: context as SliverMultiBoxAdaptorElement,
         )
         ..topPadding = topPadding
@@ -178,7 +173,6 @@ class NotificationShadeList extends SliverList {
   ) {
     (renderObject as _RenderNotificationShadeList)
       ..progress = progress
-      ..entrance = entrance
       ..topPadding = topPadding
       ..opaqueRows = opaqueRows
       ..onRowsMoved = onRowsMoved
@@ -188,13 +182,11 @@ class NotificationShadeList extends SliverList {
 
 class _RenderNotificationShadeList extends RenderSliverList {
   _RenderNotificationShadeList(
-    this._progress,
-    this._entrance, {
+    this._progress, {
     required super.childManager,
   });
 
   Animation<double> _progress;
-  Animation<double> _entrance;
   VoidCallback? onRowsMoved;
   ValueChanged<double>? onExtent;
   bool _opaqueRows = false;
@@ -265,14 +257,6 @@ class _RenderNotificationShadeList extends RenderSliverList {
     _motionChanged();
   }
 
-  set entrance(Animation<double> value) {
-    if (identical(value, _entrance)) return;
-    if (attached) _entrance.removeListener(_motionChanged);
-    _entrance = value;
-    if (attached) _entrance.addListener(_motionChanged);
-    _motionChanged();
-  }
-
   double get _open => _progress.value.clamp(0.0, 1.0);
 
   /// The lock screen's stack top in the list's own coordinates (from its
@@ -318,13 +302,11 @@ class _RenderNotificationShadeList extends RenderSliverList {
     _scene = ancestor as RenderShadeBackdropScene?;
     _restingOpen = _open;
     _progress.addListener(_motionChanged);
-    _entrance.addListener(_motionChanged);
   }
 
   @override
   void detach() {
     _progress.removeListener(_motionChanged);
-    _entrance.removeListener(_motionChanged);
     _scene = null;
     super.detach();
   }
@@ -388,9 +370,9 @@ class _RenderNotificationShadeList extends RenderSliverList {
       rows.add(row);
       byChild[child] = row;
     }
-    // Opaque rows need no silhouettes once fully revealed: each one covers
-    // whatever it overlaps, and only scene occluders still cut them.
-    final rowsOcclude = !_opaqueRows || _entrance.value < 1;
+    // Opaque rows need no silhouettes: each one covers whatever it
+    // overlaps, and only scene occluders still cut them.
+    final rowsOcclude = !_opaqueRows;
     for (final surface
         in rowsOcclude
             ? _surfaces
