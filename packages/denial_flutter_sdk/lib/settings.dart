@@ -82,6 +82,7 @@ export 'src/settings/shell_settings.dart'
         StatusBatteryPercent,
         StatusBatteryStyle,
         StatusCarrierLabel,
+        StatusIcon,
         StatusClockPosition,
         StatusDateDisplay,
         StatusDateStyle,

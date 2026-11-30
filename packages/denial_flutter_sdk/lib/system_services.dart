@@ -34,6 +34,8 @@ export 'src/services/active_apps_service.dart'
     show ActiveApp, activeAppsProvider, activeAppsServiceProvider;
 export 'src/services/audio_service.dart'
     show AudioService, audioServiceProvider;
+export 'src/services/next_alarm_service.dart'
+    show NextAlarmService, nextAlarmProvider, nextAlarmServiceProvider;
 export 'src/services/authentication_service.dart' show AuthenticationService;
 export 'src/services/battery_notification_service.dart'
     show

@@ -77,6 +77,7 @@ BluetoothSnapshot buildBluetoothSnapshot(
       blocked: _boolean(properties, 'Blocked'),
       servicesResolved: _boolean(properties, 'ServicesResolved'),
       signalStrength: _int16(properties, 'RSSI'),
+      battery: _percentage(entry.value['org.bluez.Battery1']),
     );
     if (devices.length < maxDevices) {
       devices.add(candidate);
@@ -114,6 +115,7 @@ BluetoothSnapshot buildBluetoothSnapshot(
 bool bluetoothSignalAffectsSnapshot(DBusSignal signal) {
   const adapterInterface = 'org.bluez.Adapter1';
   const deviceInterface = 'org.bluez.Device1';
+  const batteryInterface = 'org.bluez.Battery1';
   const adapterProperties = {
     'Alias',
     'Name',
@@ -140,6 +142,7 @@ bool bluetoothSignalAffectsSnapshot(DBusSignal signal) {
       final properties = switch (signal.propertiesInterface) {
         adapterInterface => adapterProperties,
         deviceInterface => deviceProperties,
+        batteryInterface => const {'Percentage'},
         _ => const <String>{},
       };
       if (properties.isEmpty) return false;
@@ -152,11 +155,14 @@ bool bluetoothSignalAffectsSnapshot(DBusSignal signal) {
     case DBusObjectManagerInterfacesAddedSignal():
       final interfaces = signal.values[1].asDict();
       return interfaces.containsKey(const DBusString(adapterInterface)) ||
-          interfaces.containsKey(const DBusString(deviceInterface));
+          interfaces.containsKey(const DBusString(deviceInterface)) ||
+          interfaces.containsKey(const DBusString(batteryInterface));
     case DBusObjectManagerInterfacesRemovedSignal():
       return signal.values[1].asStringArray().any(
         (interface) =>
-            interface == adapterInterface || interface == deviceInterface,
+            interface == adapterInterface ||
+            interface == deviceInterface ||
+            interface == batteryInterface,
       );
     default:
       return false;
@@ -203,6 +209,11 @@ String? _objectPath(Map<String, DBusValue> properties, String name) {
 int? _int16(Map<String, DBusValue> properties, String name) {
   final value = properties[name];
   return value is DBusInt16 ? value.value : null;
+}
+
+int? _percentage(Map<String, DBusValue>? properties) {
+  final value = properties?['Percentage'];
+  return value is DBusByte && value.value <= 100 ? value.value : null;
 }
 
 int _compareTrueFirst(bool left, bool right) {

@@ -57,6 +57,7 @@ class BluetoothDeviceInfo {
     required this.blocked,
     required this.servicesResolved,
     required this.signalStrength,
+    this.battery,
   });
 
   final String objectPath;
@@ -70,6 +71,9 @@ class BluetoothDeviceInfo {
   final bool blocked;
   final bool servicesResolved;
   final int? signalStrength;
+
+  /// org.bluez.Battery1 Percentage, 0-100, when the device reports one.
+  final int? battery;
 
   @override
   bool operator ==(Object other) =>
@@ -85,7 +89,8 @@ class BluetoothDeviceInfo {
           other.trusted == trusted &&
           other.blocked == blocked &&
           other.servicesResolved == servicesResolved &&
-          other.signalStrength == signalStrength;
+          other.signalStrength == signalStrength &&
+          other.battery == battery;
 
   @override
   int get hashCode => Object.hash(
@@ -100,6 +105,7 @@ class BluetoothDeviceInfo {
     blocked,
     servicesResolved,
     signalStrength,
+    battery,
   );
 }
 

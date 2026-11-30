@@ -5,6 +5,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
@@ -13,6 +14,8 @@ import 'package:denial_sdk/system.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
+
+import 'status_icon_art.dart';
 
 /// iOS-style rounded battery capsule with a level fill, charge nub, and an
 /// optional centered charging bolt.
@@ -231,20 +234,33 @@ class SignalGlyph extends StatelessWidget {
 /// green pill for the camera and microphone, the location pin in the status
 /// color. Empty while nothing is in use.
 class PrivacyUsageMarks extends ConsumerWidget {
-  const PrivacyUsageMarks({super.key, this.color, this.scale = 1});
+  const PrivacyUsageMarks({
+    super.key,
+    this.color,
+    this.scale = 1,
+    this.showMedia = true,
+    this.showLocation = true,
+  });
 
   final Color? color;
   final double scale;
 
+  /// The tuner's camera and microphone indicator.
+  final bool showMedia;
+
+  /// The tuner's location indicator.
+  final bool showLocation;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final usage = ref.watch(privacyUsageProvider);
-    if (!usage.any) return const SizedBox.shrink();
+    final media = showMedia && (usage.camera || usage.microphone);
+    final location = showLocation && usage.location;
+    if (!media && !location) return const SizedBox.shrink();
     final foreground = color ?? context.shellColors.textPrimary;
     final l10n = context.l10n;
     String label(String text, List<String> apps) =>
         apps.isEmpty ? text : '$text: ${apps.join(', ')}';
-    final media = usage.camera || usage.microphone;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -286,8 +302,8 @@ class PrivacyUsageMarks extends ConsumerWidget {
               ),
             ),
           ),
-        if (media && usage.location) SizedBox(width: 6 * scale),
-        if (usage.location)
+        if (media && location) SizedBox(width: 6 * scale),
+        if (location)
           Semantics(
             label: label(l10n.privacyLocationInUse, usage.locationApps),
             child: Icon(
@@ -308,8 +324,10 @@ class PrivacyUsageMarks extends ConsumerWidget {
 const double phoneStatusIconScale = 1.0;
 
 /// Android's status icons (StatusIconContainer and BatteryMeterView), as
-/// EvolutionX shows them on this phone: the ringer mode, the mobile bars,
-/// Wi-Fi, a circle battery and its percentage. [scale] is logical pixels per
+/// EvolutionX shows them on this phone, in config_statusBarIcons' order:
+/// the system icons (alarm, rotation lock, Bluetooth, ringer, Do Not
+/// Disturb), the mobile bars, Wi-Fi and the battery with its percentage;
+/// the status bar tuner hides any of them. [scale] is logical pixels per
 /// Android dp; sizes and gaps were measured from EvolutionX screenshots
 /// (1 dp = 2.925 px) and match AOSP's 15 dp icons and 14 sp text.
 class StatusCluster extends ConsumerWidget {
@@ -324,83 +342,128 @@ class StatusCluster extends ConsumerWidget {
   final Color? color;
   final double scale;
 
+  /// From the end of the last system icon's slot to the signal bars:
+  /// measured 11.3 dp from the vibrate glyph, whose slot ends 3.6 dp after
+  /// it.
+  static const double _beforeSignal = 7.7;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = scale;
     final foreground = color ?? context.shellColors.textPrimary;
+    final tuner = ref.watch(
+      shellSettingsProvider.select((settings) => settings.statusBar),
+    );
     final ringer = ref.watch(
       shellSettingsProvider.select((settings) => settings.sound.ringerMode),
     );
-    final battery = ref.watch(
-      shellSettingsProvider.select(
-        (settings) => (
-          style: settings.statusBar.batteryStyle,
-          percent: settings.statusBar.batteryPercent,
-        ),
-      ),
+    final alarm = ref.watch(nextAlarmProvider).value;
+    final rotationLocked = ref.watch(
+      rotationLockProvider.select((state) => state.locked),
     );
+    final doNotDisturb = ref.watch(
+      desktopNotificationsProvider.select((state) => state.doNotDisturb),
+    );
+    final bluetooth = ref.watch(
+      bluetoothProvider.select((state) => _bluetoothIcon(state, tuner)),
+    );
+    final icons = <StatusIconArt>[
+      if (alarm != null && tuner.shows(StatusIcon.alarmClock)) alarmArt,
+      if (rotationLocked && tuner.shows(StatusIcon.rotate)) rotatePortraitArt,
+      ?bluetooth,
+      if (ringer == PhoneRingerMode.silent && tuner.shows(StatusIcon.mute))
+        ringerSilentArt,
+      if (ringer == PhoneRingerMode.vibrate && tuner.shows(StatusIcon.volume))
+        ringerVibrateArt,
+      if (doNotDisturb && tuner.shows(StatusIcon.zen)) dndArt,
+    ];
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        PrivacyUsageMarks(color: color, scale: 0.75 * s),
-        if (ringer != PhoneRingerMode.normal) ...[
-          ringer == PhoneRingerMode.vibrate
-              ? CustomPaint(
-                  size: Size(14 * _vibrateUnit * s, 12 * _vibrateUnit * s),
-                  painter: _VibratePainter(foreground),
-                )
-              : Icon(Icons.volume_off_rounded, size: 15 * s, color: foreground),
-          SizedBox(width: 11.3 * s),
-        ],
-        MobileConnectivityMarks(color: color, scale: s),
-        SizedBox(width: 6.5 * s),
-        StatusBattery(
-          status: this.battery,
-          scale: s,
+        PrivacyUsageMarks(
           color: color,
-          style: battery.style,
-          percent: battery.percent,
+          scale: 0.75 * s,
+          showMedia: tuner.shows(StatusIcon.cameraPrivacy),
+          showLocation: tuner.shows(StatusIcon.locationPrivacy),
         ),
+        for (final art in icons)
+          SystemStatusIcon(art, color: foreground, scale: s),
+        if (icons.isNotEmpty) SizedBox(width: _beforeSignal * s),
+        MobileConnectivityMarks(
+          color: color,
+          scale: s,
+          showMobile: tuner.shows(StatusIcon.mobile),
+          showWifi: tuner.shows(StatusIcon.wifi),
+        ),
+        if (tuner.shows(StatusIcon.battery)) ...[
+          SizedBox(width: 6.5 * s),
+          StatusBattery(
+            status: battery,
+            scale: s,
+            color: color,
+            style: tuner.batteryStyle,
+            percent: tuner.batteryPercent,
+          ),
+        ],
       ],
     );
   }
 }
 
-/// stat_sys_ringer_vibrate: 18 dp tall drawn at the 15 dp icon size.
-const double _vibrateUnit = 15 / 18;
-
-/// The phone with a bar each side (stat_sys_ringer_vibrate), in its own
-/// units: an 8 x 12 body with 1 unit corners, 1.5 x 6 pills 1.5 units off
-/// each side.
-class _VibratePainter extends CustomPainter {
-  const _VibratePainter(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final u = size.width / 14;
-    final paint = Paint()..color = color;
-    canvas.drawRRect(
-      RRect.fromLTRBR(3 * u, 0, 11 * u, 12 * u, Radius.circular(u)),
-      paint,
-    );
-    for (final x in [0.0, 12.5]) {
-      canvas.drawRRect(
-        RRect.fromLTRBR(
-          x * u,
-          3 * u,
-          (x + 1.5) * u,
-          9 * u,
-          Radius.circular(0.75 * u),
-        ),
-        paint,
-      );
-    }
+/// PhoneStatusBarPolicy.updateBluetooth: a connected device's icon, with
+/// its battery in tenths when it reports one and Bluetooth battery status
+/// is on (EvolutionX); null while nothing is connected.
+StatusIconArt? _bluetoothIcon(
+  BluetoothState state,
+  ShellStatusBarSettings tuner,
+) {
+  if (!state.powered || !tuner.shows(StatusIcon.bluetooth)) return null;
+  int? level;
+  var connected = false;
+  for (final device in state.devices) {
+    if (!device.connected) continue;
+    connected = true;
+    final battery = device.battery;
+    if (battery != null) level = math.max(level ?? 0, battery);
   }
+  if (!connected) return null;
+  if (!tuner.bluetoothBattery || level == null || level < 10) {
+    return dataBluetoothConnectedArt;
+  }
+  return bluetoothBatteryArt[level >= 100 ? 9 : level ~/ 10 - 1];
+}
+
+/// One of SystemUI's system icons (StatusBarIconView): a slot as wide as
+/// the drawable, the drawable scaled about its middle to 15 dp tall
+/// (status_bar_system_icon_size), tinted.
+class SystemStatusIcon extends StatelessWidget {
+  const SystemStatusIcon(
+    this.art, {
+    super.key,
+    required this.color,
+    this.scale = 1,
+  });
+
+  final StatusIconArt art;
+  final Color color;
+  final double scale;
+
+  static const double _height = 15;
 
   @override
-  bool shouldRepaint(_VibratePainter oldDelegate) => oldDelegate.color != color;
+  Widget build(BuildContext context) => SizedBox(
+    width: art.width * scale,
+    height: _height * scale,
+    child: OverflowBox(
+      maxWidth: double.infinity,
+      child: SvgPicture.string(
+        art.svg,
+        width: art.width * _height / art.height * scale,
+        height: _height * scale,
+        colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+      ),
+    ),
+  );
 }
 
 /// Four rounded bars rising left to right, the unreached ones dimmed, as
@@ -504,7 +567,8 @@ class StatusBattery extends StatelessWidget {
     final inside = percent == StatusBatteryPercent.inside && capacity != null;
     final Widget? icon = switch (style) {
       StatusBatteryStyle.text => null,
-      StatusBatteryStyle.circle || StatusBatteryStyle.dottedCircle => SizedBox.square(
+      StatusBatteryStyle.circle ||
+      StatusBatteryStyle.dottedCircle => SizedBox.square(
         dimension: 13 * s,
         child: CustomPaint(
           painter: _BatteryRingPainter(
@@ -789,8 +853,7 @@ class _BatteryRingPainter extends CustomPainter {
           paint..color = arc,
         );
       } else {
-        final path = Path()
-          ..addArc(rect, -math.pi / 2, 2 * math.pi * level);
+        final path = Path()..addArc(rect, -math.pi / 2, 2 * math.pi * level);
         for (final metric in path.computeMetrics()) {
           for (var at = 0.0; at < metric.length; at += dash.$1 + dash.$2) {
             canvas.drawPath(
@@ -813,16 +876,27 @@ class _BatteryRingPainter extends CustomPainter {
 }
 
 class MobileConnectivityMarks extends ConsumerWidget {
-  const MobileConnectivityMarks({super.key, this.color, this.scale = 1});
+  const MobileConnectivityMarks({
+    super.key,
+    this.color,
+    this.scale = 1,
+    this.showMobile = true,
+    this.showWifi = true,
+  });
   final Color? color;
   final double scale;
 
+  /// The tuner's mobile and Wi-Fi switches.
+  final bool showMobile;
+  final bool showWifi;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final wifi = ref
+    final connected = ref
         .watch(networkConnectivityProvider)
         .snapshot
         .connectedNetwork;
+    final wifi = showWifi ? connected : null;
     final discovery = ref.watch(mobileNetworkProvider);
     final lastMobile = discovery.value ?? const MobileNetworkSnapshot();
     final mobile = discovery.isLoading || discovery.hasError
@@ -839,14 +913,16 @@ class MobileConnectivityMarks extends ConsumerWidget {
         !mobile.locked;
     final s = scale;
     final technology =
-        wifi == null && mobile.cellularWorking && mobile.technology.isNotEmpty;
+        connected == null &&
+        mobile.cellularWorking &&
+        mobile.technology.isNotEmpty;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         // Hide only a confirmed absent SIM. Discovery/loading failure remains
         // visible as unavailable; modem and WWAN policy are not SIM presence.
         // Android puts the network type before the bars.
-        if (mobile.showCellular) ...[
+        if (showMobile && mobile.showCellular) ...[
           Semantics(
             label: mobile.cellularWorking
                 ? context.l10n.mobileConnected

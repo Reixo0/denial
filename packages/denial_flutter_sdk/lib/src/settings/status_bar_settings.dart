@@ -15,7 +15,9 @@ class ShellStatusBarSettings {
     return ShellStatusBarSettings(<String, Object>{
       for (final entry in json.entries)
         if (entry.key is String &&
-            (entry.value is bool || entry.value is num || entry.value is String))
+            (entry.value is bool ||
+                entry.value is num ||
+                entry.value is String))
           entry.key as String: entry.value as Object,
     });
   }
@@ -71,6 +73,15 @@ class ShellStatusBarSettings {
   /// statusbar_notif_count: a count on each notification icon.
   bool get notificationCount => _bool('notificationCount', false);
 
+  /// The status bar tuner (Status bar > Status bar tuner): whether [icon]
+  /// may show. Android keeps the hidden ones in icon_blacklist, rotate and
+  /// headset hidden until set (config_statusBarIconsToExclude), and a few
+  /// in their own settings; each key here is `icon` plus the name.
+  bool shows(StatusIcon icon) => _bool(
+    'icon${icon.name[0].toUpperCase()}${icon.name.substring(1)}',
+    icon.shownByDefault,
+  );
+
   // Clock & date.
 
   /// status_bar_clock_auto_hide: no clock while home shows.
@@ -110,12 +121,13 @@ class ShellStatusBarSettings {
   // Battery.
 
   /// status_bar_battery_style.
-  StatusBatteryStyle get batteryStyle => switch (_int('batteryStyle', 0, 0, 3)) {
-    1 => StatusBatteryStyle.circle,
-    2 => StatusBatteryStyle.text,
-    3 => StatusBatteryStyle.dottedCircle,
-    _ => StatusBatteryStyle.icon,
-  };
+  StatusBatteryStyle get batteryStyle =>
+      switch (_int('batteryStyle', 0, 0, 3)) {
+        1 => StatusBatteryStyle.circle,
+        2 => StatusBatteryStyle.text,
+        3 => StatusBatteryStyle.dottedCircle,
+        _ => StatusBatteryStyle.icon,
+      };
 
   /// status_bar_show_battery_percent; the text style always shows it next
   /// to nothing (BatteryRepository).
@@ -175,3 +187,59 @@ enum StatusBatteryPercent { hidden, inside, nextTo }
 
 /// lockscreen_show_carrier's values, in order.
 enum StatusCarrierLabel { never, lockScreen, statusBar, both }
+
+/// The status bar tuner's switches (SystemUI status_bar_prefs.xml), in its
+/// order, with the setting each one writes.
+enum StatusIcon {
+  rotate('rotate', false),
+  headset('headset', false),
+  firewall('firewall'),
+  managedProfile('managed_profile'),
+  cast('cast'),
+  hotspot('hotspot'),
+  bluetooth('bluetooth'),
+  nfc('nfc'),
+  zen('zen'),
+  mute('mute'),
+  volume('volume'),
+  wifi('wifi'),
+  ethernet('ethernet'),
+  mobile('mobile'),
+  dataSaver('data_saver'),
+  callStrength('call_strength'),
+  airplane('airplane'),
+  roaming('roaming'),
+  hdCalling('status_bar_show_hd_calling', false),
+  vowifi('status_bar_show_vowifi', false),
+  vpn('vpn'),
+  battery('battery'),
+  alarmClock('alarm_clock'),
+  clock('clock'),
+
+  /// Silent notifications' icons in the status bar.
+  lowPriority('low_priority', false),
+
+  /// 4G instead of LTE.
+  fourG('system:show_fourg_icon', false),
+
+  /// The mobile icon's cross while mobile data is off.
+  dataDisabled('system:data_disabled_icon'),
+
+  /// The Wi-Fi standard (6, 7) on the Wi-Fi icon.
+  wifiStandard('system:wifi_standard_icon', false),
+
+  /// The camera and microphone privacy dot.
+  cameraPrivacy('enable_camera_privacy_indicator'),
+
+  /// The location privacy dot.
+  locationPrivacy('enable_location_privacy_indicator'),
+
+  /// The screen-sharing privacy dot.
+  projectionPrivacy('enable_projection_privacy_indicator');
+
+  const StatusIcon(this.android, [this.shownByDefault = true]);
+
+  /// Android's slot in icon_blacklist, or the tuner setting it writes.
+  final String android;
+  final bool shownByDefault;
+}

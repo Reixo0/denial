@@ -83,7 +83,9 @@ class _StatusGeometry {
     final settings = this.settings ?? const ShellStatusBarSettings();
     final top = topPadding + settings.paddingTop * dp;
     final height = 2 * _centre * dp;
-    final clockShown = !(settings.clockAutoHide && homeShown);
+    final clockShown =
+        settings.shows(StatusIcon.clock) &&
+        !(settings.clockAutoHide && homeShown);
     final position = settings.clockPosition;
     final clock = clockShown
         ? _StatusClock(color: color, dp: dp, settings: settings)
@@ -467,10 +469,7 @@ class _ShadeStatusBarState extends ConsumerState<ShadeStatusBar> {
                             color: systemBarTransientScrim,
                           ),
                         ),
-                      ...geometry.foreground(
-                        foreground,
-                        homeShown: homeShown,
-                      ),
+                      ...geometry.foreground(foreground, homeShown: homeShown),
                     ],
                   ),
                 ),
@@ -673,9 +672,18 @@ class _StatusCluster extends ConsumerWidget {
 bool systemBarsOverLight(BuildContext context, WidgetRef ref) =>
     _statusForeground(context, ref).computeLuminance() < 0.5;
 
+/// SystemUI's single-tone icon colours (DarkIconDispatcher):
+/// light_mode_icon_color_single_tone over dark content,
+/// dark_mode_icon_color_single_tone over light content.
+const Color _iconsOverDark = Color(0xffffffff);
+const Color _iconsOverLight = Color(0x99000000);
+
+/// With no app window (home, the lock screen) the bar is over the
+/// wallpaper and white, as Android's is unless the wallpaper asks for dark
+/// text (no such hint in Denial yet).
 Color _statusForegroundFor(ShellColorScheme colors, int? statusColorArgb) {
   if (statusColorArgb == null) {
-    return colors.textPrimary;
+    return _iconsOverDark;
   }
 
   final background = Color.alphaBlend(
@@ -683,14 +691,15 @@ Color _statusForegroundFor(ShellColorScheme colors, int? statusColorArgb) {
     colors.background,
   );
   return background.computeLuminance() > 0.52
-      ? ShellMediaColors.darkness
-      : ShellMediaColors.contrastLight;
+      ? _iconsOverLight
+      : _iconsOverDark;
 }
 
 /// The notification icons after the clock, as Android's status bar shows
 /// them (NotificationIconContainer): an icon per notification in the
 /// shade's order, alerting ones only (Android leaves silent notifications
-/// out by default), at most four (max_notif_static_icons) and then a dot.
+/// out unless the tuner's low_priority is on), at most four
+/// (max_notif_static_icons) and then a dot.
 /// Sizes from AOSP: 22 sp slots holding 15 dp icons, 6 dp after the
 /// clock (measured on EvolutionX), a 4 sp dot 3 sp after them.
 class _StatusNotificationIcons extends ConsumerWidget {
@@ -713,15 +722,21 @@ class _StatusNotificationIcons extends ConsumerWidget {
       referenceShellProvider.select((state) => state.lockLayerVisible),
     );
     final state = ref.watch(desktopNotificationsProvider);
+    final silentToo = ref.watch(
+      statusBarSettingsProvider.select(
+        (settings) => settings.shows(StatusIcon.lowPriority),
+      ),
+    );
     if (locked || state.lockPreview == NotificationPreviewMode.hidden) {
       return const SizedBox.shrink();
     }
     final shown = <DesktopNotification>[
       for (final group in state.groups)
-        if (!group.members.every(
-          (record) =>
-              record.notification.urgency == DesktopNotificationUrgency.low,
-        ))
+        if (silentToo ||
+            !group.members.every(
+              (record) =>
+                  record.notification.urgency == DesktopNotificationUrgency.low,
+            ))
           (group.summary ?? group.members.first).notification,
     ];
     if (shown.isEmpty) return const SizedBox.shrink();
@@ -900,9 +915,9 @@ class _StatusBarBrightness {
     if (event.position.dy >= barHeight) return;
     _down = event.position;
     _width = MediaQuery.sizeOf(context).width;
-    _output = ref.read(
-      sceneDisplayLayoutProvider(ShellPart.of(context)),
-    )?.mainOutput;
+    _output = ref
+        .read(sceneDisplayLayoutProvider(ShellPart.of(context)))
+        ?.mainOutput;
     _timer = Timer(_longPress, () {
       HapticFeedback.heavyImpact();
       _linger = _lingerThreshold + 1;
