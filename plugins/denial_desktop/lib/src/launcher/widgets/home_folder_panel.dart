@@ -323,7 +323,10 @@ class _HomeFolderPanelState extends ConsumerState<HomeFolderPanel>
                                   name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: _NameField.style,
+                                  style: _NameField.style.copyWith(
+                                    color: LauncherTones.of(context)
+                                        .folderTitle,
+                                  ),
                                 ),
                               ),
                       ),
@@ -424,9 +427,8 @@ class _NameField extends StatelessWidget {
   final TextEditingController controller;
   final FocusNode focusNode;
 
-  /// Lawnchair's folder name: 16 sp, regular, light grey.
+  /// Lawnchair's folder name: 16 sp, regular, in [LauncherTones.folderTitle].
   static const TextStyle style = TextStyle(
-    color: Color(0xffe3e2e9),
     fontSize: 23.4,
     height: 1.15,
     letterSpacing: 0,
@@ -444,7 +446,7 @@ class _NameField extends StatelessWidget {
           textAlign: TextAlign.center,
           maxLength: 40,
           maxLines: 1,
-          style: style,
+          style: style.copyWith(color: LauncherTones.of(context).folderTitle),
           cursorColor: ShellMediaColors.lightForeground,
           textInputAction: TextInputAction.done,
           decoration: const InputDecoration.collapsed(hintText: null)

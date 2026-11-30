@@ -77,16 +77,13 @@ class HomeFolderPlate extends StatelessWidget {
 
   final Widget? child;
 
-  static const Color fill = Color(0x38ffffff);
-  static const Color outline = Color(0x2effffff);
-
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) => DecoratedBox(
+        // Launcher3's PreviewBackground: the closed folder's colour.
         decoration: BoxDecoration(
-          color: fill,
-          border: Border.all(color: outline),
+          color: LauncherTones.of(context).folderPreview,
           borderRadius: BorderRadius.circular(
             constraints.biggest.shortestSide *
                 HomeTileMetrics.iconRadiusFraction,

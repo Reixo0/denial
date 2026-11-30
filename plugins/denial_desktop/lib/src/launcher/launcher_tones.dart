@@ -81,7 +81,10 @@ class LauncherTones {
       // Fast scroller thumb and the search cursor: the theme's colorAccent,
       // Accent1_100 dark, Accent1_600 light (RecyclerViewFastScroller).
       // Sampled #D9E2FF.
-      accent = _tone(scheme.primaryPalette, dark ? 90 : 40);
+      accent = _tone(scheme.primaryPalette, dark ? 90 : 40),
+      // Folder name: folder_text_color_dark/light, system_neutral1_100
+      // (tone 90) dark, system_neutral1_900 (tone 10) light.
+      folderTitle = _tone(scheme.neutralPalette, dark ? 90 : 10);
 
   final Color dot;
   final Color folderPreview;
@@ -99,6 +102,7 @@ class LauncherTones {
   final Color searchIcon;
   final Color searchText;
   final Color accent;
+  final Color folderTitle;
 
   static Color _tone(TonalPalette palette, int tone) =>
       Color(palette.tone(tone));
