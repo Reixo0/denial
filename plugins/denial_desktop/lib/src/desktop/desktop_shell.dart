@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:denial_desktop/src/state/reference_shell_controller.dart';
+import 'package:denial_desktop/src/core/state/reference_shell_controller.dart';
 import 'package:denial_flutter_sdk/actions.dart';
 import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/environment.dart';
@@ -16,26 +16,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/shell_plugin_services.dart';
-import '../features/default_shell/panel_composition.dart';
-import '../settings/settings_application.dart';
-import '../settings/widgets/settings_navigation.dart';
-import '../state/clipboard_tray.dart';
-import '../state/desktop_visibility.dart';
-import '../state/desktop_window_switcher.dart';
-import '../state/quick_settings.dart';
-import '../widgets/shell_frame_time_overlay.dart';
+import 'default_shell/panel_composition.dart';
+import '../apps/settings/settings_application.dart';
+import '../apps/settings/widgets/settings_navigation.dart';
+import '../core/state/clipboard_tray.dart';
+import '../core/state/desktop_visibility.dart';
+import 'state/desktop_window_switcher.dart';
+import '../core/state/quick_settings.dart';
+import '../dev/shell_frame_time_overlay.dart';
 import 'desktop_overview_keyboard.dart';
 import 'desktop_overview_layout.dart';
 import 'desktop_overview_target.dart';
 import 'desktop_panel_hover_controller.dart';
-import '../color_tuning/color_tuning_action.dart';
-import '../color_tuning/color_tuning_controller.dart';
+import 'color_tuning/color_tuning_action.dart';
+import 'color_tuning/color_tuning_controller.dart';
 import 'desktop_scene.dart';
 import 'desktop_scene_selection.dart';
 import 'desktop_window_coordinator.dart';
 import 'desktop_workspace.dart';
 import 'system_tray_module.dart';
-import '../state/phone_desk.dart';
+import '../core/output/phone_desk.dart';
 
 class DesktopShell extends ConsumerStatefulWidget {
   const DesktopShell({super.key});

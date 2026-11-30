@@ -9,14 +9,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../profile/desktop_profile.dart';
-import '../profile/profile_avatar.dart';
-import '../state/clipboard_tray.dart';
-import '../state/quick_settings.dart';
-import '../state/reference_shell_presentation.dart';
-import '../state/reference_shell_profile.dart';
-import '../widgets/notification_center.dart';
-import '../widgets/session/power_session_surface.dart';
+import '../core/profile/desktop_profile.dart';
+import '../core/profile/profile_avatar.dart';
+import '../core/state/clipboard_tray.dart';
+import '../core/state/quick_settings.dart';
+import '../core/state/reference_shell_presentation.dart';
+import '../core/state/reference_shell_profile.dart';
+import 'notifications/notification_center.dart';
+import '../core/session/power_session_surface.dart';
 
 import 'package:denial_flutter_sdk/controls.dart';
 
@@ -26,7 +26,7 @@ import 'desktop_dashboard_bluetooth.dart';
 import 'desktop_dashboard_controls.dart';
 import 'desktop_dashboard_power_modes.dart';
 import 'desktop_workspace.dart';
-import '../state/phone_desk.dart';
+import '../core/output/phone_desk.dart';
 
 const _dashboardBluetoothMaxHeight = 240.0;
 

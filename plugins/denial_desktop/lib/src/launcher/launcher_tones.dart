@@ -4,7 +4,7 @@ import 'package:material_color_utilities/material_color_utilities.dart';
 import 'package:denial_flutter_sdk/settings.dart' show ShellPaletteStyle;
 import 'package:denial_flutter_sdk/shell_theme.dart';
 
-import '../widgets/phone_scheme.dart';
+import '../phone/theme/phone_scheme.dart';
 
 /// Launcher3's colours from Android's system palette, as Lawnchair 16
 /// resolves them (ColorTokens.kt). The palettes are Monet's from the accent

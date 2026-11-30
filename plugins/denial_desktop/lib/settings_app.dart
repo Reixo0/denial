@@ -1,5 +1,5 @@
 library;
 
-export 'src/settings/settings_standalone_app.dart'
+export 'src/apps/settings/settings_standalone_app.dart'
     show DenialSettingsStandaloneApp;
-export 'src/settings/widgets/settings_navigation.dart' show SettingsPageId;
+export 'src/apps/settings/widgets/settings_navigation.dart' show SettingsPageId;

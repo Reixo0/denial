@@ -1,5 +1,5 @@
-import 'package:denial_desktop/src/state/reference_shell_controller.dart';
-import 'package:denial_desktop/src/state/reference_shell_profile.dart';
+import 'package:denial_desktop/src/core/state/reference_shell_controller.dart';
+import 'package:denial_desktop/src/core/state/reference_shell_profile.dart';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,12 +7,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/state.dart';
 
-import '../state/over_lock_window.dart';
-import '../widgets/lock/sim_pin_lock.dart';
+import 'state/over_lock_window.dart';
+import '../phone/lock/sim_pin_lock.dart';
 
 import 'package:denial_flutter_sdk/motion.dart';
 
-import '../widgets/lock/lock_screen_layer.dart';
+import '../phone/lock/lock_screen_layer.dart';
 
 import 'package:denial_flutter_sdk/rendering.dart';
 

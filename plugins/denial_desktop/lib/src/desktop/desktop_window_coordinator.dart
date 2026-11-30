@@ -1,4 +1,4 @@
-import 'package:denial_desktop/src/state/reference_shell_controller.dart';
+import 'package:denial_desktop/src/core/state/reference_shell_controller.dart';
 
 import 'package:denial_flutter_sdk/lifecycle.dart' show DeferredEventDispatcher;
 
@@ -13,7 +13,7 @@ import 'package:denial_flutter_sdk/state.dart';
 
 import 'desktop_workspace.dart';
 import 'desktop_live_window_placements.dart';
-import '../state/phone_desk.dart';
+import '../core/output/phone_desk.dart';
 
 export 'desktop_live_window_placements.dart';
 

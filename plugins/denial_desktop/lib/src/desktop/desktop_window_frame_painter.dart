@@ -6,7 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import 'package:denial_flutter_sdk/shell_theme.dart';
 
-import '../widgets/desktop_visibility_transition.dart';
+import 'window_effects/desktop_visibility_transition.dart';
 
 import 'package:denial_flutter_sdk/diagnostics.dart';
 

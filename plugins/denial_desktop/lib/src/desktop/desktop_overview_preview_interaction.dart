@@ -5,7 +5,7 @@ import 'package:denial_flutter_sdk/motion.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/rendering.dart';
 
-import '../widgets/desktop_visibility_transition.dart';
+import 'window_effects/desktop_visibility_transition.dart';
 
 /// Publishes whether a window has finished moving into overview.
 ///

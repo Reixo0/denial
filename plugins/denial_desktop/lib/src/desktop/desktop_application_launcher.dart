@@ -6,7 +6,7 @@ import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../features/default_shell/panel_composition.dart';
+import 'default_shell/panel_composition.dart';
 import 'desktop_workspace.dart';
 
 /// Runtime adapter for the statically selected launcher presentation.

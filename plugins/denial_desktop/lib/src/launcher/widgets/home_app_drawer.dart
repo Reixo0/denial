@@ -8,9 +8,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/effects.dart';
 
-import '../../state/reference_shell_metrics.dart';
+import '../../core/state/reference_shell_metrics.dart';
 import '../home_grid_geometry.dart';
-import '../../widgets/phone_scheme.dart' show phoneSchemeOf;
+import '../../phone/theme/phone_scheme.dart' show phoneSchemeOf;
 import '../launcher_tones.dart';
 import 'home_app_tile.dart';
 import 'home_item_icon.dart';

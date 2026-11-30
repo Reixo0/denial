@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:denial_desktop/src/state/reference_shell_controller.dart';
+import 'package:denial_desktop/src/core/state/reference_shell_controller.dart';
 import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/environment.dart';
 import 'package:denial_flutter_sdk/input.dart';
@@ -16,16 +16,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/shell_plugin_services.dart';
-import '../features/default_shell/panel_composition.dart';
-import '../state/clipboard_tray.dart';
-import '../state/desktop_visibility.dart';
-import '../state/desktop_window_switcher.dart';
+import 'default_shell/panel_composition.dart';
+import '../core/state/clipboard_tray.dart';
+import '../core/state/desktop_visibility.dart';
+import 'state/desktop_window_switcher.dart';
 import '../wallpaper/widgets/wallpaper_selector_surface.dart';
-import '../widgets/clipboard_tray_layer.dart';
-import '../widgets/desktop_visibility_transition.dart';
-import '../widgets/desktop_window_reveal.dart';
-import '../widgets/desktop_window_switcher.dart';
-import '../widgets/shell_frame_time_overlay.dart';
+import 'clipboard/clipboard_tray_layer.dart';
+import 'window_effects/desktop_visibility_transition.dart';
+import 'window_effects/desktop_window_reveal.dart';
+import 'window_effects/desktop_window_switcher.dart';
+import '../dev/shell_frame_time_overlay.dart';
 import 'desktop_held_layers.dart';
 import 'desktop_home_layout.dart';
 import 'desktop_minimize_layer_handoff.dart';
@@ -38,7 +38,7 @@ import 'desktop_window_switcher_bounds.dart';
 import 'desktop_windows_only_scene.dart';
 import 'desktop_workspace.dart';
 import 'desktop_workspace_overview_deck.dart';
-import '../color_tuning/color_tuning_panel.dart';
+import 'color_tuning/color_tuning_panel.dart';
 import 'retained_animated_positioned.dart';
 import 'system_tray_module.dart';
 

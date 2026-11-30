@@ -1,6 +1,6 @@
-import 'package:denial_desktop/src/state/reference_shell_controller.dart';
-import 'package:denial_desktop/src/state/reference_shell_profile.dart';
-import 'package:denial_desktop/src/state/reference_shell_presentation.dart';
+import 'package:denial_desktop/src/core/state/reference_shell_controller.dart';
+import 'package:denial_desktop/src/core/state/reference_shell_profile.dart';
+import 'package:denial_desktop/src/core/state/reference_shell_presentation.dart';
 
 import 'package:denial_flutter_sdk/popups.dart';
 import 'package:denial_flutter_sdk/surfaces.dart';
@@ -12,10 +12,10 @@ import 'package:denial_flutter_sdk/environment.dart';
 import 'package:denial_flutter_sdk/input.dart';
 
 import '../desktop/desktop_input_layout_publisher.dart';
-import '../diagnostics/desktop_benchmark_binding.dart';
+import '../dev/desktop_benchmark_binding.dart';
 import '../desktop/desktop_pet_holds.dart';
-import '../features/mobile/mobile_system_overlay_layer.dart';
-import '../state/phone_desk.dart';
+import '../phone/scene/mobile_system_overlay_layer.dart';
+import 'output/phone_desk.dart';
 
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/settings.dart';
@@ -23,26 +23,26 @@ import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/theme.dart';
 import 'package:denial_flutter_sdk/wallpaper.dart';
 
-import '../widgets/input_layout_publisher.dart';
-import '../widgets/mobile_screenshot_flash.dart';
-import '../widgets/screen_rotation_animation.dart';
-import '../widgets/session/power_session_surface.dart';
-import '../widgets/pixel_volume_dialog.dart';
-import '../widgets/low_battery_notification_binding.dart';
-import '../widgets/rgb_lights_binding.dart';
+import 'output/input_layout_publisher.dart';
+import '../phone/screenshot/mobile_screenshot_flash.dart';
+import '../phone/launch/screen_rotation_animation.dart';
+import 'session/power_session_surface.dart';
+import '../phone/volume/pixel_volume_dialog.dart';
+import 'bindings/low_battery_notification_binding.dart';
+import 'bindings/rgb_lights_binding.dart';
 
 import 'package:denial_flutter_sdk/rendering.dart';
 
-import '../widgets/edge_panel_layer.dart';
-import '../widgets/input_deck/input_deck_layer.dart';
-import '../widgets/screenshot_selection_layer.dart';
+import '../phone/keyboard/system_keyboard_layer.dart';
+import 'input_deck/input_deck_layer.dart';
+import '../phone/screenshot/screenshot_selection_layer.dart';
 
 import 'package:denial_flutter_sdk/shell.dart';
 
 import 'shell_runtime_bindings.dart';
 import 'shell_secure_stage.dart';
-import '../widgets/lock/lock_screen_layer.dart';
-import '../widgets/phone_scheme.dart' show PhonePalette;
+import '../phone/lock/lock_screen_layer.dart';
+import '../phone/theme/phone_scheme.dart' show PhonePalette;
 
 const _shellDragDevices = <PointerDeviceKind>{
   PointerDeviceKind.touch,

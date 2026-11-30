@@ -1,4 +1,4 @@
-import 'package:denial_desktop/src/state/reference_shell_controller.dart';
+import 'package:denial_desktop/src/core/state/reference_shell_controller.dart';
 
 import 'dart:async';
 
@@ -10,13 +10,13 @@ import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/platform.dart';
 import 'package:denial_flutter_sdk/motion.dart';
 
-import '../../widgets/edge_panel_layer.dart';
+import '../../phone/keyboard/system_keyboard_layer.dart';
 
 import 'package:denial_flutter_sdk/rendering.dart';
 import 'package:denial_flutter_sdk/wallpaper.dart';
 
 import 'mobile_wallpaper_selector_surface.dart';
-import '../../state/phone_desk.dart';
+import '../../core/output/phone_desk.dart';
 
 /// Presents the shared wallpaper experience above the complete mobile shell.
 ///

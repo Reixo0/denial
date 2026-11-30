@@ -1,6 +1,6 @@
-import 'package:denial_desktop/src/state/reference_shell_controller.dart';
-import 'package:denial_desktop/src/state/reference_shell_metrics.dart';
-import 'package:denial_desktop/src/widgets/back_gesture_layer.dart';
+import 'package:denial_desktop/src/core/state/reference_shell_controller.dart';
+import 'package:denial_desktop/src/core/state/reference_shell_metrics.dart';
+import 'package:denial_desktop/src/phone/gestures/back_gesture_layer.dart';
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -21,7 +21,7 @@ import 'wallpaper_darkness_control.dart';
 import 'wallpaper_search_controls.dart';
 import 'wallpaper_span_controls.dart';
 import 'wallpaper_target_selector.dart';
-import '../../state/phone_desk.dart';
+import '../../core/output/phone_desk.dart';
 
 enum _MobileWallpaperMode { browse, position, preview }
 

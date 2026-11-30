@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:denial_desktop/src/state/reference_shell_controller.dart';
+import 'package:denial_desktop/src/core/state/reference_shell_controller.dart';
 import 'package:denial_flutter_sdk/models.dart';
 import 'package:denial_flutter_sdk/pets.dart';
 import 'package:denial_flutter_sdk/rendering.dart';
@@ -9,7 +9,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../features/default_shell/panel_composition.dart';
+import 'default_shell/panel_composition.dart';
 import 'desktop_held_layers.dart';
 import 'desktop_workspace.dart';
 

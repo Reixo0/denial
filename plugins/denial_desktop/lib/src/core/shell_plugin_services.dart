@@ -1,4 +1,4 @@
-import 'package:denial_desktop/src/state/reference_shell_controller.dart';
+import 'package:denial_desktop/src/core/state/reference_shell_controller.dart';
 
 import 'dart:typed_data';
 
@@ -18,15 +18,15 @@ import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/state.dart';
 
-import '../state/desktop_visibility.dart';
-import '../state/window_emphasis.dart';
-import '../state/quick_settings.dart';
+import 'state/desktop_visibility.dart';
+import 'state/window_emphasis.dart';
+import 'state/quick_settings.dart';
 
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/wallpaper.dart';
 
-import '../widgets/notification_media.dart';
-import '../state/phone_desk.dart';
+import '../phone/notifications/notification_media.dart';
+import 'output/phone_desk.dart';
 
 final _monitorBounds = Provider.autoDispose.family<Rect?, int>((ref, id) {
   for (final output in ref.watch(deskDisplayLayoutProvider)?.outputs ?? []) {

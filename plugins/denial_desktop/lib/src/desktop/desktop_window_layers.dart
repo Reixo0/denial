@@ -3,9 +3,9 @@ import 'package:denial_flutter_sdk/motion.dart';
 import 'package:denial_flutter_sdk/settings.dart';
 import 'package:flutter/material.dart';
 
-import '../state/desktop_window_switcher.dart';
-import '../widgets/desktop_window_reveal.dart';
-import '../widgets/desktop_window_switcher.dart';
+import 'state/desktop_window_switcher.dart';
+import 'window_effects/desktop_window_reveal.dart';
+import 'window_effects/desktop_window_switcher.dart';
 import 'desktop_home_layout.dart';
 import 'desktop_minimize_layer_handoff.dart';
 import 'desktop_pixel_alignment.dart';

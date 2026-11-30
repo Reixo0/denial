@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:denial_desktop/src/state/reference_shell_controller.dart';
+import 'package:denial_desktop/src/core/state/reference_shell_controller.dart';
 import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/diagnostics.dart';
 import 'package:denial_flutter_sdk/glass_configuration.dart';
@@ -14,11 +14,11 @@ import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../state/clipboard_tray.dart';
-import '../widgets/desktop_visibility_transition.dart';
-import '../widgets/desktop_window_close_animation.dart';
-import '../widgets/desktop_window_emphasis_transition.dart';
-import '../widgets/desktop_window_reveal.dart';
+import '../core/state/clipboard_tray.dart';
+import 'window_effects/desktop_visibility_transition.dart';
+import 'window_effects/desktop_window_close_animation.dart';
+import 'window_effects/desktop_window_emphasis_transition.dart';
+import 'window_effects/desktop_window_reveal.dart';
 import 'desktop_held_pets.dart';
 import 'desktop_overview_preview_interaction.dart';
 import 'desktop_pixel_alignment.dart';
@@ -29,7 +29,7 @@ import 'desktop_window_frame_painter.dart';
 import 'desktop_workspace.dart';
 import 'retained_animated_positioned.dart';
 import 'window_backdrop_blur_policy.dart';
-import '../state/phone_desk.dart';
+import '../core/output/phone_desk.dart';
 
 /// Keeps native glass in one compositing mode across minimized presentations.
 ///

@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:denial_desktop/src/state/window_emphasis_requests.dart';
+import 'package:denial_desktop/src/core/state/window_emphasis_requests.dart';
 
 void check(Object? actual, Object? expected) {
   if (actual != expected) throw StateError('$actual != $expected');

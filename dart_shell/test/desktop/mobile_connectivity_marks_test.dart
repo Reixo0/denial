@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:denial_desktop/src/widgets/shade/status_glyphs.dart';
+import 'package:denial_desktop/src/phone/shade/status_glyphs.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/system_services.dart';

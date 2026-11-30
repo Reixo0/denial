@@ -1,6 +1,6 @@
-import 'package:denial_desktop/src/state/notification_groups.dart';
-import 'package:denial_desktop/src/state/reference_shell_controller.dart';
-import 'package:denial_desktop/src/widgets/notification_open.dart';
+import 'package:denial_desktop/src/core/state/notification_groups.dart';
+import 'package:denial_desktop/src/core/state/reference_shell_controller.dart';
+import 'package:denial_desktop/src/phone/notifications/notification_open.dart';
 
 import 'dart:async';
 

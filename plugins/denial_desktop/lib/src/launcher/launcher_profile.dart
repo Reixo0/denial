@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import 'package:denial_flutter_sdk/settings.dart';
 
-import '../state/reference_shell_metrics.dart';
+import '../core/state/reference_shell_metrics.dart';
 
 /// Home screen settings, after Lawnchair's (Settings > Home screen and
 /// Dock). The defaults are the owner's Lawnchair setup on EvolutionX:

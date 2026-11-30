@@ -15,12 +15,12 @@ import 'package:denial_flutter_sdk/rendering.dart';
 import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/state.dart';
 
-import '../state/home_back.dart';
-import '../state/reference_shell_controller.dart';
-import '../state/reference_shell_presentation.dart';
-import '../state/reference_shell_profile.dart';
-import '../widgets/shade/shade_drag_detector.dart';
-import '../widgets/shade/shade_progress.dart';
+import 'home_back.dart';
+import '../core/state/reference_shell_controller.dart';
+import '../core/state/reference_shell_presentation.dart';
+import '../core/state/reference_shell_profile.dart';
+import '../phone/shade/shade_drag_detector.dart';
+import '../phone/shade/shade_progress.dart';
 import 'home_drag_controller.dart';
 import 'home_grid_geometry.dart';
 import 'home_icon_locator.dart';

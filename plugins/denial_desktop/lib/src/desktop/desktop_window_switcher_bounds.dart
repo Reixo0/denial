@@ -2,7 +2,7 @@ import 'package:denial_flutter_sdk/models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../state/desktop_window_switcher.dart';
+import 'state/desktop_window_switcher.dart';
 import 'desktop_workspace.dart';
 
 /// Resolves the source output bounds for window-switcher presentation.

@@ -19,7 +19,7 @@ import 'wallpaper_search_controls.dart';
 import 'wallpaper_span_controls.dart';
 import 'wallpaper_strip.dart';
 import 'wallpaper_target_selector.dart';
-import '../../state/phone_desk.dart';
+import '../../core/output/phone_desk.dart';
 
 class WallpaperSelectorOverlay extends StatelessWidget {
   const WallpaperSelectorOverlay({

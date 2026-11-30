@@ -1,4 +1,4 @@
-import 'package:denial_desktop/src/state/reference_shell_controller.dart';
+import 'package:denial_desktop/src/core/state/reference_shell_controller.dart';
 
 import 'dart:math' as math;
 
@@ -8,10 +8,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:denial_flutter_sdk/input.dart';
 import 'package:denial_flutter_sdk/models.dart';
 
-import '../state/desktop_window_switcher.dart';
-import '../state/desktop_visibility.dart';
-import '../state/input_deck.dart';
-import '../state/reference_shell_metrics.dart';
+import 'state/desktop_window_switcher.dart';
+import '../core/state/desktop_visibility.dart';
+import '../core/state/input_deck.dart';
+import '../core/state/reference_shell_metrics.dart';
 
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/settings.dart';
@@ -19,8 +19,8 @@ import 'package:denial_flutter_sdk/settings.dart';
 import 'desktop_workspace.dart';
 import 'desktop_held_layers.dart';
 import 'desktop_input_surface_index.dart';
-import '../state/phone_desk.dart';
-import '../state/phone_desk_input.dart';
+import '../core/output/phone_desk.dart';
+import '../core/output/phone_desk_input.dart';
 
 class DesktopInputLayoutPublisher extends ConsumerStatefulWidget {
   const DesktopInputLayoutPublisher({

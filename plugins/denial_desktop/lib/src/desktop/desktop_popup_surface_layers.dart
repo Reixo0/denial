@@ -1,4 +1,4 @@
-import 'package:denial_desktop/src/state/reference_shell_controller.dart';
+import 'package:denial_desktop/src/core/state/reference_shell_controller.dart';
 import 'package:denial_flutter_sdk/glass_configuration.dart';
 import 'package:denial_flutter_sdk/models.dart';
 import 'package:denial_flutter_sdk/motion.dart';
@@ -11,7 +11,7 @@ import 'desktop_pixel_alignment.dart';
 import 'desktop_texture_resize.dart';
 import 'desktop_window_frame.dart';
 import 'desktop_workspace.dart';
-import '../state/phone_desk.dart';
+import '../core/output/phone_desk.dart';
 
 class DesktopPopupSurfaceLayers extends StatelessWidget {
   const DesktopPopupSurfaceLayers({

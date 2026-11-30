@@ -5,9 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:denial_flutter_sdk/applications.dart';
 
-import '../state/reference_shell_controller.dart';
-import '../state/reference_shell_metrics.dart';
-import '../state/phone_desk.dart';
+import '../core/state/reference_shell_controller.dart';
+import '../core/state/reference_shell_metrics.dart';
+import '../core/output/phone_desk.dart';
 
 /// Opens home's [app] from its icon at [iconRect], in global coordinates,
 /// through the shell's launch transition. A running app grows out of the

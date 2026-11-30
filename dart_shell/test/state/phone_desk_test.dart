@@ -1,5 +1,5 @@
-import 'package:denial_desktop/src/state/phone_desk.dart';
-import 'package:denial_desktop/src/state/phone_desk_input.dart';
+import 'package:denial_desktop/src/core/output/phone_desk.dart';
+import 'package:denial_desktop/src/core/output/phone_desk_input.dart';
 import 'package:denial_flutter_sdk/input.dart';
 import 'package:denial_flutter_sdk/models.dart';
 import 'package:denial_flutter_sdk/platform.dart';

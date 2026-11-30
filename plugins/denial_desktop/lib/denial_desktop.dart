@@ -1,7 +1,7 @@
 @Plugin()
 library;
 
-import 'src/features/default_shell/default_shell_app.dart';
+import 'src/desktop/default_shell/default_shell_app.dart';
 
 import 'package:denial_flutter_sdk/application.dart';
 import 'package:denial_flutter_sdk/surfaces.dart';
