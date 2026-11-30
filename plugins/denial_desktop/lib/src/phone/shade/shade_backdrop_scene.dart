@@ -1,15 +1,12 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
-import 'package:denial_flutter_sdk/shell_theme.dart';
-
 import '../theme/phone_scheme.dart' show phoneShadeScrim;
 import 'shade_expansion_motion.dart';
 
-import 'package:denial_flutter_sdk/glass_configuration.dart';
-
-/// One screen-coordinate blur input for the shade. Glass keeps its per-surface
-/// geometry; ordinary blur does not need moving, individually filtered layers.
+/// The scene beneath the shade, dimmed by the shade's scrim before the
+/// shade's own blur samples it, and the shade's regions that hide
+/// notifications.
 class ShadeBackdropScene extends SingleChildRenderObjectWidget {
   const ShadeBackdropScene({
     required this.progress,
@@ -31,47 +28,28 @@ class ShadeBackdropScene extends SingleChildRenderObjectWidget {
   /// the phone scheme's shade scrim ([phoneShadeScrim]).
   static const Color dim = phoneShadeScrim;
 
-  static bool sharesBlur(BuildContext context) =>
-      context.findAncestorRenderObjectOfType<RenderShadeBackdropScene>() !=
-          null &&
-      ShellTheme.of(context).transparencyMode == ShellTransparencyMode.blur;
-
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      RenderShadeBackdropScene(
-        progress,
-        ShellTheme.of(context),
-        cached,
-        blur: blur,
-      );
+      RenderShadeBackdropScene(progress, cached, blur: blur);
 
   @override
   void updateRenderObject(
     BuildContext context,
     covariant RenderShadeBackdropScene renderObject,
   ) {
-    renderObject.update(progress, ShellTheme.of(context), cached, blur: blur);
+    renderObject.update(progress, cached, blur: blur);
   }
 }
 
 class RenderShadeBackdropScene extends RenderProxyBox {
-  RenderShadeBackdropScene(
-    this._progress,
-    this._theme,
-    this._cached, {
-    this._blur,
-  });
+  RenderShadeBackdropScene(this._progress, this._cached, {this._blur});
   Animation<double> _progress;
   Animation<double>? _blur;
-  ShellThemeData _theme;
   bool _cached;
   final _regions = <_RenderShadeBackdropRegion>{};
-  final _clip = LayerHandle<ClipPathLayer>();
-  final _filter = LayerHandle<BackdropFilterLayer>();
 
   void update(
     Animation<double> progress,
-    ShellThemeData theme,
     bool cached, {
     Animation<double>? blur,
   }) {
@@ -85,7 +63,6 @@ class RenderShadeBackdropScene extends RenderProxyBox {
       _blur = blur;
       if (attached) _blur?.addListener(markNeedsPaint);
     }
-    _theme = theme;
     _cached = cached;
     markNeedsPaint();
   }
@@ -123,7 +100,6 @@ class RenderShadeBackdropScene extends RenderProxyBox {
       return;
     }
     final scrim = AospShadeInterpolation.scrimAlpha(_progress.value);
-    final blurFraction = _blur?.value ?? scrim;
     // Dim the scene before taking its shared backdrop sample. The panel and
     // cards stay bright, and the shade follows interactive motion directly.
     context.canvas.drawRect(
@@ -133,41 +109,7 @@ class RenderShadeBackdropScene extends RenderProxyBox {
           alpha: ShadeBackdropScene.dim.a * scrim,
         ),
     );
-    if (_theme.transparencyMode == ShellTransparencyMode.blur &&
-        _theme.backdropBlurSigma > 0 &&
-        _theme.effectivePanelOpacity < 1) {
-      final coverage = Path();
-      for (final region in _regions) {
-        if (region.participates && region.hasSize && !region.size.isEmpty) {
-          // Same winding gives a union without per-frame boolean path ops.
-          coverage.addPath(region.shapeIn(this), Offset.zero);
-        }
-      }
-      if (!coverage.getBounds().isEmpty) {
-        final filter = _filter.layer ??= BackdropFilterLayer();
-        filter
-          ..filter = _theme
-              .backdropFilterConfigAt(blurFraction)
-              .resolve(ImageFilterContext(bounds: offset & size))
-          ..blendMode = BlendMode.src;
-        _clip.layer = context.pushClipPath(
-          true,
-          offset,
-          Offset.zero & size,
-          coverage,
-          (context, offset) => context.pushLayer(filter, (_, _) {}, offset),
-          oldLayer: _clip.layer,
-        );
-      }
-    }
     super.paint(context, offset);
-  }
-
-  @override
-  void dispose() {
-    _clip.layer = null;
-    _filter.layer = null;
-    super.dispose();
   }
 }
 

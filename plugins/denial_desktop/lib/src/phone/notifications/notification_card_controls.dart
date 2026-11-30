@@ -129,9 +129,7 @@ class _NotificationActionButtonState extends State<_NotificationActionButton> {
               ),
               border: _focused
                   ? Border.all(color: ShellTheme.of(context).accent)
-                  : widget.mobile &&
-                        context.shellTheme.transparencyMode ==
-                            ShellTransparencyMode.glass
+                  : widget.mobile
                   ? null
                   : Border.all(color: context.shellColors.hairlineSoft),
             ),

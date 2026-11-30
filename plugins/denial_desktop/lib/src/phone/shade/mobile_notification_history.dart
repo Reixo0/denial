@@ -286,9 +286,7 @@ class _MobileNotificationHistoryState
   Widget build(BuildContext context) {
     _scale = PixelShadeViewport.scaleOf(context);
     final state = ref.watch(desktopNotificationsProvider);
-    final cachedGlass =
-        context.shellTheme.effectivePanelOpacity < 1 &&
-        WindowBackdropCache.maybeOf(context) != null;
+    final cachedGlass = WindowBackdropCache.maybeOf(context) != null;
     final controller = ref.read(desktopNotificationsProvider.notifier);
     final locked = ref.watch(
       referenceShellProvider.select((state) => state.lockLayerVisible),

@@ -15,6 +15,7 @@ import '../desktop/desktop_input_layout_publisher.dart';
 import '../dev/desktop_benchmark_binding.dart';
 import '../desktop/desktop_pet_holds.dart';
 import '../phone/scene/mobile_system_overlay_layer.dart';
+import '../phone/theme/phone_material.dart';
 import 'output/phone_desk.dart';
 
 import 'package:denial_flutter_sdk/localization.dart';
@@ -120,7 +121,7 @@ class DenialShell extends ConsumerWidget {
         : appearance.colorSchemePreference.effectiveBrightness ==
               Brightness.light;
     final colors = light ? ShellColorScheme.light : ShellColorScheme.dark;
-    final theme = ShellThemeData(
+    final desktopTheme = ShellThemeData(
       colors: colors,
       accent: accent,
       fontFamily: appearance.fontFamily,
@@ -136,6 +137,14 @@ class DenialShell extends ConsumerWidget {
       focusedWindowOpacity: appearance.focusedWindowOpacity,
       unfocusedWindowOpacity: appearance.unfocusedWindowOpacity,
     );
+    // The phone draws Android's material; a monitor beside it keeps the
+    // appearance's (phone_material.dart).
+    final theme = effectivePresentation == ReferenceShellProfile.mobile
+        ? phoneShellTheme(
+            desktopTheme,
+            appearance.colorSchemePreference.effectiveBrightness,
+          )
+        : desktopTheme;
     final bridge = ref.watch(denialBridgeProvider);
     final hideCursor = ref.watch(
       screenshotSelectionProvider.select(
@@ -146,6 +155,7 @@ class DenialShell extends ConsumerWidget {
         ? _PhoneDeskScene(
             split: split,
             policyProfile: effectiveProfile,
+            deskTheme: desktopTheme,
             mobile: mobile,
             desktop: desktop,
           )
@@ -226,12 +236,16 @@ class _PhoneDeskScene extends ConsumerWidget {
   const _PhoneDeskScene({
     required this.split,
     required this.policyProfile,
+    required this.deskTheme,
     required this.mobile,
     required this.desktop,
   });
 
   final PhoneDeskLayout? split;
   final ReferenceShellProfile policyProfile;
+
+  /// The appearance's theme: the one above this is the phone's.
+  final ShellThemeData deskTheme;
   final DenialShellScene mobile;
   final DenialShellScene desktop;
 
@@ -261,8 +275,9 @@ class _PhoneDeskScene extends ConsumerWidget {
               // The desk keeps its own corners; the phone's are tuned for the
               // mobile shell.
               ShellTheme(
-                data: ShellTheme.of(context)
-                    .copyWith(cornerRadiusScale: monitorCornerRadiusScale),
+                data: deskTheme.copyWith(
+                  cornerRadiusScale: monitorCornerRadiusScale,
+                ),
                 child: _ProfileScene(
                   profile: ReferenceShellProfile.desktop,
                   policyProfile: policyProfile,

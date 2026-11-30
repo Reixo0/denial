@@ -160,24 +160,21 @@ class NotificationCard extends StatelessWidget {
 
     final decoration = DecoratedBox(
       decoration: BoxDecoration(
-        color: panelSurface
+        // A phone's notification is SystemUI's card, wherever it shows:
+        // surface_effect_1 over the blur (NotificationBackgroundView).
+        color: mobile
+            ? phoneSchemeOf(context).surfaceEffect1
+            : panelSurface
             ? null
             : theme.cardColor(context.shellColors.surfaceContainerLow),
-        // A phone's notifications are cards, wherever they show; in glass
-        // their opacity is the panels' anyway.
-        gradient: !panelSurface
+        gradient: mobile || !panelSurface
             ? null
-            : mobile
-            ? theme.cardGradient(
-                context.shellColors.panelBackground,
-                context.shellColors.panelBackgroundBottom,
-              )
             : theme.panelGradient(
                 context.shellColors.panelBackground,
                 context.shellColors.panelBackgroundBottom,
               ),
         borderRadius: radius,
-        border: mobile && theme.transparencyMode == ShellTransparencyMode.glass
+        border: mobile
             ? null
             : Border.all(
                 color: panelSurface
@@ -223,7 +220,7 @@ class NotificationCard extends StatelessWidget {
       ),
     );
 
-    final cache = mobile && cachedBackdrop && theme.effectivePanelOpacity < 1.0
+    final cache = mobile && cachedBackdrop
         ? WindowBackdropCache.maybeOf(context)
         : null;
     final Widget content;
@@ -249,9 +246,7 @@ class NotificationCard extends StatelessWidget {
     } else {
       content = ShellBackdropBlur(
         grouped: groupedBackdrop,
-        blur:
-            !ShadeBackdropScene.sharesBlur(context) &&
-            theme.effectivePanelOpacity < 1.0,
+        blur: true,
         separateChild: true,
         borderRadius: radius,
         child: decoration,
