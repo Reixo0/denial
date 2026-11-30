@@ -383,6 +383,7 @@ class ShadeExpansion {
     Set<int> fingers = const <int>{},
     double barHeight = 0,
     bool qsAllowed = true,
+    bool fullQs = false,
     double? travel,
   }) {
     if (_dragging) return false;
@@ -403,6 +404,9 @@ class ShadeExpansion {
         qs.value = 0;
       }
       _watchFingers(fingers, barHeight);
+      // EvolutionX's quick pulldown: one finger pulls the full quick
+      // settings, as two do.
+      if (fullQs && qsAllowed) _pullBoth();
     }
     return true;
   }

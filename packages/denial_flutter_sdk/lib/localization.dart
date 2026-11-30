@@ -13,6 +13,7 @@ export 'src/localization/denial_localizations.dart'
         localizedBatteryState,
         localizedChargeProtocol,
         localizedClockDigits,
+        localizedClockIs24Hour,
         localizedLongDate,
         localizedMonth,
         localizedShortDate,

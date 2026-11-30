@@ -21,6 +21,7 @@ import '../core/state/reference_shell_presentation.dart';
 import '../core/state/reference_shell_profile.dart';
 import '../phone/shade/shade_drag_detector.dart';
 import '../phone/shade/shade_progress.dart';
+import '../phone/shade/quick_settings_panel.dart' show PixelShadeViewport;
 import 'home_drag_controller.dart';
 import 'home_grid_geometry.dart';
 import 'home_icon_locator.dart';
@@ -813,8 +814,19 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
         .contains(global);
   }
 
-  void _sleepFromDoubleTap() =>
-      ref.read(referenceShellProvider.notifier).blankDisplays();
+  /// EvolutionX's tap to sleep on home (DoubleTapToSleepController): off
+  /// with its setting, and never in the top band (At a Glance and the
+  /// status bar, 160 dp but at most a fifth of the screen) or the bottom
+  /// one (search bar and dock, 200 dp but at most a quarter).
+  void _sleepFromDoubleTap(Offset position) {
+    if (!ref.read(shellSettingsProvider).statusBar.tapToSleep) return;
+    final size = MediaQuery.sizeOf(context);
+    final dp = PixelShadeViewport.scaleFor(size);
+    final top = math.min(160 * dp, 0.20 * size.height);
+    final bottom = size.height - math.min(200 * dp, 0.25 * size.height);
+    if (position.dy <= top || position.dy >= bottom) return;
+    ref.read(referenceShellProvider.notifier).blankDisplays();
+  }
 
   void _pageChanged(int page) {
     resize.exit();
@@ -1212,7 +1224,8 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
 class _BackgroundTaps {
   _BackgroundTaps({required this.onDoubleTap});
 
-  final VoidCallback onDoubleTap;
+  /// Where the second tap went up.
+  final ValueChanged<Offset> onDoubleTap;
 
   static const Duration _maxTapDuration = Duration(milliseconds: 260);
   static const Duration _maxInterval = Duration(milliseconds: 360);
@@ -1264,7 +1277,7 @@ class _BackgroundTaps {
       final now = DateTime.now();
       if (now.difference(_lastFired) >= const Duration(seconds: 1)) {
         _lastFired = now;
-        onDoubleTap();
+        onDoubleTap(event.position);
       }
       return;
     }

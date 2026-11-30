@@ -2,13 +2,17 @@ import 'package:denial_desktop/src/core/state/reference_shell_controller.dart';
 import 'package:denial_desktop/src/core/state/reference_shell_state.dart';
 import 'package:denial_desktop/src/core/state/reference_shell_metrics.dart';
 
+import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter/widgets.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/models.dart';
+import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/system_services.dart'
     show MobileNetworkSnapshot, MobileSimPresence, mobileNetworkProvider;
@@ -16,6 +20,8 @@ import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
+import '../../core/output/phone_desk.dart'
+    show ShellPart, sceneDisplayLayoutProvider;
 import '../notifications/notification_media.dart'
     show NotificationAppIcon, NotificationSmallIcon;
 import 'shade_drag_detector.dart';
@@ -24,15 +30,25 @@ import 'shade_expansion_motion.dart';
 import 'quick_settings_panel.dart' show PixelShadeViewport;
 import 'status_glyphs.dart';
 
+/// EvolutionX's status bar settings (Settings > Evolver > Status bar).
+final statusBarSettingsProvider = Provider<ShellStatusBarSettings>(
+  (ref) => ref.watch(shellSettingsProvider.select((s) => s.statusBar)),
+);
+
 /// The status row's geometry. Android (EvolutionX on this phone, which has
-/// no cutout) centres the clock and icons 13.85 dp from the top, 20 dp in
-/// from each side; Denial's drag strip below stays as it was.
+/// no cutout) centres the clock and icons 13.85 dp from the top. The row's
+/// sides are EvolutionX's: its padding (status_bar_padding_start and end,
+/// the icons' own end padding and the screen's corner inset, measured as
+/// [_baseStart] and [_baseEnd]) plus the user's extra padding
+/// (statusbar_extra_padding_*, PhoneStatusBarView.updatePaddings).
+/// Denial's drag strip below stays as it was.
 class _StatusGeometry {
-  _StatusGeometry.of(BuildContext context)
+  _StatusGeometry.of(BuildContext context, [this.settings])
     : topPadding = MediaQuery.paddingOf(context).top,
       dp = PixelShadeViewport.scaleFor(MediaQuery.sizeOf(context));
 
   final double topPadding;
+  final ShellStatusBarSettings? settings;
 
   /// Logical pixels per Android dp.
   final double dp;
@@ -52,32 +68,67 @@ class _StatusGeometry {
   static const double _centre = 13.85;
   static const double _side = 20;
 
+  /// The row's sides with no extra padding, in dp: measured on EvolutionX
+  /// with the owner's +10 and -8 dp, as 16 and 20 dp to the clock's and the
+  /// percentage's boxes.
+  static const double _baseStart = 6;
+  static const double _baseEnd = 28;
+
   /// The bar itself, as tall as the status bar inset apps get.
   double get height => topPadding + 2 * _centre * dp;
 
-  /// The status row, in screen coordinates.
-  List<Widget> foreground(Color color) {
-    final top = topPadding;
+  /// The status row, in screen coordinates. [homeShown]: the launcher is
+  /// what shows, for the clock's auto-hide.
+  List<Widget> foreground(Color color, {required bool homeShown}) {
+    final settings = this.settings ?? const ShellStatusBarSettings();
+    final top = topPadding + settings.paddingTop * dp;
     final height = 2 * _centre * dp;
+    final clockShown = !(settings.clockAutoHide && homeShown);
+    final position = settings.clockPosition;
+    final clock = clockShown
+        ? _StatusClock(color: color, dp: dp, settings: settings)
+        : null;
     return [
       PositionedDirectional(
         top: top,
         height: height,
-        start: _side * dp,
+        start: (_baseStart + settings.paddingStart) * dp,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            _StatusClock(color: color, dp: dp),
-            _StatusNotificationIcons(color: color, dp: dp),
+            if (position == StatusClockPosition.left && clock != null) clock,
+            _StatusNotificationIcons(
+              color: color,
+              dp: dp,
+              afterClock: position == StatusClockPosition.left && clock != null,
+            ),
           ],
         ),
       ),
+      if (position == StatusClockPosition.center && clock != null)
+        Positioned(
+          top: top,
+          height: height,
+          left: 0,
+          right: 0,
+          child: Center(child: clock),
+        ),
       PositionedDirectional(
         top: top,
         height: height,
-        end: _side * dp,
-        child: Center(
-          child: _StatusCluster(color: color, dp: dp),
+        end: (_baseEnd + settings.paddingEnd) * dp,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            _StatusCluster(color: color, dp: dp),
+            // clock_right: after the battery, 4 dp either side
+            // (status_bar_clock_starting_padding, _end_padding).
+            if (position == StatusClockPosition.right && clock != null)
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: 4 * dp),
+                child: clock,
+              ),
+          ],
         ),
       ),
     ];
@@ -144,6 +195,13 @@ class _KeyguardCarrier extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
+    final label = ref.watch(
+      statusBarSettingsProvider.select((s) => s.carrierLabel),
+    );
+    if (label != StatusCarrierLabel.lockScreen &&
+        label != StatusCarrierLabel.both) {
+      return const SizedBox.shrink();
+    }
     final network = ref.watch(mobileNetworkProvider).value;
     final text = _carrierText(
       network,
@@ -234,6 +292,23 @@ class _ShadeStatusBarState extends ConsumerState<ShadeStatusBar> {
   /// This strip's drag holds the shade.
   bool _owns = false;
 
+  late final _StatusBarTaps _taps = _StatusBarTaps(onDoubleTap: _sleep);
+  late final _StatusBarBrightness _brightness = _StatusBarBrightness(ref);
+
+  @override
+  void dispose() {
+    _brightness.cancel();
+    super.dispose();
+  }
+
+  /// EvolutionX's tap to sleep: only while nothing of the shade is out
+  /// (NotificationPanelViewController.isSleepGestureAllowed).
+  void _sleep() {
+    if (!ref.read(statusBarSettingsProvider).tapToSleep) return;
+    if (widget.expansion.panel.value > 0) return;
+    ref.read(referenceShellProvider.notifier).blankDisplays();
+  }
+
   @override
   Widget build(BuildContext context) {
     final expansion = widget.expansion;
@@ -250,7 +325,19 @@ class _ShadeStatusBarState extends ConsumerState<ShadeStatusBar> {
         ? const Color(0xFFFFFFFF)
         : _statusForeground(context, ref);
     final progress = expansion.panel;
-    final geometry = _StatusGeometry.of(context);
+    final settings = ref.watch(statusBarSettingsProvider);
+    final geometry = _StatusGeometry.of(context, settings);
+    final homeShown = ref.watch(
+      referenceShellProvider.select(
+        (state) =>
+            state.foregroundWindow == null &&
+            !state.overviewVisible &&
+            !state.lockLayerVisible,
+      ),
+    );
+    final locked = ref.watch(
+      referenceShellProvider.select((state) => state.lockLayerVisible),
+    );
     // The lock screen draws its own status bar (Android's
     // KeyguardStatusBarView); this strip still pulls the shade over it.
     final shown =
@@ -275,18 +362,34 @@ class _ShadeStatusBarState extends ConsumerState<ShadeStatusBar> {
           onPointerDown: (event) {
             _pointers.add(event.pointer);
             expansion.touchDown(event.pointer);
+            _taps.down(event);
+            if (_pointers.length == 1 &&
+                settings.brightnessControl &&
+                (!locked || settings.brightnessControlLockscreen)) {
+              _brightness.down(event, geometry.hitHeight, context);
+            } else {
+              _brightness.cancel();
+            }
+          },
+          onPointerMove: (event) {
+            _taps.move(event);
+            _brightness.move(event, geometry.hitHeight);
           },
           onPointerUp: (event) {
             _pointers.remove(event.pointer);
             expansion.touchUp(event.pointer);
+            _taps.up(event);
+            _brightness.up();
           },
           onPointerCancel: (event) {
             _pointers.remove(event.pointer);
             expansion.touchUp(event.pointer);
+            _taps.cancel();
+            _brightness.cancel();
           },
           child: ShadeDragDetector(
             behavior: HitTestBehavior.opaque,
-            onStart: (_) {
+            onStart: (details) {
               // Over an app that hides the bar, the first swipe only shows
               // the bars (Android's transient bars); the next one pulls.
               final shell = ref.read(referenceShellProvider);
@@ -295,13 +398,29 @@ class _ShadeStatusBarState extends ConsumerState<ShadeStatusBar> {
                 _owns = false;
                 return;
               }
+              // A finger sliding the brightness keeps the shade shut.
+              if (_brightness.active) {
+                _owns = false;
+                return;
+              }
               _owns = expansion.beginDrag(
                 fromStatusBar: true,
                 fingers: _pointers,
                 barHeight: geometry.hitHeight,
+                fullQs: _quickPulldown(
+                  settings.quickPulldown,
+                  details.globalPosition.dx,
+                  MediaQuery.sizeOf(context).width,
+                  Directionality.of(context),
+                ),
               );
             },
             onUpdate: (details) {
+              // Once the finger sets the brightness, the shade lets go.
+              if (_owns && _brightness.active) {
+                expansion.endDrag(0.0);
+                _owns = false;
+              }
               if (_owns) expansion.dragBy(details.delta.dy);
             },
             onEnd: (details) {
@@ -348,7 +467,10 @@ class _ShadeStatusBarState extends ConsumerState<ShadeStatusBar> {
                             color: systemBarTransientScrim,
                           ),
                         ),
-                      ...geometry.foreground(foreground),
+                      ...geometry.foreground(
+                        foreground,
+                        homeShown: homeShown,
+                      ),
                     ],
                   ),
                 ),
@@ -390,32 +512,144 @@ class _SystemBarSlide extends StatelessWidget {
 
 /// Android's status bar clock: 14 sp medium in the icon colour
 /// (TextAppearance.StatusBar.Clock); Roboto Flex at 600 has Google Sans
-/// Medium's stroke.
-class _StatusClock extends ConsumerWidget {
-  const _StatusClock({required this.color, required this.dp});
+/// Medium's stroke. EvolutionX's clock options (Clock.getSmallTime): seconds,
+/// the AM/PM marker normal, at 0.7 or gone, a period for the colon, bold,
+/// and the date before or after the time, small (0.7) or normal, in its
+/// format and case.
+class _StatusClock extends ConsumerStatefulWidget {
+  const _StatusClock({
+    required this.color,
+    required this.dp,
+    required this.settings,
+  });
 
   final Color color;
   final double dp;
+  final ShellStatusBarSettings settings;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final now = ref.watch(clockProvider).value ?? DateTime.now();
+  ConsumerState<_StatusClock> createState() => _StatusClockState();
+}
+
+class _StatusClockState extends ConsumerState<_StatusClock> {
+  /// Ticks each second while the clock shows seconds.
+  Timer? _seconds;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncSeconds();
+  }
+
+  @override
+  void didUpdateWidget(_StatusClock oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncSeconds();
+  }
+
+  void _syncSeconds() {
+    if (widget.settings.clockSeconds) {
+      _seconds ??= Timer.periodic(
+        const Duration(seconds: 1),
+        (_) => setState(() {}),
+      );
+    } else {
+      _seconds?.cancel();
+      _seconds = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _seconds?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = widget.settings;
+    final dp = widget.dp;
+    final minute = ref.watch(clockProvider).value ?? DateTime.now();
+    final now = settings.clockSeconds ? DateTime.now() : minute;
+    final is24 = localizedClockIs24Hour(context);
+    final locale = Localizations.maybeLocaleOf(context)?.toLanguageTag();
+    final small = TextStyle(fontSize: 0.7 * statusTextSize * dp);
+
+    // The time, Android's best pattern for the skeleton Hm, Hms, hm or hms.
+    final pattern = settings.clockSeconds
+        ? (is24 ? DateFormat.Hms(locale) : DateFormat.jms(locale))
+        : (is24 ? DateFormat.Hm(locale) : DateFormat.jm(locale));
+    var time = pattern.format(now);
+    String? marker;
+    if (!is24) {
+      // The day half and the space before it, which the AM/PM style sizes
+      // or drops.
+      final half = DateFormat('a', locale).format(now);
+      final at = time.lastIndexOf(half);
+      if (at >= 0) {
+        var start = at;
+        while (start > 0 && time[start - 1].trim().isEmpty) {
+          start--;
+        }
+        marker = time.substring(start, at + half.length);
+        time = time.substring(0, start) + time.substring(at + half.length);
+      }
+    }
+    if (settings.clockPeriodSeparator) {
+      time = time.replaceAll(':', '.').replaceAll('：', '.');
+    }
+    final spans = <InlineSpan>[
+      TextSpan(text: time),
+      if (marker != null && settings.amPm != StatusAmPm.hidden)
+        TextSpan(
+          text: marker,
+          style: settings.amPm == StatusAmPm.small ? small : null,
+        ),
+    ];
+
+    if (settings.dateDisplay != StatusDateDisplay.none) {
+      var date = _dateFormat(settings.dateFormat, locale).format(now);
+      date = switch (settings.dateStyle) {
+        StatusDateStyle.regular => date,
+        StatusDateStyle.lowercase => date.toLowerCase(),
+        StatusDateStyle.uppercase => date.toUpperCase(),
+      };
+      final dateSpan = TextSpan(
+        text: date,
+        style: settings.dateDisplay == StatusDateDisplay.small ? small : null,
+      );
+      if (settings.dateAfterTime) {
+        spans.addAll([const TextSpan(text: ' '), dateSpan]);
+      } else {
+        spans.insertAll(0, [dateSpan, const TextSpan(text: ' ')]);
+      }
+    }
+
     return Transform.translate(
       offset: Offset(0, statusTextDrop * statusTextSize * dp),
-      child: Text(
-        localizedTime(context, now),
+      child: Text.rich(
+        TextSpan(children: spans),
         maxLines: 1,
         softWrap: false,
         textScaler: TextScaler.noScaling,
         style: ShellText.statusClock.copyWith(
-          color: color,
+          color: widget.color,
           fontSize: statusTextSize * dp,
           height: 1,
-          fontWeight: FontWeight.w600,
+          // Typeface.BOLD adds 300 to the clock's medium weight.
+          fontWeight: settings.clockBold ? FontWeight.w800 : FontWeight.w600,
           letterSpacing: 0,
         ),
       ),
     );
+  }
+
+  static DateFormat _dateFormat(String pattern, String? locale) {
+    try {
+      return DateFormat(pattern, locale);
+    } on Object {
+      return DateFormat('EEE', locale);
+    }
   }
 }
 
@@ -460,10 +694,17 @@ Color _statusForegroundFor(ShellColorScheme colors, int? statusColorArgb) {
 /// Sizes from AOSP: 22 sp slots holding 15 dp icons, 6 dp after the
 /// clock (measured on EvolutionX), a 4 sp dot 3 sp after them.
 class _StatusNotificationIcons extends ConsumerWidget {
-  const _StatusNotificationIcons({required this.color, required this.dp});
+  const _StatusNotificationIcons({
+    required this.color,
+    required this.dp,
+    this.afterClock = true,
+  });
 
   final Color color;
   final double dp;
+
+  /// The clock is before the icons, which then start 6 dp after it.
+  final bool afterClock;
   static const int _max = 4;
 
   @override
@@ -486,7 +727,7 @@ class _StatusNotificationIcons extends ConsumerWidget {
     if (shown.isEmpty) return const SizedBox.shrink();
     final overflow = shown.length > _max;
     return Padding(
-      padding: EdgeInsetsDirectional.only(start: 6 * dp),
+      padding: EdgeInsetsDirectional.only(start: afterClock ? 6 * dp : 0),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
@@ -536,5 +777,192 @@ class _StatusNotificationIcon extends StatelessWidget {
     return small == null
         ? ClipOval(child: NotificationAppIcon(notification: notification))
         : NotificationSmallIcon(image: small, color: color);
+  }
+}
+
+/// qs_quick_pulldown (QuickSettingsControllerImpl): a pull from the
+/// outer quarter on that side, or anywhere, opens the full quick settings.
+bool _quickPulldown(
+  QuickPulldown mode,
+  double x,
+  double width,
+  TextDirection direction,
+) {
+  final region = width / 4;
+  final rtl = direction == TextDirection.rtl;
+  return switch (mode) {
+    QuickPulldown.off => false,
+    QuickPulldown.right => rtl ? x < region : width - region < x,
+    QuickPulldown.left => rtl ? width - region < x : x < region,
+    QuickPulldown.always => true,
+  };
+}
+
+/// Two taps on the status bar, as Android's GestureDetector finds a double
+/// tap: the second goes down within 40 to 300 ms of the first going up
+/// (DOUBLE_TAP_MIN_TIME, DOUBLE_TAP_TIMEOUT), within the double-tap slop
+/// (100 dp) of it, and neither moved past the touch slop (8 dp).
+class _StatusBarTaps {
+  _StatusBarTaps({required this.onDoubleTap});
+
+  final VoidCallback onDoubleTap;
+
+  static const Duration _minGap = Duration(milliseconds: 40);
+  static const Duration _maxGap = Duration(milliseconds: 300);
+  static const double _touchSlop = 8 * 2.925;
+  static const double _doubleTapSlop = 100 * 2.925;
+
+  int? _pointer;
+  Offset? _down;
+  bool _still = false;
+  bool _second = false;
+  Offset? _lastUp;
+  Duration? _lastUpTime;
+
+  void down(PointerDownEvent event) {
+    if (_pointer != null) {
+      cancel();
+      return;
+    }
+    final lastUp = _lastUp;
+    final lastUpTime = _lastUpTime;
+    final gap = lastUpTime == null ? null : event.timeStamp - lastUpTime;
+    _second =
+        lastUp != null &&
+        gap != null &&
+        gap >= _minGap &&
+        gap <= _maxGap &&
+        (event.position - lastUp).distance <= _doubleTapSlop;
+    _pointer = event.pointer;
+    _down = event.position;
+    _still = true;
+  }
+
+  void move(PointerMoveEvent event) {
+    final down = _down;
+    if (event.pointer != _pointer || down == null) return;
+    if ((event.position - down).distance > _touchSlop) _still = false;
+  }
+
+  void up(PointerUpEvent event) {
+    if (event.pointer != _pointer) return;
+    _pointer = null;
+    if (!_still) {
+      _lastUp = null;
+      _lastUpTime = null;
+      return;
+    }
+    if (_second) {
+      _lastUp = null;
+      _lastUpTime = null;
+      onDoubleTap();
+      return;
+    }
+    _lastUp = event.position;
+    _lastUpTime = event.timeStamp;
+  }
+
+  void cancel() {
+    _pointer = null;
+    _still = false;
+    _lastUp = null;
+    _lastUpTime = null;
+  }
+}
+
+/// EvolutionX's status bar brightness control (CentralSurfacesImpl
+/// .brightnessControl): a finger held still on the bar for 750 ms, or
+/// moving sideways for more than 20 of its touch events, sets the
+/// brightness from where it went down, by the share of the screen's width
+/// it has moved since. A move down past the touch slop is a pull instead.
+class _StatusBarBrightness {
+  _StatusBarBrightness(this.ref);
+
+  final WidgetRef ref;
+
+  static const Duration _longPress = Duration(milliseconds: 750);
+  static const int _lingerThreshold = 20;
+  static const double _touchSlop = 8 * 2.925;
+
+  Timer? _timer;
+  int _linger = 0;
+  Offset? _down;
+  double _width = 1;
+  double? _start;
+  double _level = 0;
+  DisplayOutput? _output;
+
+  /// The finger sets the brightness now.
+  bool get active => _linger > _lingerThreshold;
+
+  void down(PointerDownEvent event, double barHeight, BuildContext context) {
+    cancel();
+    if (event.position.dy >= barHeight) return;
+    _down = event.position;
+    _width = MediaQuery.sizeOf(context).width;
+    _output = ref.read(
+      sceneDisplayLayoutProvider(ShellPart.of(context)),
+    )?.mainOutput;
+    _timer = Timer(_longPress, () {
+      HapticFeedback.heavyImpact();
+      _linger = _lingerThreshold + 1;
+      _adjust(_down!.dx);
+    });
+  }
+
+  void move(PointerMoveEvent event, double barHeight) {
+    final down = _down;
+    if (down == null) return;
+    if (event.position.dy >= barHeight && !active) {
+      _linger = 0;
+      _timer?.cancel();
+      return;
+    }
+    if (active) {
+      _adjust(event.position.dx);
+      return;
+    }
+    final dx = (event.position.dx - down.dx).abs();
+    final dy = (event.position.dy - down.dy).abs();
+    if (dy > dx && dy > _touchSlop) {
+      _timer?.cancel();
+      _linger = 0;
+    } else if (dx > dy) {
+      _linger++;
+    }
+    if (dx > _touchSlop || dy > _touchSlop) _timer?.cancel();
+    if (active) _adjust(event.position.dx);
+  }
+
+  void _adjust(double x) {
+    final output = _output;
+    if (output == null) return;
+    final controller = ref.read(displayBrightnessProvider.notifier);
+    if (_start == null) {
+      _start =
+          ref.read(displayBrightnessProvider).levels[output.monitorId] ?? 0.72;
+      _down = Offset(x, _down!.dy);
+      _level = _start!;
+      return;
+    }
+    _level = (_start! + (x - _down!.dx) / _width).clamp(0.01, 1.0);
+    controller.setLevel(output, _level);
+  }
+
+  void up() {
+    final output = _output;
+    if (active && _start != null && output != null) {
+      ref.read(displayBrightnessProvider.notifier).commitLevel(output, _level);
+    }
+    cancel();
+  }
+
+  void cancel() {
+    _timer?.cancel();
+    _timer = null;
+    _linger = 0;
+    _down = null;
+    _start = null;
+    _output = null;
   }
 }

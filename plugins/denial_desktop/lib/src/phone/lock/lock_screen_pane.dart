@@ -477,7 +477,16 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                 : allowsSwipe
                 ? _showSwipeHint
                 : null,
-            onDoubleTap: allowsSwipe ? _blankDisplays : null,
+            // EvolutionX's tap to sleep covers the lock screen too.
+            onDoubleTap:
+                allowsSwipe &&
+                    ref.watch(
+                      shellSettingsProvider.select(
+                        (settings) => settings.statusBar.tapToSleep,
+                      ),
+                    )
+                ? _blankDisplays
+                : null,
             onPanStart: allowsSwipe ? (_) => _beginGesture() : null,
             onPanUpdate: allowsSwipe
                 ? (details) => _updateGesture(details.delta, size.height)

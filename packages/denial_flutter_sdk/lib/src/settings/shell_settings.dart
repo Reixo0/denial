@@ -2,6 +2,8 @@ import 'dart:ui';
 
 import 'input_deck_settings.dart';
 export 'input_deck_settings.dart';
+import 'status_bar_settings.dart';
+export 'status_bar_settings.dart';
 
 import 'package:flutter/foundation.dart';
 
@@ -1269,6 +1271,7 @@ class ShellSettings {
     this.animations = const ShellAnimationSettings(),
     this.home = const ShellHomeSettings(),
     this.lockScreen = const ShellLockScreenSettings(),
+    this.statusBar = const ShellStatusBarSettings(),
     this.power = const ShellPowerSettings(),
     this.notifications = const ShellNotificationSettings(),
     this.sound = const ShellSoundSettings(),
@@ -1288,6 +1291,7 @@ class ShellSettings {
   final ShellAnimationSettings animations;
   final ShellHomeSettings home;
   final ShellLockScreenSettings lockScreen;
+  final ShellStatusBarSettings statusBar;
   final ShellPowerSettings power;
   final ShellNotificationSettings notifications;
   final ShellSoundSettings sound;
@@ -1303,6 +1307,7 @@ class ShellSettings {
     ShellAnimationSettings? animations,
     ShellHomeSettings? home,
     ShellLockScreenSettings? lockScreen,
+    ShellStatusBarSettings? statusBar,
     ShellPowerSettings? power,
     ShellNotificationSettings? notifications,
     ShellSoundSettings? sound,
@@ -1318,6 +1323,7 @@ class ShellSettings {
       animations: animations ?? this.animations,
       home: home ?? this.home,
       lockScreen: lockScreen ?? this.lockScreen,
+      statusBar: statusBar ?? this.statusBar,
       power: power ?? this.power,
       notifications: notifications ?? this.notifications,
       sound: sound ?? this.sound,
@@ -1527,6 +1533,9 @@ class ShellSettings {
       patch['animations'] = section;
     }
 
+    if (statusBar != previous.statusBar) {
+      patch['statusBar'] = statusBar.toJson();
+    }
     if (home != previous.home) {
       patch['home'] = home.toJson();
     }
@@ -1676,6 +1685,7 @@ class ShellSettings {
         'animateLockScreen': animations.animateLockScreen,
       },
       'home': home.toJson(),
+      'statusBar': statusBar.toJson(),
       'lockScreen': <String, Object>{
         'useSystemWallpaper': lockScreen.useSystemWallpaper,
         'dimAmount': lockScreen.dimAmount,
@@ -2143,6 +2153,7 @@ class ShellSettings {
           ShellPowerSettings.maximumScreenOffLockDelaySeconds,
         ),
       ),
+      statusBar: ShellStatusBarSettings.fromJson(json['statusBar']),
       notifications: ShellNotificationSettings.fromJson(json['notifications']),
       sound: ShellSoundSettings.fromJson(json['sound']),
       osk: ShellOskSettings.fromJson(json['osk']),
@@ -2164,6 +2175,7 @@ class ShellSettings {
         other.animations == animations &&
         other.home == home &&
         other.lockScreen == lockScreen &&
+        other.statusBar == statusBar &&
         other.power == power &&
         other.notifications == notifications &&
         other.sound == sound &&
@@ -2181,6 +2193,7 @@ class ShellSettings {
     animations,
     home,
     lockScreen,
+    statusBar,
     power,
     notifications,
     sound,

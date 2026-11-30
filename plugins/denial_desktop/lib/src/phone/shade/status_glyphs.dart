@@ -331,6 +331,14 @@ class StatusCluster extends ConsumerWidget {
     final ringer = ref.watch(
       shellSettingsProvider.select((settings) => settings.sound.ringerMode),
     );
+    final battery = ref.watch(
+      shellSettingsProvider.select(
+        (settings) => (
+          style: settings.statusBar.batteryStyle,
+          percent: settings.statusBar.batteryPercent,
+        ),
+      ),
+    );
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -346,7 +354,13 @@ class StatusCluster extends ConsumerWidget {
         ],
         MobileConnectivityMarks(color: color, scale: s),
         SizedBox(width: 6.5 * s),
-        StatusBattery(status: battery, scale: s, color: color),
+        StatusBattery(
+          status: this.battery,
+          scale: s,
+          color: color,
+          style: battery.style,
+          percent: battery.percent,
+        ),
       ],
     );
   }
@@ -448,80 +462,287 @@ class _SignalBarsPainter extends CustomPainter {
       oldDelegate.bars != bars || oldDelegate.color != color;
 }
 
-/// The circle battery and its percentage (EvolutionX's circle style): a
-/// 13 dp ring, 2 dp thick, filled clockwise from the top over a dimmed
-/// track; green with a bolt inside while charging, red when low. The
-/// percentage is 14 sp regular text 4.8 dp after it.
+/// The battery and its percentage in EvolutionX's battery style and
+/// percentage setting (UnifiedBattery.kt, BatteryWithPercent).
+///
+/// The circle (measured on this phone): a 13 dp ring, 2 dp thick, filled
+/// clockwise from the top over a dimmed track; green with a bolt inside
+/// while charging, red at 20 % or less; the dotted circle dashes the level
+/// 3 px on, 2 px off; inside, the level is 6 sp bold text. The icon is
+/// Android 16's unified battery: a 24 x 13 dp body with 4 dp corners, the
+/// level clipped from its start, the percentage inside in bold, a
+/// 1.5 x 6 dp cap 1 dp after it. The text style is the percentage alone.
+/// Next to the icon the percentage is 14 sp regular text 4.8 dp after it.
 class StatusBattery extends StatelessWidget {
   const StatusBattery({
     super.key,
     required this.status,
     this.scale = 1,
     this.color,
+    this.style = StatusBatteryStyle.circle,
+    this.percent = StatusBatteryPercent.nextTo,
   });
 
   final BatteryStatus status;
   final double scale;
   final Color? color;
+  final StatusBatteryStyle style;
+  final StatusBatteryPercent percent;
 
   static const Color charging = Color(0xff18cc47);
+
+  /// BatteryColors' error fill.
+  static const Color error = Color(0xffff0e01);
 
   @override
   Widget build(BuildContext context) {
     final s = scale;
     final foreground = color ?? context.shellColors.textPrimary;
-    final level = ((status.capacity ?? 0) / 100.0).clamp(0.0, 1.0);
-    final arc = status.charging
-        ? charging
-        : _batteryLow(status)
-        ? ShellTelemetryColors.danger
-        : foreground;
+    final capacity = status.capacity;
+    final level = ((capacity ?? 0) / 100.0).clamp(0.0, 1.0);
+    final low = _batteryLow(status);
+    final inside = percent == StatusBatteryPercent.inside && capacity != null;
+    final Widget? icon = switch (style) {
+      StatusBatteryStyle.text => null,
+      StatusBatteryStyle.circle || StatusBatteryStyle.dottedCircle => SizedBox.square(
+        dimension: 13 * s,
+        child: CustomPaint(
+          painter: _BatteryRingPainter(
+            level: level,
+            arc: status.charging
+                ? charging
+                : low
+                ? ShellTelemetryColors.danger
+                : foreground,
+            track: foreground.withValues(alpha: 0.45),
+            stroke: 2.05 * s,
+            // 3 px on and 2 px off, in dp at this phone's 2.925 px per dp.
+            dash: style == StatusBatteryStyle.dottedCircle
+                ? (3 / 2.925 * s, 2 / 2.925 * s)
+                : null,
+          ),
+          child: status.charging
+              ? Center(
+                  child: Icon(
+                    Icons.bolt_rounded,
+                    size: 7.5 * s,
+                    color: foreground,
+                  ),
+                )
+              : inside && capacity < 100
+              ? Center(
+                  child: Text(
+                    '$capacity',
+                    maxLines: 1,
+                    softWrap: false,
+                    textScaler: TextScaler.noScaling,
+                    style: ShellText.base.copyWith(
+                      color: foreground,
+                      fontSize: 6 * s,
+                      height: 1,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0,
+                      decoration: TextDecoration.none,
+                    ),
+                  ),
+                )
+              : null,
+        ),
+      ),
+      StatusBatteryStyle.icon => _UnifiedBattery(
+        level: level,
+        capacity: inside ? capacity : null,
+        charging: status.charging,
+        low: low,
+        foreground: foreground,
+        scale: s,
+      ),
+    };
+    final showText = icon == null || percent == StatusBatteryPercent.nextTo;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SizedBox.square(
-          dimension: 13 * s,
-          child: CustomPaint(
-            painter: _BatteryRingPainter(
-              level: level,
-              arc: arc,
-              track: foreground.withValues(alpha: 0.45),
-              stroke: 2.05 * s,
-            ),
-            child: status.charging
-                ? Center(
-                    child: Icon(
-                      Icons.bolt_rounded,
-                      size: 7.5 * s,
-                      color: foreground,
-                    ),
-                  )
-                : null,
-          ),
-        ),
-        SizedBox(width: 4.8 * s),
-        Transform.translate(
-          offset: Offset(0, statusTextDrop * statusTextSize * s),
-          child: Text(
-            status.capacity == null
-                ? context.l10n.batteryCapacityUnavailable
-                : context.l10n.percentCompact(status.capacity!),
-            maxLines: 1,
-            softWrap: false,
-            textScaler: TextScaler.noScaling,
-            style: ShellText.base.copyWith(
-              color: foreground,
-              fontSize: statusTextSize * s,
-              height: 1,
-              fontWeight: FontWeight.w400,
-              letterSpacing: 0,
-              decoration: TextDecoration.none,
+        ?icon,
+        if (icon != null && showText) SizedBox(width: 4.8 * s),
+        if (showText)
+          Transform.translate(
+            offset: Offset(0, statusTextDrop * statusTextSize * s),
+            child: Text(
+              capacity == null
+                  ? context.l10n.batteryCapacityUnavailable
+                  : context.l10n.percentCompact(capacity),
+              maxLines: 1,
+              softWrap: false,
+              textScaler: TextScaler.noScaling,
+              style: ShellText.base.copyWith(
+                color: foreground,
+                fontSize: statusTextSize * s,
+                height: 1,
+                fontWeight: FontWeight.w400,
+                letterSpacing: 0,
+                decoration: TextDecoration.none,
+              ),
             ),
           ),
-        ),
       ],
     );
   }
+}
+
+/// Android 16's unified battery (BatteryFrame, BatteryColors): light icons
+/// over dark content use the dark theme's colours, dark icons the light
+/// theme's.
+class _UnifiedBattery extends StatelessWidget {
+  const _UnifiedBattery({
+    required this.level,
+    required this.capacity,
+    required this.charging,
+    required this.low,
+    required this.foreground,
+    required this.scale,
+  });
+
+  final double level;
+
+  /// The percentage drawn inside, or null.
+  final int? capacity;
+  final bool charging;
+  final bool low;
+  final Color foreground;
+  final double scale;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = scale;
+    final dark = foreground.computeLuminance() > 0.5;
+    final base = dark ? const Color(0xffffffff) : const Color(0xff000000);
+    final fill = charging
+        ? StatusBattery.charging
+        : low
+        ? StatusBattery.error
+        : base;
+    final glyphs = capacity != null;
+    final full = level >= 1;
+    // backgroundOnly, or backgroundWithGlyph behind a glyph.
+    final background = base.withValues(
+      alpha: glyphs ? 0.55 : (dark ? 0.45 : 0.20),
+    );
+    // The default light theme draws white digits on its black fill.
+    final glyph = !dark && !charging && !low
+        ? const Color(0xffffffff).withValues(alpha: 0.9)
+        : const Color(0xff000000).withValues(alpha: 0.75);
+    return SizedBox(
+      width: (24 + 1 + 1.5) * s,
+      height: 13 * s,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            left: 0,
+            top: 0,
+            width: 24 * s,
+            height: 13 * s,
+            child: CustomPaint(
+              painter: _UnifiedBodyPainter(
+                level: level,
+                fill: fill,
+                background: full ? fill : background,
+                cap: full ? fill : background,
+                capGap: 1 * s,
+              ),
+            ),
+          ),
+          if (capacity != null || charging)
+            Positioned(
+              left: 0,
+              top: 0,
+              width: 24 * s,
+              height: 13 * s,
+              child: Center(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (capacity != null)
+                      Text(
+                        '$capacity',
+                        maxLines: 1,
+                        softWrap: false,
+                        textScaler: TextScaler.noScaling,
+                        style: ShellText.base.copyWith(
+                          color: glyph,
+                          fontSize: 11 * s,
+                          height: 1,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0,
+                          decoration: TextDecoration.none,
+                        ),
+                      ),
+                    if (charging)
+                      Icon(Icons.bolt_rounded, size: 10 * s, color: glyph),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _UnifiedBodyPainter extends CustomPainter {
+  const _UnifiedBodyPainter({
+    required this.level,
+    required this.fill,
+    required this.background,
+    required this.cap,
+    required this.capGap,
+  });
+
+  final double level;
+  final Color fill;
+  final Color background;
+  final Color cap;
+  final double capGap;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final unit = size.height / 13;
+    final body = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(4 * unit),
+    );
+    canvas.drawRRect(body, Paint()..color = background);
+    if (level > 0 && level < 1) {
+      canvas.save();
+      canvas.clipRect(Rect.fromLTWH(0, 0, size.width * level, size.height));
+      canvas.drawRRect(body, Paint()..color = fill);
+      canvas.restore();
+    }
+    // BatteryFrame.capPathSpec: 1.5 x 6.03, rounded on its outer side.
+    final capHeight = 6.03 * unit;
+    final capRect = Rect.fromLTWH(
+      size.width + capGap,
+      (size.height - capHeight) / 2,
+      1.5 * unit,
+      capHeight,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndCorners(
+        capRect,
+        topRight: Radius.circular(1.17 * unit),
+        bottomRight: Radius.circular(1.17 * unit),
+      ),
+      Paint()..color = cap,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_UnifiedBodyPainter oldDelegate) =>
+      oldDelegate.level != level ||
+      oldDelegate.fill != fill ||
+      oldDelegate.background != background ||
+      oldDelegate.cap != cap ||
+      oldDelegate.capGap != capGap;
 }
 
 /// The status bar's text (clock, battery percentage) in dp: Android's 14 sp,
@@ -539,12 +760,16 @@ class _BatteryRingPainter extends CustomPainter {
     required this.arc,
     required this.track,
     required this.stroke,
+    this.dash,
   });
 
   final double level;
   final Color arc;
   final Color track;
   final double stroke;
+
+  /// The level's dashes, on and off, or null for a solid arc.
+  final (double, double)? dash;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -554,13 +779,27 @@ class _BatteryRingPainter extends CustomPainter {
       ..strokeWidth = stroke;
     canvas.drawOval(rect, paint..color = track);
     if (level > 0) {
-      canvas.drawArc(
-        rect,
-        -math.pi / 2,
-        2 * math.pi * level,
-        false,
-        paint..color = arc,
-      );
+      final dash = this.dash;
+      if (dash == null) {
+        canvas.drawArc(
+          rect,
+          -math.pi / 2,
+          2 * math.pi * level,
+          false,
+          paint..color = arc,
+        );
+      } else {
+        final path = Path()
+          ..addArc(rect, -math.pi / 2, 2 * math.pi * level);
+        for (final metric in path.computeMetrics()) {
+          for (var at = 0.0; at < metric.length; at += dash.$1 + dash.$2) {
+            canvas.drawPath(
+              metric.extractPath(at, math.min(at + dash.$1, metric.length)),
+              paint..color = arc,
+            );
+          }
+        }
+      }
     }
   }
 
@@ -569,7 +808,8 @@ class _BatteryRingPainter extends CustomPainter {
       oldDelegate.level != level ||
       oldDelegate.arc != arc ||
       oldDelegate.track != track ||
-      oldDelegate.stroke != stroke;
+      oldDelegate.stroke != stroke ||
+      oldDelegate.dash != dash;
 }
 
 class MobileConnectivityMarks extends ConsumerWidget {

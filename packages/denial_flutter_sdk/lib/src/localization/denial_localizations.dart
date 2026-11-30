@@ -137,6 +137,11 @@ String localizedLongDate(BuildContext context, DateTime value) {
   );
 }
 
+/// Whether clocks show 24-hour time (Android's DateFormat.is24HourFormat).
+bool localizedClockIs24Hour(BuildContext context) =>
+    context.dependOnInheritedWidgetOfExactType<_ClockFormat>()?.twentyFourHour ??
+    true;
+
 String localizedTime(BuildContext context, DateTime value) {
   final minute = value.minute.toString().padLeft(2, '0');
   final twentyFourHour =
