@@ -534,6 +534,7 @@ class ShellOverlaySettings {
 @immutable
 class ShellHomeSettings {
   const ShellHomeSettings({
+    this.windowBlurs = true,
     this.blurStrength = 1,
     this.columns = 5,
     this.rows = 6,
@@ -546,8 +547,12 @@ class ShellHomeSettings {
     this.labelSizeFactor = 1,
   });
 
-  /// How much of its blur everything in the shell has, 0 none, 1 all of it
-  /// ([ShellThemeData.blurStrength]).
+  /// EvolutionX's "Allow window-level blurs" (Settings.Global
+  /// disable_window_blurs, inverted).
+  final bool windowBlurs;
+
+  /// EvolutionX's "Blur Strength" (Settings.Secure system_blur_radius_pct)
+  /// as 0 to 1: the share of the largest blur radius the phone uses.
   final double blurStrength;
 
   /// Lawnchair's `pref_workspaceColumns`, 3 to 7.
@@ -579,6 +584,7 @@ class ShellHomeSettings {
   final double labelSizeFactor;
 
   ShellHomeSettings copyWith({
+    bool? windowBlurs,
     double? blurStrength,
     int? columns,
     int? rows,
@@ -590,6 +596,7 @@ class ShellHomeSettings {
     double? iconSizeFactor,
     double? labelSizeFactor,
   }) => ShellHomeSettings(
+    windowBlurs: windowBlurs ?? this.windowBlurs,
     blurStrength: blurStrength ?? this.blurStrength,
     columns: columns ?? this.columns,
     rows: rows ?? this.rows,
@@ -603,6 +610,7 @@ class ShellHomeSettings {
   );
 
   Map<String, Object> toJson() => <String, Object>{
+    'windowBlurs': windowBlurs,
     'blurStrength': blurStrength,
     'columns': columns,
     'rows': rows,
@@ -618,6 +626,7 @@ class ShellHomeSettings {
   @override
   bool operator ==(Object other) =>
       other is ShellHomeSettings &&
+      other.windowBlurs == windowBlurs &&
       other.blurStrength == blurStrength &&
       other.columns == columns &&
       other.rows == rows &&
@@ -631,6 +640,7 @@ class ShellHomeSettings {
 
   @override
   int get hashCode => Object.hash(
+    windowBlurs,
     blurStrength,
     columns,
     rows,
@@ -2017,6 +2027,9 @@ class ShellSettings {
             : defaults.animations.animateLockScreen,
       ),
       home: ShellHomeSettings(
+        windowBlurs: homeJson['windowBlurs'] is bool
+            ? homeJson['windowBlurs'] as bool
+            : defaults.home.windowBlurs,
         blurStrength: _number(
           homeJson['blurStrength'],
           defaults.home.blurStrength,

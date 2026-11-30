@@ -26,7 +26,6 @@ import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'connectivity/bluetooth_detail_surface.dart';
 import 'connectivity/mobile_data_tile.dart';
 import '../theme/phone_scheme.dart';
-import '../theme/phone_material.dart';
 import '../../core/session/power_session_surface.dart';
 
 import 'package:denial_flutter_sdk/effects.dart';
@@ -51,7 +50,9 @@ import '../../core/output/phone_desk.dart';
 /// The scene's backdrop frosted once, where one is given in place of the
 /// live blur.
 WindowBackdropCache? _frostedShadeBackdrop(BuildContext context) =>
-    WindowBackdropCache.maybeOf(context);
+    context.shellTheme.backdropBlurEnabled
+    ? WindowBackdropCache.maybeOf(context)
+    : null;
 
 final _blurFraction = Animatable<double>.fromCallback(
   AospShadeInterpolation.scrimAlpha,
@@ -164,8 +165,8 @@ class _FullScreenShade extends ConsumerWidget {
   final Animation<double> brightnessMirror;
   final Widget child;
 
-  /// Widens the phone theme's blur to Android's shade blur.
-  static final double _blurScale = phoneShadeBlurScale;
+  /// The shade blurs at the phone theme's blur (phone_material.dart).
+  static const double _blurScale = 1;
 
   /// AOSP NotificationShadeDepthController's PUSHBACK_SCALE_FOR_LAUNCHER and
   /// PUSHBACK_SCALE_FOR_APP: how much what is behind shrinks.
@@ -193,8 +194,12 @@ class _FullScreenShade extends ConsumerWidget {
         : home
         ? _pushbackHome
         : _pushbackApp;
-    // Android's shade panel over its scrim (SystemUI ShadeColors).
-    final panel = phoneShadePanel(phoneSchemeOf(context));
+    // Android's shade panel over its scrim (SystemUI ShadeColors), opaque
+    // while window blurs are off.
+    final scheme = phoneSchemeOf(context);
+    final panel = theme.backdropBlurEnabled
+        ? phoneShadePanel(scheme)
+        : scheme.shadePanelFallback;
     final background = AnimatedBuilder(
       animation: Listenable.merge([progress, brightnessMirror]),
       child: ColoredBox(color: panel),
@@ -263,7 +268,7 @@ class _FullScreenShade extends ConsumerWidget {
             final fraction = blur.value;
             return ShellBackdropBlur(
               grouped: true,
-              blur: true,
+              blur: theme.backdropBlurEnabled,
               strength: fraction,
               separateChild: true,
               borderRadius: BorderRadius.zero,
@@ -420,7 +425,7 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
   /// The quick settings' fraction: 0 the quick tiles, 1 the full QS.
   AnimationController get _expansion => widget.expansion.qs;
 
-  static final double _cardBlurScale =
+  static const double _cardBlurScale =
       _FullScreenShade._blurScale * shadeCardBlurRatio;
 
   bool _closedBefore = true;
@@ -838,7 +843,7 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
     );
     // The cards blur what is behind the shade as the shade does
     // (_FullScreenShade), only less, from the same backdrop group.
-    final cardBlur = output != null
+    final cardBlur = output != null && theme.backdropBlurEnabled
         ? ShadeCardBlur(
             theme: theme,
             output: output,
@@ -867,7 +872,9 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
           brightnessMirror: widget.expansion.brightnessMirror,
           blur: widget.expansion.blur,
           cardBlur: cardBlur,
-          shadeColor: phoneShadePanel(scheme),
+          shadeColor: theme.backdropBlurEnabled
+              ? phoneShadePanel(scheme)
+              : scheme.shadePanelFallback,
           pushback: pushback,
           cardBlurEnabled: !editing,
           pullsBoth: widget.expansion.pullsBoth,

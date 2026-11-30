@@ -100,7 +100,7 @@ class _NotificationTransitionState extends State<_NotificationTransition>
     final surface = RepaintBoundary(
       child: ShellBackdropBlur(
         separateChild: true,
-        blur: true,
+        blur: theme.backdropBlurEnabled,
         borderRadius: BorderRadius.circular(theme.panelRadius),
         child: card,
       ),

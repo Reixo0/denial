@@ -9,24 +9,40 @@ import 'package:denial_flutter_sdk/theme.dart';
 /// notification_scrim_base, a notification card with surface_effect_1
 /// ([PhoneSurfaceEffects]). Everything else, dialogs and the keyboard among
 /// them, is opaque. So the phone ignores the appearance's transparency
-/// mode, opacities, frost and blur strength; the monitor keeps them.
-ShellThemeData phoneShellTheme(ShellThemeData base, Brightness brightness) =>
-    base.copyWith(
-      colors: brightness == Brightness.light
-          ? ShellColorScheme.light
-          : ShellColorScheme.dark,
-      transparencyMode: ShellTransparencyMode.blur,
-      backdropBlurLevel: ShellBackdropBlurLevel.best,
-      blurStrength: 1,
-      panelOpacity: 1,
-      cardOpacity: 1,
-    );
+/// mode, opacities and frost; the monitor keeps them.
+///
+/// Like EvolutionX, the phone has two blur settings ([windowBlurs] and
+/// [strength], Display > Allow window-level blurs): off, Android draws its
+/// opaque fallbacks ([ShellThemeData.backdropBlurEnabled] is false);
+/// on, every blur is [phoneBlurSigma] at that strength.
+ShellThemeData phoneShellTheme(
+  ShellThemeData base,
+  Brightness brightness, {
+  required bool windowBlurs,
+  required double strength,
+}) => base.copyWith(
+  colors: brightness == Brightness.light
+      ? ShellColorScheme.light
+      : ShellColorScheme.dark,
+  transparencyMode: windowBlurs
+      ? ShellTransparencyMode.blur
+      : ShellTransparencyMode.off,
+  backdropBlurLevel: _level,
+  blurStrength: phoneBlurSigma(strength) / _level.sigma,
+  panelOpacity: 1,
+  cardOpacity: 1,
+);
 
-/// Android's shade window blur (SystemUI max_shade_window_blur_radius,
-/// 34 dp) as a Gaussian sigma, by Skia's radius-to-sigma rule
-/// (0.57735 r + 0.5): about 20.
-const double phoneShadeBlurSigma = 0.57735 * 34 + 0.5;
+const ShellBackdropBlurLevel _level = ShellBackdropBlurLevel.best;
 
-/// [phoneShadeBlurSigma] as a multiple of the phone theme's own blur.
-final double phoneShadeBlurScale =
-    phoneShadeBlurSigma / ShellBackdropBlurLevel.best.sigma;
+/// EvolutionX's largest window blur (AxBlurConfig: 120 px on a 1080 px
+/// wide, 420 dp screen): about 46.7 dp.
+const double phoneMaxBlurRadius = 120 * 420 / 1080;
+
+/// The blur at EvolutionX's Blur Strength [strength] (0 to 1: the radius is
+/// that share of [phoneMaxBlurRadius]) as a Gaussian sigma, by Skia's
+/// radius-to-sigma rule (0.57735 r + 0.5).
+double phoneBlurSigma(double strength) {
+  final radius = phoneMaxBlurRadius * strength.clamp(0.0, 1.0);
+  return radius > 0 ? 0.57735 * radius + 0.5 : 0;
+}

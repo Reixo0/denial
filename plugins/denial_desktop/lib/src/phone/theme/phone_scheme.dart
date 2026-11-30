@@ -203,6 +203,11 @@ extension PhoneSurfaceEffects on ColorScheme {
   Color get surfaceEffect1 =>
       _tone(_dynamic.neutralPalette, _dark ? 6 : 98, 0.54);
 
+  /// The shade's opaque panel while window blurs are off (ShadeColors:
+  /// shade_panel_fallback, system_accent2_800 dark, accent2_200 light).
+  Color get shadePanelFallback =>
+      _tone(_dynamic.secondaryPalette, _dark ? 20 : 80);
+
   /// A wide tile's inactive icon well: surface_effect_2, primary tone 90 at
   /// 0.15 dark, tone 100 at 0.32 light.
   Color get surfaceEffect2 => _dark
