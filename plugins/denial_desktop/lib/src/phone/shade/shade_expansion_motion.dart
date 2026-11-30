@@ -4,15 +4,10 @@ import 'package:flutter/widgets.dart';
 
 import 'package:denial_flutter_sdk/motion.dart';
 
-/// The owner's EvolutionX plays every animation in three quarters of the time
-/// its code says (Android's animator duration scale): measured on its shade's
-/// flings, their spring back and the quick settings' closing.
-const double androidAnimatorScale = 0.75;
+import '../../core/motion/android_motion.dart';
 
-/// [milliseconds] of Android's code, as the owner's phone plays them.
-Duration androidDuration(int milliseconds) => Duration(
-  microseconds: (milliseconds * 1000 * androidAnimatorScale).round(),
-);
+export '../../core/motion/android_motion.dart'
+    show androidAnimatorScale, androidDuration;
 
 /// AOSP's ShadeInterpolation: how the shade's scrim, blur and content follow
 /// its expansion fraction, the same opening and closing.

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/motion/android_motion.dart';
 import '../../launcher/home_surface.dart';
 
 /// Visibility and interaction policy for the stock launcher feature.
@@ -65,7 +66,7 @@ class _MobileLauncherLayerState extends ConsumerState<MobileLauncherLayer>
           _play(
             from: 0.85,
             duration: 1000,
-            curve: const _ScaleInterpolator(),
+            curve: _scaleInterpolator,
             fade: 200,
           );
         } else if (previous.overview && !next.overview && !next.app) {
@@ -86,7 +87,7 @@ class _MobileLauncherLayerState extends ConsumerState<MobileLauncherLayer>
     _scaleCurve = curve;
     _fadeShare = fade / duration;
     _reveal
-      ..duration = Duration(milliseconds: (duration * 0.75).round())
+      ..duration = androidDuration(duration)
       ..forward(from: 0);
   }
 
@@ -168,57 +169,7 @@ class _RevealOpacity extends CompoundAnimation<double> {
 
 /// ScalingWorkspaceRevealAnim.SCALE_INTERPOLATOR: the path (0,0)
 /// c(0.045,0.0356 0.0975,0.2055 0.15,0.3952) c(0.235,0.6855 0.235,1 1,1).
-class _ScaleInterpolator extends Curve {
-  const _ScaleInterpolator();
-
-  static final List<Offset> _table = _build();
-
-  static List<Offset> _build() {
-    Offset cubic(Offset a, Offset b, Offset c, Offset d, double t) {
-      final u = 1 - t;
-      return a * (u * u * u) +
-          b * (3 * u * u * t) +
-          c * (3 * u * t * t) +
-          d * (t * t * t);
-    }
-
-    const segments = [
-      [
-        Offset(0, 0),
-        Offset(0.045, 0.0356),
-        Offset(0.0975, 0.2055),
-        Offset(0.15, 0.3952),
-      ],
-      [
-        Offset(0.15, 0.3952),
-        Offset(0.235, 0.6855),
-        Offset(0.235, 1),
-        Offset(1, 1),
-      ],
-    ];
-    return [
-      for (final s in segments)
-        for (var i = 0; i <= 200; i++) cubic(s[0], s[1], s[2], s[3], i / 200),
-    ];
-  }
-
-  @override
-  double transformInternal(double t) {
-    final table = _table;
-    var lo = 0;
-    var hi = table.length - 1;
-    while (hi - lo > 1) {
-      final mid = (lo + hi) >> 1;
-      if (table[mid].dx < t) {
-        lo = mid;
-      } else {
-        hi = mid;
-      }
-    }
-    final a = table[lo];
-    final b = table[hi];
-    final span = b.dx - a.dx;
-    if (span <= 0) return b.dy;
-    return a.dy + (b.dy - a.dy) * (t - a.dx) / span;
-  }
-}
+final Curve _scaleInterpolator = AndroidPathCurve([
+  [Offset(0.045, 0.0356), Offset(0.0975, 0.2055), Offset(0.15, 0.3952)],
+  [Offset(0.235, 0.6855), Offset(0.235, 1), Offset(1, 1)],
+]);
