@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -28,7 +29,17 @@ class FlashlightController extends Notifier<FlashlightState> {
   static const double _defaultStrength = 0.4;
 
   @override
-  FlashlightState build() => _read();
+  FlashlightState build() {
+    // The game mode slider (nx809j-slider) writes the LEDs itself and the
+    // LED class sends no change event: read them twice a second, so the
+    // tile and the Dynamic Bar follow it as Android's torch callback does.
+    final timer = Timer.periodic(
+      const Duration(milliseconds: 500),
+      (_) => refresh(),
+    );
+    ref.onDispose(timer.cancel);
+    return _read();
+  }
 
   /// Reads the LEDs again (the slider may have changed them).
   void refresh() {

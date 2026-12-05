@@ -1179,6 +1179,106 @@
       }
     }
   },
+  "lockIndicationChargingSlowly": "{percent}% • Charging slowly",
+  "@lockIndicationChargingSlowly": {
+    "description": "Android's lock screen line while charging slowly (keyguard_plugged_in_charging_slowly).",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "lockIndicationChargingWirelessly": "{percent}% • Charging wirelessly",
+  "@lockIndicationChargingWirelessly": {
+    "description": "Android's lock screen line while charging wirelessly (keyguard_plugged_in_wireless).",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "lockIndicationChargingTime": "{percent}% • Charging • Full in {time}",
+  "@lockIndicationChargingTime": {
+    "description": "Android's lock screen line while charging, with the time to full (keyguard_indication_charging_time).",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "lockIndicationChargingRapidlyTime": "{percent}% • Charging rapidly • Full in {time}",
+  "@lockIndicationChargingRapidlyTime": {
+    "description": "Android's lock screen line while fast charging, with the time to full.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "lockIndicationChargingSlowlyTime": "{percent}% • Charging slowly • Full in {time}",
+  "@lockIndicationChargingSlowlyTime": {
+    "description": "Android's lock screen line while charging slowly, with the time to full.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "lockIndicationChargingWirelesslyTime": "{percent}% • Charging wirelessly • Full in {time}",
+  "@lockIndicationChargingWirelesslyTime": {
+    "description": "Android's lock screen line while charging wirelessly, with the time to full.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "durationShortHoursMinutes": "{hours} hr, {minutes} min",
+  "@durationShortHoursMinutes": {
+    "description": "A short duration (Android's formatShortElapsedTime).",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "durationShortHours": "{hours} hr",
+  "@durationShortHours": {
+    "description": "A short duration in whole hours.",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "durationShortMinutes": "{minutes} min",
+  "@durationShortMinutes": {
+    "description": "A short duration in minutes.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "dynamicBarSaver": "Saver",
+  "@dynamicBarSaver": {
+    "description": "The Dynamic Bar's lock screen battery chip while Battery Saver is on (ax_dynamic_bar_saver)."
+  },
   "lockIndicationSwipeUp": "Swipe up to open",
   "@lockIndicationSwipeUp": {
     "description": "Android's lock screen hint after a tap on the face."

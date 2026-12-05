@@ -55,7 +55,12 @@ import '../theme/phone_scheme.dart'
     show phoneSchemeOf, phoneShadePanel, phoneShadeScrim;
 import '../shade/quick_settings_panel.dart' show PixelShadeViewport;
 import '../shade/notification_shade_list.dart' show LockShadeHandover;
-import '../notifications/notification_pull_expand.dart' show RemoteNotificationPull;
+import '../notifications/notification_pull_expand.dart'
+    show RemoteNotificationPull;
+import '../shade/dynamic_bar.dart' show dynamicBarProvider;
+import '../shade/dynamic_bar_keyguard.dart'
+    show KeyguardDynamicBarChip, watchKeyguardChargingLines;
+import '../shade/dynamic_bar_panel.dart' show DynamicBarKeyguardCard;
 import '../shade/shade_progress.dart'
     show shadeExpansionProvider, shadeProgressProvider;
 import '../shade/shade_expansion_motion.dart' show androidDuration;

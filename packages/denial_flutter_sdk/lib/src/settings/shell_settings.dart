@@ -666,6 +666,7 @@ class ShellLockScreenSettings {
     this.showSystemStatus = true,
     this.fingerprintUnlock = true,
     this.callsApp = defaultCallsApp,
+    this.chargingStats = true,
   });
 
   static const defaultCallsApp = 'org.denialwm.Calls';
@@ -684,6 +685,10 @@ class ShellLockScreenSettings {
   /// this app's window shows over the lock screen and takes touch there.
   final String callsApp;
 
+  /// EvolutionX's Charging stats (lockscreen_battery_info): the charging
+  /// line adds the battery's current, power, voltage and temperature.
+  final bool chargingStats;
+
   ShellLockScreenSettings copyWith({
     bool? useSystemWallpaper,
     double? dimAmount,
@@ -692,6 +697,7 @@ class ShellLockScreenSettings {
     bool? showSystemStatus,
     bool? fingerprintUnlock,
     String? callsApp,
+    bool? chargingStats,
   }) {
     return ShellLockScreenSettings(
       useSystemWallpaper: useSystemWallpaper ?? this.useSystemWallpaper,
@@ -701,6 +707,7 @@ class ShellLockScreenSettings {
       showSystemStatus: showSystemStatus ?? this.showSystemStatus,
       fingerprintUnlock: fingerprintUnlock ?? this.fingerprintUnlock,
       callsApp: callsApp ?? this.callsApp,
+      chargingStats: chargingStats ?? this.chargingStats,
     );
   }
 
@@ -713,7 +720,8 @@ class ShellLockScreenSettings {
         other.clockScale == clockScale &&
         other.showSystemStatus == showSystemStatus &&
         other.fingerprintUnlock == fingerprintUnlock &&
-        other.callsApp == callsApp;
+        other.callsApp == callsApp &&
+        other.chargingStats == chargingStats;
   }
 
   @override
@@ -725,6 +733,7 @@ class ShellLockScreenSettings {
     showSystemStatus,
     fingerprintUnlock,
     callsApp,
+    chargingStats,
   );
 }
 
@@ -1564,6 +1573,9 @@ class ShellSettings {
       if (lockScreen.callsApp != before.callsApp) {
         section['callsApp'] = lockScreen.callsApp;
       }
+      if (lockScreen.chargingStats != before.chargingStats) {
+        section['chargingStats'] = lockScreen.chargingStats;
+      }
       patch['lockScreen'] = section;
     }
 
@@ -1694,6 +1706,7 @@ class ShellSettings {
         'showSystemStatus': lockScreen.showSystemStatus,
         'fingerprintUnlock': lockScreen.fingerprintUnlock,
         'callsApp': lockScreen.callsApp,
+        'chargingStats': lockScreen.chargingStats,
       },
       'power': <String, Object>{
         'powerButtonAction': power.powerButtonAction.name,
@@ -2122,6 +2135,9 @@ class ShellSettings {
                 (lockJson['callsApp'] as String).isNotEmpty
             ? lockJson['callsApp'] as String
             : defaults.lockScreen.callsApp,
+        chargingStats: lockJson['chargingStats'] is bool
+            ? lockJson['chargingStats'] as bool
+            : defaults.lockScreen.chargingStats,
       ),
       power: ShellPowerSettings(
         powerButtonAction: _enumValue(

@@ -810,6 +810,54 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String lockIndicationChargingSlowly(int percent) {
+    return '$percent% • 正在慢速充电';
+  }
+
+  @override
+  String lockIndicationChargingWirelessly(int percent) {
+    return '$percent% • 正在无线充电';
+  }
+
+  @override
+  String lockIndicationChargingTime(int percent, String time) {
+    return '$percent% • 正在充电 • $time后充满';
+  }
+
+  @override
+  String lockIndicationChargingRapidlyTime(int percent, String time) {
+    return '$percent% • 正在快速充电 • $time后充满';
+  }
+
+  @override
+  String lockIndicationChargingSlowlyTime(int percent, String time) {
+    return '$percent% • 正在慢速充电 • $time后充满';
+  }
+
+  @override
+  String lockIndicationChargingWirelesslyTime(int percent, String time) {
+    return '$percent% • 正在无线充电 • $time后充满';
+  }
+
+  @override
+  String durationShortHoursMinutes(int hours, int minutes) {
+    return '$hours小时$minutes分钟';
+  }
+
+  @override
+  String durationShortHours(int hours) {
+    return '$hours小时';
+  }
+
+  @override
+  String durationShortMinutes(int minutes) {
+    return '$minutes分钟';
+  }
+
+  @override
+  String get dynamicBarSaver => '省电';
+
+  @override
   String get lockIndicationSwipeUp => '向上滑动即可打开';
 
   @override

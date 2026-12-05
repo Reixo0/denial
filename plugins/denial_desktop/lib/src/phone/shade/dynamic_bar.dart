@@ -43,6 +43,8 @@ class DynamicBarEvent {
     this.media,
     this.notification,
     this.plainText = false,
+    this.label = '',
+    this.detail = '',
   });
 
   final String id;
@@ -61,6 +63,11 @@ class DynamicBarEvent {
 
   /// labelSmall instead of labelSmallEmphasized (Bluetooth with battery).
   final bool plainText;
+
+  /// The lock screen chip's own text (KeyguardPrimaryText) and the dimmer
+  /// text after it (secondaryTextFor), where they differ from [text].
+  final String label;
+  final String detail;
 }
 
 class DynamicBarState {
@@ -70,6 +77,7 @@ class DynamicBarState {
     this.alert,
     this.locked = false,
     this.expanded = false,
+    this.keyguardExpanded = false,
   });
 
   /// Highest priority first.
@@ -82,6 +90,20 @@ class DynamicBarState {
 
   /// The expanded panel is open (the chip was tapped).
   final bool expanded;
+
+  /// The lock screen chip's card is open (AxDynamicBarKeyguardExpansion).
+  final bool keyguardExpanded;
+
+  /// What the lock screen chip shows (AxDynamicBarKeyguardChip): the top
+  /// event, but with the music pill off (ax_dynamic_bar_keyguard_music_pill,
+  /// 0 and no setting in Evolver) media gives way to the first other event.
+  DynamicBarEvent? get keyguardEvent {
+    final first = top;
+    if (first == null || first.type != DynamicBarEventType.media) return first;
+    return events
+        .where((event) => event.type != DynamicBarEventType.media)
+        .firstOrNull;
+  }
 
   /// What the expanded panel lists: the events other than notifications,
   /// the one on the chip first (ExpandedIslandContent).
@@ -103,6 +125,7 @@ class DynamicBarState {
     alert: alert,
     locked: locked,
     expanded: expanded ?? this.expanded,
+    keyguardExpanded: keyguardExpanded,
   );
 
   DynamicBarEvent? get top =>
@@ -152,6 +175,7 @@ class DynamicBarController extends Notifier<DynamicBarState> {
   /// A finger is on the alert card: it stays.
   bool _alertHeld = false;
   bool _expanded = false;
+  bool _keyguardExpanded = false;
 
   /// The charging event's time ran out while the panel showed it.
   bool _chargingPending = false;
@@ -349,6 +373,23 @@ class DynamicBarController extends Notifier<DynamicBarState> {
     _update();
   }
 
+  /// A tap on the lock screen chip opens or closes its card.
+  void toggleKeyguard() {
+    if (_keyguardExpanded) {
+      collapseKeyguard();
+      return;
+    }
+    if (!_last.locked || _last.keyguardEvent == null) return;
+    _keyguardExpanded = true;
+    _update();
+  }
+
+  void collapseKeyguard() {
+    if (!_keyguardExpanded) return;
+    _keyguardExpanded = false;
+    _update();
+  }
+
   void collapse() {
     if (!_expanded) return;
     _expanded = false;
@@ -419,6 +460,7 @@ class DynamicBarController extends Notifier<DynamicBarState> {
     if (!settings.dynamicBar) {
       _decay?.cancel();
       _expanded = false;
+      _keyguardExpanded = false;
       return _last = DynamicBarState(locked: locked);
     }
     final now = DateTime.now();
@@ -476,6 +518,8 @@ class DynamicBarController extends Notifier<DynamicBarState> {
                 ? _take(name, 12)
                 : '${_take(name, 8)} $battery%',
             plainText: battery != null,
+            label: _take(name, 12),
+            detail: battery == null ? '' : '$battery%',
           ),
         );
       }
@@ -494,12 +538,20 @@ class DynamicBarController extends Notifier<DynamicBarState> {
           ? notification.summary
           : notification.appName;
       final percent = '${notification.progress.clamp(0, 100)}%';
+      final body = notification.body.trim();
       events.add(
         DynamicBarEvent(
           id: 'promoted_${notification.id}',
           type: DynamicBarEventType.promoted,
           priority: _promoted,
           text: base.isEmpty ? percent : '$base \u00b7 $percent',
+          label: base,
+          detail:
+              body.isEmpty ||
+                  body.toLowerCase() == base.toLowerCase() ||
+                  body.toLowerCase() == notification.appName.toLowerCase()
+              ? ''
+              : _take(body, 20),
           owner: notification.desktopEntry,
           notification: notification,
         ),
@@ -559,12 +611,21 @@ class DynamicBarController extends Notifier<DynamicBarState> {
     }
     if (pinned < 0) pinned = 0;
     if (locked) _expanded = false;
-    final next = DynamicBarState(
+    var next = DynamicBarState(
       events: shown,
       pinned: pinned,
       alert: _alert,
       locked: locked,
       expanded: _expanded,
+    );
+    if (!locked || next.keyguardEvent == null) _keyguardExpanded = false;
+    next = DynamicBarState(
+      events: shown,
+      pinned: pinned,
+      alert: _alert,
+      locked: locked,
+      expanded: _expanded,
+      keyguardExpanded: _keyguardExpanded,
     );
     // Nothing left to list: the panel closes a moment later.
     _emptyPanel?.cancel();

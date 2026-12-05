@@ -470,18 +470,19 @@ class _KeyguardBottomArea extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final power = ref.watch(effectivePowerStatusProvider);
     final l10n = context.l10n;
-    final capacity = power.capacity;
-    final charging = switch (power.state) {
-      'charging' when capacity != null =>
-        power.fastCharge
-            ? l10n.lockIndicationChargingRapidly(capacity)
-            : l10n.lockIndicationCharging(capacity),
-      'idle' when capacity != null && capacity >= 100 =>
-        l10n.lockIndicationCharged,
-      _ => null,
-    };
+    // The Dynamic Bar's chip replaces the indication (ax_dynamic_bar_
+    // keyguard_enabled); otherwise the charging line, with the charging
+    // stats under it.
+    final chip = ref.watch(
+      shellSettingsProvider.select(
+        (s) => s.statusBar.dynamicBar && s.statusBar.dynamicBarKeyguard,
+      ),
+    );
+    final lines = chip
+        ? const <String>[]
+        : watchKeyguardChargingLines(context, ref);
+    final charging = lines.isEmpty ? null : lines.join('\n');
     final size = MediaQuery.sizeOf(context);
     final geometry = _KeyguardGeometry(size);
     final dp = geometry.dp;
@@ -530,6 +531,7 @@ class _KeyguardBottomArea extends ConsumerWidget {
                   final text = hinting ? l10n.lockIndicationSwipeUp : charging;
                   return AnimatedSwitcher(
                     duration: const Duration(milliseconds: 200),
+                    // The chip takes touches: _KeyguardDynamicBar draws it.
                     child: text == null
                         ? const SizedBox.shrink()
                         : Center(
@@ -548,6 +550,200 @@ class _KeyguardBottomArea extends ConsumerWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The Dynamic Bar on the lock screen (AxDynamicBarKeyguardChipSection):
+/// the chip where the indication goes, and, once tapped, the event's card
+/// in its place between the small clock and 16 dp above the lock icon, the
+/// lock screen notifications hidden meanwhile. A tap beside the card closes
+/// it. Both fade as the face is swiped away.
+class _KeyguardDynamicBar extends ConsumerStatefulWidget {
+  const _KeyguardDynamicBar({
+    required this.face,
+    required this.fadeDistance,
+    required this.hint,
+  });
+
+  final ValueListenable<Offset> face;
+  final double fadeDistance;
+
+  /// Whether the swipe hint takes the indication's place.
+  final ValueListenable<bool> hint;
+
+  @override
+  ConsumerState<_KeyguardDynamicBar> createState() =>
+      _KeyguardDynamicBarState();
+}
+
+class _KeyguardDynamicBarState extends ConsumerState<_KeyguardDynamicBar> {
+  @override
+  void initState() {
+    super.initState();
+    // canShow: the card closes as the shade comes over the lock screen.
+    LockShadeHandover.covering.addListener(_covered);
+  }
+
+  @override
+  void dispose() {
+    LockShadeHandover.covering.removeListener(_covered);
+    super.dispose();
+  }
+
+  void _covered() {
+    if (LockShadeHandover.covering.value) {
+      ref.read(dynamicBarProvider.notifier).collapseKeyguard();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = ref.watch(
+      shellSettingsProvider.select(
+        (s) => s.statusBar.dynamicBar && s.statusBar.dynamicBarKeyguard,
+      ),
+    );
+    if (!enabled) return const SizedBox.shrink();
+    final state = ref.watch(dynamicBarProvider);
+    final event = state.keyguardEvent;
+    final expanded = state.keyguardExpanded && event != null;
+    final size = MediaQuery.sizeOf(context);
+    final geometry = _KeyguardGeometry(size);
+    final dp = geometry.dp;
+    final areaTop = geometry.smallBox.bottom;
+    final areaBottom =
+        size.height -
+        (_KeyguardGeometry.lockIconFromBottom +
+                _KeyguardGeometry.lockIconSize / 2 +
+                16) *
+            dp;
+    return AnimatedBuilder(
+      animation: widget.face,
+      builder: (context, child) => Opacity(
+        opacity: 1.0 - _swiped(widget.face, widget.fadeDistance),
+        child: child,
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          // The card: fadeIn (defaultEffects), fadeOut 250 ms.
+          Positioned(
+            left: 0,
+            right: 0,
+            top: areaTop,
+            height: math.max(0.0, areaBottom - areaTop),
+            child: IgnorePointer(
+              ignoring: !expanded,
+              child: AnimatedOpacity(
+                opacity: expanded ? 1 : 0,
+                duration: Duration(milliseconds: expanded ? 200 : 250),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () =>
+                      ref.read(dynamicBarProvider.notifier).collapseKeyguard(),
+                  child: event == null
+                      ? const SizedBox.shrink()
+                      : PixelShadeViewport(
+                          child: Center(
+                            child: DynamicBarKeyguardCard(
+                              key: ValueKey(event.id),
+                              event: event,
+                            ),
+                          ),
+                        ),
+                ),
+              ),
+            ),
+          ),
+          // The chip: in after 300 ms (fade + scale 0.9 over 200 ms), out
+          // fast, while the card is open.
+          Positioned(
+            left: _KeyguardGeometry.indicationPadding * dp,
+            right: _KeyguardGeometry.indicationPadding * dp,
+            top:
+                size.height -
+                (_KeyguardGeometry.indicationFromBottom +
+                        _KeyguardGeometry.indicationHeight / 2) *
+                    dp,
+            height: _KeyguardGeometry.indicationHeight * dp,
+            child: ValueListenableBuilder<bool>(
+              valueListenable: widget.hint,
+              builder: (context, hinting, child) {
+                final shown = !hinting && !expanded;
+                return IgnorePointer(
+                  ignoring: !shown,
+                  child: _KeyguardChipVisibility(visible: shown, child: child!),
+                );
+              },
+              child: Center(child: KeyguardDynamicBarChip(dp: dp)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// AnimatedVisibility for the chip: in with fade + scale from 0.9 over
+/// 200 ms after 300 ms; out with fade + scale to 0.9 over 150 ms.
+class _KeyguardChipVisibility extends StatefulWidget {
+  const _KeyguardChipVisibility({required this.visible, required this.child});
+
+  final bool visible;
+  final Widget child;
+
+  @override
+  State<_KeyguardChipVisibility> createState() =>
+      _KeyguardChipVisibilityState();
+}
+
+class _KeyguardChipVisibilityState extends State<_KeyguardChipVisibility>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    value: widget.visible ? 1 : 0,
+  );
+  Timer? _delay;
+
+  @override
+  void didUpdateWidget(_KeyguardChipVisibility old) {
+    super.didUpdateWidget(old);
+    if (old.visible == widget.visible) return;
+    _delay?.cancel();
+    if (widget.visible) {
+      _delay = Timer(const Duration(milliseconds: 300), () {
+        if (!mounted) return;
+        _controller.animateTo(
+          1,
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.fastOutSlowIn,
+        );
+      });
+    } else {
+      _controller.animateTo(
+        0,
+        duration: const Duration(milliseconds: 150),
+        curve: Curves.fastOutSlowIn,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _delay?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _controller,
+      child: ScaleTransition(
+        scale: Tween<double>(begin: 0.9, end: 1).animate(_controller),
+        child: widget.child,
       ),
     );
   }

@@ -566,6 +566,15 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                     ),
                     _AmbientHidden(
                       opacity: _ambientHidden,
+                      child: _KeyguardDynamicBar(
+                        face: _face,
+                        fadeDistance:
+                            _dragDistance(size.height) * _unlockThreshold,
+                        hint: _swipeHint,
+                      ),
+                    ),
+                    _AmbientHidden(
+                      opacity: _ambientHidden,
                       child: _LockSwipePill(
                         face: _face,
                         fadeDistance:
@@ -606,7 +615,27 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                             opacity: widget.pulse
                                 ? kAlwaysCompleteAnimation
                                 : _ambientHidden,
-                            child: _LockNotifications(onOpen: _openAfterUnlock),
+                            // Hidden while the Dynamic Bar's card is open
+                            // (HIDDEN_VIEW_IDS).
+                            child: Consumer(
+                              builder: (context, ref, child) => Visibility(
+                                visible: !ref.watch(
+                                  dynamicBarProvider.select(
+                                    (s) => s.keyguardExpanded,
+                                  ),
+                                ),
+                                maintainState: true,
+                                child: child!,
+                              ),
+                              // Its rows are Positioned: a stack of their
+                              // own under the Visibility.
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  _LockNotifications(onOpen: _openAfterUnlock),
+                                ],
+                              ),
+                            ),
                           ),
                         ],
                         if (widget.desktop &&

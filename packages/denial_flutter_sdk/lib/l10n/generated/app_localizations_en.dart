@@ -846,6 +846,54 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String lockIndicationChargingSlowly(int percent) {
+    return '$percent% • Charging slowly';
+  }
+
+  @override
+  String lockIndicationChargingWirelessly(int percent) {
+    return '$percent% • Charging wirelessly';
+  }
+
+  @override
+  String lockIndicationChargingTime(int percent, String time) {
+    return '$percent% • Charging • Full in $time';
+  }
+
+  @override
+  String lockIndicationChargingRapidlyTime(int percent, String time) {
+    return '$percent% • Charging rapidly • Full in $time';
+  }
+
+  @override
+  String lockIndicationChargingSlowlyTime(int percent, String time) {
+    return '$percent% • Charging slowly • Full in $time';
+  }
+
+  @override
+  String lockIndicationChargingWirelesslyTime(int percent, String time) {
+    return '$percent% • Charging wirelessly • Full in $time';
+  }
+
+  @override
+  String durationShortHoursMinutes(int hours, int minutes) {
+    return '$hours hr, $minutes min';
+  }
+
+  @override
+  String durationShortHours(int hours) {
+    return '$hours hr';
+  }
+
+  @override
+  String durationShortMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get dynamicBarSaver => 'Saver';
+
+  @override
   String get lockIndicationSwipeUp => 'Swipe up to open';
 
   @override

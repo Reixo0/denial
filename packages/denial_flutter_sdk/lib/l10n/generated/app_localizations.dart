@@ -1520,6 +1520,66 @@ abstract class AppLocalizations {
   /// **'{percent}% • Charging rapidly'**
   String lockIndicationChargingRapidly(int percent);
 
+  /// Android's lock screen line while charging slowly (keyguard_plugged_in_charging_slowly).
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% • Charging slowly'**
+  String lockIndicationChargingSlowly(int percent);
+
+  /// Android's lock screen line while charging wirelessly (keyguard_plugged_in_wireless).
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% • Charging wirelessly'**
+  String lockIndicationChargingWirelessly(int percent);
+
+  /// Android's lock screen line while charging, with the time to full (keyguard_indication_charging_time).
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% • Charging • Full in {time}'**
+  String lockIndicationChargingTime(int percent, String time);
+
+  /// Android's lock screen line while fast charging, with the time to full.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% • Charging rapidly • Full in {time}'**
+  String lockIndicationChargingRapidlyTime(int percent, String time);
+
+  /// Android's lock screen line while charging slowly, with the time to full.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% • Charging slowly • Full in {time}'**
+  String lockIndicationChargingSlowlyTime(int percent, String time);
+
+  /// Android's lock screen line while charging wirelessly, with the time to full.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% • Charging wirelessly • Full in {time}'**
+  String lockIndicationChargingWirelesslyTime(int percent, String time);
+
+  /// A short duration (Android's formatShortElapsedTime).
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} hr, {minutes} min'**
+  String durationShortHoursMinutes(int hours, int minutes);
+
+  /// A short duration in whole hours.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} hr'**
+  String durationShortHours(int hours);
+
+  /// A short duration in minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String durationShortMinutes(int minutes);
+
+  /// The Dynamic Bar's lock screen battery chip while Battery Saver is on (ax_dynamic_bar_saver).
+  ///
+  /// In en, this message translates to:
+  /// **'Saver'**
+  String get dynamicBarSaver;
+
   /// Android's lock screen hint after a tap on the face.
   ///
   /// In en, this message translates to:

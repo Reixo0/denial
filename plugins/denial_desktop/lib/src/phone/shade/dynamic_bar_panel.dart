@@ -11,6 +11,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:denial_flutter_sdk/input.dart';
+import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/models.dart';
 import 'package:denial_flutter_sdk/platform.dart';
 import 'package:denial_flutter_sdk/settings.dart';
@@ -373,32 +374,169 @@ class _Panel extends ConsumerWidget {
   }
 
   Widget _eventContent(DynamicBarEvent event, WidgetRef ref) =>
-      switch (event.type) {
-        DynamicBarEventType.charging => _ChargingCard(scheme: scheme),
-        DynamicBarEventType.ringer => _RingerCard(scheme: scheme),
-        DynamicBarEventType.bluetooth => _BluetoothCard(scheme: scheme),
-        DynamicBarEventType.torch => _TorchCard(event: event, scheme: scheme),
-        DynamicBarEventType.promoted when event.notification != null =>
-          // SbnContentView: the notification as the shade draws it.
-          PixelNotificationCard(
-            notification: event.notification!,
-            embedded: true,
-            island: true,
-            onOpen: () {
-              ref.read(dynamicBarProvider.notifier).collapse();
-              openNotification(ref, event.notification!.id);
-            },
-            onAction: (key) => ref
-                .read(desktopNotificationsProvider.notifier)
-                .invokeAction(event.notification!.id, key),
+      _islandEventContent(
+        event,
+        ref,
+        scheme,
+        onOpen: () {
+          ref.read(dynamicBarProvider.notifier).collapse();
+          openNotification(ref, event.notification!.id);
+        },
+      );
+}
+
+/// ExpandedEventContent: an event's card body, in the panel and on the lock
+/// screen.
+Widget _islandEventContent(
+  DynamicBarEvent event,
+  WidgetRef ref,
+  ColorScheme scheme, {
+  required VoidCallback onOpen,
+}) => switch (event.type) {
+  DynamicBarEventType.charging => _ChargingCard(scheme: scheme),
+  DynamicBarEventType.ringer => _RingerCard(scheme: scheme),
+  DynamicBarEventType.bluetooth => _BluetoothCard(scheme: scheme),
+  DynamicBarEventType.torch => _TorchCard(event: event, scheme: scheme),
+  DynamicBarEventType.promoted when event.notification != null =>
+    // SbnContentView: the notification as the shade draws it.
+    PixelNotificationCard(
+      notification: event.notification!,
+      embedded: true,
+      island: true,
+      onOpen: onOpen,
+      onAction: (key) => ref
+          .read(desktopNotificationsProvider.notifier)
+          .invokeAction(event.notification!.id, key),
+    ),
+  _ => _CardLayout(
+    accent: event.accent,
+    scheme: scheme,
+    icon: Icon(event.icon, size: 28, color: event.accent),
+    title: [Text(event.text, style: _titleMedium(scheme.onSurface))],
+  ),
+};
+
+/// KeyguardGenericPanel: the lock screen chip's card, in dp. The event's
+/// card body on KeyguardPanelSurface (surfaceBright, the 1 dp edge, 32 dp
+/// corners, 20 dp in and 20 dp from the screen's sides, at most 420 dp),
+/// then a full-width Dismiss pill (ExpressivePillButton) in the event's
+/// colour, 16 dp below.
+class DynamicBarKeyguardCard extends ConsumerWidget {
+  const DynamicBarKeyguardCard({super.key, required this.event});
+
+  final DynamicBarEvent event;
+
+  static const double _radius = 32;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = phoneSchemeOf(context);
+    final controller = ref.read(dynamicBarProvider.notifier);
+    // buildColorScheme: in the light theme a light colour is darkened.
+    final raw = dynamicBarAccent(ref, event, chip: false);
+    final accent =
+        scheme.brightness == Brightness.light && raw.computeLuminance() > 0.5
+        ? dynamicBarDarken(raw, 0.55)
+        : raw;
+    final onAccent = dynamicBarContentOn(accent);
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: _maxWidth),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          // The card takes its own taps: only a tap beside it closes it.
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {},
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(_radius),
+              child: CustomPaint(
+                foregroundPainter: _EdgePainter(
+                  scheme.outlineVariant,
+                  radius: _radius,
+                ),
+                child: ColoredBox(
+                  color: scheme.surfaceBright,
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _islandEventContent(
+                          event,
+                          ref,
+                          scheme,
+                          onOpen: () {
+                            controller.collapseKeyguard();
+                            openNotification(ref, event.notification!.id);
+                          },
+                        ),
+                        const SizedBox(height: 16),
+                        _PillButton(
+                          label: context.l10n.actionDismiss,
+                          color: accent,
+                          content: onAccent,
+                          onTap: () {
+                            controller.collapseKeyguard();
+                            controller.dismiss(event);
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
-        _ => _CardLayout(
-          accent: event.accent,
-          scheme: scheme,
-          icon: Icon(event.icon, size: 28, color: event.accent),
-          title: [Text(event.text, style: _titleMedium(scheme.onSurface))],
         ),
-      };
+      ),
+    );
+  }
+}
+
+/// ExpressivePillButton: 48 dp tall, 24 dp in, a 1.2 dp edge of the text
+/// colour at 0.12, labelLarge.
+class _PillButton extends StatelessWidget {
+  const _PillButton({
+    required this.label,
+    required this.color,
+    required this.content,
+    required this.onTap,
+  });
+
+  final String label;
+  final Color color;
+  final Color content;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        height: 48,
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        decoration: ShapeDecoration(
+          color: color,
+          shape: StadiumBorder(
+            side: BorderSide(
+              width: 1.2,
+              color: content.withValues(alpha: 0.12),
+            ),
+          ),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          label,
+          maxLines: 1,
+          textScaler: TextScaler.noScaling,
+          style: _labelLarge(content),
+        ),
+      ),
+    );
+  }
 }
 
 /// PrimaryCard's surface: surfaceBright with a 1 dp outline-variant edge
@@ -423,15 +561,16 @@ class _IslandCard extends StatelessWidget {
 
 /// CardBorderBrush: the card's 1 dp edge.
 class _EdgePainter extends CustomPainter {
-  const _EdgePainter(this.color);
+  const _EdgePainter(this.color, {this.radius = _cardRadius});
 
   final Color color;
+  final double radius;
 
   @override
   void paint(Canvas canvas, Size size) {
     final rect = (Offset.zero & size).deflate(0.5);
     canvas.drawRRect(
-      RRect.fromRectAndRadius(rect, const Radius.circular(_cardRadius - 0.5)),
+      RRect.fromRectAndRadius(rect, Radius.circular(radius - 0.5)),
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1
@@ -444,7 +583,8 @@ class _EdgePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_EdgePainter old) => old.color != color;
+  bool shouldRepaint(_EdgePainter old) =>
+      old.color != color || old.radius != radius;
 }
 
 /// ExpandedCardLayout: a header on a faint wash of the accent (24 dp

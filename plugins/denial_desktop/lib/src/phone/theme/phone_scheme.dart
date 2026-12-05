@@ -211,6 +211,12 @@ extension PhoneSurfaceEffects on ColorScheme {
     return _tone(source, tone);
   }
 
+  /// The Dynamic Bar's glass tint (ax_blur_surface_light_expressive_tint):
+  /// ax_blur_surface_bright_expressive (neutral1_900 dark, neutral1_50
+  /// light) at config_axBlurSurfaceAlphaBright 0.4.
+  Color get axBlurSurfaceTint =>
+      _tone(_dynamic.neutralPalette, _dark ? 10 : 95, 0.4);
+
   /// SystemUI CustomDynamicColors surface_effect_0: primary tone 20 dark,
   /// 90 light, at 0.5.
   Color get surfaceEffect0 =>
