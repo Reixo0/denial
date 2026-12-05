@@ -61,6 +61,7 @@ class HomeGridGeometry {
     required this.inset,
     this.orientation = HomeOrientation.portrait,
     this.gap = HomeGridLayout.gridGap,
+    this.lawnchair = false,
   });
 
   /// The grid for a pager of [size]. Wide panels get more columns rather
@@ -111,6 +112,7 @@ class HomeGridGeometry {
       ),
       inset: metrics.side,
       gap: 0,
+      lawnchair: true,
     );
   }
 
@@ -124,6 +126,10 @@ class HomeGridGeometry {
   /// Which of its layouts the grid shows.
   final HomeOrientation orientation;
   final double gap;
+
+  /// Lawnchair's upright phone grid ([HomeGridGeometry.phone]): the grid the
+  /// saved column and row counts and the clock's full-row span follow.
+  final bool lawnchair;
 
   int get pageSize => columns * rows;
   double get stepX => tileSize.width + gap;
@@ -165,11 +171,12 @@ class HomeGridGeometry {
       other.tileSize == tileSize &&
       other.inset == inset &&
       other.orientation == orientation &&
-      other.gap == gap;
+      other.gap == gap &&
+      other.lawnchair == lawnchair;
 
   @override
   int get hashCode =>
-      Object.hash(columns, rows, tileSize, inset, orientation, gap);
+      Object.hash(columns, rows, tileSize, inset, orientation, gap, lawnchair);
 }
 
 /// Where the dock draws its apps: below home's pages, or along their right

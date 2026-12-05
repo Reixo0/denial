@@ -841,7 +841,10 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
     }
     final grid = this.grid;
     if (grid == null || drag.active) return;
-    if (PhoneHomeMetrics.applies(_boxOf(_surfaceKey)?.size ?? Size.zero)) {
+    // Follow the grid just laid out, not the surface's size: in the frame
+    // the screen turns, that is still the old one, and a landscape grid
+    // would be migrated into (and saved as) the upright layout.
+    if (geometry.lawnchair) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) gridController.regrid(geometry.columns, geometry.rows);
       });
@@ -852,7 +855,7 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
       (item) => item?.id == HomeGridItem.clockId,
     );
     if (clock >= 0 &&
-        PhoneHomeMetrics.applies(_boxOf(_surfaceKey)?.size ?? Size.zero) &&
+        geometry.lawnchair &&
         grid.slots[clock]!.colSpan != geometry.columns) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
