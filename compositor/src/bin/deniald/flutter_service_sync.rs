@@ -123,7 +123,10 @@ pub(super) fn synchronize_system_control_events(
     };
     if events.secure_session_locked() {
         runtime.drain_audio_requests().for_each(drop);
-        runtime.drain_brightness_requests().for_each(drop);
+        // The lock screen's shade keeps its brightness slider, as on Android.
+        for request in runtime.drain_brightness_requests() {
+            controls.handle_brightness_request(request);
+        }
         while let Some(request) = events.control.system.pop_front() {
             let (_, reply) = request.into_parts();
             let _ = reply.send(Err(OutputControlFailure::new(
