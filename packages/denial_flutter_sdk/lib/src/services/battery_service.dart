@@ -18,7 +18,7 @@ class BatteryService {
   final Future<String?> Function(String path) readAttribute;
 
   Future<BatteryStatus> read() async {
-    final samples = await _readSamples();
+    final (samples, plugged) = await _readSamples();
     if (samples.isEmpty) {
       return BatteryStatus.unknown;
     }
@@ -47,21 +47,35 @@ class BatteryService {
       weightTotal += weight;
       charging |= sample.charging;
     }
+    // Android's "plugged in" (BatteryService/BatteryController.isPluggedIn):
+    // charging starts when a charger comes online. The battery's own status
+    // follows seconds later (1.1 s to 5.6 s measured on the NX809J's
+    // firmware), so a charger online counts as charging unless a battery
+    // says it is full.
+    if (plugged && !samples.any((sample) => sample.full)) charging = true;
     return BatteryStatus(
       capacity: (capacityTotal / weightTotal).round().clamp(0, 100),
       charging: charging,
     );
   }
 
-  Future<List<_BatterySample>> _readSamples() async {
+  /// The batteries, and whether a charger (a mains, USB or wireless
+  /// supply) is online.
+  Future<(List<_BatterySample>, bool)> _readSamples() async {
     try {
       final samples = <_BatterySample>[];
+      var plugged = false;
       await for (final entity in Directory(powerSupplyRoot).list()) {
         if (entity is! Directory && entity is! Link) {
           continue;
         }
         final path = entity.path;
-        if ((await readAttribute('$path/type'))?.toLowerCase() != 'battery') {
+        final type = (await readAttribute('$path/type'))?.toLowerCase();
+        if (type == 'mains' || type == 'usb' || type == 'wireless') {
+          if (await _readInt('$path/online') == 1) plugged = true;
+          continue;
+        }
+        if (type != 'battery') {
           continue;
         }
         final present = await _readInt('$path/present');
@@ -80,13 +94,14 @@ class BatteryService {
           _BatterySample(
             capacity: capacity,
             charging: status?.toLowerCase() == 'charging',
+            full: status?.toLowerCase() == 'full',
             weight: weight,
           ),
         );
       }
-      return samples;
+      return (samples, plugged);
     } on FileSystemException {
-      return const [];
+      return (const <_BatterySample>[], false);
     }
   }
 
@@ -116,5 +131,6 @@ typedef _BatteryWeight = ({double value, _BatteryWeightKind kind});
 class const _BatterySample({
   required final int capacity,
   required final bool charging,
+  required final bool full,
   required final _BatteryWeight? weight,
 });

@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// What the lights' event effects follow on the system bus, as it changes:
 /// whether a call rings (dmail's calls, whichever app shows them) and
-/// whether the phone charges (UPower's display device). Both keep reporting
+/// whether the phone is on its charger (UPower). Both keep reporting
 /// while the screen is off.
 class RgbLightSignals {
   RgbLightSignals({DBusClient? systemBus})
@@ -32,20 +32,18 @@ class RgbLightSignals {
         ),
   );
 
-  /// Whether the phone is on its charger: UPower's state 1 (charging), 4
-  /// (fully charged, still plugged in) or 5 (plugged in, charging held).
+  /// Whether the phone is on its charger: UPower's OnBattery is false. It
+  /// follows the charger coming online at once; the display device's
+  /// charging state waits for the battery firmware (1 to 6 s on the NX809J).
   Stream<bool> charging() => _follow(
     DBusRemoteObject(
       _bus,
       name: 'org.freedesktop.UPower',
-      path: DBusObjectPath('/org/freedesktop/UPower/devices/DisplayDevice'),
+      path: DBusObjectPath('/org/freedesktop/UPower'),
     ),
-    'org.freedesktop.UPower.Device',
-    'State',
-    (state) =>
-        state == const DBusUint32(1) ||
-        state == const DBusUint32(4) ||
-        state == const DBusUint32(5),
+    'org.freedesktop.UPower',
+    'OnBattery',
+    (onBattery) => onBattery == const DBusBoolean(false),
   );
 
   /// `property` of `object` read through `test`, now and on each change,
