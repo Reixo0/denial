@@ -71,12 +71,17 @@ class PixelNotificationCard extends StatefulWidget {
     this.onDismiss,
     this.onControl,
     this.embedded = false,
+    this.island = false,
   });
 
   final DesktopNotification notification;
 
   /// A row inside an open group's card: no background or corners of its own.
   final bool embedded;
+
+  /// The Dynamic Bar's card (SbnContentView): the expanded template as the
+  /// app's RemoteViews give it, with the expand button hidden.
+  final bool island;
   final NotificationPreviewMode previewMode;
   final bool interactive;
 
@@ -121,7 +126,7 @@ class PixelNotificationCard extends StatefulWidget {
 
 class _PixelNotificationCardState extends State<PixelNotificationCard>
     with SingleTickerProviderStateMixin {
-  bool _expanded = false;
+  late bool _expanded = widget.island;
   bool _pressed = false;
 
   /// The settings are coming or going: the card's height follows.
@@ -243,20 +248,24 @@ class _PixelNotificationCardState extends State<PixelNotificationCard>
         (notification.imageData != null || notification.imagePath.isNotEmpty);
 
     final age = pixelNotificationAge(context, notification);
+    // The Dynamic Bar applies the app's RemoteViews outside a notification
+    // row: the template's own sizes, every line in the primary text colour
+    // (measured on the owner's EvolutionX: 14/16/16 sp, #e0e6ee).
+    final island = widget.island;
     final info = TextStyle(
-      color: scheme.onSurfaceVariant,
-      fontSize: PixelNotificationMetrics.infoSize,
+      color: island ? scheme.onSurface : scheme.onSurfaceVariant,
+      fontSize: island ? 14 : PixelNotificationMetrics.infoSize,
       height: 1.35,
     );
     final strong = TextStyle(
       color: scheme.onSurface,
-      fontSize: PixelNotificationMetrics.titleSize,
-      fontWeight: FontWeight.w500,
+      fontSize: island ? 16 : PixelNotificationMetrics.titleSize,
+      fontWeight: island ? FontWeight.w600 : FontWeight.w500,
       height: 1.3,
     );
     final plain = TextStyle(
-      color: scheme.onSurfaceVariant,
-      fontSize: PixelNotificationMetrics.textSize,
+      color: island ? scheme.onSurface : scheme.onSurfaceVariant,
+      fontSize: island ? 16 : PixelNotificationMetrics.textSize,
       height: 1.43,
     );
 
@@ -289,8 +298,13 @@ class _PixelNotificationCardState extends State<PixelNotificationCard>
             child: headed
                 ? MorphPart(
                     id: 'app',
+                    // header_text, then the sub text (a download's time
+                    // left) when the app gives one.
                     child: Text(
-                      appName,
+                      notification.subText.isEmpty
+                          ? appName
+                          : '$appName${island ? ' • ' : ' · '}'
+                                '${notification.subText}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: info,
@@ -301,7 +315,7 @@ class _PixelNotificationCardState extends State<PixelNotificationCard>
           MorphPart(
             id: 'age',
             same: age,
-            child: Text(' · $age', style: info),
+            child: Text(island ? ' • $age' : ' · $age', style: info),
           ),
           // alerted_icon: notification_2025_badge_size 14, margin 4.
           if (widget.headsUp && !headed)
@@ -353,8 +367,13 @@ class _PixelNotificationCardState extends State<PixelNotificationCard>
             id: 'progress',
             kind: MorphKind.similar,
             child: Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: _PixelProgress(value: notification.progress),
+              padding: island
+                  ? const EdgeInsets.only(top: 14, bottom: 5)
+                  : const EdgeInsets.only(top: 8),
+              child: _PixelProgress(
+                value: notification.progress,
+                island: island,
+              ),
             ),
           ),
       ];
@@ -419,26 +438,28 @@ class _PixelNotificationCardState extends State<PixelNotificationCard>
                   notification: notification,
                   picture: image,
                   badge: image && conversation,
+                  smallOnAccent: island,
                 ),
               ),
             ),
-            PositionedDirectional(
-              end: 0,
-              top: 0,
-              child: MorphPart(
-                id: 'expander',
-                kind: conversation ? MorphKind.similar : MorphKind.normal,
-                child: _PixelExpandPill(
-                  expanded: expanded,
-                  count: group?.members.length,
-                  onTap: !widget.interactive
-                      ? null
-                      : group != null
-                      ? widget.onExpandGroup
-                      : _toggle,
+            if (!widget.island)
+              PositionedDirectional(
+                end: 0,
+                top: 0,
+                child: MorphPart(
+                  id: 'expander',
+                  kind: conversation ? MorphKind.similar : MorphKind.normal,
+                  child: _PixelExpandPill(
+                    expanded: expanded,
+                    count: group?.members.length,
+                    onTap: !widget.interactive
+                        ? null
+                        : group != null
+                        ? widget.onExpandGroup
+                        : _toggle,
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       );
@@ -477,6 +498,8 @@ class _PixelNotificationCardState extends State<PixelNotificationCard>
         ? widget.onExpandGroup
         : opens
         ? widget.onOpen
+        : widget.island
+        ? null
         : _toggle;
 
     // Android's ExpandHelper: pulling a collapsed notification down grows
@@ -753,9 +776,13 @@ class _PixelAppIcon extends StatelessWidget {
     required this.notification,
     this.picture = false,
     this.badge = false,
+    this.smallOnAccent = false,
   });
 
   final DesktopNotification notification;
+
+  /// The template's own icon: the small icon on the accent circle.
+  final bool smallOnAccent;
 
   /// Show the notification's own picture, filling the circle.
   final bool picture;
@@ -798,6 +825,21 @@ class _PixelAppIcon extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      );
+    }
+    if (smallOnAccent && notification.smallIcon != null) {
+      return Container(
+        width: PixelNotificationMetrics.iconCircle,
+        height: PixelNotificationMetrics.iconCircle,
+        decoration: BoxDecoration(
+          color: scheme.primary,
+          shape: BoxShape.circle,
+        ),
+        padding: const EdgeInsets.all(8),
+        child: NotificationSmallIcon(
+          image: notification.smallIcon!,
+          color: scheme.onPrimary,
         ),
       );
     }
@@ -1041,21 +1083,28 @@ class _PixelActions extends StatelessWidget {
 }
 
 class _PixelProgress extends StatelessWidget {
-  const _PixelProgress({required this.value});
+  const _PixelProgress({required this.value, this.island = false});
 
   final int value;
+
+  /// The template's bar: 4 dp, its track the text colour at 26 %.
+  final bool island;
 
   @override
   Widget build(BuildContext context) {
     final scheme = phoneSchemeOf(context);
     return ClipRRect(
-      borderRadius: BorderRadius.circular(3),
+      borderRadius: BorderRadius.circular(island ? 2 : 3),
       child: SizedBox(
-        height: 6,
+        height: island ? 4 : 6,
         child: Stack(
           fit: StackFit.expand,
           children: <Widget>[
-            ColoredBox(color: scheme.surfaceContainerHighest),
+            ColoredBox(
+              color: island
+                  ? scheme.onSurface.withValues(alpha: 0.26)
+                  : scheme.surfaceContainerHighest,
+            ),
             FractionallySizedBox(
               alignment: AlignmentDirectional.centerStart,
               widthFactor: (value / 100).clamp(0.0, 1.0),

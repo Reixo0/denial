@@ -3,6 +3,8 @@ import 'package:denial_desktop/src/core/state/reference_shell_state.dart';
 import 'package:denial_desktop/src/core/state/reference_shell_metrics.dart';
 
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart' show HapticFeedback;
@@ -29,6 +31,10 @@ import 'shade_expansion.dart';
 import 'shade_expansion_motion.dart';
 import 'quick_settings_panel.dart' show PixelShadeViewport;
 import 'status_glyphs.dart';
+import 'battery_bar.dart';
+import 'clock_chip.dart';
+import 'dynamic_bar.dart';
+import 'status_logo.dart';
 
 /// EvolutionX's status bar settings (Settings > Evolver > Status bar).
 final statusBarSettingsProvider = Provider<ShellStatusBarSettings>(
@@ -87,9 +93,17 @@ class _StatusGeometry {
         settings.shows(StatusIcon.clock) &&
         !(settings.clockAutoHide && homeShown);
     final position = settings.clockPosition;
+    // A clock chip takes the place of the clock's own padding.
+    final chip = settings.clockChip != 0;
     final clock = clockShown
         ? _StatusClock(color: color, dp: dp, settings: settings)
         : null;
+    final logo = settings.logo
+        ? StatusLogo(settings: settings, color: color, dp: dp)
+        : null;
+    final leftLogo = settings.logoRight ? null : logo;
+    final rightLogo = settings.logoRight ? logo : null;
+    final leftClock = position == StatusClockPosition.left && clock != null;
     return [
       PositionedDirectional(
         top: top,
@@ -98,11 +112,22 @@ class _StatusGeometry {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            if (position == StatusClockPosition.left && clock != null) clock,
+            _StatusOperatorName(color: color, dp: dp),
+            ?leftLogo,
+            if (leftClock) clock,
+            // The Dynamic Bar's chip, where AOSP's ongoing-activity chips
+            // go (ongoing_activity_chip_margin_start 5 dp).
+            StatusDynamicBar(
+              dp: dp,
+              gap: leftClock || leftLogo != null ? 5 : 0,
+            ),
             _StatusNotificationIcons(
               color: color,
               dp: dp,
-              afterClock: position == StatusClockPosition.left && clock != null,
+              afterClock: leftClock || leftLogo != null,
+              // The clock's 2 sp end padding is inside the chip; the logo
+              // has its own.
+              clockGap: leftClock && !chip ? 6 : 4,
             ),
           ],
         ),
@@ -127,9 +152,10 @@ class _StatusGeometry {
             // (status_bar_clock_starting_padding, _end_padding).
             if (position == StatusClockPosition.right && clock != null)
               Padding(
-                padding: EdgeInsets.symmetric(horizontal: 4 * dp),
+                padding: EdgeInsets.symmetric(horizontal: chip ? 0 : 4 * dp),
                 child: clock,
               ),
+            ?rightLogo,
           ],
         ),
       ),
@@ -186,6 +212,66 @@ class KeyguardStatusBar extends ConsumerWidget {
   }
 }
 
+/// The status bar's operator name (OperatorNameView), first on the left
+/// while the carrier label shows in the status bar (EvolutionX's
+/// lockscreen_show_carrier 2 or 3): EvolutionX's custom label, else the
+/// network's name; at most 20 characters, 14 sp, 5 dp before what follows.
+class _StatusOperatorName extends ConsumerWidget {
+  const _StatusOperatorName({required this.color, required this.dp});
+
+  final Color color;
+  final double dp;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final (label, custom) = ref.watch(
+      statusBarSettingsProvider.select(
+        (s) => (s.carrierLabel, s.customCarrierLabel),
+      ),
+    );
+    // The lock screen has its own carrier (KeyguardStatusBarView).
+    final locked = ref.watch(
+      referenceShellProvider.select((state) => state.lockLayerVisible),
+    );
+    if (locked ||
+        (label != StatusCarrierLabel.statusBar &&
+            label != StatusCarrierLabel.both)) {
+      return const SizedBox.shrink();
+    }
+    var text = custom;
+    if (text.isEmpty) {
+      final network = ref.watch(mobileNetworkProvider).value;
+      if (network != null && network.registered) text = network.operatorName;
+    }
+    if (text.isEmpty) return const SizedBox.shrink();
+    final characters = text.characters;
+    if (characters.length > 20) text = characters.take(20).toString();
+    return Padding(
+      padding: EdgeInsetsDirectional.only(end: 5 * dp),
+      child: Center(
+        widthFactor: 1,
+        child: Transform.translate(
+          offset: Offset(0, statusTextDrop * statusTextSize * dp),
+          child: Text(
+            text,
+            maxLines: 1,
+            softWrap: false,
+            textScaler: TextScaler.noScaling,
+            style: ShellText.statusClock.copyWith(
+              color: color,
+              fontSize: statusTextSize * dp,
+              height: 1,
+              // textAppearanceSmall: the regular weight.
+              fontWeight: FontWeight.w400,
+              letterSpacing: 0,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Android's CarrierText on the keyguard: the network's name, or why there
 /// is none (showMissingSim).
 class _KeyguardCarrier extends ConsumerWidget {
@@ -197,20 +283,26 @@ class _KeyguardCarrier extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final label = ref.watch(
-      statusBarSettingsProvider.select((s) => s.carrierLabel),
+    final (label, custom) = ref.watch(
+      statusBarSettingsProvider.select(
+        (s) => (s.carrierLabel, s.customCarrierLabel),
+      ),
     );
     if (label != StatusCarrierLabel.lockScreen &&
         label != StatusCarrierLabel.both) {
       return const SizedBox.shrink();
     }
     final network = ref.watch(mobileNetworkProvider).value;
-    final text = _carrierText(
-      network,
-      noSim: l10n.keyguardNoSim,
-      locked: l10n.simLocked,
-      noService: l10n.keyguardNoService,
-    );
+    // EvolutionX's custom label stands in for whatever the carrier text
+    // would say.
+    final text = custom.isNotEmpty
+        ? custom
+        : _carrierText(
+            network,
+            noSim: l10n.keyguardNoSim,
+            locked: l10n.simLocked,
+            noService: l10n.keyguardNoService,
+          );
     if (text.isEmpty) return const SizedBox.shrink();
     return Transform.translate(
       offset: Offset(0, statusTextDrop * statusTextSize * dp),
@@ -470,6 +562,19 @@ class _ShadeStatusBarState extends ConsumerState<ShadeStatusBar> {
                           ),
                         ),
                       ...geometry.foreground(foreground, homeShown: homeShown),
+                      // PhoneStatusBarView's last child: the battery bar
+                      // along its top.
+                      if (settings.batteryBar)
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          top: 0,
+                          child: StatusBatteryBar(
+                            battery: ref.watch(batteryProvider),
+                            settings: settings,
+                            dp: geometry.dp,
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -624,7 +729,7 @@ class _StatusClockState extends ConsumerState<_StatusClock> {
       }
     }
 
-    return Transform.translate(
+    final text = Transform.translate(
       offset: Offset(0, statusTextDrop * statusTextSize * dp),
       child: Text.rich(
         TextSpan(children: spans),
@@ -632,7 +737,7 @@ class _StatusClockState extends ConsumerState<_StatusClock> {
         softWrap: false,
         textScaler: TextScaler.noScaling,
         style: ShellText.statusClock.copyWith(
-          color: widget.color,
+          color: clockChipTextColor(settings) ?? widget.color,
           fontSize: statusTextSize * dp,
           height: 1,
           // Typeface.BOLD adds 300 to the clock's medium weight.
@@ -641,6 +746,8 @@ class _StatusClockState extends ConsumerState<_StatusClock> {
         ),
       ),
     );
+    if (settings.clockChip == 0) return text;
+    return StatusClockChip(settings: settings, dp: dp, child: text);
   }
 
   static DateFormat _dateFormat(String pattern, String? locale) {
@@ -707,6 +814,7 @@ class _StatusNotificationIcons extends ConsumerWidget {
     required this.color,
     required this.dp,
     this.afterClock = true,
+    this.clockGap = 6,
   });
 
   final Color color;
@@ -714,6 +822,9 @@ class _StatusNotificationIcons extends ConsumerWidget {
 
   /// The clock is before the icons, which then start 6 dp after it.
   final bool afterClock;
+
+  /// The gap after the clock in dp.
+  final double clockGap;
   static const int _max = 4;
 
   @override
@@ -725,6 +836,14 @@ class _StatusNotificationIcons extends ConsumerWidget {
     final silentToo = ref.watch(
       statusBarSettingsProvider.select(
         (settings) => settings.shows(StatusIcon.lowPriority),
+      ),
+    );
+    final colored = ref.watch(
+      statusBarSettingsProvider.select((settings) => settings.coloredIcons),
+    );
+    final counts = ref.watch(
+      statusBarSettingsProvider.select(
+        (settings) => settings.notificationCount,
       ),
     );
     if (locked || state.lockPreview == NotificationPreviewMode.hidden) {
@@ -742,21 +861,42 @@ class _StatusNotificationIcons extends ConsumerWidget {
     if (shown.isEmpty) return const SizedBox.shrink();
     final overflow = shown.length > _max;
     return Padding(
-      padding: EdgeInsetsDirectional.only(start: afterClock ? 6 * dp : 0),
+      padding: EdgeInsetsDirectional.only(
+        start: afterClock ? clockGap * dp : 0,
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           for (final notification in shown.take(_max))
             SizedBox.square(
               dimension: 22 * dp,
-              child: Center(
-                child: SizedBox.square(
-                  dimension: 15 * dp,
-                  child: _StatusNotificationIcon(
-                    notification: notification,
-                    color: color,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: <Widget>[
+                  Center(
+                    child: SizedBox.square(
+                      dimension: 15 * dp,
+                      child: _StatusNotificationIcon(
+                        notification: notification,
+                        color: color,
+                        colored: colored,
+                      ),
+                    ),
                   ),
-                ),
+                  if (counts && notification.number > 0)
+                    // Android's icon view ends half the status bar's
+                    // 27.7 dp below the icon's centre.
+                    Positioned(
+                      right: 0,
+                      bottom: (11 - 27.7 / 2) * dp,
+                      width: 18 * dp,
+                      height: 18 * dp,
+                      child: _NotificationCount(
+                        number: notification.number,
+                        dp: dp,
+                      ),
+                    ),
+                ],
               ),
             ),
           if (overflow)
@@ -777,21 +917,112 @@ class _StatusNotificationIcons extends ConsumerWidget {
 /// One notification's status bar icon. Android draws the notification's
 /// small icon, white on clear, tinted like the other status icons; until
 /// the sender passes one, the app's own icon stands in.
+///
+/// statusbar_colored_icons (StatusBarIconView.mNewIconStyle): the app's
+/// launcher icon instead, untinted.
 class _StatusNotificationIcon extends StatelessWidget {
   const _StatusNotificationIcon({
     required this.notification,
     required this.color,
+    this.colored = false,
   });
 
   final DesktopNotification notification;
   final Color color;
+  final bool colored;
 
   @override
   Widget build(BuildContext context) {
     final small = notification.smallIcon;
-    return small == null
+    return small == null || colored
         ? ClipOval(child: NotificationAppIcon(notification: notification))
         : NotificationSmallIcon(image: small, color: color);
+  }
+}
+
+/// statusbar_notif_count (StatusBarIconView.placeNumber): the sender's
+/// count in AOSP's ic_notification_overlay (the xxhdpi 9-patch, 54 px =
+/// 18 dp, unstretched up to three digits), its bottom-right corner on the
+/// icon view's: Android's view is the status bar's height (27.7 dp) and
+/// the icon sits in its middle. The number is 8 dp bold black, centred in
+/// the patch's padding box (14 px left/top, 18 px right/bottom); past 999,
+/// "\u221e".
+class _NotificationCount extends StatelessWidget {
+  const _NotificationCount({required this.number, required this.dp});
+
+  final int number;
+  final double dp;
+
+  static final Uint8List _overlay = base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAADYAAAA2CAQAAAAmTKJWAAAAGG5wT2wJAAAADQAAAA4AAAAQ'
+    'AAAAQYJaQf8AAAAjxj/HAAAAVG5wVGMAAgIJIAAAACgAAAAAAAAOAAAAEgAAAA4AAAASMAAA'
+    'AAAAABcAAAAbAAAAFwAAABsAAAABAAAAAQAAAAEAAAAB/////wAAAAEAAAABAAAAAQAAAAFG'
+    'kzmRAAAFeklEQVRYw+2Y228UZRiHn29mZ3a33W23B7uFnpsiEIFgoqYqMQgiJkbFxBihBPUv'
+    'aTfRW43/gQm1hAsvkUQF8ZQoWtCCoJZCt2eWnra77GkOnxe7re3utF1GUm58rzYzs98zv/d7'
+    '5z18QlKeRRyu9fJgJqQrjDvkhrDIA7x173+BFYO8VBGimgCQJM4iC5gPCFwHthoVYA9dtOEp'
+    'esYkyi2ukywb5wBbDWrmEG0oGy4xzpdMlAUsgf2LCnGEXZuAlu0GF5nbFFcEiwA7EEjcWP5/'
+    'w+vi1sAiwE4MTGyXMBUNDzfXwa2C5VXZdPEEQVewFCPcIIdgxBG3JsS24ec5GhC4swr20Mwg'
+    '41QT30hZhDAhXqJ+ze1+oaioUghK30AibGxhYx+Xq6/OM8gwsw7aCrAIHSR4ldZV0XdGt6tp'
+    'EB20y1rhQynGSUMscJdREZXzduaktXzdYpTfuE2qBLfixr85Su0KakCV9WKn6Pbs1bu0FrVW'
+    '8YqSb0CadtyIZUfNa/KK8vtAVGTyClUaaeAeKWc3RoAwR2lFzWtS6JKvqC9WPBnaFtQr8eFx'
+    '2EdJljRLVnwxeSv3ozzHryTyOItJrnKMviJtBWVf8BF1BRSIXfId3+u1O8L+OlGBhqfUh4DE'
+    'wiCjLtXFQrG2ZLvVz6WBxRMSVEJU8yGGczS+TQ368l518a7/zaa2Jj2Eb4MMIvDgwUeAKjXY'
+    'GH05XmnBN2fixyXo1NPGraJ/KBChj06CBe5AozypvdXa0ak34C8jWQk0QrTzeKD6gPI+z1B5'
+    'RoCPWrwlmVZZzoP5hU/7OSyOPdba6gk57tN6QB9NtFRWvCDekM22CqDjo69UGbyGFw0FUDs4'
+    'GmhvV6tW9q9c02mmoUp7nv0y0C9AJ8wnxbAIsBsvKtCvsV/Zu72iXmgu8keARhHoULtFvVBA'
+    'o6LEkQpAJ978jzr2VTaGVa+rhKVQQ3VQ2600oYFnec1iN1ajowCikc6ayoBQXeZGL1VCaxNt'
+    'Qh8QqsOeK/lvvrB8HY1BTXebh/FQgScstqGBguagHdBR88qC1Pg9HtdZX8GPGiCYf3fhDLOW'
+    'K7MHjyIUt8IQqAjP+t+MAmBj52uzgWFIyzVMYiJzZClkSEdYBgMJyCSLadN02YGATRYrLhcx'
+    'wcYqaS4UgFly+RsxJhK5nFsWJknMu8xggEnWOfT/IIsNyGluL6YSuHVkhriVu0NU5E5Is+Ct'
+    'NbBe4AdyWIAdl9fSU9Nm2pUjLeaIL5pD9gQm5JhnvqiLVAD+JEUWm1OGvGxfnU7FZM4FbIlp'
+    '6/6wPSgXbBsM5sk4ubGPGEkswByTX6eGo7mFksK3WRymGZezMfMiQ0q6R9qkHVZQ8jIHSWAC'
+    '71lckmfnhqPZ+eUILsuBScaYXMxckOeYwoIMcwVdvaX17GMWyO9Uz4w8awxM3RzJTBfUbqYp'
+    'yxx3GFlY+so6La/JzHEJOe7xecmzah/wLQeJ0UwIFdi3NDRpZlNVqeqcbgkbEI4V28YgzRIz'
+    'jNtTU/fP2Z/KyyR7JBhMEuUDDgIHnfpGydN0U4sA+hWxXRxQjvi6K9ur/AHhR3XIQBY5UiTs'
+    'xHxqyPiO81wnfUICJLjMVe6v3zcKrtNKEB04aQ9Mcd66mbqUfiq+V21RwqISx77RHrP+Mq/b'
+    'P3NDzPYUQthglBnH/V7Vfjegc2ild4TPFKHaDUqXbCEsKpw6YpbEmByWUzIprVNyWe84V5hg'
+    'Yf32O49rx+JZuhydVm5cjvMLS0xuPsWMspPvibKDGhcTmiDNCLcRTJYzeUaAXSs1wE0909AY'
+    'XnfUdRhz89bN4TWyIyW1V65Z1OQCP20yVT/KAX6Ljya2+NBly4+TtvigbMuPAB/B4ebDM4X/'
+    'YQ/B/gEK2DLUNeh3cQAAAABJRU5ErkJggg==',
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final text = number > 999 ? '\u221e' : '$number';
+    return Stack(
+      clipBehavior: Clip.none,
+      children: <Widget>[
+        Positioned.fill(
+          child: Image.memory(
+            _overlay,
+            fit: BoxFit.fill,
+            filterQuality: FilterQuality.medium,
+            gaplessPlayback: true,
+          ),
+        ),
+        Positioned(
+          left: 14 / 3 * dp,
+          top: 14 / 3 * dp,
+          right: 18 / 3 * dp,
+          bottom: 18 / 3 * dp,
+          child: OverflowBox(
+            maxWidth: double.infinity,
+            child: Center(
+              child: Text(
+                text,
+                textScaler: TextScaler.noScaling,
+                style: TextStyle(
+                  color: const Color(0xff000000),
+                  fontSize: 8 * dp,
+                  fontWeight: FontWeight.bold,
+                  height: 1,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }
 

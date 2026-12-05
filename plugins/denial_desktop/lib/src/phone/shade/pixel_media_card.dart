@@ -261,7 +261,7 @@ class _PixelMediaCardState extends ConsumerState<PixelMediaCard>
         tooltip: action.label,
         ripple: _rippleFrom,
         onTap: () => unawaited(service.invokeAction(action.id)),
-        child: _ActionIcon(pixels: action.icon),
+        child: MediaActionIcon(pixels: action.icon),
       );
     }
 
@@ -392,12 +392,12 @@ class _PixelMediaCardState extends ConsumerState<PixelMediaCard>
                     previous,
                     const SizedBox(width: 15),
                     Expanded(
-                      child: _SeekBar(
+                      child: WaveformSeekBar(
                         fraction: fraction,
                         enabled:
                             live && playback.canSeek && length > Duration.zero,
                         playing: live && playback.playing,
-                        colors: colors,
+                        color: colors.button,
                         onChanged: (value) => setState(() => _seeking = value),
                         onEnd: (value) {
                           setState(() => _seeking = null);
@@ -438,7 +438,7 @@ class _PlayerIcon extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (playback.appIcon.isNotEmpty) {
-      return _ActionIcon(
+      return MediaActionIcon(
         pixels: playback.appIcon,
         color: colors.button,
         size: 24,
@@ -876,8 +876,9 @@ class _RipplePainter extends CustomPainter {
 
 /// An app's icon from Droidloom: square RGBA at 2 px per dp (its own
 /// size), drawn in one colour (white for the app's buttons).
-class _ActionIcon extends StatefulWidget {
-  const _ActionIcon({
+class MediaActionIcon extends StatefulWidget {
+  const MediaActionIcon({
+    super.key,
     required this.pixels,
     this.color = const Color(0xFFFFFFFF),
     this.size,
@@ -890,10 +891,10 @@ class _ActionIcon extends StatefulWidget {
   final double? size;
 
   @override
-  State<_ActionIcon> createState() => _ActionIconState();
+  State<MediaActionIcon> createState() => _MediaActionIconState();
 }
 
-class _ActionIconState extends State<_ActionIcon> {
+class _MediaActionIconState extends State<MediaActionIcon> {
   ui.Image? _image;
 
   int get _side {
@@ -909,7 +910,7 @@ class _ActionIconState extends State<_ActionIcon> {
   }
 
   @override
-  void didUpdateWidget(_ActionIcon oldWidget) {
+  void didUpdateWidget(MediaActionIcon oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.pixels, widget.pixels)) _decode();
   }
@@ -970,12 +971,15 @@ class _ActionIconState extends State<_ActionIcon> {
 /// decelerate) and settles flat on pause (550 ms); the rest is the track at
 /// 30 %; a white thumb. The wave's size is AOSP's (20 dp wavelength, 1.5 dp
 /// amplitude, 8 dp/s) scaled to the 6 dp track measured on EvolutionX.
-class _SeekBar extends StatefulWidget {
-  const _SeekBar({
+class WaveformSeekBar extends StatefulWidget {
+  const WaveformSeekBar({
+    super.key,
     required this.fraction,
     required this.enabled,
     required this.playing,
-    required this.colors,
+    required this.color,
+    this.thumbColor = const Color(0xFFFFFFFF),
+    this.height = 48,
     required this.onChanged,
     required this.onEnd,
   });
@@ -983,15 +987,21 @@ class _SeekBar extends StatefulWidget {
   final double fraction;
   final bool enabled;
   final bool playing;
-  final _MediaColors colors;
+
+  /// The wave and track colour (the track at 30 %).
+  final Color color;
+  final Color thumbColor;
+
+  /// The touch area's height; the bar is centred in it.
+  final double height;
   final ValueChanged<double> onChanged;
   final ValueChanged<double> onEnd;
 
   @override
-  State<_SeekBar> createState() => _SeekBarState();
+  State<WaveformSeekBar> createState() => _SeekBarState();
 }
 
-class _SeekBarState extends State<_SeekBar>
+class _SeekBarState extends State<WaveformSeekBar>
     with SingleTickerProviderStateMixin {
   /// EvolutionX's WaveformSeekBar: a full turn of the wave every 3.5 s,
   /// its height eased in or out over 300 ms when playback starts or stops.
@@ -1016,7 +1026,7 @@ class _SeekBarState extends State<_SeekBar>
   }
 
   @override
-  void didUpdateWidget(_SeekBar old) {
+  void didUpdateWidget(WaveformSeekBar old) {
     super.didUpdateWidget(old);
     if (old.playing == widget.playing) return;
     _heightFrom = _height;
@@ -1066,10 +1076,11 @@ class _SeekBarState extends State<_SeekBar>
           onHorizontalDragEnd: enabled ? (_) => widget.onEnd(_drag) : null,
           onHorizontalDragCancel: enabled ? () => widget.onEnd(_drag) : null,
           child: CustomPaint(
-            size: Size(width, 48),
+            size: Size(width, widget.height),
             painter: _SeekPainter(
               fraction: widget.fraction,
-              color: widget.colors.button,
+              color: widget.color,
+              thumbColor: widget.thumbColor,
               thumb: enabled,
               phase: _phase,
               height: _height,
@@ -1090,6 +1101,7 @@ class _SeekPainter extends CustomPainter {
     required this.fraction,
     required this.color,
     required this.thumb,
+    this.thumbColor = const Color(0xFFFFFFFF),
     required this.phase,
     required this.height,
   });
@@ -1097,6 +1109,7 @@ class _SeekPainter extends CustomPainter {
   final double fraction;
   final Color color;
   final bool thumb;
+  final Color thumbColor;
   final double phase;
 
   /// The wave's height, 0 (flat, paused) to 1 (playing).
@@ -1211,11 +1224,7 @@ class _SeekPainter extends CustomPainter {
         2,
         false,
       );
-      canvas.drawCircle(
-        Offset(x, centre),
-        _thumb,
-        Paint()..color = const Color(0xFFFFFFFF),
-      );
+      canvas.drawCircle(Offset(x, centre), _thumb, Paint()..color = thumbColor);
     }
   }
 
@@ -1223,6 +1232,7 @@ class _SeekPainter extends CustomPainter {
   bool shouldRepaint(_SeekPainter old) =>
       old.fraction != fraction ||
       old.color != color ||
+      old.thumbColor != thumbColor ||
       old.thumb != thumb ||
       old.phase != phase ||
       old.height != height;

@@ -6236,10 +6236,12 @@ class DesktopNotification {
   DesktopNotificationImageData? get smallIcon => DesktopNotificationImageData.reader.vTableGetNullable(_bc, _bcOffset, 64);
   String? get channel => const fb.StringReader().vTableGetNullable(_bc, _bcOffset, 66);
   List<String>? get controls => const fb.ListReader<String>(fb.StringReader()).vTableGetNullable(_bc, _bcOffset, 68);
+  int get number => const fb.Int32Reader().vTableGet(_bc, _bcOffset, 70, 0);
+  String? get subText => const fb.StringReader().vTableGetNullable(_bc, _bcOffset, 72);
 
   @override
   String toString() {
-    return 'DesktopNotification{id: ${id}, sender: ${sender}, appName: ${appName}, appIcon: ${appIcon}, summary: ${summary}, body: ${body}, actions: ${actions}, urgency: ${urgency}, category: ${category}, desktopEntry: ${desktopEntry}, imagePath: ${imagePath}, imageData: ${imageData}, resident: ${resident}, transient: ${transient}, suppressSound: ${suppressSound}, actionIcons: ${actionIcons}, soundName: ${soundName}, soundFile: ${soundFile}, x: ${x}, y: ${y}, hasPosition: ${hasPosition}, progress: ${progress}, hasProgress: ${hasProgress}, expireTimeoutMs: ${expireTimeoutMs}, alert: ${alert}, groupKey: ${groupKey}, groupSummary: ${groupSummary}, timeMs: ${timeMs}, messages: ${messages}, clearable: ${clearable}, smallIcon: ${smallIcon}, channel: ${channel}, controls: ${controls}}';
+    return 'DesktopNotification{id: ${id}, sender: ${sender}, appName: ${appName}, appIcon: ${appIcon}, summary: ${summary}, body: ${body}, actions: ${actions}, urgency: ${urgency}, category: ${category}, desktopEntry: ${desktopEntry}, imagePath: ${imagePath}, imageData: ${imageData}, resident: ${resident}, transient: ${transient}, suppressSound: ${suppressSound}, actionIcons: ${actionIcons}, soundName: ${soundName}, soundFile: ${soundFile}, x: ${x}, y: ${y}, hasPosition: ${hasPosition}, progress: ${progress}, hasProgress: ${hasProgress}, expireTimeoutMs: ${expireTimeoutMs}, alert: ${alert}, groupKey: ${groupKey}, groupSummary: ${groupSummary}, timeMs: ${timeMs}, messages: ${messages}, clearable: ${clearable}, smallIcon: ${smallIcon}, channel: ${channel}, controls: ${controls}, number: ${number}, subText: ${subText}}';
   }
 }
 
@@ -6257,7 +6259,7 @@ class DesktopNotificationBuilder {
   final fb.Builder fbBuilder;
 
   void begin() {
-    fbBuilder.startTable(33);
+    fbBuilder.startTable(35);
   }
 
   int addId(int? id) {
@@ -6392,6 +6394,14 @@ class DesktopNotificationBuilder {
     fbBuilder.addOffset(32, offset);
     return fbBuilder.offset;
   }
+  int addNumber(int? number) {
+    fbBuilder.addInt32(33, number);
+    return fbBuilder.offset;
+  }
+  int addSubTextOffset(int? offset) {
+    fbBuilder.addOffset(34, offset);
+    return fbBuilder.offset;
+  }
 
   int finish() {
     return fbBuilder.endTable();
@@ -6432,6 +6442,8 @@ class DesktopNotificationObjectBuilder extends fb.ObjectBuilder {
   final DesktopNotificationImageDataObjectBuilder? _smallIcon;
   final String? _channel;
   final List<String>? _controls;
+  final int? _number;
+  final String? _subText;
 
   DesktopNotificationObjectBuilder({
     int? id,
@@ -6467,6 +6479,8 @@ class DesktopNotificationObjectBuilder extends fb.ObjectBuilder {
     DesktopNotificationImageDataObjectBuilder? smallIcon,
     String? channel,
     List<String>? controls,
+    int? number,
+    String? subText,
   })
       : _id = id,
         _sender = sender,
@@ -6500,7 +6514,9 @@ class DesktopNotificationObjectBuilder extends fb.ObjectBuilder {
         _clearable = clearable,
         _smallIcon = smallIcon,
         _channel = channel,
-        _controls = controls;
+        _controls = controls,
+        _number = number,
+        _subText = subText;
 
   /// Finish building, and store into the [fbBuilder].
   @override
@@ -6537,7 +6553,9 @@ class DesktopNotificationObjectBuilder extends fb.ObjectBuilder {
         : fbBuilder.writeString(_channel!);
     final int? controlsOffset = _controls == null ? null
         : fbBuilder.writeList(_controls!.map(fbBuilder.writeString).toList());
-    fbBuilder.startTable(33);
+    final int? subTextOffset = _subText == null ? null
+        : fbBuilder.writeString(_subText!);
+    fbBuilder.startTable(35);
     fbBuilder.addUint32(0, _id);
     fbBuilder.addOffset(1, senderOffset);
     fbBuilder.addOffset(2, appNameOffset);
@@ -6571,6 +6589,8 @@ class DesktopNotificationObjectBuilder extends fb.ObjectBuilder {
     fbBuilder.addOffset(30, smallIconOffset);
     fbBuilder.addOffset(31, channelOffset);
     fbBuilder.addOffset(32, controlsOffset);
+    fbBuilder.addInt32(33, _number);
+    fbBuilder.addOffset(34, subTextOffset);
     return fbBuilder.endTable();
   }
 

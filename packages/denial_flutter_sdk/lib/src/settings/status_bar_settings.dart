@@ -39,6 +39,12 @@ class ShellStatusBarSettings {
     return value is num ? value.round().clamp(low, high) : fallback;
   }
 
+  /// A colour kept as 0xAARRGGBB.
+  int _color(String key, int fallback) {
+    final value = values[key];
+    return value is num ? value.round() & 0xffffffff : fallback;
+  }
+
   // Gestures.
 
   /// double_tap_sleep_gesture: a double tap on the status bar, the lock
@@ -58,11 +64,170 @@ class ShellStatusBarSettings {
   QuickPulldown get quickPulldown =>
       QuickPulldown.values[_int('quickPulldown', 0, 0, 3)];
 
+  // Features.
+
+  /// network_traffic_enabled: the network traffic monitor by the system
+  /// icons (Network traffic monitor page).
+  bool get networkTraffic => _bool('networkTraffic', false);
+
+  /// network_traffic_mode: which direction it shows.
+  NetworkTrafficMode get networkTrafficMode =>
+      NetworkTrafficMode.values[_int('networkTrafficMode', 0, 0, 2)];
+
+  /// network_traffic_autohide: hidden while the speed is at or under
+  /// [networkTrafficThreshold]. Settings shows it on until set.
+  bool get networkTrafficAutoHide => _bool('networkTrafficAutoHide', true);
+
+  /// network_traffic_autohide_threshold: KB/s, 0 to 10000 in tens.
+  int get networkTrafficThreshold =>
+      _int('networkTrafficThreshold', 0, 0, 10000);
+
+  /// network_traffic_refresh_interval: seconds between measurements.
+  int get networkTrafficInterval => _int('networkTrafficInterval', 2, 1, 10);
+
+  /// network_traffic_units: bits (false) or bytes (true) per second.
+  bool get networkTrafficBytes => _int('networkTrafficUnits', 1, 0, 1) == 1;
+
+  /// network_traffic_hidearrow: no arrows beside the speed.
+  bool get networkTrafficHideArrows => _bool('networkTrafficHideArrows', false);
+
+  // Battery bar (its own page; BatteryBar/BatteryBarController).
+
+  /// statusbar_battery_bar: a bar along the top of the status bar.
+  bool get batteryBar => _bool('batteryBar', false);
+
+  /// statusbar_battery_bar_thickness: dp, 1 to 4.
+  int get batteryBarThickness => _int('batteryBarThickness', 2, 1, 4);
+
+  /// statusbar_battery_bar_style: Regular, Center mirrored, Reversed.
+  BatteryBarStyle get batteryBarStyle =>
+      BatteryBarStyle.values[_int('batteryBarStyle', 0, 0, 2)];
+
+  /// statusbar_battery_bar_blend_color: the colour moves from the low
+  /// colour to the bar colour with the level (in HSV).
+  bool get batteryBarBlend => _bool('batteryBarBlend', true);
+
+  /// statusbar_battery_bar_blend_color_reverse: the hue goes round the
+  /// other way.
+  bool get batteryBarBlendReverse => _bool('batteryBarBlendReverse', false);
+
+  /// statusbar_battery_bar_color.
+  int get batteryBarColor => _color('batteryBarColor', 0xff76c124);
+
+  /// statusbar_battery_bar_battery_low_color_warning: at 20 % and under,
+  /// or the blend's empty end.
+  int get batteryBarLowColor => _color('batteryBarLowColor', 0xfff90028);
+
+  /// statusbar_battery_bar_animate: a segment runs to the level while
+  /// charging.
+  bool get batteryBarAnimate => _bool('batteryBarAnimate', true);
+
+  /// statusbar_battery_bar_animate_color: that segment's colour (EvolutionX
+  /// keeps the setting but paints the segment in the bar's colour).
+  int get batteryBarAnimateColor =>
+      _color('batteryBarAnimateColor', 0xffff2200);
+
+  /// statusbar_battery_bar_enable_charging_color.
+  bool get batteryBarUseChargingColor =>
+      _bool('batteryBarUseChargingColor', true);
+
+  /// statusbar_battery_bar_charging_color.
+  int get batteryBarChargingColor =>
+      _color('batteryBarChargingColor', 0xffffc90f);
+
+  /// statusbar_battery_bar_use_gradient_color: the filled part runs from
+  /// the low level colour to the high one. EvolutionX keeps the setting but
+  /// does not draw it.
+  bool get batteryBarGradient => _bool('batteryBarGradient', false);
+
+  /// statusbar_battery_bar_low_color.
+  int get batteryBarGradientLow => _color('batteryBarGradientLow', 0xffff4400);
+
+  /// statusbar_battery_bar_high_color.
+  int get batteryBarGradientHigh =>
+      _color('batteryBarGradientHigh', 0xff99cc00);
+
   // Icons.
 
   /// status_bar_clock: where the clock sits.
   StatusClockPosition get clockPosition =>
       StatusClockPosition.values[_int('clockPosition', 2, 0, 2)];
+
+  // Dynamic Bar (EvolutionX's ax_dynamic_bar_*).
+
+  /// ax_dynamic_bar_enabled: a chip in the status bar for live events.
+  bool get dynamicBar => _bool('dynamicBar', false);
+
+  /// ax_dynamic_bar_keyguard_enabled: its chip on the lock screen.
+  bool get dynamicBarKeyguard => _bool('dynamicBarKeyguard', true);
+
+  /// ax_dynamic_bar_keyguard_battery_chip_mode: the lock screen's battery
+  /// chip never (0), only while charging (1) or always (2).
+  int get dynamicBarKeyguardBattery =>
+      _int('dynamicBarKeyguardBattery', 1, 0, 2);
+
+  /// ax_dynamic_bar_compact_notifications: a new notification shows as a
+  /// small chip first.
+  bool get dynamicBarCompactNotifications =>
+      _bool('dynamicBarCompactNotifications', true);
+
+  /// Whether the Dynamic Bar shows events of [type] (Settings' Events
+  /// switches, all on by default).
+  bool dynamicBarShows(DynamicBarEventType type) =>
+      _bool('dynamicBarEvent${type.key}', true);
+
+  // Logo.
+
+  /// status_bar_logo: a logo in the status bar.
+  bool get logo => _bool('logo', false);
+
+  /// status_bar_logo_position: before the clock on the left (false) or
+  /// after the icons on the right (true).
+  bool get logoRight => _int('logoPosition', 0, 0, 1) == 1;
+
+  /// status_bar_logo_style: LogoImage's built-in logos 0 to 33, or
+  /// [logoCustomImage] for the picture at [logoImage].
+  int get logoStyle => _int('logoStyle', 0, 0, logoCustomImage);
+
+  /// The [logoStyle] of the user's own picture.
+  static const int logoCustomImage = 34;
+
+  /// status_bar_logo_custom_image_uri: the copied picture's path.
+  String get logoImage {
+    final value = values['logoImage'];
+    return value is String ? value : '';
+  }
+
+  /// status_bar_logo_color: 0 the icons' colour, 1 the accent, 2
+  /// [logoColorCustom].
+  int get logoColor => _int('logoColor', 0, 0, 2);
+
+  /// status_bar_logo_color_picker (Settings shows white until one is
+  /// picked; SystemUI's own fallback, #1A73E8, never shows there).
+  int get logoColorCustom => _color('logoColorCustom', 0xffffffff);
+
+  /// statusbar_clock_chip: the background behind the clock, 0 for none,
+  /// 1 to 12 for EvolutionX's chips (sb_date_bg1-12), 13 for the custom
+  /// gradient.
+  int get clockChip => _int('clockChip', 0, 0, clockChipCustomGradient);
+
+  /// The [clockChip] of the custom gradient.
+  static const int clockChipCustomGradient = 13;
+
+  /// statusbar_clock_chip_gradient_start_color.
+  int get clockChipGradientStart =>
+      _color('clockChipGradientStart', 0xffff6b6b);
+
+  /// statusbar_clock_chip_gradient_end_color.
+  int get clockChipGradientEnd => _color('clockChipGradientEnd', 0xff4ecdc4);
+
+  /// statusbar_clock_chip_gradient_angle, in degrees: 0 runs left to
+  /// right, 90 top to bottom, as Settings describes it.
+  int get clockChipGradientAngle => _int('clockChipGradientAngle', 0, 0, 360);
+
+  /// statusbar_clock_chip_gradient_mask_text: the time is cut out of the
+  /// gradient chip instead of written on it.
+  bool get clockChipMaskText => _int('clockChipMaskText', 0, 0, 1) == 1;
 
   /// bluetooth_show_battery: a connected device's battery by its icon.
   bool get bluetoothBattery => _bool('bluetoothBattery', true);
@@ -139,6 +304,13 @@ class ShellStatusBarSettings {
   // Carrier label.
 
   /// lockscreen_show_carrier.
+  /// lockscreen_show_custom_carrier_text: shown wherever the carrier
+  /// label shows, in its place; empty for the real one.
+  String get customCarrierLabel {
+    final value = values['customCarrierLabel'];
+    return value is String ? value : '';
+  }
+
   StatusCarrierLabel get carrierLabel =>
       StatusCarrierLabel.values[_int('carrierLabel', 1, 0, 3)];
 
@@ -242,4 +414,37 @@ enum StatusIcon {
   /// Android's slot in icon_blacklist, or the tuner setting it writes.
   final String android;
   final bool shownByDefault;
+}
+
+/// network_traffic_mode's options, in EvolutionX's order.
+enum NetworkTrafficMode { all, up, down }
+
+/// statusbar_battery_bar_style's options.
+enum BatteryBarStyle { regular, centerMirrored, reversed }
+
+/// The Dynamic Bar's kinds of event, as its Events switches list them.
+enum DynamicBarEventType {
+  audioRecording('Audiorecording'),
+  media('Media'),
+  call('Call'),
+  notification('Notification'),
+  timer('Timer'),
+  stopwatch('Stopwatch'),
+  alarm('Alarm'),
+  charging('Charging'),
+  bluetooth('Bluetooth'),
+  hotspot('Hotspot'),
+  ringer('Ringer'),
+  vpn('Vpn'),
+  clipboard('Clipboard'),
+  torch('Torch'),
+  promoted('Promoted'),
+  sports('Sports'),
+  appSwitch('Appswitch'),
+  biometric('Biometric');
+
+  const DynamicBarEventType(this.key);
+
+  /// The setting's key after `dynamicBarEvent`.
+  final String key;
 }

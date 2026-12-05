@@ -16,6 +16,7 @@ import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
 import 'status_icon_art.dart';
+import 'network_traffic.dart';
 
 /// iOS-style rounded battery capsule with a level fill, charge nub, and an
 /// optional centered charging bolt.
@@ -377,6 +378,11 @@ class StatusCluster extends ConsumerWidget {
         ringerVibrateArt,
       if (doNotDisturb && tuner.shows(StatusIcon.zen)) dndArt,
     ];
+    // config_statusBarIcons: network_traffic is the last system slot
+    // before the mobile one.
+    final traffic =
+        tuner.networkTraffic &&
+        networkTrafficShown(tuner, ref.watch(networkTrafficProvider));
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -388,7 +394,8 @@ class StatusCluster extends ConsumerWidget {
         ),
         for (final art in icons)
           SystemStatusIcon(art, color: foreground, scale: s),
-        if (icons.isNotEmpty) SizedBox(width: _beforeSignal * s),
+        if (traffic) NetworkTrafficMonitor(color: foreground, scale: s),
+        if (icons.isNotEmpty || traffic) SizedBox(width: _beforeSignal * s),
         MobileConnectivityMarks(
           color: color,
           scale: s,
@@ -890,6 +897,26 @@ class MobileConnectivityMarks extends ConsumerWidget {
   final bool showMobile;
   final bool showWifi;
 
+  // The owner's EvolutionX status_bar_mobile_signal_group_inner: the network
+  // type is a small glyph (status_bar_mobile_type_glyph_size) at the top
+  // start of the signal's frame, whose bars sit
+  // status_bar_mobile_type_overhang in from that start; the type container
+  // shown with it adds its margins (2.5 sp + 1 sp) before the group.
+  static const double _typeGlyph = 6.5;
+  static const double _typeOverhang = 4;
+  static const double _typeContainer = 2.5 + 1;
+
+  /// The glyph for Phonewave's technology: 4G as LTE unless the tuner's
+  /// "4G icon" is on (MobileMappings), 2G as EDGE.
+  static StatusIconArt? _typeArt(String technology, bool fourG) =>
+      switch (technology) {
+        '5G' => networkType5gArt,
+        '4G' => fourG ? networkType4gArt : networkTypeLteArt,
+        '3G' => networkType3gArt,
+        '2G' => networkTypeEArt,
+        _ => null,
+      };
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final connected = ref
@@ -916,6 +943,12 @@ class MobileConnectivityMarks extends ConsumerWidget {
         connected == null &&
         mobile.cellularWorking &&
         mobile.technology.isNotEmpty;
+    final fourG = ref.watch(
+      shellSettingsProvider.select(
+        (settings) => settings.statusBar.shows(StatusIcon.fourG),
+      ),
+    );
+    final typeArt = technology ? _typeArt(mobile.technology, fourG) : null;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -933,28 +966,33 @@ class MobileConnectivityMarks extends ConsumerWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (technology) ...[
-                  Text(
-                    mobile.technology,
-                    maxLines: 1,
-                    softWrap: false,
-                    textScaler: TextScaler.noScaling,
-                    style: ShellText.base.copyWith(
+                if (typeArt != null) SizedBox(width: _typeContainer * s),
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    SignalBars(
+                      bars: signal
+                          ? (mobile.strength.clamp(0, 100) / 25).ceil()
+                          : 0,
                       color: foreground,
-                      fontSize: 12 * s,
-                      height: 1,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0,
+                      scale: s,
                     ),
-                  ),
-                  SizedBox(width: 2 * s),
-                ],
-                SignalBars(
-                  bars: signal
-                      ? (mobile.strength.clamp(0, 100) / 25).ceil()
-                      : 0,
-                  color: foreground,
-                  scale: s,
+                    if (typeArt != null)
+                      Positioned(
+                        left: -_typeOverhang * s,
+                        top: 0,
+                        child: SvgPicture.string(
+                          typeArt.svg,
+                          width:
+                              typeArt.width * _typeGlyph / typeArt.height * s,
+                          height: _typeGlyph * s,
+                          colorFilter: ColorFilter.mode(
+                            foreground,
+                            BlendMode.srcIn,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
                 if (!signal)
                   Icon(

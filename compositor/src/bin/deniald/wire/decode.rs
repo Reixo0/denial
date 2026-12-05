@@ -1137,6 +1137,7 @@ pub(super) fn validate_notification_event(event: &NotificationEvent) -> Result<(
                     &notification.sound_name,
                     &notification.sound_file,
                     &notification.channel,
+                    &notification.sub_text,
                 ]
                 .into_iter()
                 .any(|value| value.len() > MAX_STRING_BYTES)

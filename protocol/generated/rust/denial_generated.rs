@@ -10908,6 +10908,8 @@ impl<'a> DesktopNotification<'a> {
   pub const VT_SMALL_ICON: flatbuffers::VOffsetT = 64;
   pub const VT_CHANNEL: flatbuffers::VOffsetT = 66;
   pub const VT_CONTROLS: flatbuffers::VOffsetT = 68;
+  pub const VT_NUMBER: flatbuffers::VOffsetT = 70;
+  pub const VT_SUB_TEXT: flatbuffers::VOffsetT = 72;
 
   #[inline]
   pub unsafe fn init_from_table(table: flatbuffers::Table<'a>) -> Self {
@@ -10920,6 +10922,8 @@ impl<'a> DesktopNotification<'a> {
   ) -> flatbuffers::WIPOffset<DesktopNotification<'bldr>> {
     let mut builder = DesktopNotificationBuilder::new(_fbb);
     builder.add_time_ms(args.time_ms);
+    if let Some(x) = args.sub_text { builder.add_sub_text(x); }
+    builder.add_number(args.number);
     if let Some(x) = args.controls { builder.add_controls(x); }
     if let Some(x) = args.channel { builder.add_channel(x); }
     if let Some(x) = args.small_icon { builder.add_small_icon(x); }
@@ -11187,6 +11191,20 @@ impl<'a> DesktopNotification<'a> {
     // which contains a valid value in this slot
     unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<flatbuffers::Vector<'a, flatbuffers::ForwardsUOffset<&'a str>>>>(DesktopNotification::VT_CONTROLS, None)}
   }
+  #[inline]
+  pub fn number(&self) -> i32 {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<i32>(DesktopNotification::VT_NUMBER, Some(0)).unwrap()}
+  }
+  #[inline]
+  pub fn sub_text(&self) -> Option<&'a str> {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<&str>>(DesktopNotification::VT_SUB_TEXT, None)}
+  }
 }
 
 impl flatbuffers::Verifiable for DesktopNotification<'_> {
@@ -11229,6 +11247,8 @@ impl flatbuffers::Verifiable for DesktopNotification<'_> {
      .visit_field::<flatbuffers::ForwardsUOffset<DesktopNotificationImageData>>("small_icon", Self::VT_SMALL_ICON, false)?
      .visit_field::<flatbuffers::ForwardsUOffset<&str>>("channel", Self::VT_CHANNEL, false)?
      .visit_field::<flatbuffers::ForwardsUOffset<flatbuffers::Vector<'_, flatbuffers::ForwardsUOffset<&'_ str>>>>("controls", Self::VT_CONTROLS, false)?
+     .visit_field::<i32>("number", Self::VT_NUMBER, false)?
+     .visit_field::<flatbuffers::ForwardsUOffset<&str>>("sub_text", Self::VT_SUB_TEXT, false)?
      .finish();
     Ok(())
   }
@@ -11267,6 +11287,8 @@ pub struct DesktopNotificationArgs<'a> {
     pub small_icon: Option<flatbuffers::WIPOffset<DesktopNotificationImageData<'a>>>,
     pub channel: Option<flatbuffers::WIPOffset<&'a str>>,
     pub controls: Option<flatbuffers::WIPOffset<flatbuffers::Vector<'a, flatbuffers::ForwardsUOffset<&'a str>>>>,
+    pub number: i32,
+    pub sub_text: Option<flatbuffers::WIPOffset<&'a str>>,
 }
 impl<'a> Default for DesktopNotificationArgs<'a> {
   #[inline]
@@ -11305,6 +11327,8 @@ impl<'a> Default for DesktopNotificationArgs<'a> {
       small_icon: None,
       channel: None,
       controls: None,
+      number: 0,
+      sub_text: None,
     }
   }
 }
@@ -11447,6 +11471,14 @@ impl<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> DesktopNotificationBuilder<'a, 
     self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(DesktopNotification::VT_CONTROLS, controls);
   }
   #[inline]
+  pub fn add_number(&mut self, number: i32) {
+    self.fbb_.push_slot::<i32>(DesktopNotification::VT_NUMBER, number, 0);
+  }
+  #[inline]
+  pub fn add_sub_text(&mut self, sub_text: flatbuffers::WIPOffset<&'b  str>) {
+    self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(DesktopNotification::VT_SUB_TEXT, sub_text);
+  }
+  #[inline]
   pub fn new(_fbb: &'b mut flatbuffers::FlatBufferBuilder<'a, A>) -> DesktopNotificationBuilder<'a, 'b, A> {
     let start = _fbb.start_table();
     DesktopNotificationBuilder {
@@ -11497,6 +11529,8 @@ impl core::fmt::Debug for DesktopNotification<'_> {
       ds.field("small_icon", &self.small_icon());
       ds.field("channel", &self.channel());
       ds.field("controls", &self.controls());
+      ds.field("number", &self.number());
+      ds.field("sub_text", &self.sub_text());
       ds.finish()
   }
 }

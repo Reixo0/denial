@@ -74,6 +74,8 @@ class DesktopNotification {
     this.smallIcon,
     this.channel = '',
     this.controls = const <String>[],
+    this.number = 0,
+    this.subText = '',
   });
 
   final int id;
@@ -134,6 +136,13 @@ class DesktopNotification {
   /// The settings the sender takes as actions: `x-denial-alerting`,
   /// `x-denial-silent`, `x-denial-turn-off`, `x-denial-settings`.
   final List<String> controls;
+
+  /// The sender's count (Android's Notification.number): 0 for none.
+  final int number;
+
+  /// Android's sub text, shown in the header beside the app's name (a
+  /// download's time left): empty for none.
+  final String subText;
 
   /// Ongoing notifications belong in history, without a heads-up banner.
   bool get historyOnly => resident || expireTimeoutMs == 0;

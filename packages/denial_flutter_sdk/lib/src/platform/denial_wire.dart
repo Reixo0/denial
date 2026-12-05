@@ -1377,6 +1377,7 @@ class DenialWireCodec {
     final soundFile = source.soundFile ?? '';
     final groupKey = source.groupKey ?? '';
     final channel = source.channel ?? '';
+    final subText = source.subText ?? '';
     final controls = source.controls ?? const <String>[];
     final sourceMessages =
         source.messages ?? const <generated.DesktopNotificationMessage>[];
@@ -1394,6 +1395,7 @@ class DenialWireCodec {
         soundFile.length > denialWireMaxStringLength ||
         groupKey.length > denialWireMaxStringLength ||
         channel.length > denialWireMaxStringLength ||
+        subText.length > denialWireMaxStringLength ||
         controls.length > 4 ||
         controls.any((control) => control.length > denialWireMaxStringLength) ||
         sourceActions.length > denialWireMaxNotificationActions ||
@@ -1513,6 +1515,8 @@ class DenialWireCodec {
         smallIcon: smallIcon,
         channel: channel,
         controls: List<String>.unmodifiable(controls),
+        number: source.number < 0 ? 0 : source.number,
+        subText: subText,
       ),
     );
   }

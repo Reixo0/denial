@@ -119,6 +119,12 @@ pub(super) struct Notification {
     pub(super) channel: String,
     /// `x-denial-controls`: the settings the sender takes as actions.
     pub(super) controls: Vec<String>,
+    /// `x-denial-number`: the sender's count (Android's
+    /// Notification.number), 0 for none.
+    pub(super) number: i32,
+    /// `x-denial-sub-text`: Android's sub text for the header (a
+    /// download's time left), empty for none.
+    pub(super) sub_text: String,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -771,6 +777,8 @@ fn changes_content(previous: &Notification, next: &Notification) -> bool {
         || previous.small_icon != next.small_icon
         || previous.channel != next.channel
         || previous.controls != next.controls
+        || previous.number != next.number
+        || previous.sub_text != next.sub_text
 }
 
 enum ActionDecision {
@@ -892,6 +900,8 @@ fn normalize_notification(
             .unwrap_or(true),
         channel: hint_string(hints, "x-denial-channel"),
         controls: parse_controls(hints),
+        number: hint_i32(hints, "x-denial-number").unwrap_or(0).max(0),
+        sub_text: hint_string(hints, "x-denial-sub-text"),
     }
 }
 

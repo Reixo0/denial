@@ -895,6 +895,12 @@ table DesktopNotification {
   // `x-denial-silent`, `x-denial-turn-off`, `x-denial-settings`); they never
   // show as buttons and never close the notification.
   controls:[string];
+  // The count the sender gives (Android's Notification.number, from
+  // `x-denial-number`): 0 for none. Status bar count badges show it.
+  number:int;
+  // Android's sub text (`x-denial-sub-text`), shown in the header beside the
+  // app's name: a download's time left, say. Empty for none.
+  sub_text:string;
 }
 
 table DesktopNotificationEvent {

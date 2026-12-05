@@ -193,6 +193,24 @@ extension PhoneSurfaceEffects on ColorScheme {
   Color _tone(TonalPalette palette, int tone, [double alpha = 1]) =>
       Color(palette.tone(tone)).withValues(alpha: alpha);
 
+  /// Android's system_accent[palette]_[shade] (1 primary, 2 secondary,
+  /// 3 tertiary): shade 0, 10 and 50 are tones 100, 99 and 95, then each
+  /// 100 of shade is 10 tones down (300 is tone 70).
+  Color systemAccent(int palette, int shade) {
+    final tone = switch (shade) {
+      0 => 100,
+      10 => 99,
+      50 => 95,
+      _ => 100 - shade ~/ 10,
+    };
+    final source = switch (palette) {
+      1 => _dynamic.primaryPalette,
+      2 => _dynamic.secondaryPalette,
+      _ => _dynamic.tertiaryPalette,
+    };
+    return _tone(source, tone);
+  }
+
   /// SystemUI CustomDynamicColors surface_effect_0: primary tone 20 dark,
   /// 90 light, at 0.5.
   Color get surfaceEffect0 =>

@@ -77,14 +77,26 @@ class NotificationBannerLayer extends ConsumerWidget {
       // instead, and does not pop up after the unlock. Only a critical one,
       // such as a ringing call (a full-screen intent on Android), still
       // pops up.
-      final shown = locked
+      // EvolutionX's PeekAxDynamicBarSuppressor: while the Dynamic Bar
+      // takes notifications, it shows them (its alert card) instead of
+      // heads-ups. Calls and other critical ones still pop up.
+      final dynamicBar = ref.watch(
+        shellSettingsProvider.select(
+          (s) =>
+              s.statusBar.dynamicBar &&
+              s.statusBar.dynamicBarShows(DynamicBarEventType.notification),
+        ),
+      );
+      final shown = locked || dynamicBar
           ? [
               for (final notification in notifications)
-                if (notification.urgency == DesktopNotificationUrgency.critical)
+                if (notification.urgency ==
+                        DesktopNotificationUrgency.critical ||
+                    (!locked && notification.call))
                   notification,
             ]
           : notifications;
-      if (locked && shown.length != notifications.length) {
+      if ((locked || dynamicBar) && shown.length != notifications.length) {
         final quiet = [
           for (final notification in notifications)
             if (!shown.contains(notification)) notification.id,

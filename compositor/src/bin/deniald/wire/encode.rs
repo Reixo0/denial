@@ -1696,6 +1696,7 @@ fn encode_notification<'a>(
     let sound_file = builder.create_string(&notification.sound_file);
     let group_key = builder.create_string(&notification.group_key);
     let channel = builder.create_string(&notification.channel);
+    let sub_text = builder.create_string(&notification.sub_text);
     let control_offsets = notification
         .controls
         .iter()
@@ -1741,6 +1742,8 @@ fn encode_notification<'a>(
             small_icon,
             channel: Some(channel),
             controls: Some(controls),
+            number: notification.number,
+            sub_text: Some(sub_text),
             resident: notification.resident,
             transient: notification.transient,
             suppress_sound: notification.suppress_sound,
