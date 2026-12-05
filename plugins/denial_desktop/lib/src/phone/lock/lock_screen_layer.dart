@@ -30,6 +30,7 @@ import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/system_services.dart'
     show
+        Haptic,
         HapticsService,
         MobileNetworkSnapshot,
         hapticsServiceProvider,

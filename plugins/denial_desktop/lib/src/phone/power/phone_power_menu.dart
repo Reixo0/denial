@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:denial_flutter_sdk/system_services.dart' show Haptic;
 import 'package:flutter/material.dart' show ColorScheme, Icons;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -247,7 +248,8 @@ class _PhonePowerMenuState extends ConsumerState<PhonePowerMenu> {
     final pending = _pending;
     if (pending == null || _running) return;
     setState(() => _running = true);
-    unawaited(HapticFeedback.heavyImpact());
+    // GlobalActionsComposeDialog: CONFIRM.
+    Haptic.click.play();
     await pending.run();
     if (!mounted) return;
     // Still here: the request failed (the error shows) or the system is
@@ -1378,7 +1380,8 @@ class _SlideToConfirmState extends State<_SlideToConfirm> {
     final past = _offset / _max > _threshold;
     if (past != _past) {
       _past = past;
-      unawaited(HapticFeedback.selectionClick());
+      // ConfirmationSliderView: GESTURE_THRESHOLD_ACTIVATE / _DEACTIVATE.
+      past ? Haptic.tick.play() : Haptic.tick.play(scale: 0.4);
     }
   }
 

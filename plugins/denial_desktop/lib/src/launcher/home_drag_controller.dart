@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:denial_flutter_sdk/system_services.dart' show Haptic;
 import 'package:flutter/widgets.dart';
 
 import 'package:denial_flutter_sdk/applications.dart';
@@ -156,6 +157,8 @@ class HomeDragController {
     bool preDrag = false,
   }) {
     _stopTimers();
+    // LauncherDragController.startDrag: LONG_PRESS.
+    Haptic.heavyClick.play();
     // A tile still landing settles at once.
     drag.value = null;
     pointer.value = global;
@@ -516,6 +519,16 @@ class HomeDragController {
         current.displacedId == displacedId &&
         current.displacement == displacement) {
       return;
+    }
+    // CellLayout.visualizeDropLocation: DRAG_INDICATOR_DISCRETE (tick) as
+    // the drop cell moves; ButtonDropTarget: SWIPE_THRESHOLD_INDICATOR
+    // (click) on entering Remove.
+    if (target != null && target != current.target) {
+      if (target.kind == HomeDropKind.remove) {
+        Haptic.click.play(scale: 0.7);
+      } else if (!current.preDrag) {
+        Haptic.tick.play(scale: 0.5);
+      }
     }
     drag.value = current.copyWith(
       target: target,

@@ -1,4 +1,7 @@
 import 'dart:async';
+
+import 'slider_haptics.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart' show ColorScheme, Icons;
@@ -87,7 +90,8 @@ class _QuickTileState extends State<QuickTile> {
 
   void _toggle() {
     if (!widget.enabled) return;
-    HapticFeedback.selectionClick();
+    // TileHapticsViewModel: SWITCH_ON / SWITCH_OFF.
+    Haptic.switchToggle.play();
     widget.onTap();
   }
 
@@ -165,7 +169,8 @@ class _QuickTileState extends State<QuickTile> {
           onLongPress: widget.onSettings == null && details == null
               ? null
               : () {
-                  HapticFeedback.heavyImpact();
+                  // TileHapticsViewModel: the LONG_PRESS token.
+                  Haptic.click.play();
                   (widget.onSettings ?? details)!();
                 },
           child: LaunchSource(
@@ -476,6 +481,9 @@ class PixelBrightnessSlider extends StatefulWidget {
 
 class _PixelBrightnessSliderState extends State<PixelBrightnessSlider>
     with TickerProviderStateMixin {
+  /// BrightnessSlider: continuous, a drag texture and the ends.
+  final SliderHaptics _haptics = SliderHaptics();
+
   // AOSP BrightnessSliderDimensions.Default: 40 dp track with 12 dp outer
   // and 2 dp inner corners, a 4×52 dp thumb 6 dp clear of the track.
   static const double _height = 52;
@@ -560,6 +568,7 @@ class _PixelBrightnessSliderState extends State<PixelBrightnessSlider>
 
   void _update(double x, double width, {required bool reduceMotion}) {
     final value = _valueAt(x, width);
+    _haptics.update(value);
     setState(() => _dragValue = value);
     _setDragging(true);
     _applyIconSide(_isIconOnFill(value, width), reduceMotion: reduceMotion);
@@ -567,6 +576,7 @@ class _PixelBrightnessSliderState extends State<PixelBrightnessSlider>
   }
 
   void _end() {
+    _haptics.end();
     final value = _dragValue;
     setState(() => _dragValue = null);
     _setDragging(false);

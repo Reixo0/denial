@@ -6,7 +6,6 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/gestures.dart' show GestureBinding;
 import 'package:flutter/material.dart' show ColorScheme, Icons;
 import 'package:flutter/physics.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -1464,7 +1463,8 @@ class _SwipeAwayState extends State<_SwipeAway>
       final pulled = current + delta * 0.5;
       if (pulled.abs() >= _detach) {
         _detached = true;
-        unawaited(HapticFeedback.heavyImpact());
+        // MagneticSwipeToDismiss: HapticFeedbackType.LongPress.
+        Haptic.heavyClick.play();
         next = current + delta;
       } else {
         next = pulled;
@@ -1490,7 +1490,7 @@ class _SwipeAwayState extends State<_SwipeAway>
         : (_velocity.abs() > 100 ? _velocity.sign : off.sign) *
               size.width *
               1.5;
-    if (dismiss || _detached) unawaited(HapticFeedback.heavyImpact());
+    if (dismiss || _detached) Haptic.heavyClick.play();
     _settle.value = off;
     unawaited(
       _settle

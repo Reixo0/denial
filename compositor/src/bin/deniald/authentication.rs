@@ -1031,6 +1031,12 @@ impl AuthenticationController {
         })
     }
 
+    pub(super) fn haptic_feedback(&self, kind: crate::haptics::Kind) {
+        if let Some(client) = self.shared.haptics.get() {
+            client.feedback(kind);
+        }
+    }
+
     pub(super) fn handle_haptics_packet(&self, packet: &[u8]) -> Result<(), &'static str> {
         if let Some(client) = self.shared.haptics.get() {
             client.handle_packet(packet)

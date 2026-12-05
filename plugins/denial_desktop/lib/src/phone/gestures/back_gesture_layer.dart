@@ -233,6 +233,8 @@ class _MobileBackGestureLayerState extends ConsumerState<MobileBackGestureLayer>
         final back = !withinY || _deltaActive <= _deactivation * _dp;
         if (back && _clock.elapsedMilliseconds - _activeAt > 300) {
           _setState(_ArrowState.inactive);
+          // GESTURE_THRESHOLD_DEACTIVATE: PRIMITIVE_TICK at 0.4.
+          Haptic.tick.play(scale: 0.4);
         }
       case _ArrowState.committed || _ArrowState.cancelled:
         return;
@@ -286,7 +288,8 @@ class _MobileBackGestureLayerState extends ConsumerState<MobileBackGestureLayer>
     _setState(_ArrowState.active);
     // popOffEdge: the arrow is kicked away from the edge as it activates.
     _arrow.pop(fromInactive ? 4.7 : 4.5, _dp);
-    ref.read(hapticsServiceProvider).pulse();
+    // BackPanelController: GESTURE_THRESHOLD_ACTIVATE (EFFECT_TICK).
+    Haptic.tick.play();
   }
 
   /// A new state: where its parts rest and the springs that take them there
@@ -378,6 +381,9 @@ class _MobileBackGestureLayerState extends ConsumerState<MobileBackGestureLayer>
     if (_state == _ArrowState.committed || _state == _ArrowState.cancelled) {
       return;
     }
+    // A fling commits without the arrow having been active: the activation
+    // tick then (BackPanelController, FLUNG).
+    if (commit && _state != _ArrowState.active) Haptic.tick.play();
     _setState(commit ? _ArrowState.committed : _ArrowState.cancelled);
     if (commit) {
       final onBack = widget.onBack;

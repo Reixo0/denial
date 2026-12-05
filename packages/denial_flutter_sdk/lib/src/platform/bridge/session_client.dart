@@ -433,6 +433,13 @@ final class BridgeSessionClient {
     _context.platform.send(_hapticsChannel, _hapticTapData);
   }
 
+  void sendHaptic(int code) {
+    _context.platform.send(
+      _hapticsChannel,
+      ByteData.sublistView(Uint8List.fromList([code])),
+    );
+  }
+
   Stream<DenialUiDevelopmentState> get uiDevelopmentStates =>
       _uiDevelopmentStates.stream;
 

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:denial_flutter_sdk/system_services.dart' show Haptic;
 import 'package:denial_flutter_sdk/localization.dart';
 
 import 'qs_tile_layout.dart';
@@ -466,7 +467,8 @@ class _CurrentTilesGridState extends ConsumerState<_CurrentTilesGrid> {
   }
 
   void _dragStart(String id, Rect rect, LongPressStartDetails details) {
-    HapticFeedback.heavyImpact();
+    // Compose's long press: LONG_PRESS.
+    Haptic.heavyClick.play();
     widget.onSelect(id);
     final local = _local(details.globalPosition);
     setState(() {

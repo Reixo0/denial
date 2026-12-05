@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:denial_flutter_sdk/system_services.dart' show Haptic;
 import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/effects.dart';
 
@@ -571,7 +572,12 @@ class _FastScrollerState extends State<_FastScroller> {
       final name = names[(row * 4).clamp(0, names.length - 1)];
       letter = name.isEmpty ? '' : name.characters.first.toUpperCase();
     }
-    if (letter != _letter) setState(() => _letter = letter);
+    if (letter != _letter) {
+      // AllAppsFastScrollHelper: CLOCK_TICK (EFFECT_TEXTURE_TICK) as the
+      // section changes under the thumb.
+      if (_letter.isNotEmpty && letter.isNotEmpty) Haptic.textureTick.play();
+      setState(() => _letter = letter);
+    }
   }
 
   void _end() => setState(() => _grab = null);

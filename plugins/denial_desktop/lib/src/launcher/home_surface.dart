@@ -3,9 +3,9 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:denial_flutter_sdk/system_services.dart' show Haptic;
 import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/input.dart';
 import 'package:denial_flutter_sdk/localization.dart';
@@ -513,6 +513,9 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
   /// carrying the finger's speed in pixels a second downwards.
   void _settleDrawer(double target, {double velocity = 0}) {
     if (target == 0) _menu.value = null;
+    // AllAppsTransitionController: going to all apps from home vibrates
+    // (Lawnchair's app_drawer_haptic_feedback, on by default).
+    if (target == 1 && _drawer.value == 0) Haptic.click.play(scale: 0.7);
     final motion = target == 1
         ? ShellSprings.recentsOpen
         : ShellSprings.recentsClose;
@@ -531,6 +534,9 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
 
   /// The finger moved the drawer by [dy] pixels downwards.
   void _pullDrawer(double dy) {
+    // A swipe from home towards the drawer: the state animation starts, and
+    // with it the haptic.
+    if (_drawer.value == 0 && dy < 0) Haptic.click.play(scale: 0.7);
     _drawer.value -= dy / _height;
   }
 
@@ -728,7 +734,8 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
         _optionsTimer = null;
         if (!mounted || _pointer != event.pointer || drag.active) return;
         _taps.reset();
-        HapticFeedback.heavyImpact();
+        // WorkspaceTouchListener: LONG_PRESS.
+        Haptic.heavyClick.play();
         _options.value = _optionsStart;
       });
     }

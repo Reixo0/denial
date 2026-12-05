@@ -103,6 +103,13 @@ impl FlutterRuntime {
             return Ok(());
         }
         if message.channel.as_bytes() == platform::CHANNEL.to_bytes() {
+            // Flutter's HapticFeedback calls, played as Android plays them.
+            if let Some(argument) = platform::haptic_feedback(&message.data) {
+                self.authentication
+                    .haptic_feedback(crate::haptics::Kind::from_flutter(argument.as_deref()));
+                self.host().respond(&mut message, b"[null]")?;
+                return Ok(());
+            }
             let response = self.platform.handle_platform_message(&message.data);
             self.host().respond(&mut message, &response)?;
             return Ok(());

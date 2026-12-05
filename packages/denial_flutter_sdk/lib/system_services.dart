@@ -63,7 +63,7 @@ export 'src/services/desktop_power_modes_service.dart'
         desktopPowerModesServiceProvider;
 export 'src/services/gpu_usage_service.dart' show gpuUsageServiceProvider;
 export 'src/services/haptics_service.dart'
-    show HapticsService, hapticsServiceProvider;
+    show Haptic, HapticsService, hapticsServiceProvider;
 export 'src/services/lact_client.dart'
     show
         LactAmdPerformanceSnapshot,

@@ -65,7 +65,8 @@ class _MobileLockPinStageState extends ConsumerState<_MobileLockPinStage> {
     if (!_acceptsInput(state) || _digits.length >= _pinMaxLength) {
       return;
     }
-    ref.read(hapticsServiceProvider).pulse();
+    // BouncerHapticPlayer: KEYPRESS_STANDARD, PRIMITIVE_CLICK at 0.5.
+    Haptic.click.play(scale: 0.5);
     setState(() {
       _digits.add(0x30 + digit);
       _wrong = false;
@@ -140,6 +141,8 @@ class _MobileLockPinStageState extends ConsumerState<_MobileLockPinStage> {
   void _attemptFinished(AuthenticationState state) {
     _submitted = false;
     if (!state.locked) {
+      // BouncerHapticPlayer: the UNLOCK token on success.
+      Haptic.unlock.play();
       return;
     }
     if (!state.resultIsError || state.resultMessage == null) {
@@ -289,7 +292,8 @@ class _MobileSimPinStageState extends ConsumerState<_MobileSimPinStage> {
     if (!_acceptsInput(_sim) || _digits.length >= _maxLength) {
       return;
     }
-    ref.read(hapticsServiceProvider).pulse();
+    // BouncerHapticPlayer: KEYPRESS_STANDARD, PRIMITIVE_CLICK at 0.5.
+    Haptic.click.play(scale: 0.5);
     setState(() {
       _digits.add(0x30 + digit);
       _wrong = false;
@@ -408,10 +412,8 @@ const int _pinMaxLength = 16;
 const int _pinMinLength = 4;
 
 /// A double buzz for a wrong PIN.
-void _pinRejectHaptics(HapticsService haptics) {
-  haptics.pulse();
-  Future<void>.delayed(const Duration(milliseconds: 110), haptics.pulse);
-}
+/// BouncerHapticPlayer: the FAILURE token (three clicks 114 ms apart).
+void _pinRejectHaptics(HapticsService haptics) => Haptic.failure.play();
 
 KeyEventResult _handlePinKey(
   KeyEvent event, {

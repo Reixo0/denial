@@ -1,4 +1,7 @@
 import 'dart:async';
+
+import '../shade/slider_haptics.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart' show ColorScheme, Icons;
@@ -417,6 +420,10 @@ class _PanelSliderState extends State<_PanelSlider>
   );
   int? _pointer;
 
+  /// Android's volume slider: a tick per volume step (15, STREAM_MUSIC's
+  /// default) and at either end.
+  final SliderHaptics _haptics = SliderHaptics(steps: 15);
+
   @override
   void didUpdateWidget(_PanelSlider oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -440,11 +447,13 @@ class _PanelSliderState extends State<_PanelSlider>
       1.0,
     );
     _shown.value = value;
+    _haptics.update(value);
     widget.onChanged(value);
   }
 
   void _up(PointerEvent event) {
     if (event.pointer != _pointer) return;
+    _haptics.end();
     setState(() => _pointer = null);
     widget.onEnd();
   }

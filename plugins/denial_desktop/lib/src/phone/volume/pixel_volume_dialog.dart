@@ -1,4 +1,7 @@
 import 'dart:async';
+
+import '../shade/slider_haptics.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart' show GestureBinding;
@@ -316,7 +319,8 @@ class _PixelVolumeDialogState extends ConsumerState<PixelVolumeDialog>
     _letGo();
   }
 
-  void _limit() => ref.read(hapticsServiceProvider).pulse();
+  /// The ends vibrate through the slider's own [SliderHaptics].
+  void _limit() {}
 
   /// Past either end the finger pulls the whole dialog, a third as far and
   /// at most 56 dp (VolumeDialogOverscrollViewModel).
@@ -663,6 +667,10 @@ class _VolumeSliderState extends State<_VolumeSlider>
   int? _pointer;
   double? _value;
   bool _atLimit = false;
+
+  /// DRAG_INDICATOR_DISCRETE on each volume step (15, STREAM_MUSIC's
+  /// default) and DRAG_THRESHOLD_INDICATOR_LIMIT at either end.
+  final SliderHaptics _steps = SliderHaptics(steps: 15);
   Timer? _debounceTimer;
 
   @override
@@ -731,6 +739,7 @@ class _VolumeSliderState extends State<_VolumeSlider>
     widget.onOverscroll?.call(beyond);
     _value = value;
     _shown.value = value;
+    _steps.update(value);
     widget.onChanged(value);
   }
 
@@ -741,6 +750,7 @@ class _VolumeSliderState extends State<_VolumeSlider>
     widget.onOverscrollEnd?.call();
     _value = null;
     _atLimit = false;
+    _steps.end();
     _debounceTimer = Timer(_debounce, () {
       _debounceTimer = null;
       if (mounted) _follow();

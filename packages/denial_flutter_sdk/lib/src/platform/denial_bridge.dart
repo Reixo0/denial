@@ -631,6 +631,7 @@ class DenialBridge {
   void prewarmHaptics() => _session.prewarmHaptics();
 
   void sendHapticTap() => _session.sendHapticTap();
+  void sendHaptic(int code) => _session.sendHaptic(code);
 
   Future<double?> readAudioLevel() => _audio.readAudioLevel();
 

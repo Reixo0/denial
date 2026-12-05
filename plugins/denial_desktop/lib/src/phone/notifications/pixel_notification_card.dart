@@ -154,7 +154,8 @@ class _PixelNotificationCardState extends State<PixelNotificationCard>
   }
 
   void _openGuts(Offset origin) {
-    HapticFeedback.heavyImpact();
+    // ExpandableNotificationRowController: the LONG_PRESS token.
+    Haptic.click.play();
     _press(false);
     setState(() {
       _sizing = true;

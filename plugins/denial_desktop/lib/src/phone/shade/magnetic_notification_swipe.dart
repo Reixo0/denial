@@ -1,14 +1,36 @@
+import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
+import 'package:denial_flutter_sdk/system_services.dart' show Haptic;
 import 'package:flutter/physics.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-import '../notifications/notification_banner.dart' show PixelNotificationMetrics;
+import '../notifications/notification_banner.dart'
+    show PixelNotificationMetrics;
 import 'notification_shade_list.dart';
+import 'slider_haptics.dart' show hapticFeel;
 import 'shade_expansion_motion.dart' show androidAnimatorScale, androidDuration;
 
 enum _MagneticState { idle, pulling, detached }
+
+final Stopwatch _pullClock = Stopwatch()..start();
+int _pullLastMs = -60;
+
+/// MagneticNotificationRowManagerImpl.playPullHaptics: while a row is
+/// pulled towards detaching, DRAG_INDICATOR_CONTINUOUS (PRIMITIVE_LOW_TICK
+/// at 0.3) at most every 60 ms, scaled by how far the row has come (0.2
+/// times its share of the detach threshold to the 1.27, perception
+/// compensated). The swiped row moves half the finger's distance.
+void _pullHaptics(double rawDx) {
+  final now = _pullClock.elapsedMilliseconds;
+  if (now - _pullLastMs < 60) return;
+  _pullLastMs = now;
+  final normalized =
+      (0.5 * rawDx).abs() / MagneticNotificationSwipeManager.detachThresholdDp;
+  final scale = 0.2 * math.pow(normalized, 1.27);
+  final compensated = math.min(math.pow(scale, 1 / 0.89).toDouble(), 1.0);
+  Haptic.dragTexture.play(scale: hapticFeel(0.3 * compensated));
+}
 
 class _RowMagneticState {
   _RowMagneticState(TickerProvider vsync, VoidCallback onTick)
@@ -207,7 +229,11 @@ class MagneticNotificationSwipeManager extends ChangeNotifier {
       if (_rawDx.abs() >= detachThresholdDp) {
         _state = _MagneticState.detached;
         _detachSign = _rawDx.sign;
-        HapticFeedback.mediumImpact();
+        // MagneticNotificationRowManagerImpl: SWIPE_THRESHOLD_INDICATOR on
+        // detaching, re-attaching and dismissing; the stock driver's
+        // strongest click, so it stands out after the pull's textures
+        // (owner: Android's is clearly stronger than the texture).
+        Haptic.heavyClick.play();
 
         final swiped = _row(index);
         final current = swiped.translation;
@@ -234,6 +260,7 @@ class MagneticNotificationSwipeManager extends ChangeNotifier {
         _snapNeighbors(index, reduceMotion: reduceMotion);
         _setDetachedRoundness(index, reduceMotion: reduceMotion);
       } else {
+        _pullHaptics(_rawDx);
         _applyCoupledPull(index, _rawDx);
         _updatePreDetachRoundness(
           index,
@@ -245,7 +272,7 @@ class MagneticNotificationSwipeManager extends ChangeNotifier {
       if (_rawDx.abs() <= attachThresholdDp) {
         _state = _MagneticState.pulling;
         _detachSign = 0;
-        HapticFeedback.selectionClick();
+        Haptic.heavyClick.play();
 
         final swiped = _row(index);
         final current = swiped.translation;
@@ -341,7 +368,7 @@ class MagneticNotificationSwipeManager extends ChangeNotifier {
     _snapNeighbors(index, velocityDx: velocityDx, reduceMotion: reduceMotion);
 
     if (shouldDismiss) {
-      if (state == _MagneticState.pulling) HapticFeedback.mediumImpact();
+      if (state == _MagneticState.pulling) Haptic.heavyClick.play();
       _setDetachedRoundness(index, reduceMotion: reduceMotion);
       // Exposed neighbor edges smoothly return to inner radius after collapse.
       for (final offset in const <int>[-1, 1]) {
@@ -821,7 +848,11 @@ class _MagneticSingleSwipeRowState extends State<MagneticSingleSwipeRow>
       if (_rawDx.abs() >= MagneticNotificationSwipeManager.detachThresholdDp) {
         _state = _MagneticState.detached;
         _detachSign = _rawDx.sign;
-        HapticFeedback.mediumImpact();
+        // MagneticNotificationRowManagerImpl: SWIPE_THRESHOLD_INDICATOR on
+        // detaching, re-attaching and dismissing; the stock driver's
+        // strongest click, so it stands out after the pull's textures
+        // (owner: Android's is clearly stronger than the texture).
+        Haptic.heavyClick.play();
         final current = _tx;
         _baseTx = _rawDx;
         if (reduceMotion) {
@@ -839,6 +870,7 @@ class _MagneticSingleSwipeRowState extends State<MagneticSingleSwipeRow>
           );
         }
       } else {
+        _pullHaptics(_rawDx);
         setState(() => _baseTx = 0.5 * _rawDx);
         return;
       }
@@ -846,7 +878,7 @@ class _MagneticSingleSwipeRowState extends State<MagneticSingleSwipeRow>
       if (_rawDx.abs() <= MagneticNotificationSwipeManager.attachThresholdDp) {
         _state = _MagneticState.pulling;
         _detachSign = 0;
-        HapticFeedback.selectionClick();
+        Haptic.heavyClick.play();
         final current = _tx;
         final target = 0.5 * _rawDx;
         _baseTx = target;
@@ -921,7 +953,7 @@ class _MagneticSingleSwipeRowState extends State<MagneticSingleSwipeRow>
       return;
     }
 
-    if (flungOut) HapticFeedback.mediumImpact();
+    if (flungOut) Haptic.heavyClick.play();
     setState(() {
       _exiting = true;
       _exitStartTx = current;

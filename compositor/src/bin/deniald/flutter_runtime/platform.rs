@@ -13,6 +13,24 @@ const SYSTEM_NAVIGATOR_POP: &str = "SystemNavigator.pop";
 const TEXT_PLAIN: &str = "text/plain";
 const MAX_PLATFORM_PACKET_BYTES: usize = MAX_TEXT_BYTES + 64 * 1024;
 
+/// The argument of a `HapticFeedback.vibrate` call (none for a plain
+/// vibrate), or `None` for any other message.
+pub(super) fn haptic_feedback(data: &[u8]) -> Option<Option<String>> {
+    if data.len() > 4096 {
+        return None;
+    }
+    let message = serde_json::from_slice::<Value>(data).ok()?;
+    if message.get("method").and_then(Value::as_str) != Some("HapticFeedback.vibrate") {
+        return None;
+    }
+    Some(
+        message
+            .get("args")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+    )
+}
+
 pub(super) struct PlatformPlugin {
     clipboard: ClipboardManager,
 }

@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/system_services.dart' show Haptic;
 import 'package:denial_desktop/src/core/state/reference_shell_controller.dart';
 import 'package:denial_desktop/src/core/state/reference_shell_state.dart';
 import 'package:denial_desktop/src/core/state/reference_shell_metrics.dart';
@@ -7,7 +8,6 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:math' as math;
 
-import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1150,7 +1150,9 @@ class _StatusBarBrightness {
         .read(sceneDisplayLayoutProvider(ShellPart.of(context)))
         ?.mainOutput;
     _timer = Timer(_longPress, () {
-      HapticFeedback.heavyImpact();
+      // NotificationPanelViewController: GESTURE_START, played as the
+      // SWIPE_THRESHOLD_INDICATOR token.
+      Haptic.click.play(scale: 0.7);
       _linger = _lingerThreshold + 1;
       _adjust(_down!.dx);
     });
