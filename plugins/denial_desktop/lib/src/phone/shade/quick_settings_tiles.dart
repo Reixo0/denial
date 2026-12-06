@@ -6,6 +6,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart' show ColorScheme, Icons;
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -527,6 +528,64 @@ class _PixelBrightnessSliderState extends State<PixelBrightnessSlider>
   Timer? _appearDelay;
   double? _dragValue;
   bool _dragging = false;
+
+  /// BrightnessSlider.kt draws animateFloatAsState(value): Compose's
+  /// default spring (no bounce, StiffnessMedium) chases the finger, so the
+  /// handle trails a drag and glides to a tap. The brightness itself is set
+  /// from the finger at once.
+  /// Like animateFloatAsState, a moved target keeps the spring's speed:
+  /// one ticker runs while it settles and each frame steps the spring
+  /// toward the latest target (restarting a simulation per touch event
+  /// would hold the handle still until the finger stops).
+  static const double _omega = 38.729833462; // sqrt(1500 / 1)
+  late final Ticker _springTicker = createTicker(_stepSpring);
+  late double _shownValue = widget.value.clamp(0.0, 1.0);
+  double _shownVelocity = 0;
+  double? _shownTarget;
+  Duration _lastTick = Duration.zero;
+
+  void _chase(double target, {required bool reduceMotion}) {
+    if (_shownTarget == target) return;
+    _shownTarget = target;
+    if (reduceMotion) {
+      _springTicker.stop();
+      setState(() {
+        _shownValue = target;
+        _shownVelocity = 0;
+      });
+      return;
+    }
+    if (!_springTicker.isActive) {
+      _lastTick = Duration.zero;
+      _springTicker.start();
+    }
+  }
+
+  void _stepSpring(Duration elapsed) {
+    final target = _shownTarget;
+    if (target == null) return;
+    final dt = (elapsed - _lastTick).inMicroseconds / 1e6;
+    _lastTick = elapsed;
+    if (dt <= 0) return;
+    // Critically damped: x(t) = (x0 + (v0 + w x0) t) e^-wt.
+    final x0 = _shownValue - target;
+    final v0 = _shownVelocity;
+    final c = v0 + _omega * x0;
+    final decay = math.exp(-_omega * dt);
+    final x = (x0 + c * dt) * decay;
+    final v = (v0 - _omega * c * dt) * decay;
+    setState(() {
+      if (x.abs() < 1e-4 && v.abs() < 1e-3) {
+        _shownValue = target;
+        _shownVelocity = 0;
+        _springTicker.stop();
+      } else {
+        _shownValue = target + x;
+        _shownVelocity = v;
+      }
+    });
+  }
+
   bool? _iconOnFill;
   bool _targetIconOnFill = false;
   bool _syncScheduled = false;
@@ -537,6 +596,7 @@ class _PixelBrightnessSliderState extends State<PixelBrightnessSlider>
     if (_dragging) widget.onDraggingChanged?.call(false);
     _inactiveIcon.dispose();
     _activeIcon.dispose();
+    _springTicker.dispose();
     super.dispose();
   }
 
@@ -594,7 +654,8 @@ class _PixelBrightnessSliderState extends State<PixelBrightnessSlider>
     _haptics.update(value);
     setState(() => _dragValue = value);
     _setDragging(true);
-    _applyIconSide(_isIconOnFill(value, width), reduceMotion: reduceMotion);
+    // The icon's side follows the drawn handle (build), not the finger.
+    _chase(value, reduceMotion: reduceMotion);
     widget.onChanged(value);
   }
 
@@ -610,11 +671,22 @@ class _PixelBrightnessSliderState extends State<PixelBrightnessSlider>
   Widget build(BuildContext context) {
     final scheme = phoneSchemeOf(context);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final value = (_dragValue ?? widget.value).clamp(0.0, 1.0);
+    final target = (_dragValue ?? widget.value).clamp(0.0, 1.0);
+    if (target != _shownTarget) {
+      // Started after this frame: a controller can't notify during build.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _chase(
+          (_dragValue ?? widget.value).clamp(0.0, 1.0),
+          reduceMotion: MediaQuery.disableAnimationsOf(context),
+        );
+      });
+    }
+    final value = _shownValue.clamp(0.0, 1.0);
     return Semantics(
       slider: true,
       label: context.l10n.settingsBrightness,
-      value: '${(value * 100).round()}%',
+      value: '${(target * 100).round()}%',
       child: LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth;
@@ -640,7 +712,7 @@ class _PixelBrightnessSliderState extends State<PixelBrightnessSlider>
               );
             });
           }
-          final icon = _brightnessIcon(value);
+          final icon = _brightnessIcon(target);
           final Animation<double> activeOpacity = _iconOnFill == null
               ? AlwaysStoppedAnimation<double>(iconOnFill ? 1.0 : 0.0)
               : _activeIcon;
