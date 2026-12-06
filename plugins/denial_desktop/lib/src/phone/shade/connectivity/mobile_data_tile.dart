@@ -7,13 +7,23 @@ import 'package:denial_flutter_sdk/system_services.dart';
 
 import '../../state/unlock_then.dart';
 import '../qs_tile_icons.dart';
+import '../quick_settings_dialogs.dart' show toggleMobileDataFromTile;
 import '../quick_settings_tiles.dart';
 
 class MobileDataTile extends ConsumerStatefulWidget {
-  const MobileDataTile({super.key, this.onSettings, this.wide = true});
+  const MobileDataTile({
+    super.key,
+    this.onSettings,
+    this.onDetails,
+    this.wide = true,
+  });
 
   /// Opens mobile data's page in Settings (a long press).
   final VoidCallback? onSettings;
+
+  /// Opens the Internet dialog from the tile at this place (a tap on a
+  /// large tile's body).
+  final ValueChanged<Rect>? onDetails;
 
   /// A large tile (two columns) or an icon tile.
   final bool wide;
@@ -58,6 +68,7 @@ class _MobileDataTileState extends ConsumerState<MobileDataTile> {
       busy: _busy,
       wide: widget.wide,
       onSettings: widget.onSettings,
+      onDetails: widget.onDetails,
       onTap: () async {
         // Android's Internet tile asks for the unlock first.
         final gate = ref.read(unlockThenProvider.notifier);
@@ -65,14 +76,22 @@ class _MobileDataTileState extends ConsumerState<MobileDataTile> {
           gate.run();
           return;
         }
+        // MobileDataTileUserActionInteractor: off at once, on after
+        // "Turn on mobile data?".
+        if (!state.enabled) {
+          final box = context.findRenderObject() as RenderBox?;
+          final origin = box == null || !box.hasSize
+              ? Rect.zero
+              : box.localToGlobal(Offset.zero) & box.size;
+          await toggleMobileDataFromTile(ref, origin);
+          return;
+        }
         setState(() {
           _busy = true;
           _failed = false;
         });
         try {
-          await ref
-              .read(mobileNetworkServiceProvider)
-              .setEnabled(!state.enabled);
+          await ref.read(mobileNetworkServiceProvider).setEnabled(false);
         } on Object {
           if (mounted) setState(() => _failed = true);
         } finally {

@@ -51,6 +51,8 @@ class MobileNetworkSnapshot {
     this.operatorName = '',
     this.technology = '',
     this.airplane = false,
+    this.fivegSupported = false,
+    this.fiveg = false,
   });
 
   final String? modemPath;
@@ -71,6 +73,12 @@ class MobileNetworkSnapshot {
 
   /// Airplane mode: the modem's radio is off (dmail's Modem1.Airplane).
   final bool airplane;
+
+  /// The modem has 5G NR (dmail's Modem1.FivegSupported).
+  final bool fivegSupported;
+
+  /// 5G is allowed (dmail's Modem1.Fiveg): EvolutionX's Enable 5G.
+  final bool fiveg;
   bool get showCellular => simPresence != MobileSimPresence.absent;
   bool get cellularWorking =>
       simPresence == MobileSimPresence.present &&
@@ -114,7 +122,9 @@ class MobileNetworkSnapshot {
       other.managerAvailable == managerAvailable &&
       other.operatorName == operatorName &&
       other.technology == technology &&
-      other.airplane == airplane;
+      other.airplane == airplane &&
+      other.fivegSupported == fivegSupported &&
+      other.fiveg == fiveg;
 
   @override
   int get hashCode => Object.hash(
@@ -132,6 +142,8 @@ class MobileNetworkSnapshot {
     operatorName,
     technology,
     airplane,
+    fivegSupported,
+    fiveg,
   );
 }
 
@@ -202,6 +214,8 @@ MobileNetworkSnapshot dmailNetworkSnapshot({
   required bool dataEnabled,
   required String dataState,
   bool airplane = false,
+  bool fivegSupported = false,
+  bool fiveg = false,
   MobileSimPresence previous = MobileSimPresence.unknown,
 }) {
   final simPresence = switch (state) {
@@ -235,5 +249,7 @@ MobileNetworkSnapshot dmailNetworkSnapshot({
     operatorName: operatorName,
     technology: technology == 'none' ? '' : technology.toUpperCase(),
     airplane: airplane,
+    fivegSupported: fivegSupported,
+    fiveg: fiveg,
   );
 }

@@ -5410,4 +5410,75 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get quickSettingsDataDefault => '数据';
+
+  @override
+  String get quickSettingsInternet => '互联网';
+
+  @override
+  String get quickSettingsWifiIsOff => 'WLAN 已关闭';
+
+  @override
+  String get quickSettingsUnlockToViewNetworks => '解锁即可查看网络';
+
+  @override
+  String get quickSettingsSearchingNetworks => '正在搜索网络…';
+
+  @override
+  String get quickSettingsNoOtherNetworks => '没有其他可用网络';
+
+  @override
+  String get quickSettingsNoNetworks => '没有可用网络';
+
+  @override
+  String get quickSettingsMobileDataOff => '移动数据网络不会自动连接';
+
+  @override
+  String get quickSettingsMobileNoConnection => '无网络连接';
+
+  @override
+  String quickSettingsMobileSummary(String state, String type) {
+    return '$state / $type';
+  }
+
+  @override
+  String get quickSettingsEnable5g => '启用 5G';
+
+  @override
+  String get quickSettingsHotspotTurningOn => '正在开启…';
+
+  @override
+  String quickSettingsHotspotConnected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已连接 $count 台设备',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get quickSettingsTurnOffAirplane => '关闭飞行模式';
+
+  @override
+  String get quickSettingsMobileDataOffTitle => '要关闭移动数据网络吗？';
+
+  @override
+  String quickSettingsMobileDataOffMessage(String carrier) {
+    return '您将无法通过$carrier使用移动数据或互联网，只能通过 WLAN 连接到互联网。';
+  }
+
+  @override
+  String get quickSettingsYourCarrier => '您的运营商';
+
+  @override
+  String get quickSettingsTurnOff => '关闭';
+
+  @override
+  String get quickSettingsMobileDataOnTitle => '要开启移动数据网络吗？';
+
+  @override
+  String get quickSettingsMobileDataOnMessage => '使用移动数据网络可能会根据您的移动服务套餐产生费用。';
+
+  @override
+  String get quickSettingsTurnOn => '开启';
 }

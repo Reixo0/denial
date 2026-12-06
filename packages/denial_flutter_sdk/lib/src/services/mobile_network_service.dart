@@ -171,6 +171,8 @@ class MobileNetworkService {
       dataEnabled: (data['Enabled'] as DBusBoolean?)?.value ?? false,
       dataState: (data['State'] as DBusString?)?.value ?? 'off',
       airplane: (modem['Airplane'] as DBusBoolean?)?.value ?? false,
+      fivegSupported: (modem['FivegSupported'] as DBusBoolean?)?.value ?? false,
+      fiveg: (modem['Fiveg'] as DBusBoolean?)?.value ?? false,
       previous: current.modemPath == dmailPath
           ? current.simPresence
           : MobileSimPresence.unknown,
@@ -273,6 +275,24 @@ class MobileNetworkService {
             )
             .timeout(const Duration(seconds: 25));
       }
+    } finally {
+      await refresh();
+      _mutating = false;
+    }
+  }
+
+  /// Allows or stops 5G (dmail's SetFiveg: saved, applied at once). Only
+  /// dmail has it.
+  Future<void> setFiveg(bool on) async {
+    if (!_dmail) throw StateError('5G can only be set through dmail');
+    if (_mutating) throw StateError('Another mobile operation is in progress');
+    _mutating = true;
+    try {
+      await _object(dmailName, dmailPath)
+          .callMethod('$dmailName.Modem1', 'SetFiveg', [
+            DBusBoolean(on),
+          ], replySignature: DBusSignature(''))
+          .timeout(const Duration(seconds: 25));
     } finally {
       await refresh();
       _mutating = false;

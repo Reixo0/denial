@@ -5671,4 +5671,77 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get quickSettingsDataDefault => 'Data';
+
+  @override
+  String get quickSettingsInternet => 'Internet';
+
+  @override
+  String get quickSettingsWifiIsOff => 'Wi-Fi is off';
+
+  @override
+  String get quickSettingsUnlockToViewNetworks => 'Unlock to view networks';
+
+  @override
+  String get quickSettingsSearchingNetworks => 'Searching for networks…';
+
+  @override
+  String get quickSettingsNoOtherNetworks => 'No other networks available';
+
+  @override
+  String get quickSettingsNoNetworks => 'No networks available';
+
+  @override
+  String get quickSettingsMobileDataOff => 'Mobile data won’t auto‑connect';
+
+  @override
+  String get quickSettingsMobileNoConnection => 'No connection';
+
+  @override
+  String quickSettingsMobileSummary(String state, String type) {
+    return '$state / $type';
+  }
+
+  @override
+  String get quickSettingsEnable5g => 'Enable 5G';
+
+  @override
+  String get quickSettingsHotspotTurningOn => 'Turning on…';
+
+  @override
+  String quickSettingsHotspotConnected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count devices connected',
+      one: '1 device connected',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get quickSettingsTurnOffAirplane => 'Turn off airplane mode';
+
+  @override
+  String get quickSettingsMobileDataOffTitle => 'Turn off mobile data?';
+
+  @override
+  String quickSettingsMobileDataOffMessage(String carrier) {
+    return 'You won’t have access to data or the internet through $carrier. Internet will only be available via Wi-Fi.';
+  }
+
+  @override
+  String get quickSettingsYourCarrier => 'your carrier';
+
+  @override
+  String get quickSettingsTurnOff => 'Turn off';
+
+  @override
+  String get quickSettingsMobileDataOnTitle => 'Turn on mobile data?';
+
+  @override
+  String get quickSettingsMobileDataOnMessage =>
+      'Using mobile data may incur charges based on your mobile service plan.';
+
+  @override
+  String get quickSettingsTurnOn => 'Turn on';
 }

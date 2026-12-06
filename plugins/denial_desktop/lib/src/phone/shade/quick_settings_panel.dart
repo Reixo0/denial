@@ -708,11 +708,19 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
                   keyName: 'wifi-details',
                   debugLabel: 'Wi-Fi details',
                   origin: origin,
-                  builder: (close) => QuickSettingsWifiDialog(
+                  builder: (close) => QuickSettingsInternetDialog(
                     onClose: close,
                     onOpenSettings: () {
                       close();
                       _openSettingsPage('wifi');
+                    },
+                    onOpenMobileSettings: () {
+                      close();
+                      _openSettingsPage('mobile');
+                    },
+                    onOpenHotspotSettings: () {
+                      close();
+                      _openSettingsPage('hotspot');
                     },
                   ),
                 ),
@@ -987,6 +995,31 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
         build: (wide) => MobileDataTile(
           wide: wide,
           onSettings: () => _openSettingsPage('mobile'),
+          // MobileDataTile: the Internet dialog with the mobile switches.
+          onDetails: (origin) => _askUnlock()
+              ? null
+              : showQuickSettingsDialog(
+                  ref,
+                  keyName: 'internet-details',
+                  debugLabel: 'Internet details',
+                  origin: origin,
+                  builder: (close) => QuickSettingsInternetDialog(
+                    canConfigMobileData: true,
+                    onClose: close,
+                    onOpenSettings: () {
+                      close();
+                      _openSettingsPage('wifi');
+                    },
+                    onOpenMobileSettings: () {
+                      close();
+                      _openSettingsPage('mobile');
+                    },
+                    onOpenHotspotSettings: () {
+                      close();
+                      _openSettingsPage('hotspot');
+                    },
+                  ),
+                ),
         ),
       ),
       QsTileSpec(

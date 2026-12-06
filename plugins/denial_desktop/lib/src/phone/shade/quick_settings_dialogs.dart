@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
-import 'dart:ui' show lerpDouble;
+import 'dart:ui' show PlatformDispatcher, lerpDouble;
 
 import 'package:flutter/material.dart' show ColorScheme, Icons;
 import 'package:flutter/physics.dart';
@@ -8,6 +10,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/popups.dart';
@@ -17,9 +20,12 @@ import 'package:denial_flutter_sdk/system_services.dart';
 
 import '../notifications/notification_media.dart'
     show NotificationIconRequest, notificationIconPathProvider;
+import '../../core/state/airplane.dart';
 import '../theme/phone_scheme.dart';
 import 'quick_settings_panel.dart' show PixelShadeViewport;
 import 'shade_expansion_motion.dart' show androidAnimatorScale, androidDuration;
+import 'status_glyphs.dart' show SignalBars;
+import 'status_icon_art.dart' show networkType5gArt;
 
 /// Icons in the dialogs, in the shade's `415.7 dp` (`PixelShadeViewport`)
 /// units.
@@ -941,43 +947,52 @@ class _IconAction extends StatelessWidget {
   );
 }
 
-/// Android's filled "Done" button, at the dialog's end.
+/// Android's filled "Done" button at the dialog's end, after any [extra]
+/// bordered buttons (InternetDialog's "Turn off airplane mode").
 class _DialogButtons extends StatelessWidget {
-  const _DialogButtons({required this.onDone});
+  const _DialogButtons({required this.onDone, this.extra = const []});
 
   final VoidCallback onDone;
+  final List<({String label, VoidCallback onTap})> extra;
 
   @override
   Widget build(BuildContext context) {
     final scheme = phoneSchemeOf(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
-      child: Align(
-        alignment: AlignmentDirectional.centerEnd,
-        child: Semantics(
+    Widget button(String label, VoidCallback onTap, {required bool filled}) =>
+        Semantics(
           button: true,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: onDone,
+            onTap: onTap,
             child: Container(
               height: 40,
               padding: const EdgeInsets.symmetric(horizontal: 24),
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: scheme.primary,
+                color: filled ? scheme.primary : null,
+                border: filled ? null : Border.all(color: scheme.outline),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(
-                context.l10n.quickSettingsDone,
+                label,
                 style: TextStyle(
-                  color: scheme.onPrimary,
+                  color: filled ? scheme.onPrimary : scheme.primary,
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
                 ),
               ),
             ),
           ),
-        ),
+        );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
+      child: Row(
+        children: <Widget>[
+          for (final b in extra)
+            Flexible(child: button(b.label, b.onTap, filled: false)),
+          const Spacer(),
+          button(context.l10n.quickSettingsDone, onDone, filled: true),
+        ],
       ),
     );
   }
@@ -1002,15 +1017,198 @@ class _DialogBody extends StatelessWidget {
   );
 }
 
-// Wi-Fi ----------------------------------------------------------------------
+// Internet -------------------------------------------------------------------
 
-/// Android's Internet dialog: the Wi-Fi switch, nearby networks with the
-/// connected one first, and the way to Phone Settings.
-class QuickSettingsWifiDialog extends ConsumerStatefulWidget {
-  const QuickSettingsWifiDialog({
+/// EvolutionX's hotspot row icons (ic_internet_hotspot and
+/// ic_internet_hotspot_disabled, Evolution-X frameworks_base, Apache 2.0).
+const String _hotspotOnSvg =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path fill="#fff" d="M 10 8.7 C 8.9 8.7 8 9.6 8 10.7 C 8 11.8 8.9 12.7 10 12.7 C 11.1 12.7 12 11.8 12 10.7 C 12 9.6 11.1 8.7 10 8.7 Z M 16 10.7 C 16 7.39 13.31 4.7 10 4.7 C 6.69 4.7 4 7.39 4 10.7 C 4 12.92 5.21 14.85 7 15.89 L 8 14.15 C 6.81 13.45 6 12.18 6 10.7 C 6 8.49 7.79 6.7 10 6.7 C 12.21 6.7 14 8.49 14 10.7 C 14 12.18 13.19 13.45 12 14.15 L 13 15.89 C 14.79 14.85 16 12.92 16 10.7 Z M 10 0.7 C 4.48 0.7 0 5.18 0 10.7 C 0 14.4 2.01 17.620 4.99 19.35 L 5.99 17.62 C 3.61 16.23 2 13.66 2 10.7 C 2 6.28 5.58 2.7 10 2.7 C 14.42 2.7 18 6.28 18 10.7 C 18 13.66 16.39 16.23 14 17.62 L 15 19.35 C 17.99 17.62 20 14.4 20 10.7 C 20 5.18 15.52 0.7 10 0.7 Z"/></svg>';
+const String _hotspotOffSvg =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 21 21"><path fill="#fff" d="M 1.61 0.81 L 0.19 2.22 L 2.88 4.91 C 1.58 6.6 0.8 8.71 0.8 11 C 0.8 13.76 1.92 16.26 3.73 18.07 L 5.15 16.65 C 3.7 15.21 2.8 13.21 2.8 11 C 2.8 9.25 3.37 7.65 4.31 6.34 L 5.74 7.77 C 5.15 8.7 4.8 9.81 4.8 11 C 4.8 12.66 5.48 14.15 6.56 15.24 L 7.98 13.82 C 7.25 13.1 6.8 12.11 6.8 11 C 6.8 10.37 6.95 9.77 7.21 9.24 L 8.82 10.85 C 8.82 10.9 8.8 10.95 8.8 11 C 8.8 11.55 9.03 12.05 9.39 12.41 C 9.75 12.77 10.25 13 10.8 13 C 10.85 13 10.9 12.99 10.96 12.98 L 18.58 20.6 L 19.99 19.19 L 1.61 0.81 Z M 16.5 12.87 C 16.69 12.28 16.8 11.65 16.8 11 C 16.8 7.69 14.11 5 10.8 5 C 10.15 5 9.52 5.1 8.93 5.3 L 10.64 7.01 C 10.69 7 10.75 7 10.8 7 C 13.01 7 14.8 8.79 14.8 11 C 14.8 11.05 14.8 11.11 14.79 11.16 L 16.5 12.87 Z M 10.8 3 C 15.22 3 18.8 6.58 18.8 11 C 18.8 12.22 18.53 13.37 18.03 14.4 L 19.52 15.89 C 20.33 14.45 20.8 12.78 20.8 11 C 20.8 5.48 16.32 1 10.8 1 C 9.02 1 7.36 1.46 5.91 2.28 L 7.39 3.76 C 8.43 3.27 9.58 3 10.8 3 Z"/></svg>';
+
+/// SystemUI's QS_HAS_TURNED_OFF_MOBILE_DATA: once mobile data was turned
+/// off from the dialog, it is not asked again. In
+/// `$XDG_STATE_HOME/denial/internet-dialog.json`.
+abstract final class _MobileDataPrefs {
+  static File? _file() {
+    final env = Platform.environment;
+    final home = env['HOME'];
+    final base =
+        env['XDG_STATE_HOME'] ?? (home == null ? null : '$home/.local/state');
+    return base == null ? null : File('$base/denial/internet-dialog.json');
+  }
+
+  static bool hasTurnedOff() {
+    try {
+      final data = jsonDecode(_file()!.readAsStringSync());
+      return data is Map && data['hasTurnedOffMobileData'] == true;
+    } on Object {
+      return false;
+    }
+  }
+
+  static void setTurnedOff() {
+    final file = _file();
+    if (file == null) return;
+    try {
+      file.parent.createSync(recursive: true);
+      file.writeAsStringSync(jsonEncode({'hasTurnedOffMobileData': true}));
+    } on FileSystemException {
+      // Asked again next time.
+    }
+  }
+}
+
+/// Turns mobile data on or off; false when the modem refused.
+Future<bool> _setMobileData(WidgetRef ref, bool on) async {
+  try {
+    await ref.read(mobileNetworkServiceProvider).setEnabled(on);
+    return true;
+  } on Object {
+    return false;
+  }
+}
+
+/// Android's AlertDialog for a quick-settings confirmation: title, message,
+/// Cancel and the action, grown out of [origin].
+void showQuickSettingsAlert(
+  WidgetRef ref, {
+  required String keyName,
+  required Rect origin,
+  required String title,
+  required String message,
+  required String action,
+  required VoidCallback onAction,
+}) {
+  showQuickSettingsDialog(
+    ref,
+    keyName: keyName,
+    debugLabel: title,
+    origin: origin,
+    builder: (close) => _AlertContent(
+      title: title,
+      message: message,
+      action: action,
+      onCancel: close,
+      onAction: () {
+        close();
+        onAction();
+      },
+    ),
+  );
+}
+
+class _AlertContent extends StatelessWidget {
+  const _AlertContent({
+    required this.title,
+    required this.message,
+    required this.action,
+    required this.onCancel,
+    required this.onAction,
+  });
+
+  final String title;
+  final String message;
+  final String action;
+  final VoidCallback onCancel;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = phoneSchemeOf(context);
+    Widget button(String label, VoidCallback onTap) => Semantics(
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          height: 40,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: TextStyle(
+              color: scheme.primary,
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 18),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            title,
+            style: TextStyle(
+              color: scheme.onSurface,
+              fontSize: 24,
+              height: 1.3,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            message,
+            style: TextStyle(
+              color: scheme.onSurfaceVariant,
+              fontSize: 14,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 18),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: <Widget>[
+              button(context.l10n.commonCancel, onCancel),
+              const SizedBox(width: 8),
+              button(action, onAction),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The mobile data tile's switch (MobileDataTileUserActionInteractor):
+/// off at once, on after "Turn on mobile data?".
+Future<void> toggleMobileDataFromTile(WidgetRef ref, Rect origin) async {
+  final mobile = ref.read(mobileNetworkProvider).value;
+  if (mobile == null || !mobile.canToggle) return;
+  if (mobile.enabled) {
+    await _setMobileData(ref, false);
+    return;
+  }
+  final l10n = lookupAppLocalizations(PlatformDispatcher.instance.locale);
+  showQuickSettingsAlert(
+    ref,
+    keyName: 'mobile-data-on',
+    origin: origin,
+    title: l10n.quickSettingsMobileDataOnTitle,
+    message: l10n.quickSettingsMobileDataOnMessage,
+    action: l10n.quickSettingsTurnOn,
+    onAction: () => unawaited(_setMobileData(ref, true)),
+  );
+}
+
+/// Android's Internet dialog (InternetDialogDelegateLegacy, with
+/// EvolutionX's 5G and hotspot rows): mobile data, hotspot, the Wi-Fi
+/// switch, nearby networks with the connected one first, and the way to
+/// Phone Settings. The Wi-Fi tile opens it without the mobile row
+/// ([canConfigMobileData] false: hotspot and Wi-Fi only, as on the owner's
+/// phone), the mobile data tile with it (data switch and 5G).
+class QuickSettingsInternetDialog extends ConsumerStatefulWidget {
+  const QuickSettingsInternetDialog({
     super.key,
     required this.onClose,
     required this.onOpenSettings,
+    required this.onOpenMobileSettings,
+    required this.onOpenHotspotSettings,
+    this.canConfigMobileData = false,
   });
 
   static const int _shown = 4;
@@ -1020,13 +1218,24 @@ class QuickSettingsWifiDialog extends ConsumerStatefulWidget {
   /// Closes the shade and opens the Wi-Fi page in Phone Settings.
   final VoidCallback onOpenSettings;
 
+  /// The mobile network page (a long press on the mobile row).
+  final VoidCallback onOpenMobileSettings;
+
+  /// The hotspot page (a tap on the hotspot row).
+  final VoidCallback onOpenHotspotSettings;
+  final bool canConfigMobileData;
+
   @override
-  ConsumerState<QuickSettingsWifiDialog> createState() =>
-      _QuickSettingsWifiDialogState();
+  ConsumerState<QuickSettingsInternetDialog> createState() =>
+      _QuickSettingsInternetDialogState();
 }
 
-class _QuickSettingsWifiDialogState
-    extends ConsumerState<QuickSettingsWifiDialog> {
+class _QuickSettingsInternetDialogState
+    extends ConsumerState<QuickSettingsInternetDialog> {
+  final GlobalKey _mobileKey = GlobalKey();
+  bool _mobileBusy = false;
+  bool _fivegBusy = false;
+
   @override
   void initState() {
     super.initState();
@@ -1052,10 +1261,83 @@ class _QuickSettingsWifiDialogState
     }
   }
 
+  Rect _mobileRect() {
+    final box = _mobileKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return Rect.zero;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
+  Future<void> _switchMobile(MobileNetworkSnapshot mobile) async {
+    if (_mobileBusy) return;
+    final l10n = context.l10n;
+    if (mobile.enabled && !_MobileDataPrefs.hasTurnedOff()) {
+      // showTurnOffMobileDialog: the carrier's name while in service.
+      final carrier = mobile.registered && mobile.operatorName.isNotEmpty
+          ? mobile.operatorName
+          : l10n.quickSettingsYourCarrier;
+      showQuickSettingsAlert(
+        ref,
+        keyName: 'mobile-data-off',
+        origin: _mobileRect(),
+        title: l10n.quickSettingsMobileDataOffTitle,
+        message: l10n.quickSettingsMobileDataOffMessage(carrier),
+        action: l10n.quickSettingsTurnOff,
+        onAction: () async {
+          _MobileDataPrefs.setTurnedOff();
+          await _runMobile(false);
+        },
+      );
+      return;
+    }
+    await _runMobile(!mobile.enabled);
+  }
+
+  Future<void> _runMobile(bool on) async {
+    if (mounted) setState(() => _mobileBusy = true);
+    await _setMobileData(ref, on);
+    if (mounted) setState(() => _mobileBusy = false);
+  }
+
+  Future<void> _switchFiveg(bool on) async {
+    if (_fivegBusy) return;
+    setState(() => _fivegBusy = true);
+    try {
+      await ref.read(mobileNetworkServiceProvider).setFiveg(on);
+    } on Object {
+      // The switch shows what dmail reports.
+    } finally {
+      if (mounted) setState(() => _fivegBusy = false);
+    }
+  }
+
+  /// getSubtitleText.
+  String? _subtitle(
+    AppLocalizations l10n,
+    NetworkConnectivityState state,
+    MobileNetworkSnapshot? mobile,
+    bool hasNetworks,
+  ) {
+    final snapshot = state.snapshot;
+    if (!snapshot.wirelessEnabled) return l10n.quickSettingsWifiIsOff;
+    if (hasNetworks) return l10n.quickSettingsWifiHint;
+    if (state.scanning) return l10n.quickSettingsSearchingNetworks;
+    final carrier =
+        mobile != null &&
+        mobile.simPresence == MobileSimPresence.present &&
+        mobile.enabled &&
+        mobile.registered &&
+        !mobile.airplane;
+    return carrier
+        ? l10n.quickSettingsNoOtherNetworks
+        : l10n.quickSettingsNoNetworks;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final state = ref.watch(networkConnectivityProvider);
+    final mobile = ref.watch(mobileNetworkProvider).value;
+    final airplane = ref.watch(airplaneModeProvider);
     final snapshot = state.snapshot;
     final controller = ref.read(networkConnectivityProvider.notifier);
     final radioEnabled =
@@ -1076,22 +1358,32 @@ class _QuickSettingsWifiDialogState
                 final byRank = rank(a).compareTo(rank(b));
                 return byRank != 0 ? byRank : b.strength.compareTo(a.strength);
               }))
-              .take(QuickSettingsWifiDialog._shown)
+              .take(QuickSettingsInternetDialog._shown)
               .toList()
         : const <WifiNetwork>[];
+    final hotspotShown =
+        snapshot.serviceAvailable && snapshot.wifiDeviceAvailable;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         _DialogHeader(
-          title: l10n.commonWifi,
-          subtitle: l10n.quickSettingsWifiHint,
+          title: l10n.quickSettingsInternet,
+          subtitle: _subtitle(l10n, state, mobile, networks.isNotEmpty) ?? '',
           busy: state.scanning || state.radioChanging,
         ),
         _DialogBody(
           children: <Widget>[
+            if (widget.canConfigMobileData &&
+                mobile != null &&
+                mobile.simPresence == MobileSimPresence.present)
+              KeyedSubtree(
+                key: _mobileKey,
+                child: _mobilePill(context, mobile, snapshot),
+              ),
+            if (hotspotShown) _hotspotPill(context, snapshot, controller),
             _SwitchRow(
-              label: l10n.quickSettingsUseWifi,
+              label: l10n.commonWifi,
               value: snapshot.wirelessEnabled,
               enabled: radioEnabled,
               onChanged: controller.toggleWireless,
@@ -1105,7 +1397,116 @@ class _QuickSettingsWifiDialogState
               ),
           ],
         ),
-        _DialogButtons(onDone: widget.onClose),
+        _DialogButtons(
+          onDone: widget.onClose,
+          extra: <({String label, VoidCallback onTap})>[
+            if (airplane.on && airplane.available)
+              (
+                label: l10n.quickSettingsTurnOffAirplane,
+                onTap: () => unawaited(
+                  ref.read(airplaneModeProvider.notifier).setOn(false),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _mobilePill(
+    BuildContext context,
+    MobileNetworkSnapshot mobile,
+    NetworkSnapshot wifi,
+  ) {
+    final l10n = context.l10n;
+    // activeNetworkIsCellular: carrying data while no Wi-Fi network is.
+    final active =
+        mobile.connected &&
+        !mobile.airplane &&
+        !wifi.networks.any((n) => n.connected);
+    final type = mobile.technology;
+    final summary = !mobile.enabled
+        ? l10n.quickSettingsMobileDataOff
+        : active
+        ? (type.isEmpty
+              ? l10n.mobileConnected
+              : l10n.quickSettingsMobileSummary(l10n.mobileConnected, type))
+        : !mobile.registered
+        ? l10n.quickSettingsMobileNoConnection
+        : type;
+    final bars = mobile.registered && !mobile.airplane
+        ? (mobile.strength.clamp(0, 100) / 25).ceil()
+        : 0;
+    return _NetworkPill(
+      highlighted: active,
+      onLongPress: widget.onOpenMobileSettings,
+      lines: <_PillLine>[
+        _PillLine(
+          leading: (color) => SignalBars(bars: bars, color: color, scale: 1.6),
+          title: mobile.operatorName.isEmpty
+              ? l10n.mobileData
+              : mobile.operatorName,
+          summaries: <String>[
+            if (summary.isNotEmpty) summary,
+            if (mobile.airplane) l10n.quickSettingsAirplane,
+          ],
+          minHeight: 72,
+          switchValue: widget.canConfigMobileData ? mobile.enabled : null,
+          switchEnabled: mobile.canToggle && !_mobileBusy,
+          onSwitch: () => unawaited(_switchMobile(mobile)),
+        ),
+        if (mobile.fivegSupported)
+          _PillLine(
+            leading: (color) => SvgPicture.string(
+              networkType5gArt.svg,
+              height: 12,
+              colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+            ),
+            title: l10n.quickSettingsEnable5g,
+            summaries: const <String>[],
+            minHeight: 48,
+            switchValue: widget.canConfigMobileData ? mobile.fiveg : null,
+            switchEnabled: !_fivegBusy && !mobile.airplane,
+            onSwitch: () => unawaited(_switchFiveg(!mobile.fiveg)),
+          ),
+      ],
+    );
+  }
+
+  Widget _hotspotPill(
+    BuildContext context,
+    NetworkSnapshot snapshot,
+    NetworkConnectivityController controller,
+  ) {
+    final l10n = context.l10n;
+    final on = snapshot.hotspotActive;
+    final summary = !on
+        ? l10n.commonOff
+        : snapshot.hotspotClientCount > 0
+        ? l10n.quickSettingsHotspotConnected(snapshot.hotspotClientCount)
+        : l10n.commonOn;
+    return _NetworkPill(
+      highlighted: false,
+      onTap: widget.onOpenHotspotSettings,
+      lines: <_PillLine>[
+        _PillLine(
+          leading: (color) => SvgPicture.string(
+            on ? _hotspotOnSvg : _hotspotOffSvg,
+            width: 20,
+            height: 20,
+            colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+          ),
+          title: l10n.quickSettingsHotspot,
+          summaries: <String>[summary],
+          minHeight: 72,
+          switchValue: on,
+          switchEnabled: true,
+          onSwitch: () => unawaited(() async {
+            if (!await controller.toggleHotspot()) {
+              widget.onOpenHotspotSettings();
+            }
+          }()),
+        ),
       ],
     );
   }
@@ -1153,6 +1554,176 @@ class _QuickSettingsWifiDialogState
       : strength >= 25
       ? Icons.network_wifi_2_bar_rounded
       : Icons.network_wifi_1_bar_rounded;
+}
+
+/// One line of an Internet dialog pill: icon, title, summaries and, when
+/// [switchValue] is set, the divider and switch (internet_connectivity_dialog
+/// mobile_network_sublayout / fiveg_layout / hotspot_layout).
+class _PillLine {
+  const _PillLine({
+    required this.leading,
+    required this.title,
+    required this.summaries,
+    required this.minHeight,
+    required this.switchValue,
+    required this.switchEnabled,
+    required this.onSwitch,
+  });
+
+  final Widget Function(Color color) leading;
+  final String title;
+  final List<String> summaries;
+  final double minHeight;
+  final bool? switchValue;
+  final bool switchEnabled;
+  final VoidCallback onSwitch;
+}
+
+/// InternetDialog.Network: a pill, highlighted while it carries the
+/// connection, holding one or more [_PillLine]s.
+class _NetworkPill extends StatefulWidget {
+  const _NetworkPill({
+    required this.highlighted,
+    required this.lines,
+    this.onTap,
+    this.onLongPress,
+  });
+
+  final bool highlighted;
+  final List<_PillLine> lines;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+
+  @override
+  State<_NetworkPill> createState() => _NetworkPillState();
+}
+
+class _NetworkPillState extends State<_NetworkPill> {
+  bool _pressed = false;
+
+  void _press(bool pressed) {
+    if (pressed != _pressed) setState(() => _pressed = pressed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = phoneSchemeOf(context);
+    final foreground = widget.highlighted
+        ? scheme.onPrimaryContainer
+        : scheme.onSurface;
+    var background = widget.highlighted
+        ? scheme.primaryContainer
+        : const Color(0x00000000);
+    if (_pressed) {
+      background = Color.alphaBlend(
+        foreground.withValues(alpha: 0.10),
+        background,
+      );
+    }
+    final pressable = widget.onTap != null || widget.onLongPress != null;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: pressable ? (_) => _press(true) : null,
+        onTapUp: (_) => _press(false),
+        onTapCancel: () => _press(false),
+        onTap: widget.onTap,
+        onLongPress: widget.onLongPress,
+        child: AnimatedContainer(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : androidDuration(150),
+          padding: const EdgeInsetsDirectional.only(start: 20, end: 16),
+          decoration: BoxDecoration(
+            color: background,
+            borderRadius: BorderRadius.circular(_QsDialog.rowHeight / 2),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              for (final line in widget.lines) _line(line, scheme, foreground),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _line(_PillLine line, ColorScheme scheme, Color foreground) {
+    final value = line.switchValue;
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: line.minHeight),
+      child: Row(
+        children: <Widget>[
+          SizedBox(
+            width: _iconSize,
+            height: 24,
+            child: Center(child: line.leading(foreground)),
+          ),
+          const SizedBox(width: 18),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    line.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: foreground, fontSize: 16),
+                  ),
+                  for (final summary in line.summaries)
+                    Text(
+                      summary,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: widget.highlighted
+                            ? foreground
+                            : scheme.onSurfaceVariant,
+                        fontSize: 14,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          if (value != null) ...<Widget>[
+            Container(
+              width: 1,
+              height: 28,
+              margin: const EdgeInsetsDirectional.only(start: 7, end: 16),
+              color: foreground.withValues(alpha: 0.6),
+            ),
+            Semantics(
+              toggled: value,
+              enabled: line.switchEnabled,
+              label: line.title,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: line.switchEnabled
+                    ? () {
+                        HapticFeedback.selectionClick();
+                        line.onSwitch();
+                      }
+                    : null,
+                child: Opacity(
+                  opacity: line.switchEnabled ? 1 : 0.38,
+                  child: SizedBox(
+                    height: 48,
+                    child: Center(child: PhoneSwitch(value: value)),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 // Bluetooth ------------------------------------------------------------------

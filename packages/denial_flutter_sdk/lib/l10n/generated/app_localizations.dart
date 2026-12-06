@@ -10083,6 +10083,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Data'**
   String get quickSettingsDataDefault;
+
+  /// Internet dialog title (Wi-Fi and mobile data tiles).
+  ///
+  /// In en, this message translates to:
+  /// **'Internet'**
+  String get quickSettingsInternet;
+
+  /// Internet dialog subtitle while Wi-Fi is off.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi is off'**
+  String get quickSettingsWifiIsOff;
+
+  /// Internet dialog subtitle on a locked phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock to view networks'**
+  String get quickSettingsUnlockToViewNetworks;
+
+  /// Internet dialog subtitle while scanning with no networks yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching for networks…'**
+  String get quickSettingsSearchingNetworks;
+
+  /// Internet dialog subtitle: Wi-Fi on, no Wi-Fi networks, mobile data available.
+  ///
+  /// In en, this message translates to:
+  /// **'No other networks available'**
+  String get quickSettingsNoOtherNetworks;
+
+  /// Internet dialog subtitle: no Wi-Fi networks and no mobile network.
+  ///
+  /// In en, this message translates to:
+  /// **'No networks available'**
+  String get quickSettingsNoNetworks;
+
+  /// Internet dialog: the mobile row's summary while mobile data is off.
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile data won’t auto‑connect'**
+  String get quickSettingsMobileDataOff;
+
+  /// Internet dialog: the mobile row's summary when out of service.
+  ///
+  /// In en, this message translates to:
+  /// **'No connection'**
+  String get quickSettingsMobileNoConnection;
+
+  /// Internet dialog: mobile row summary, connection state and network type (e.g. Connected / 5G).
+  ///
+  /// In en, this message translates to:
+  /// **'{state} / {type}'**
+  String quickSettingsMobileSummary(String state, String type);
+
+  /// Internet dialog (EvolutionX): switch allowing 5G.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable 5G'**
+  String get quickSettingsEnable5g;
+
+  /// Internet dialog: hotspot row while it starts.
+  ///
+  /// In en, this message translates to:
+  /// **'Turning on…'**
+  String get quickSettingsHotspotTurningOn;
+
+  /// Internet dialog: hotspot row summary with clients.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 device connected} other{{count} devices connected}}'**
+  String quickSettingsHotspotConnected(int count);
+
+  /// Internet dialog button while airplane mode is on.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off airplane mode'**
+  String get quickSettingsTurnOffAirplane;
+
+  /// Confirmation when switching mobile data off the first time.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off mobile data?'**
+  String get quickSettingsMobileDataOffTitle;
+
+  /// Confirmation message when switching mobile data off.
+  ///
+  /// In en, this message translates to:
+  /// **'You won’t have access to data or the internet through {carrier}. Internet will only be available via Wi-Fi.'**
+  String quickSettingsMobileDataOffMessage(String carrier);
+
+  /// Stands for the carrier's name when it is unknown.
+  ///
+  /// In en, this message translates to:
+  /// **'your carrier'**
+  String get quickSettingsYourCarrier;
+
+  /// Confirmation button.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off'**
+  String get quickSettingsTurnOff;
+
+  /// Confirmation when the mobile data tile turns data on.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on mobile data?'**
+  String get quickSettingsMobileDataOnTitle;
+
+  /// Confirmation message when turning mobile data on.
+  ///
+  /// In en, this message translates to:
+  /// **'Using mobile data may incur charges based on your mobile service plan.'**
+  String get quickSettingsMobileDataOnMessage;
+
+  /// Confirmation button.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get quickSettingsTurnOn;
 }
 
 class _AppLocalizationsDelegate
