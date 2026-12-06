@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +11,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// Game Mode wins: while a game profile sets the fan or pump it keeps
 /// `$XDG_RUNTIME_DIR/nx809j/game-cooling`, and the tiles show that and do
 /// nothing until it is gone.
+///
+/// The user's choice is kept in `$XDG_STATE_HOME/denial/cooling.json` and
+/// set again whenever a part's switch appears (at start, after a reboot or
+/// a driver reload, which start it on Auto), as RedMagic keeps its fan
+/// setting. A part never switched is left to the kernel.
 enum CoolingPart {
   fan('pwmfan'),
   pump('awp1921');
@@ -52,8 +58,16 @@ class CoolingState {
 class CoolingController extends Notifier<CoolingState> {
   final Map<CoolingPart, File?> _switches = <CoolingPart, File?>{};
 
+  /// The user's choice per part (true Auto), from the state file.
+  final Map<CoolingPart, bool> _saved = <CoolingPart, bool>{};
+
+  /// The switch each part's choice was last set on.
+  final Map<CoolingPart, String> _restored = <CoolingPart, String>{};
+
   @override
   CoolingState build() {
+    _load();
+    _restore();
     // Game Mode (and a root shell) may change them; sysfs sends no event.
     final timer = Timer.periodic(const Duration(seconds: 2), (_) => refresh());
     ref.onDispose(timer.cancel);
@@ -61,6 +75,7 @@ class CoolingController extends Notifier<CoolingState> {
   }
 
   void refresh() {
+    _restore();
     final next = _read();
     if (next != state) state = next;
   }
@@ -69,12 +84,77 @@ class CoolingController extends Notifier<CoolingState> {
     final current = _read();
     final auto = current.auto(part);
     if (current.gameMode || auto == null) return;
+    final file = _switch(part);
     try {
-      await _switch(part)?.writeAsString(auto ? '0' : '1');
+      await file?.writeAsString(auto ? '0' : '1');
     } on FileSystemException {
       // Not writable: the state read below shows it unchanged.
     }
     state = _read();
+    final now = state.auto(part);
+    if (file != null && now != null && now != auto) {
+      _saved[part] = now;
+      _restored[part] = file.path;
+      _save();
+    }
+  }
+
+  /// Sets the saved choice on a part's switch the first time it is seen.
+  /// Not while Game Mode holds the cooling: after it lets go.
+  void _restore() {
+    if (_saved.isEmpty || _gameModeHolds()) return;
+    for (final MapEntry(key: part, value: auto) in _saved.entries) {
+      final file = _switch(part);
+      if (file == null || _restored[part] == file.path) continue;
+      try {
+        if ((file.readAsStringSync().trim() != '0') != auto) {
+          file.writeAsStringSync(auto ? '1' : '0');
+        }
+        _restored[part] = file.path;
+      } on FileSystemException {
+        // Not writable yet (udev may not have run): tried at the next poll.
+      }
+    }
+  }
+
+  static File? _stateFile() {
+    final env = Platform.environment;
+    final home = env['HOME'];
+    final base =
+        env['XDG_STATE_HOME'] ?? (home == null ? null : '$home/.local/state');
+    return base == null ? null : File('$base/denial/cooling.json');
+  }
+
+  void _load() {
+    try {
+      final data = jsonDecode(_stateFile()!.readAsStringSync());
+      if (data is! Map) return;
+      for (final part in CoolingPart.values) {
+        final value = data[part.name];
+        if (value is bool) _saved[part] = value;
+      }
+    } on Object {
+      // Never switched: the kernel's Auto stays.
+    }
+  }
+
+  void _save() {
+    final file = _stateFile();
+    if (file == null) return;
+    try {
+      file.parent.createSync(recursive: true);
+      final temp = File('${file.path}.tmp')
+        ..writeAsStringSync(
+          jsonEncode(<String, bool>{
+            for (final MapEntry(:key, :value) in _saved.entries)
+              key.name: value,
+          }),
+          flush: true,
+        );
+      temp.renameSync(file.path);
+    } on FileSystemException {
+      // Not kept: the next boot starts on Auto.
+    }
   }
 
   CoolingState _read() => CoolingState(

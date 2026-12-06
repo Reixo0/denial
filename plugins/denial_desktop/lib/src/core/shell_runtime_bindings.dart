@@ -1,3 +1,4 @@
+import 'package:denial_desktop/src/core/state/cooling.dart';
 import 'package:denial_desktop/src/core/state/notification_groups.dart';
 import 'package:denial_desktop/src/core/state/reference_shell_controller.dart';
 import 'package:denial_desktop/src/phone/notifications/notification_open.dart';
@@ -87,6 +88,9 @@ class _ShellRuntimeBindingsState extends ConsumerState<ShellRuntimeBindings> {
     // subscriptions here makes that runtime contract explicit.
     ref.watch(referenceShellProvider.select((_) => null));
     ref.watch(desktopNotificationsProvider.select((_) => null));
+    // Sets the saved fan and pump choice from the start, not at the first
+    // pull of the shade.
+    ref.watch(coolingProvider.select((_) => null));
     ref.listen<bool>(
       referenceShellProvider.select((state) => state.lockLayerVisible),
       (_, lockLayerVisible) {
