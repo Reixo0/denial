@@ -223,6 +223,10 @@ class NetworkSnapshot {
     required this.radioPermission,
     required this.controlPermission,
     required this.modifyPermission,
+    this.hotspotActive = false,
+    this.hotspotSsid,
+    this.hotspotClientCount = 0,
+    this.activeVpnName,
   }) : networks = List<WifiNetwork>.unmodifiable(networks);
 
   const NetworkSnapshot.unavailable()
@@ -237,7 +241,11 @@ class NetworkSnapshot {
       lastScan = -1,
       radioPermission = NetworkPermission.unknown,
       controlPermission = NetworkPermission.unknown,
-      modifyPermission = NetworkPermission.unknown;
+      modifyPermission = NetworkPermission.unknown,
+      hotspotActive = false,
+      hotspotSsid = null,
+      hotspotClientCount = 0,
+      activeVpnName = null;
 
   final bool serviceAvailable;
   final bool wifiDeviceAvailable;
@@ -251,6 +259,12 @@ class NetworkSnapshot {
   final NetworkPermission radioPermission;
   final NetworkPermission controlPermission;
   final NetworkPermission modifyPermission;
+  final bool hotspotActive;
+  final String? hotspotSsid;
+  final int hotspotClientCount;
+  final String? activeVpnName;
+
+  bool get vpnActive => activeVpnName != null;
 
   WifiNetwork? get connectedNetwork {
     for (final network in networks) {
@@ -276,7 +290,11 @@ class NetworkSnapshot {
           other.lastScan == lastScan &&
           other.radioPermission == radioPermission &&
           other.controlPermission == controlPermission &&
-          other.modifyPermission == modifyPermission;
+          other.modifyPermission == modifyPermission &&
+          other.hotspotActive == hotspotActive &&
+          other.hotspotSsid == hotspotSsid &&
+          other.hotspotClientCount == hotspotClientCount &&
+          other.activeVpnName == activeVpnName;
 
   @override
   int get hashCode => Object.hash(
@@ -292,6 +310,10 @@ class NetworkSnapshot {
     radioPermission,
     controlPermission,
     modifyPermission,
+    hotspotActive,
+    hotspotSsid,
+    hotspotClientCount,
+    activeVpnName,
   );
 }
 

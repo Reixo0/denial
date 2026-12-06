@@ -9,16 +9,20 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/input.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/models.dart';
 import 'package:denial_flutter_sdk/platform.dart';
+import 'package:denial_flutter_sdk/rendering.dart' show AppIconImage;
 import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:denial_flutter_sdk/tokens.dart' show ShellText;
 
+import '../../core/state/reference_shell_controller.dart';
 import '../../core/state/reference_shell_metrics.dart';
+import '../../launcher/home_icon_locator.dart' show launcherAppIdentity;
 import '../notifications/notification_banner.dart' show PixelNotificationCard;
 import '../notifications/notification_media.dart'
     show NotificationAppIcon, NotificationArtwork;
@@ -396,6 +400,33 @@ Widget _islandEventContent(
   DynamicBarEventType.ringer => _RingerCard(scheme: scheme),
   DynamicBarEventType.bluetooth => _BluetoothCard(scheme: scheme),
   DynamicBarEventType.torch => _TorchCard(event: event, scheme: scheme),
+  DynamicBarEventType.hotspot => _HotspotCard(scheme: scheme),
+  DynamicBarEventType.vpn => _VpnCard(scheme: scheme),
+  DynamicBarEventType.timer || DynamicBarEventType.stopwatch => _TimerCard(
+    event: event,
+    scheme: scheme,
+    onOpen: onOpen,
+  ),
+  DynamicBarEventType.audioRecording => _RecordingCard(
+    event: event,
+    scheme: scheme,
+    onOpen: onOpen,
+  ),
+  DynamicBarEventType.call => _CallCard(
+    event: event,
+    scheme: scheme,
+    onOpen: onOpen,
+  ),
+  DynamicBarEventType.alarm => _AlarmCard(
+    event: event,
+    scheme: scheme,
+    onOpen: onOpen,
+  ),
+  DynamicBarEventType.clipboard => _ClipboardCard(
+    event: event,
+    scheme: scheme,
+  ),
+  DynamicBarEventType.appSwitch => _AppSwitchCard(scheme: scheme),
   DynamicBarEventType.promoted when event.notification != null =>
     // SbnContentView: the notification as the shade draws it.
     PixelNotificationCard(
@@ -419,8 +450,9 @@ Widget _islandEventContent(
       if (event.clock case final clock?)
         DynamicBarClockText(
           clock: clock,
-          style: _titleMedium(scheme.onSurfaceVariant)
-              .copyWith(fontFamily: 'monospace', fontVariations: const []),
+          style: _titleMedium(scheme.onSurfaceVariant).copyWith(
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
         ),
     ],
   ),
@@ -1050,6 +1082,777 @@ class _ChargingCard extends ConsumerWidget {
       title: [
         Text('Charging', style: _titleMedium(scheme.onSurface)),
         _StatusChip('$level%', dynamicBarGreen),
+      ],
+    );
+  }
+}
+
+/// HotspotExpanded: OrangeAccent header, client count & SSID chips, pulsing dot.
+class _HotspotCard extends ConsumerWidget {
+  const _HotspotCard({required this.scheme});
+
+  final ColorScheme scheme;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final snap = ref.watch(
+      networkConnectivityProvider.select((s) => s.snapshot),
+    );
+    const accent = dynamicBarOrange;
+    final count = snap.hotspotClientCount;
+    final status = count == 0
+        ? 'Active'
+        : (count == 1 ? '1 device' : '$count devices');
+    final ssid = snap.hotspotSsid;
+    return _CardLayout(
+      accent: accent,
+      scheme: scheme,
+      icon: const Icon(Icons.wifi_tethering, size: 28, color: accent),
+      title: [
+        Text('Hotspot', style: _titleMedium(scheme.onSurface)),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            _StatusChip(status, accent),
+            if (ssid != null && ssid.isNotEmpty)
+              _StatusChip(ssid, dynamicBarTeal),
+          ],
+        ),
+      ],
+      trailing: const _PulsingDot(color: accent),
+    );
+  }
+}
+
+/// VpnExpanded: IndigoAccent header, Connected + profile chips, pulsing dot.
+class _VpnCard extends ConsumerWidget {
+  const _VpnCard({required this.scheme});
+
+  final ColorScheme scheme;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final vpnName = ref.watch(
+      networkConnectivityProvider.select((s) => s.snapshot.activeVpnName),
+    );
+    const accent = dynamicBarIndigo;
+    return _CardLayout(
+      accent: accent,
+      scheme: scheme,
+      icon: const Icon(Icons.vpn_key, size: 26, color: accent),
+      title: [
+        Text('VPN', style: _titleMedium(scheme.onSurface)),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            const _StatusChip('Connected', accent),
+            if (vpnName != null && vpnName.isNotEmpty)
+              _StatusChip(vpnName, dynamicBarBlue),
+          ],
+        ),
+      ],
+      trailing: const _PulsingDot(color: accent),
+    );
+  }
+}
+
+/// ActionChip button used by expanded cards (40 dp tall pill, tinted wash).
+class _ActionChipButton extends StatelessWidget {
+  const _ActionChipButton({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.16),
+          borderRadius: BorderRadius.circular(100),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 18, color: color),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textScaler: TextScaler.noScaling,
+                style: _labelMedium(color),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Renders up to 3 notification action buttons as a row of action chips.
+Widget? _notificationActionsRow(
+  WidgetRef ref,
+  DesktopNotification? notification,
+  Color defaultAccent, {
+  bool isCall = false,
+}) {
+  if (notification == null) return null;
+  final actions = [
+    for (final a in notification.actions)
+      if (a.key != 'default' && a.label.trim().isNotEmpty) a,
+  ].take(3).toList();
+  if (actions.isEmpty) return null;
+
+  (IconData, Color) styleFor(DesktopNotificationAction action) {
+    final lower = '${action.label} ${action.intent}'.toLowerCase();
+    if (lower.contains('decline') ||
+        lower.contains('hang') ||
+        lower.contains('end') ||
+        lower.contains('stop') ||
+        lower.contains('delete') ||
+        lower.contains('dismiss')) {
+      return (
+        isCall ? Icons.call_end : Icons.stop,
+        dynamicBarRed,
+      );
+    }
+    if (lower.contains('answer') || lower.contains('accept')) {
+      return (Icons.call, dynamicBarGreen);
+    }
+    if (lower.contains('pause')) return (Icons.pause, defaultAccent);
+    if (lower.contains('resume') || lower.contains('start')) {
+      return (Icons.play_arrow, dynamicBarGreen);
+    }
+    if (lower.contains('+1') || lower.contains('add')) {
+      return (Icons.more_time, defaultAccent);
+    }
+    if (lower.contains('reset')) return (Icons.refresh, defaultAccent);
+    if (lower.contains('lap')) return (Icons.flag, defaultAccent);
+    if (lower.contains('snooze')) return (Icons.snooze, defaultAccent);
+    if (lower.contains('mute')) return (Icons.mic_off, defaultAccent);
+    if (lower.contains('speaker')) return (Icons.volume_up, defaultAccent);
+    return (Icons.bolt, defaultAccent);
+  }
+
+  return Row(
+    children: [
+      for (final (i, action) in actions.indexed) ...[
+        if (i > 0) const SizedBox(width: 8),
+        Expanded(
+          child: Builder(
+            builder: (_) {
+              final (icon, color) = styleFor(action);
+              return _ActionChipButton(
+                icon: icon,
+                label: action.label,
+                color: color,
+                onTap: () => ref
+                    .read(desktopNotificationsProvider.notifier)
+                    .invokeAction(notification.id, action.key),
+              );
+            },
+          ),
+        ),
+      ],
+    ],
+  );
+}
+
+/// TimerExpanded / StopwatchExpanded: icon, label + tabular live clock,
+/// Running/Paused status chip, and notification action buttons.
+class _TimerCard extends ConsumerWidget {
+  const _TimerCard({
+    required this.event,
+    required this.scheme,
+    required this.onOpen,
+  });
+
+  final DynamicBarEvent event;
+  final ColorScheme scheme;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final clock = event.clock;
+    final paused = clock?.paused ?? false;
+    final accent = event.accent;
+    final card = _CardLayout(
+      accent: accent,
+      scheme: scheme,
+      icon: Icon(
+        event.icon ?? Icons.timer,
+        size: 26,
+        color: accent,
+      ),
+      title: [
+        Text(
+          event.label.isNotEmpty ? event.label : 'Timer',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: _titleMedium(scheme.onSurface),
+        ),
+        if (clock != null)
+          DynamicBarClockText(
+            clock: clock,
+            style: _type(20, 26, 600, accent).copyWith(
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+      ],
+      trailing: _StatusChip(
+        paused ? 'Paused' : 'Running',
+        paused ? dynamicBarPausedGray : accent,
+      ),
+      actions: _notificationActionsRow(ref, event.notification, accent),
+    );
+    if (event.notification == null) return card;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onOpen,
+      child: card,
+    );
+  }
+}
+
+/// AudioRecordingExpanded: mic/pause/saved icon, live elapsed timer, pulsing
+/// dot while recording, and Pause/Resume/Stop action chips.
+class _RecordingCard extends ConsumerWidget {
+  const _RecordingCard({
+    required this.event,
+    required this.scheme,
+    required this.onOpen,
+  });
+
+  final DynamicBarEvent event;
+  final ColorScheme scheme;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final clock = event.clock;
+    final accent = event.accent;
+    final active = clock != null && !clock.paused;
+    final card = _CardLayout(
+      accent: accent,
+      scheme: scheme,
+      icon: Icon(event.icon ?? Icons.mic, size: 26, color: accent),
+      title: [
+        Text(
+          event.label.isNotEmpty ? event.label : 'Recording',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: _titleMedium(scheme.onSurface),
+        ),
+        if (clock != null)
+          DynamicBarClockText(
+            clock: clock,
+            style: _type(18, 24, 600, accent).copyWith(
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          )
+        else
+          _StatusChip(
+            event.text.isNotEmpty ? event.text : 'Saved',
+            accent,
+          ),
+      ],
+      trailing: active ? _PulsingDot(color: accent) : null,
+      actions: _notificationActionsRow(ref, event.notification, accent),
+    );
+    if (event.notification == null) return card;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onOpen,
+      child: card,
+    );
+  }
+}
+
+/// Ongoing / incoming call expanded card with caller name, timer, pulsing dot,
+/// and Answer/Decline/Hang up action chips.
+class _CallCard extends ConsumerWidget {
+  const _CallCard({
+    required this.event,
+    required this.scheme,
+    required this.onOpen,
+  });
+
+  final DynamicBarEvent event;
+  final ColorScheme scheme;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    const accent = dynamicBarGreen;
+    final clock = event.clock;
+    final card = _CardLayout(
+      accent: accent,
+      scheme: scheme,
+      icon: const Icon(Icons.call, size: 26, color: accent),
+      title: [
+        Text(
+          event.label.isNotEmpty ? event.label : 'Call',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: _titleMedium(scheme.onSurface),
+        ),
+        if (clock != null)
+          DynamicBarClockText(
+            clock: clock,
+            style: _type(16, 22, 600, accent).copyWith(
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          )
+        else
+          const _StatusChip('Incoming', accent),
+      ],
+      trailing: const _PulsingDot(color: accent),
+      actions: _notificationActionsRow(
+        ref,
+        event.notification,
+        accent,
+        isCall: true,
+      ),
+    );
+    if (event.notification == null) return card;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onOpen,
+      child: card,
+    );
+  }
+}
+
+/// AlarmExpanded: OrangeAccent header, Ringing/Alarm chip, Snooze/Dismiss.
+class _AlarmCard extends ConsumerWidget {
+  const _AlarmCard({
+    required this.event,
+    required this.scheme,
+    required this.onOpen,
+  });
+
+  final DynamicBarEvent event;
+  final ColorScheme scheme;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    const accent = dynamicBarOrange;
+    final ringing = event.notification?.category == 'alarm';
+    final card = _CardLayout(
+      accent: accent,
+      scheme: scheme,
+      icon: const Icon(Icons.alarm, size: 26, color: accent),
+      title: [
+        Text(
+          event.label.isNotEmpty ? event.label : 'Alarm',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: _titleMedium(scheme.onSurface),
+        ),
+        _StatusChip(ringing ? 'Ringing' : 'Alarm', accent),
+      ],
+      trailing: ringing ? const _PulsingDot(color: accent) : null,
+      actions: _notificationActionsRow(ref, event.notification, accent),
+    );
+    if (event.notification == null) return card;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onOpen,
+      child: card,
+    );
+  }
+}
+
+/// ClipboardExpanded: IndigoAccent header, recent clipboard stash items (tap
+/// to copy, x to remove), and Clear all + Dismiss chips.
+class _ClipboardCard extends ConsumerWidget {
+  const _ClipboardCard({required this.event, required this.scheme});
+
+  final DynamicBarEvent event;
+  final ColorScheme scheme;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    const accent = dynamicBarIndigo;
+    final history = ref.watch(clipboardHistoryProvider);
+    final entries = [...history.entries]
+      ..sort((a, b) => b.capturedAt.compareTo(a.capturedAt));
+    final shown = entries.take(4).toList();
+    final isImage =
+        shown.isNotEmpty &&
+        shown.first.kind == ClipboardHistoryContentKind.image;
+    final controller = ref.read(dynamicBarProvider.notifier);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: accent.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.content_copy, size: 22, color: accent),
+              const SizedBox(width: 12),
+              Text(
+                isImage ? 'Image copied' : 'Copied',
+                style: _titleSmall(scheme.onSurface),
+              ),
+            ],
+          ),
+        ),
+        if (shown.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          for (final (i, entry) in shown.indexed) ...[
+            if (i > 0) const SizedBox(height: 6),
+            _ClipboardStashRow(
+              entry: entry,
+              scheme: scheme,
+              onCopy: () {
+                unawaited(
+                  ref.read(clipboardHistoryProvider.notifier).activate(entry.id),
+                );
+                controller.collapse();
+              },
+              onDelete: () => unawaited(
+                ref.read(clipboardHistoryProvider.notifier).delete(entry.id),
+              ),
+            ),
+          ],
+        ] else if (event.label.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: scheme.onSurface.withValues(alpha: 0.06),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Text(
+              event.label,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: _bodyMedium(scheme.onSurface),
+            ),
+          ),
+        ],
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            if (shown.isNotEmpty) ...[
+              Expanded(
+                child: _ActionChipButton(
+                  icon: Icons.delete_sweep,
+                  label: 'Clear all',
+                  color: accent,
+                  onTap: () {
+                    unawaited(
+                      ref.read(clipboardHistoryProvider.notifier).clear(),
+                    );
+                    controller.dismiss(event);
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
+            Expanded(
+              child: _ActionChipButton(
+                icon: Icons.close,
+                label: 'Dismiss',
+                color: accent,
+                onTap: () => controller.dismiss(event),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _ClipboardStashRow extends StatelessWidget {
+  const _ClipboardStashRow({
+    required this.entry,
+    required this.scheme,
+    required this.onCopy,
+    required this.onDelete,
+  });
+
+  final ClipboardHistoryEntry entry;
+  final ColorScheme scheme;
+  final VoidCallback onCopy;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final isImage = entry.kind == ClipboardHistoryContentKind.image;
+    final preview = isImage
+        ? 'Image'
+        : entry.preview.trim().replaceAll(RegExp(r'\s+'), ' ');
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onCopy,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: scheme.onSurface.withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              isImage ? Icons.image : Icons.notes,
+              size: 18,
+              color: dynamicBarIndigo,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                preview.isEmpty ? 'Copied item' : preview,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: _bodyMedium(scheme.onSurface),
+              ),
+            ),
+            const SizedBox(width: 8),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onDelete,
+              child: Padding(
+                padding: const EdgeInsets.all(4),
+                child: Icon(
+                  Icons.close,
+                  size: 16,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// AppHistoryExpanded: BlueAccent header + 4-column grid of open apps with
+/// quick switch on tap and a red close badge on each tile.
+class _AppSwitchCard extends ConsumerWidget {
+  const _AppSwitchCard({required this.scheme});
+
+  final ColorScheme scheme;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    const accent = dynamicBarBlue;
+    final windows = ref.watch(
+      referenceShellProvider.select((s) => s.openAppWindows),
+    );
+    if (windows.isEmpty) {
+      return _CardLayout(
+        accent: accent,
+        scheme: scheme,
+        icon: const Icon(Icons.apps, size: 26, color: accent),
+        title: [Text('Recent apps', style: _titleMedium(scheme.onSurface))],
+      );
+    }
+    final recent = windows.reversed.take(8).toList();
+    final rows = <List<DenialWindow>>[];
+    for (var i = 0; i < recent.length; i += 4) {
+      rows.add(recent.sublist(i, math.min(i + 4, recent.length)));
+    }
+    final shell = ref.read(referenceShellProvider.notifier);
+    final bar = ref.read(dynamicBarProvider.notifier);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: accent.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Recent apps', style: _titleSmall(scheme.onSurface)),
+              _StatusChip('${windows.length}', accent),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        for (final (rowIndex, row) in rows.indexed) ...[
+          if (rowIndex > 0) const SizedBox(height: 8),
+          Row(
+            children: [
+              for (var col = 0; col < 4; col++) ...[
+                if (col > 0) const SizedBox(width: 8),
+                Expanded(
+                  child: col < row.length
+                      ? _AppSwitchTile(
+                          window: row[col],
+                          scheme: scheme,
+                          onOpen: () {
+                            bar.collapse();
+                            shell.openFromRecents(row[col]);
+                          },
+                          onClose: () => shell.dismissFromRecents(row[col]),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _AppSwitchTile extends ConsumerWidget {
+  const _AppSwitchTile({
+    required this.window,
+    required this.scheme,
+    required this.onOpen,
+    required this.onClose,
+  });
+
+  final DenialWindow window;
+  final ColorScheme scheme;
+  final VoidCallback onOpen;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final local =
+        ref.watch(localFlutterApplicationRegistryProvider)[window.appId];
+    String? name = local?.title;
+    String? iconPath;
+    IconData? icon = local?.icon;
+    if (local == null) {
+      final id = launcherAppIdentity(window.appId);
+      final launcher = ref.watch(appLauncherProvider);
+      final apps =
+          ref.watch(homeGridControllerProvider).value?.apps ??
+          const <HomeGridItem>[];
+      for (final item in apps) {
+        final app = item.app;
+        if (app == null) continue;
+        if (launcher
+            .expectedWindowAppIds(app)
+            .any((c) => launcherAppIdentity(c) == id)) {
+          name = app.name;
+          iconPath = app.iconPath;
+          break;
+        }
+      }
+    }
+    final label = name ?? localizedWindowTitle(context, window);
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onOpen,
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
+            decoration: BoxDecoration(
+              color: dynamicBarBlue.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: icon != null
+                        ? Container(
+                            color: scheme.surfaceContainerHighest,
+                            alignment: Alignment.center,
+                            child: Icon(
+                              icon,
+                              size: 24,
+                              color: scheme.onSurface,
+                            ),
+                          )
+                        : iconPath != null
+                        ? AppIconImage(iconPath: iconPath)
+                        : Container(
+                            color: scheme.surfaceContainerHighest,
+                            alignment: Alignment.center,
+                            child: Icon(
+                              Icons.apps,
+                              size: 24,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  textScaler: TextScaler.noScaling,
+                  style: _labelSmall(scheme.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Positioned(
+          top: -4,
+          right: -4,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onClose,
+            child: Container(
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(
+                color: dynamicBarRed,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: const Color(0xE6FFFFFF),
+                  width: 1.5,
+                ),
+              ),
+              alignment: Alignment.center,
+              child: const Icon(
+                Icons.close,
+                size: 13,
+                color: Color(0xFFFFFFFF),
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }

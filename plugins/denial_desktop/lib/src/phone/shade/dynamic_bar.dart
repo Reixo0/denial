@@ -244,7 +244,10 @@ class DynamicBarController extends Notifier<DynamicBarState> {
   static const int _alarm = 48;
   static const int _timer = 45;
   static const int _stopwatch = 44;
+  static const int _hotspot = 55;
+  static const int _vpn = 35;
   static const int _clipboard = 25;
+  static const int _appSwitch = 10;
 
   /// NotificationIslandManager's CLOCK_PACKAGES / ALARM_PACKAGES.
   static const Set<String> _clockPackages = {
@@ -270,6 +273,7 @@ class DynamicBarController extends Notifier<DynamicBarState> {
   /// The clipboard entry the event shows; it stays until swiped away.
   DynamicBarEvent? _clipboardEvent;
   int? _clipboardId;
+  DateTime? _clipboardAt;
 
   /// Settings arrive from disk just after the shell starts; a ringer
   /// "change" then is the saved mode loading, not the user.
@@ -334,6 +338,26 @@ class DynamicBarController extends Notifier<DynamicBarState> {
     ref.listen(
       referenceShellProvider.select((s) => s.lockLayerVisible),
       (_, _) => _update(),
+    );
+    ref.listen(
+      networkConnectivityProvider.select(
+        (s) => (
+          s.snapshot.hotspotActive,
+          s.snapshot.hotspotSsid,
+          s.snapshot.hotspotClientCount,
+          s.snapshot.activeVpnName,
+        ),
+      ),
+      (_, _) => _update(),
+    );
+    ref.listen(
+      referenceShellProvider.select((s) => s.openAppWindows.length),
+      (previous, next) {
+        if (previous != null && previous != next) {
+          _dismissed.remove('app_switch');
+        }
+        _update();
+      },
     );
     ref.listen(batteryProvider, (previous, next) {
       if (previous != null && !previous.charging && next.charging) {
@@ -421,12 +445,23 @@ class DynamicBarController extends Notifier<DynamicBarState> {
       _trackRecording(previous, next);
       _update();
     });
-    // SystemIslandManager's clipboard listener: each new copy.
+    // SystemIslandManager's clipboard listener: each new copy. Denial only
+    // marks an entry `active` when Flutter owns the selection (Managed), not
+    // for external Wayland/X11/Android copies, so pick the latest capture.
     ref.listen(clipboardHistoryProvider, (previous, next) {
-      final entry = next.entries.where((entry) => entry.active).firstOrNull;
+      ClipboardHistoryEntry? entry;
+      for (final candidate in next.entries) {
+        if (entry == null || candidate.capturedAt.isAfter(entry.capturedAt)) {
+          entry = candidate;
+        }
+      }
+      if (entry == null) return;
       final known = _clipboardId;
-      _clipboardId = entry?.id ?? known;
-      if (entry == null || previous?.snapshot == null || entry.id == known) {
+      final knownAt = _clipboardAt;
+      _clipboardId = entry.id;
+      _clipboardAt = entry.capturedAt;
+      if (entry.capturedAt.isBefore(_started) ||
+          (entry.id == known && entry.capturedAt == knownAt)) {
         return;
       }
       final image = entry.kind == ClipboardHistoryContentKind.image;
@@ -1047,6 +1082,56 @@ class DynamicBarController extends Notifier<DynamicBarState> {
       }
     }
 
+    final net = ref.read(networkConnectivityProvider).snapshot;
+    if (net.hotspotActive) {
+      final count = net.hotspotClientCount;
+      events.add(
+        DynamicBarEvent(
+          id: 'hotspot',
+          type: DynamicBarEventType.hotspot,
+          priority: _hotspot,
+          accent: dynamicBarTeal,
+          icon: Icons.wifi_tethering,
+          text: count > 0 ? '$count' : 'Hotspot',
+          label: 'Hotspot',
+          detail: count == 0
+              ? 'Active'
+              : (count == 1 ? '1 device' : '$count devices'),
+        ),
+      );
+    }
+
+    if (net.activeVpnName case final vpnName?) {
+      events.add(
+        DynamicBarEvent(
+          id: 'vpn',
+          type: DynamicBarEventType.vpn,
+          priority: _vpn,
+          accent: dynamicBarIndigo,
+          icon: Icons.vpn_key,
+          text: 'VPN',
+          label: vpnName,
+          detail: 'Connected',
+        ),
+      );
+    }
+
+    if (!locked && shell.openAppWindows.isNotEmpty) {
+      final count = shell.openAppWindows.length;
+      events.add(
+        DynamicBarEvent(
+          id: 'app_switch',
+          type: DynamicBarEventType.appSwitch,
+          priority: _appSwitch,
+          accent: dynamicBarBlue,
+          icon: Icons.apps,
+          text: '$count',
+          label: 'Recent apps',
+          detail: count == 1 ? '1 open' : '$count open',
+        ),
+      );
+    }
+
     final active = ref.read(desktopNotificationsProvider).active;
     final clockWake = _notificationEvents(active, now, events);
     if (_clipboardEvent case final clipboard?) events.add(clipboard);
@@ -1121,7 +1206,8 @@ class DynamicBarController extends Notifier<DynamicBarState> {
                   settings.dynamicBarShows(event.type) &&
                   !(locked &&
                       (event.type == DynamicBarEventType.notification ||
-                          event.type == DynamicBarEventType.charging)),
+                          event.type == DynamicBarEventType.charging ||
+                          event.type == DynamicBarEventType.appSwitch)),
             )
             .toList()
           ..sort((a, b) => b.priority.compareTo(a.priority));
@@ -1423,11 +1509,10 @@ class _DynamicChip extends ConsumerWidget {
         Flexible(
           child: DynamicBarClockText(
             clock: clock,
-            // PillMono: labelSmall in monospace.
+            // PillMono: tabular figures in Google Sans Flex so digits match
+            // the chip face without jittering as the clock ticks.
             style: _text(textColor).copyWith(
-              fontFamily: 'monospace',
-              fontVariations: const [],
-              fontWeight: FontWeight.w500,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         )

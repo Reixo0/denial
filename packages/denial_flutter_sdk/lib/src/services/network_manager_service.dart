@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:dbus/dbus.dart';
 import 'package:meta/meta.dart';
@@ -39,6 +40,8 @@ class NetworkManagerService implements NetworkBackend {
       'org.freedesktop.NetworkManager.Settings';
   static const String _settingsConnectionInterface =
       'org.freedesktop.NetworkManager.Settings.Connection';
+  static const String _activeConnectionInterface =
+      'org.freedesktop.NetworkManager.Connection.Active';
   static const String _propertiesInterface = 'org.freedesktop.DBus.Properties';
 
   static const Duration _readTimeout = Duration(seconds: 4);
@@ -278,12 +281,24 @@ class NetworkManagerService implements NetworkBackend {
         ? const <SavedWifiConnectionInfo>[]
         : await _readSavedConnections();
     if (_disposed) return NetworkSnapshot.unavailable();
+    final activeVpnName = await _readActiveVpnName(manager);
+    if (_disposed) return NetworkSnapshot.unavailable();
+    final hasActiveAp = devices.any(
+      (d) =>
+          _uint32(d.wireless, 'Mode') == 3 && _uint32(d.device, 'State') == 100,
+    );
+    final hotspotClientCount = hasActiveAp
+        ? await _readHotspotClientCount()
+        : 0;
+    if (_disposed) return NetworkSnapshot.unavailable();
     final objects = _objects = _NetworkObjects(
       manager: {...manager},
       permissions: permissions,
       devices: devices,
       accessPoints: accessPoints,
       savedConnections: savedConnections,
+      activeVpnName: activeVpnName,
+      hotspotClientCount: hotspotClientCount,
     );
     return _composeSnapshot(objects);
   }
@@ -330,13 +345,13 @@ class NetworkManagerService implements NetworkBackend {
     switch (interface.value) {
       case _managerInterface when path == _rootPath:
         target = objects?.manager;
-        references = const {'Devices', 'AllDevices'};
+        references = const {'Devices', 'AllDevices', 'ActiveConnections'};
       case _deviceInterface:
         target = objects?.device(path)?.device;
         references = const {'DeviceType'};
       case _wirelessInterface:
         target = objects?.device(path)?.wireless;
-        references = const {'AccessPoints', 'ActiveAccessPoint'};
+        references = const {'AccessPoints', 'ActiveAccessPoint', 'Mode'};
       case _accessPointInterface:
         target = objects?.accessPoints[path];
       default:
@@ -381,6 +396,7 @@ class NetworkManagerService implements NetworkBackend {
         radioPermission: permissions.radio,
         controlPermission: permissions.control,
         modifyPermission: permissions.modify,
+        activeVpnName: objects.activeVpnName,
       );
     }
 
@@ -440,6 +456,18 @@ class NetworkManagerService implements NetworkBackend {
         .map((device) => device.lastScan)
         .fold<int>(-1, (current, value) => value > current ? value : current);
 
+    final apDevice = wifiDevices
+        .where((device) => device.isAp && device.state == 100)
+        .firstOrNull;
+    String? hotspotSsid;
+    if (apDevice != null && apDevice.activeAccessPointPath != null) {
+      final apProps = objects.accessPoints[apDevice.activeAccessPointPath!];
+      final bytes = _bytes(apProps, 'Ssid');
+      if (bytes.isNotEmpty && bytes.length <= 32) {
+        hotspotSsid = utf8.decode(bytes, allowMalformed: true);
+      }
+    }
+
     return NetworkSnapshot(
       serviceAvailable: true,
       wifiDeviceAvailable: true,
@@ -459,6 +487,10 @@ class NetworkManagerService implements NetworkBackend {
       radioPermission: permissions.radio,
       controlPermission: permissions.control,
       modifyPermission: permissions.modify,
+      hotspotActive: apDevice != null,
+      hotspotSsid: hotspotSsid,
+      hotspotClientCount: apDevice != null ? objects.hotspotClientCount : 0,
+      activeVpnName: objects.activeVpnName,
     );
   }
 
@@ -541,6 +573,37 @@ class NetworkManagerService implements NetworkBackend {
       );
     } on Object {
       return null;
+    }
+  }
+
+  Future<String?> _readActiveVpnName(Map<String, DBusValue> manager) async {
+    final paths = _objectPaths(manager, 'ActiveConnections');
+    if (paths.isEmpty) return null;
+    final entries = await _mapInBatches(paths, _readBatchSize, (path) async {
+      final props = await _tryGetAll(path, _activeConnectionInterface);
+      if (props.isEmpty) return null;
+      final type = _string(props, 'Type');
+      if (type != 'wireguard' && type != 'vpn') return null;
+      // NM_ACTIVE_CONNECTION_STATE_ACTIVATED = 2.
+      if (_uint32(props, 'State') != 2) return null;
+      final id = _string(props, 'Id', fallback: 'VPN');
+      return id;
+    });
+    return entries.whereType<String>().firstOrNull;
+  }
+
+  Future<int> _readHotspotClientCount() async {
+    try {
+      final file = File('/var/lib/NetworkManager/dnsmasq-wlan0.leases');
+      if (!await file.exists()) return 0;
+      final text = await file.readAsString();
+      var count = 0;
+      for (final line in text.split('\n')) {
+        if (line.trim().isNotEmpty) count++;
+      }
+      return count;
+    } on Object {
+      return 0;
     }
   }
 
@@ -951,6 +1014,8 @@ class _NetworkObjects {
     required this.devices,
     required this.accessPoints,
     required this.savedConnections,
+    required this.activeVpnName,
+    required this.hotspotClientCount,
   });
 
   final Map<String, DBusValue> manager;
@@ -958,6 +1023,8 @@ class _NetworkObjects {
   final List<_WifiDeviceObjects> devices;
   final Map<String, Map<String, DBusValue>> accessPoints;
   final List<SavedWifiConnectionInfo> savedConnections;
+  final String? activeVpnName;
+  final int hotspotClientCount;
 
   _WifiDeviceObjects? device(String path) =>
       devices.where((device) => device.path == path).firstOrNull;
