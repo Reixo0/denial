@@ -7417,5 +7417,7 @@
   "quickSettingsGameMode": "Game Mode",
   "@quickSettingsGameMode": {"description": "Quick Settings text: quickSettingsGameMode."},
   "quickSettingsAirplane": "Airplane mode",
-  "@quickSettingsAirplane": {"description": "Quick Settings text: quickSettingsAirplane."}
+  "@quickSettingsAirplane": {"description": "Quick Settings text: quickSettingsAirplane."},
+  "quickSettingsAdaptiveBrightness": "Adaptive brightness",
+  "@quickSettingsAdaptiveBrightness": {"description": "Quick Settings text: quickSettingsAdaptiveBrightness."}
 }

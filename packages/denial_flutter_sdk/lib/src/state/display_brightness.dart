@@ -87,7 +87,7 @@ class DisplayBrightnessController extends Notifier<DisplayBrightnessState>
     if (level == null) {
       return;
     }
-    _service.apply((level * 100).round(), output);
+    _service.applyLevel(level, output);
   }
 
   Future<void> _refreshOutput(DisplayOutput output, int generation) async {

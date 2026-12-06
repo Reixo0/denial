@@ -51,6 +51,20 @@ class BrightnessService {
     }
   }
 
+  /// Applies a `[0.01, 1.0]` fraction of the backlight's range, in its own
+  /// steps rather than whole percents (adaptive brightness ramps through
+  /// the low end, where a percent is several nits).
+  void applyLevel(double level, [DisplayOutput? output]) {
+    final target = output ?? defaultOutput;
+    if (target != null) {
+      _bridge.setBrightness(
+        monitorId: target.monitorId,
+        connector: target.name,
+        level: level.clamp(0.01, 1.0),
+      );
+    }
+  }
+
   /// Current scanout-time software dimming as a `[0.0, 1.0]` fraction.
   ///
   /// Returns null when the output does not expose a usable DRM gamma LUT.

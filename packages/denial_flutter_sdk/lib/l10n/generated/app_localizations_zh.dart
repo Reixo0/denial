@@ -5394,4 +5394,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get quickSettingsAirplane => '飞行模式';
+
+  @override
+  String get quickSettingsAdaptiveBrightness => '自动调节亮度';
 }

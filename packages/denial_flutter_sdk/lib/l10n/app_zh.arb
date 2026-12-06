@@ -1674,5 +1674,6 @@
   "quickSettingsCoolingAuto": "自动",
   "quickSettingsCoolingOff": "关闭",
   "quickSettingsGameMode": "游戏模式",
-  "quickSettingsAirplane": "飞行模式"
+  "quickSettingsAirplane": "飞行模式",
+  "quickSettingsAdaptiveBrightness": "自动调节亮度"
 }

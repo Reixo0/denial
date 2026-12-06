@@ -10059,6 +10059,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Airplane mode'**
   String get quickSettingsAirplane;
+
+  /// Quick Settings text: quickSettingsAdaptiveBrightness.
+  ///
+  /// In en, this message translates to:
+  /// **'Adaptive brightness'**
+  String get quickSettingsAdaptiveBrightness;
 }
 
 class _AppLocalizationsDelegate

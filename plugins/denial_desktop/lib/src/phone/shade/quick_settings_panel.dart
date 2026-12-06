@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart' show Icons;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:denial_flutter_sdk/applications.dart'
@@ -16,6 +17,7 @@ import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/state.dart';
 
+import '../../core/state/adaptive_brightness.dart';
 import '../../core/state/airplane.dart';
 import '../../core/state/cooling.dart';
 import '../../core/state/flashlight.dart';
@@ -1447,15 +1449,85 @@ class _BrightnessSlider extends ConsumerWidget {
       ),
     );
     final controller = ref.read(displayBrightnessProvider.notifier);
-    return PixelBrightnessSlider(
+    final adaptive = ref.watch(adaptiveBrightnessProvider);
+    final adaptiveController = ref.read(adaptiveBrightnessProvider.notifier);
+    final slider = PixelBrightnessSlider(
       value: brightness,
-      onDraggingChanged: onDraggingChanged,
+      onDraggingChanged: (dragging) {
+        adaptiveController.setDragging(dragging);
+        onDraggingChanged(dragging);
+      },
       onChanged: (value) {
         if (output != null) controller.setLevel(output, value);
       },
       onChangeEnd: (value) {
         if (output != null) controller.commitLevel(output, value);
+        adaptiveController.userSet(value);
       },
+    );
+    // EvolutionX's qs_show_auto_brightness (on by default): the button
+    // 10 dp after the slider, as tall as its thumb.
+    if (!adaptive.available) return slider;
+    return Row(
+      children: [
+        Expanded(child: slider),
+        const SizedBox(width: 10),
+        _AutoBrightnessButton(
+          on: adaptive.enabled,
+          onTap: adaptiveController.toggle,
+        ),
+      ],
+    );
+  }
+}
+
+/// BrightnessSlider's drawAutoBrightnessButton: a thumb-tall button, a
+/// circle in surfaceEffect1 with "M" while off, a 12 dp rounded square in
+/// primary with "A" while on.
+class _AutoBrightnessButton extends StatelessWidget {
+  const _AutoBrightnessButton({required this.on, required this.onTap});
+
+  final bool on;
+  final VoidCallback onTap;
+
+  static const double _size = 52;
+  static const double _icon = 24;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = phoneSchemeOf(context);
+    final duration = androidDuration(250);
+    return Semantics(
+      button: true,
+      toggled: on,
+      label: context.l10n.quickSettingsAdaptiveBrightness,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          Haptic.switchToggle.play();
+          onTap();
+        },
+        child: AnimatedContainer(
+          duration: duration,
+          curve: Curves.easeOut,
+          width: _size,
+          height: _size,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: on ? scheme.primary : scheme.surfaceEffect1,
+            borderRadius: BorderRadius.circular(on ? 12 : _size / 2),
+          ),
+          child: SvgPicture.string(
+            on ? QsTileIcons.brightnessAuto : QsTileIcons.brightnessManual,
+            width: _icon,
+            height: _icon,
+            colorFilter: ColorFilter.mode(
+              on ? scheme.onPrimary : scheme.onSurface,
+              BlendMode.srcIn,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -5655,4 +5655,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get quickSettingsAirplane => 'Airplane mode';
+
+  @override
+  String get quickSettingsAdaptiveBrightness => 'Adaptive brightness';
 }
