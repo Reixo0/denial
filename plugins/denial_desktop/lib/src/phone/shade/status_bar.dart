@@ -33,7 +33,9 @@ import 'quick_settings_panel.dart' show PixelShadeViewport;
 import 'status_glyphs.dart';
 import 'battery_bar.dart';
 import 'clock_chip.dart';
+import 'cutout_progress_ring.dart';
 import 'dynamic_bar.dart';
+import 'status_bar_lyrics.dart';
 import 'status_logo.dart';
 
 /// EvolutionX's status bar settings (Settings > Evolver > Status bar).
@@ -121,6 +123,11 @@ class _StatusGeometry {
               dp: dp,
               gap: leftClock || leftLogo != null ? 5 : 0,
             ),
+            StatusBarLyrics(
+              color: color,
+              dp: dp,
+              gap: leftClock || leftLogo != null ? 6 : 0,
+            ),
             _StatusNotificationIcons(
               color: color,
               dp: dp,
@@ -131,6 +138,12 @@ class _StatusGeometry {
             ),
           ],
         ),
+      ),
+      StatusCutoutProgressRing(
+        dp: dp,
+        top: top,
+        barHeight: height,
+        color: color,
       ),
       if (position == StatusClockPosition.center && clock != null)
         Positioned(

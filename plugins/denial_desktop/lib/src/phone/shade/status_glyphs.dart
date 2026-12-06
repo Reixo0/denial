@@ -368,7 +368,16 @@ class StatusCluster extends ConsumerWidget {
     final bluetooth = ref.watch(
       bluetoothProvider.select((state) => _bluetoothIcon(state, tuner)),
     );
+    final hotspot = ref.watch(
+      networkConnectivityProvider.select(
+        (state) => state.snapshot.hotspotActive,
+      ),
+    );
+    final vpn = ref.watch(
+      networkConnectivityProvider.select((state) => state.snapshot.vpnActive),
+    );
     final icons = <StatusIconArt>[
+      if (hotspot && tuner.shows(StatusIcon.hotspot)) hotspotArt,
       if (alarm != null && tuner.shows(StatusIcon.alarmClock)) alarmArt,
       if (rotationLocked && tuner.shows(StatusIcon.rotate)) rotatePortraitArt,
       ?bluetooth,
@@ -377,6 +386,7 @@ class StatusCluster extends ConsumerWidget {
       if (ringer == PhoneRingerMode.vibrate && tuner.shows(StatusIcon.volume))
         ringerVibrateArt,
       if (doNotDisturb && tuner.shows(StatusIcon.zen)) dndArt,
+      if (vpn && tuner.shows(StatusIcon.vpn)) vpnIcArt,
     ];
     // config_statusBarIcons: network_traffic is the last system slot
     // before the mobile one.

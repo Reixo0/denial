@@ -314,6 +314,62 @@ class ShellStatusBarSettings {
   StatusCarrierLabel get carrierLabel =>
       StatusCarrierLabel.values[_int('carrierLabel', 1, 0, 3)];
 
+  // Status bar lyrics & Cutout progress ring.
+
+  /// status_bar_show_lyric: show synced lyrics in the status bar.
+  bool get lyrics => _bool('lyrics', false);
+
+  /// cutout_progress_enabled: progress ring around the top-center camera.
+  bool get cutoutProgress => _bool('cutoutProgress', false);
+
+  /// cutout_progress_ring_color_mode: 0 = Accent, 1 = Rainbow, 2 = Custom.
+  int get cutoutRingColorMode => _int('cutoutRingColorMode', 0, 0, 2);
+
+  /// cutout_progress_ring_color (0xAARRGGBB).
+  int get cutoutRingColor => _int('cutoutRingColor', 0xFF2196F3, 0, 0xFFFFFFFF);
+
+  /// cutout_progress_opacity (0..100).
+  int get cutoutOpacity => _int('cutoutOpacity', 90, 0, 100);
+
+  /// cutout_progress_stroke_width_dp10 (5..80 = 0.5..8.0 dp).
+  int get cutoutStrokeWidth => _int('cutoutStrokeWidth', 20, 5, 80);
+
+  /// cutout_progress_battery_indicator_enabled.
+  bool get cutoutBatteryRing => _bool('cutoutBatteryRing', false);
+
+  /// cutout_progress_charging_ring_enabled.
+  bool get cutoutChargingRing => _bool('cutoutChargingRing', true);
+
+  /// cutout_progress_music_enabled.
+  bool get cutoutMusicRing => _bool('cutoutMusicRing', false);
+
+  /// cutout_progress_clockwise.
+  bool get cutoutClockwise => _bool('cutoutClockwise', true);
+
+  /// cutout_progress_bg_ring_enabled.
+  bool get cutoutBgRing => _bool('cutoutBgRing', true);
+
+  /// cutout_progress_bg_ring_opacity (0..100).
+  int get cutoutBgRingOpacity => _int('cutoutBgRingOpacity', 30, 0, 100);
+
+  /// cutout_progress_glow_enabled.
+  bool get cutoutGlow => _bool('cutoutGlow', false);
+
+  /// cutout_progress_ring_scale_x_x1000 (500..3000).
+  int get cutoutScaleX => _int('cutoutScaleX', 1000, 500, 3000);
+
+  /// cutout_progress_ring_scale_y_x1000 (500..3000).
+  int get cutoutScaleY => _int('cutoutScaleY', 1000, 500, 3000);
+
+  /// cutout_progress_ring_offset_x_dp10 (-200..200).
+  int get cutoutOffsetX => _int('cutoutOffsetX', 0, -200, 200);
+
+  /// cutout_progress_ring_offset_y_dp10 (-200..200).
+  int get cutoutOffsetY => _int('cutoutOffsetY', 0, -200, 200);
+
+  /// cutout_progress_percent_enabled.
+  bool get cutoutShowPercent => _bool('cutoutShowPercent', false);
+
   // Extra padding, in dp.
 
   /// statusbar_extra_padding_start, -30 to 30 dp.
