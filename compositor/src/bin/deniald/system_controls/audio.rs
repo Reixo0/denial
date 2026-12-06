@@ -517,6 +517,7 @@ struct SinkQueryState {
 }
 
 struct PulseSinkState {
+    index: u32,
     volume: PaCVolume,
     channels: u8,
     muted: bool,
@@ -671,6 +672,7 @@ unsafe extern "C" fn on_sink_info(
         };
         if channels > 0 {
             state.sink = Some(PulseSinkState {
+                index: info.index,
                 volume: info.volume,
                 channels,
                 muted: info.mute != 0,
@@ -751,6 +753,8 @@ struct SinkInputListQueryState {
     done: bool,
     success: bool,
     streams: Vec<AudioStreamState>,
+    /// The output the media role sink's stream plays on.
+    media_output: Option<u32>,
 }
 
 unsafe extern "C" fn on_sink_input_list(
@@ -773,6 +777,10 @@ unsafe extern "C" fn on_sink_input_list(
     } else if !info.is_null() && state.streams.len() < MAX_AUDIO_STREAMS {
         // SAFETY: libpulse supplies the stable sink-input prefix for callback life.
         let info = unsafe { &*info };
+        // SAFETY: the proplist belongs to this callback record.
+        if unsafe { is_media_role_stream(query.proplist_gets, info) } {
+            state.media_output = Some(info.sink);
+        }
         // A role sink carrying its sound on to the output is not an app.
         // SAFETY: the proplist belongs to this callback record.
         if !unsafe { is_role_stream(query.proplist_gets, info) } {
@@ -794,6 +802,21 @@ unsafe extern "C" fn on_sink_input_list(
         // SAFETY: this is the live mainloop associated with the query.
         unsafe { (query.signal)(query.mainloop, 0) };
     }
+}
+
+unsafe fn is_media_role_stream(
+    proplist_gets: unsafe extern "C" fn(*const PaProplist, *const c_char) -> *const c_char,
+    info: &PaSinkInputInfoPrefix,
+) -> bool {
+    if info.proplist.is_null() {
+        return false;
+    }
+    // SAFETY: proplist and the key are valid for the active callback.
+    let value = unsafe { proplist_gets(info.proplist, c"node.name".as_ptr()) };
+    // SAFETY: a non-null value is a callback-lifetime NUL-terminated string.
+    !value.is_null()
+        && unsafe { CStr::from_ptr(value) }.to_bytes()
+            == format!("{ROLE_STREAM_PREFIX}{}", AudioRole::Media.sink_suffix()).as_bytes()
 }
 
 unsafe fn is_role_stream(
@@ -1097,6 +1120,18 @@ fn query_sink_inputs(
     api: &PulseApi,
     connection: &PulseConnection,
 ) -> Option<Vec<AudioStreamState>> {
+    query_sink_input_list(api, connection).map(|(streams, _)| streams)
+}
+
+/// Where the media role sink's sound goes now: the output's index.
+fn query_media_output(api: &PulseApi, connection: &PulseConnection) -> Option<u32> {
+    query_sink_input_list(api, connection).and_then(|(_, output)| output)
+}
+
+fn query_sink_input_list(
+    api: &PulseApi,
+    connection: &PulseConnection,
+) -> Option<(Vec<AudioStreamState>, Option<u32>)> {
     // SAFETY: the threaded-mainloop lock serializes this operation and the
     // callback never retains any server-owned pointers.
     unsafe {
@@ -1109,6 +1144,7 @@ fn query_sink_inputs(
                 done: false,
                 success: false,
                 streams: Vec::with_capacity(16),
+                media_output: None,
             }),
         };
         (api.mainloop_lock)(connection.mainloop);
@@ -1129,7 +1165,10 @@ fn query_sink_inputs(
         (api.operation_unref)(operation);
         (api.mainloop_unlock)(connection.mainloop);
         let mut state = lock_unpoisoned(&query.state);
-        state.success.then(|| std::mem::take(&mut state.streams))
+        let media_output = state.media_output;
+        state
+            .success
+            .then(|| (std::mem::take(&mut state.streams), media_output))
     }
 }
 
@@ -1504,6 +1543,131 @@ impl CallAudio {
     }
 }
 
+/// Media's level per output, as Android keeps a stream's volume per device
+/// (AudioService's VolumeStreamState index per device): moving to another
+/// output brings back the level last used there. Kept in
+/// `$XDG_STATE_HOME/denial/output-volumes`, a line per output:
+/// `<sink name>\t<level>`.
+struct OutputVolumes {
+    current: Option<CString>,
+    /// A louder level for the new output, held until media's sound has
+    /// moved there: raised earlier it would play loud on the old one.
+    pending: Option<(CString, f64, std::time::Instant)>,
+    saved: HashMap<String, f64>,
+    path: Option<std::path::PathBuf>,
+}
+
+impl OutputVolumes {
+    fn load() -> Self {
+        let path = std::env::var_os("XDG_STATE_HOME")
+            .map(std::path::PathBuf::from)
+            .or_else(|| {
+                std::env::var_os("HOME")
+                    .map(|home| std::path::Path::new(&home).join(".local/state"))
+            })
+            .map(|base| base.join("denial/output-volumes"));
+        let saved = path
+            .as_ref()
+            .and_then(|path| std::fs::read_to_string(path).ok())
+            .map(|text| {
+                text.lines()
+                    .filter_map(|line| {
+                        let (name, level) = line.split_once('\t')?;
+                        Some((
+                            name.to_owned(),
+                            level.trim().parse::<f64>().ok()?.clamp(0.0, 1.0),
+                        ))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        Self {
+            current: None,
+            pending: None,
+            saved,
+            path,
+        }
+    }
+
+    fn store(&self) {
+        let Some(path) = self.path.as_ref() else {
+            return;
+        };
+        let mut text = String::new();
+        for (name, level) in &self.saved {
+            text.push_str(&format!("{name}\t{level:.4}\n"));
+        }
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let temp = path.with_extension("tmp");
+        if std::fs::write(&temp, text).is_ok() {
+            let _ = std::fs::rename(&temp, path);
+        }
+    }
+
+    /// The default output is [output] now: keeps the media level for the
+    /// one before and gives the media sink [output]'s. True when the level
+    /// was changed here.
+    fn follow(&mut self, api: &PulseApi, connection: &PulseConnection, output: CString) -> bool {
+        if self.current.as_ref() == Some(&output) {
+            return false;
+        }
+        let previous = self.current.replace(output.clone());
+        // The first look after a start: the media sink holds this output's
+        // level already.
+        let Some(previous) = previous else {
+            return false;
+        };
+        let media = role_sink_name(AudioRole::Media);
+        let Some((level, muted)) = read_pulse_state(api, connection, &media) else {
+            return false;
+        };
+        let leaving = if muted { 0.0 } else { level };
+        self.saved
+            .insert(previous.to_string_lossy().into_owned(), leaving);
+        let arriving = self.saved.get(output.to_string_lossy().as_ref()).copied();
+        self.store();
+        self.pending = None;
+        match arriving {
+            // Quieter: at once, so the new output never plays it louder.
+            Some(arriving) if arriving < leaving - 0.001 || (muted && arriving <= 0.0) => {
+                set_pulse_level(api, connection, &media, arriving).is_some()
+            }
+            Some(arriving) if arriving > leaving + 0.001 || muted => {
+                self.pending = Some((output, arriving, std::time::Instant::now()));
+                self.settle(api, connection)
+            }
+            _ => false,
+        }
+    }
+
+    /// Gives a held louder level once media plays on its output (or after a
+    /// second, if the move is never seen). True when the level was set.
+    fn settle(&mut self, api: &PulseApi, connection: &PulseConnection) -> bool {
+        let Some((output, level, since)) = self.pending.as_ref() else {
+            return false;
+        };
+        if self.current.as_ref() != Some(output) {
+            self.pending = None;
+            return false;
+        }
+        let moved = query_sink(api, connection, output)
+            .is_some_and(|sink| query_media_output(api, connection) == Some(sink.index));
+        if !moved && since.elapsed() < std::time::Duration::from_secs(1) {
+            return false;
+        }
+        let level = *level;
+        self.pending = None;
+        set_pulse_level(api, connection, &role_sink_name(AudioRole::Media), level).is_some()
+    }
+
+    /// The owner set media's level: a held one is dropped.
+    fn forget_pending(&mut self) {
+        self.pending = None;
+    }
+}
+
 pub(super) fn run_audio_worker(
     commands: Receiver<AudioCommand>,
     events: SystemControlEventSender,
@@ -1524,6 +1688,21 @@ pub(super) fn run_audio_worker(
     // The sink of the last level sent: a report moves the shell's baseline,
     // and a batch that reports nothing must not.
     let mut reported_target: Option<CString> = None;
+    let mut output_volumes = OutputVolumes::load();
+    // Connected from the start, not at the shell's first audio request: an
+    // output that changes before then must be seen too.
+    match PulseConnection::connect(&api, subscription_commands.clone()) {
+        Ok(active) => {
+            if let Some(output) = query_default_sink(&api, &active) {
+                output_volumes.follow(&api, &active, output);
+            }
+            connection = Some(active);
+        }
+        Err(error) => {
+            failure_latched = true;
+            warn!(%error, "native audio connection failed");
+        }
+    }
     'worker: while let Ok(first) = commands.recv() {
         let mut level = None;
         let mut delta = 0.0;
@@ -1627,7 +1806,7 @@ pub(super) fn run_audio_worker(
         let retargeted = reported_target
             .as_ref()
             .is_some_and(|reported| *reported != target);
-        let quiet = retargeted && !changed_here;
+        let mut quiet = retargeted && !changed_here;
         let mut operation_failed = false;
         if let Some(level) = level {
             operation_failed |= set_pulse_level(&api, active, &target, level).is_none();
@@ -1637,6 +1816,12 @@ pub(super) fn run_audio_worker(
         }
         if !operation_failed && toggle_mute {
             operation_failed |= toggle_pulse_mute(&api, active, &target).is_none();
+        }
+        if role_levels
+            .iter()
+            .any(|(role, _)| *role == AudioRole::Media)
+        {
+            output_volumes.forget_pending();
         }
         for (role, role_level) in role_levels {
             if operation_failed {
@@ -1657,6 +1842,17 @@ pub(super) fn run_audio_worker(
         }
         if !operation_failed && let Some(name) = selected_device {
             operation_failed |= set_pulse_output_device(&api, active, &name).is_none();
+        }
+        // Media's level follows the output (also when Bluetooth or a plug
+        // moves it); the restored level is reported quietly, so the volume
+        // dialog does not pop up.
+        if !operation_failed
+            && let Some(output) = query_default_sink(&api, active)
+            && (output_volumes.follow(&api, active, output) || output_volumes.settle(&api, active))
+        {
+            quiet = true;
+            state_requested = true;
+            roles_requested = true;
         }
         if !operation_failed && state_requested {
             if let Some((level, muted)) = read_pulse_state(&api, active, &target) {
