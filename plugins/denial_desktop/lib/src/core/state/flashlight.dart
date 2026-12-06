@@ -14,10 +14,32 @@ final flashlightProvider =
     );
 
 class FlashlightState {
-  const FlashlightState({this.available = false, this.on = false});
+  const FlashlightState({
+    this.available = false,
+    this.on = false,
+    this.level = 1,
+  });
 
   final bool available;
   final bool on;
+
+  /// The strength level, 1 to [FlashlightController.maxLevel], kept while
+  /// the torch is off (EvolutionX's FLASHLIGHT_BRIGHTNESS_SETTING).
+  final int level;
+
+  /// FlashlightController.getCurrentPercent: at least 1%.
+  double get percent =>
+      (level / FlashlightController.maxLevel).clamp(0.01, 1.0);
+
+  @override
+  bool operator ==(Object other) =>
+      other is FlashlightState &&
+      other.available == available &&
+      other.on == on &&
+      other.level == level;
+
+  @override
+  int get hashCode => Object.hash(available, on, level);
 }
 
 class FlashlightController extends Notifier<FlashlightState> {
@@ -25,7 +47,7 @@ class FlashlightController extends Notifier<FlashlightState> {
 
   /// The torch level at full strength, of each LED's 255 (nx809j-slider's
   /// TORCH_MAX); the strength is 0.4 unless set.
-  static const int _maxLevel = 150;
+  static const int maxLevel = 150;
   static const double _defaultStrength = 0.4;
 
   @override
@@ -44,20 +66,65 @@ class FlashlightController extends Notifier<FlashlightState> {
   /// Reads the LEDs again (the slider may have changed them).
   void refresh() {
     final next = _read();
-    if (next.on != state.on || next.available != state.available) {
-      state = next;
-    }
+    if (next != state) state = next;
   }
 
-  Future<void> toggle() async {
-    final level = state.on ? 0 : _level();
+  /// Sets the strength (the flashlight dialog's slider): live while the
+  /// torch is on, kept for the next time while it is off, as EvolutionX's
+  /// setFlashlightStrengthLevel. Saved as the Slider page's `strength`, so
+  /// the game mode slider and Phone Settings use it too.
+  Future<void> setLevel(int level) async {
+    level = level.clamp(1, maxLevel);
+    _saveStrength((level - 1) / (maxLevel - 1));
+    if (state.on) await _write(level);
+    state = _read();
+  }
+
+  /// Turns the torch on (at the kept strength) or off.
+  Future<void> setOn(bool on) async {
+    if (on == state.on) return;
+    await toggle();
+  }
+
+  Future<void> _write(int level) async {
     for (final file in _files()) {
       try {
         await file.writeAsString('$level');
       } on FileSystemException {
-        // A LED the user may not write: the state read below shows it.
+        // A LED the user may not write: the state read after shows it.
       }
     }
+  }
+
+  static File? _sliderFile() {
+    final home = Platform.environment['HOME'];
+    return home == null ? null : File('$home/.config/denial/slider.json');
+  }
+
+  /// Writes `strength` into slider.json, keeping its other keys.
+  static void _saveStrength(double strength) {
+    final file = _sliderFile();
+    if (file == null) return;
+    Map<String, Object?> settings = <String, Object?>{};
+    try {
+      final data = jsonDecode(file.readAsStringSync());
+      if (data is Map) settings = Map<String, Object?>.from(data);
+    } on Object {
+      // No settings yet: only the strength.
+    }
+    settings['strength'] = double.parse(strength.toStringAsFixed(4));
+    try {
+      file.parent.createSync(recursive: true);
+      final temp = File('${file.path}.tmp')
+        ..writeAsStringSync(jsonEncode(settings), flush: true);
+      temp.renameSync(file.path);
+    } on FileSystemException {
+      // Not saved: the torch still takes the level now.
+    }
+  }
+
+  Future<void> toggle() async {
+    await _write(state.on ? 0 : _level());
     state = _read();
   }
 
@@ -84,23 +151,18 @@ class FlashlightController extends Notifier<FlashlightState> {
         // Unreadable: count it as off.
       }
     }
-    return FlashlightState(available: true, on: on);
+    return FlashlightState(available: true, on: on, level: _level());
   }
 
   int _level() {
     var strength = _defaultStrength;
-    final home = Platform.environment['HOME'];
-    if (home != null) {
-      try {
-        final settings = jsonDecode(
-          File('$home/.config/denial/slider.json').readAsStringSync(),
-        );
-        final value = settings is Map ? settings['strength'] : null;
-        if (value is num) strength = value.toDouble();
-      } on Object {
-        // No slider settings: the default strength.
-      }
+    try {
+      final settings = jsonDecode(_sliderFile()!.readAsStringSync());
+      final value = settings is Map ? settings['strength'] : null;
+      if (value is num) strength = value.toDouble();
+    } on Object {
+      // No slider settings: the default strength.
     }
-    return (1 + strength.clamp(0.0, 1.0) * (_maxLevel - 1)).round();
+    return (1 + strength.clamp(0.0, 1.0) * (maxLevel - 1)).round();
   }
 }

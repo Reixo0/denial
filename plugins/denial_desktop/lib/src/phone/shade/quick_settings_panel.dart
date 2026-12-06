@@ -39,6 +39,7 @@ import '../../core/session/power_session_surface.dart';
 
 import 'package:denial_flutter_sdk/effects.dart';
 
+import 'torch_strength_dialog.dart';
 import 'quick_settings_dialogs.dart';
 import 'quick_settings_editor.dart';
 import 'quick_settings_tiles.dart';
@@ -865,9 +866,22 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
                 ? QsTileIcons.flashlightOn
                 : QsTileIcons.flashlightOff,
             title: l10n.quickSettingsFlashlight,
+            // FlashlightTile with strength control: the level while on.
+            subtitle: flashlight.on
+                ? '${(flashlight.percent * 100).round()}%'
+                : null,
             active: flashlight.on,
             wide: wide,
             onTap: () => ref.read(flashlightProvider.notifier).toggle(),
+            // A long press opens the strength dialog (FlashlightDialog-
+            // Delegate), grown out of the tile.
+            onLongDetails: (origin) => showQuickSettingsDialog(
+              ref,
+              keyName: 'flashlight-strength',
+              debugLabel: 'Flashlight strength',
+              origin: origin,
+              builder: (close) => TorchStrengthDialog(close: close),
+            ),
           ),
         ),
       QsTileSpec(

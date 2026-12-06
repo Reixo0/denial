@@ -62,6 +62,7 @@ class QuickTile extends StatefulWidget {
     this.busy = false,
     this.onDetails,
     this.onSettings,
+    this.onLongDetails,
     this.iconSvg,
     this.iconTurns = 0,
   });
@@ -88,6 +89,10 @@ class QuickTile extends StatefulWidget {
 
   /// Opens the tile's page in Settings: a long press.
   final VoidCallback? onSettings;
+
+  /// A dialog from the tile's rectangle on a long press, while a tap still
+  /// toggles (the flashlight's strength dialog); before [onSettings].
+  final ValueChanged<Rect>? onLongDetails;
 
   @override
   State<QuickTile> createState() => _QuickTileState();
@@ -180,12 +185,20 @@ class _QuickTileState extends State<QuickTile> {
                   details();
                 }
               : _toggle,
-          onLongPress: widget.onSettings == null && details == null
+          onLongPress:
+              widget.onLongDetails == null &&
+                  widget.onSettings == null &&
+                  details == null
               ? null
               : () {
                   // TileHapticsViewModel: the LONG_PRESS token.
                   if (_quickSettingsOf(context).tileHaptic) {
                     Haptic.click.play();
+                  }
+                  final longDetails = widget.onLongDetails;
+                  if (longDetails != null) {
+                    longDetails(_onScreen());
+                    return;
                   }
                   (widget.onSettings ?? details)!();
                 },

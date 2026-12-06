@@ -2230,6 +2230,12 @@
   "@quickSettingsFlashlight": {
     "description": "Quick Settings tile that turns the rear flash on as a torch."
   },
+  "flashlightStrengthTitle": "Flashlight Strength",
+  "@flashlightStrengthTitle": {"description": "Title of the dialog a long press on the flashlight tile opens (EvolutionX flashlight_strength_title)."},
+  "flashlightStrengthTurnOn": "Turn on",
+  "@flashlightStrengthTurnOn": {"description": "Flashlight strength dialog button that turns the torch on."},
+  "flashlightStrengthTurnOff": "Turn off",
+  "@flashlightStrengthTurnOff": {"description": "Flashlight strength dialog button that turns the torch off."},
   "quickSettingsScreenRecording": "Screen recording",
   "@quickSettingsScreenRecording": {
     "description": "Quick Settings tile that starts a screen recording, and stops it when tapped again."

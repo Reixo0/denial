@@ -1507,6 +1507,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get quickSettingsFlashlight => '手电筒';
 
   @override
+  String get flashlightStrengthTitle => '手电筒亮度';
+
+  @override
+  String get flashlightStrengthTurnOn => '开启';
+
+  @override
+  String get flashlightStrengthTurnOff => '关闭';
+
+  @override
   String get quickSettingsScreenRecording => '屏幕录制';
 
   @override

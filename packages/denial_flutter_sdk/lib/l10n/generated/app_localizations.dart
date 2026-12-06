@@ -2736,6 +2736,24 @@ abstract class AppLocalizations {
   /// **'Flashlight'**
   String get quickSettingsFlashlight;
 
+  /// Title of the dialog a long press on the flashlight tile opens (EvolutionX flashlight_strength_title).
+  ///
+  /// In en, this message translates to:
+  /// **'Flashlight Strength'**
+  String get flashlightStrengthTitle;
+
+  /// Flashlight strength dialog button that turns the torch on.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get flashlightStrengthTurnOn;
+
+  /// Flashlight strength dialog button that turns the torch off.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off'**
+  String get flashlightStrengthTurnOff;
+
   /// Quick Settings tile that starts a screen recording, and stops it when tapped again.
   ///
   /// In en, this message translates to:

@@ -1555,6 +1555,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get quickSettingsFlashlight => 'Flashlight';
 
   @override
+  String get flashlightStrengthTitle => 'Flashlight Strength';
+
+  @override
+  String get flashlightStrengthTurnOn => 'Turn on';
+
+  @override
+  String get flashlightStrengthTurnOff => 'Turn off';
+
+  @override
   String get quickSettingsScreenRecording => 'Screen recording';
 
   @override
