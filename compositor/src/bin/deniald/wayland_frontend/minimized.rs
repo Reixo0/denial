@@ -49,8 +49,31 @@ pub(super) struct MinimizedWindows {
 }
 
 impl WaylandFrontend {
+    fn is_steam_window(&self, root: &ObjectId) -> bool {
+        self.space.elements().any(|window| {
+            self.window_root_surface(window)
+                .is_some_and(|surface| surface.id() == *root)
+                && ManagedWindow::new(window)
+                    .and_then(|managed| managed.identity())
+                    .is_some_and(|identity| {
+                        let app_id = identity.app_id();
+                        app_id.eq_ignore_ascii_case("steam")
+                            || app_id.eq_ignore_ascii_case("steamwebhelper")
+                    })
+        })
+    }
+
     fn frame_pace(&self, root: &ObjectId) -> FramePace {
         if self.surface_is_minimized(root) && self.root_on_phone(root) {
+            // Steam's in-game overlay shares steamwebhelper's compositor thread
+            // with the minimized Big Picture window; parking its frame callbacks
+            // while a game is in front stalls the overlay to a few FPS.
+            if !self.minimized_windows.covered
+                && !self.home_showing()
+                && self.is_steam_window(root)
+            {
+                return FramePace::Output;
+            }
             FramePace::Paused
         } else {
             FramePace::Output
@@ -76,9 +99,11 @@ impl WaylandFrontend {
             return;
         }
         if minimized {
-            self.minimized_windows.thawing.remove(root);
-            if self.pending_frame_callback_windows.remove(root) {
-                self.minimized_windows.parked.insert(root.clone());
+            if self.frame_pace(root) == FramePace::Paused {
+                self.minimized_windows.thawing.remove(root);
+                if self.pending_frame_callback_windows.remove(root) {
+                    self.minimized_windows.parked.insert(root.clone());
+                }
             }
         } else {
             self.keep_window_on_phone(root);
@@ -136,8 +161,26 @@ impl WaylandFrontend {
                     .max_by_key(|window| window.z)
             })
             .and_then(|front| self.window_for_id(front.window_id))
-            .and_then(|window| self.window_root_surface(&window))
-            .map(|root| super::orientation::requested(&root))
+            .map(|window| {
+                let explicit = self
+                    .window_root_surface(&window)
+                    .map(|root| super::orientation::requested(&root))
+                    .unwrap_or_default();
+                if explicit != super::orientation::RequestedOrientation::Unspecified {
+                    return explicit;
+                }
+                // Fullscreen XWayland windows (Steam Big Picture, Proton/Wine/X11
+                // games) cannot cleanly survive a portrait aspect flip; hold them
+                // in SensorLandscape so tilting the phone upright mid-game doesn't
+                // break their swapchain.
+                if window
+                    .x11_surface()
+                    .is_some_and(|surface| surface.is_fullscreen())
+                {
+                    return super::orientation::RequestedOrientation::SensorLandscape;
+                }
+                explicit
+            })
             .unwrap_or_default()
     }
 

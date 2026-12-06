@@ -1904,6 +1904,22 @@ pub(super) fn close_toplevel_by_id(state: &mut RuntimeState, window_id: u64) -> 
 
 #[cfg(feature = "flutter")]
 fn close_window(window: &Window) -> bool {
+    #[cfg(feature = "xwayland")]
+    if let Some(x11) = window.x11_surface() {
+        let class = x11.class();
+        let title = x11.title();
+        let is_steam = class.eq_ignore_ascii_case("steam")
+            || class.eq_ignore_ascii_case("steamwebhelper");
+        if is_steam && (title.contains("Big Picture") || title.eq_ignore_ascii_case("steam")) {
+            let _ = std::process::Command::new("/usr/local/bin/steam")
+                .arg("-shutdown")
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .spawn();
+            return true;
+        }
+    }
     ManagedWindow::new(window).is_some_and(|window| window.close())
 }
 
