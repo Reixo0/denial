@@ -210,6 +210,52 @@ class NotificationSmallIcon extends StatelessWidget {
   );
 }
 
+/// Each notification picture decoded once, shared by every widget showing
+/// it; freed with the notification's image data.
+final Expando<ui.Image> _rawImages = Expando<ui.Image>('rawNotificationImage');
+final Expando<Future<ui.Image?>> _rawImageDecodes = Expando<Future<ui.Image?>>(
+  'rawNotificationImageDecode',
+);
+
+Future<ui.Image?> _decodeRawImage(DesktopNotificationImageData image) async {
+  final pixels = _rgbaPixels(image);
+  if (pixels == null) return null;
+
+  ui.ImmutableBuffer? buffer;
+  ui.ImageDescriptor? descriptor;
+  ui.Codec? codec;
+  ui.Image? decoded;
+  try {
+    buffer = await ui.ImmutableBuffer.fromUint8List(pixels);
+    descriptor = ui.ImageDescriptor.raw(
+      buffer,
+      width: image.width,
+      height: image.height,
+      rowBytes: image.width * 4,
+      pixelFormat: ui.PixelFormat.rgba8888,
+    );
+    final longest = image.width > image.height ? image.width : image.height;
+    final scale = longest > 512 ? 512 / longest : 1.0;
+    codec = await descriptor.instantiateCodec(
+      targetWidth: (image.width * scale).round().clamp(1, 512),
+      targetHeight: (image.height * scale).round().clamp(1, 512),
+    );
+    decoded = (await codec.getNextFrame()).image;
+  } on Object catch (error) {
+    debugPrint(
+      'Unable to decode bounded notification image: ${error.runtimeType}',
+    );
+    decoded?.dispose();
+    decoded = null;
+  } finally {
+    codec?.dispose();
+    descriptor?.dispose();
+    buffer?.dispose();
+  }
+  if (decoded != null) _rawImages[image] = decoded;
+  return decoded;
+}
+
 class _RawNotificationImage extends StatefulWidget {
   const _RawNotificationImage({required this.image});
 
@@ -226,7 +272,15 @@ class _RawNotificationImageState extends State<_RawNotificationImage> {
   @override
   void initState() {
     super.initState();
-    _decode();
+    // A card swapping layouts (collapsed to expanded, row to group child)
+    // builds a new image widget: reuse the picture already decoded for this
+    // notification so the first frame shows it, not the app icon behind it.
+    final ready = _rawImages[widget.image];
+    if (ready != null) {
+      _decoded = ready.clone();
+    } else {
+      _decode();
+    }
   }
 
   @override
@@ -239,46 +293,14 @@ class _RawNotificationImageState extends State<_RawNotificationImage> {
 
   Future<void> _decode() async {
     final generation = ++_decodeGeneration;
-    final pixels = _rgbaPixels(widget.image);
-    if (pixels == null) {
-      _replaceDecoded(null, generation);
+    final image = widget.image;
+    final ready = _rawImages[image];
+    if (ready != null) {
+      _replaceDecoded(ready.clone(), generation);
       return;
     }
-
-    ui.ImmutableBuffer? buffer;
-    ui.ImageDescriptor? descriptor;
-    ui.Codec? codec;
-    ui.Image? decoded;
-    try {
-      buffer = await ui.ImmutableBuffer.fromUint8List(pixels);
-      descriptor = ui.ImageDescriptor.raw(
-        buffer,
-        width: widget.image.width,
-        height: widget.image.height,
-        rowBytes: widget.image.width * 4,
-        pixelFormat: ui.PixelFormat.rgba8888,
-      );
-      final longest = widget.image.width > widget.image.height
-          ? widget.image.width
-          : widget.image.height;
-      final scale = longest > 512 ? 512 / longest : 1.0;
-      codec = await descriptor.instantiateCodec(
-        targetWidth: (widget.image.width * scale).round().clamp(1, 512),
-        targetHeight: (widget.image.height * scale).round().clamp(1, 512),
-      );
-      decoded = (await codec.getNextFrame()).image;
-    } on Object catch (error) {
-      debugPrint(
-        'Unable to decode bounded notification image: ${error.runtimeType}',
-      );
-      decoded?.dispose();
-      decoded = null;
-    } finally {
-      codec?.dispose();
-      descriptor?.dispose();
-      buffer?.dispose();
-    }
-    _replaceDecoded(decoded, generation);
+    final decoded = await (_rawImageDecodes[image] ??= _decodeRawImage(image));
+    _replaceDecoded(decoded?.clone(), generation);
   }
 
   void _replaceDecoded(ui.Image? image, int generation) {
