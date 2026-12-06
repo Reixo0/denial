@@ -2,9 +2,10 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart' show ColorScheme, DynamicSchemeVariant;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../theme/phone_scheme.dart';
 
 // The Dynamic Bar's colours as the owner's EvolutionX build (2026-09-11
 // design, IslandContentTokens) has them: a fixed colour per event, the
@@ -55,24 +56,14 @@ Color dynamicBarEnsureContrast(Color color, {required bool dark}) {
 }
 
 /// The media's colour (MediaDataListener.onMediaColorsChanged), as the
-/// shade's media card takes it from the album art: the content scheme's
-/// primaryFixed.
+/// shade's media card takes it from the album art: the Android 17 `SPEC_2026`
+/// content scheme's `primaryFixed`.
 final dynamicBarMediaColorProvider = FutureProvider.family<Color?, String>((
   ref,
   url,
 ) async {
-  final image = _fileImage(url);
-  if (image == null) return null;
-  try {
-    final scheme = await ColorScheme.fromImageProvider(
-      provider: image,
-      brightness: Brightness.light,
-      dynamicSchemeVariant: DynamicSchemeVariant.content,
-    );
-    return scheme.primaryFixed;
-  } on Object {
-    return null;
-  }
+  final scheme = await phoneMediaArtColorScheme(url);
+  return scheme?.primaryFixed;
 });
 
 /// The app icon's colour (rememberPaletteColor): the dark vibrant swatch,
@@ -101,15 +92,6 @@ final dynamicBarIconColorProvider = FutureProvider.family<Color?, String>((
     return null;
   }
 });
-
-ImageProvider? _fileImage(String url) {
-  if (url.isEmpty) return null;
-  final uri = Uri.tryParse(url);
-  if (uri == null) return null;
-  if (uri.scheme == 'file') return FileImage(File(uri.toFilePath()));
-  if (uri.scheme.isEmpty && url.startsWith('/')) return FileImage(File(url));
-  return null;
-}
 
 /// A small version of androidx Palette: colours quantised to 5 bits a
 /// channel, each bucket a swatch of its pixels' mean, scored against the

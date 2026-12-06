@@ -5,7 +5,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart'
-    show AnimatedIcon, AnimatedIcons, ColorScheme, DynamicSchemeVariant, Icons;
+    show AnimatedIcon, AnimatedIcons, ColorScheme, Icons;
 import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -126,8 +126,10 @@ class PixelMediaCard extends ConsumerStatefulWidget {
   ConsumerState<PixelMediaCard> createState() => _PixelMediaCardState();
 }
 
-/// The card's colours: AOSP `ColorScheme(art, light, CONTENT)`; the buttons
-/// use its fixed primary.
+/// The card's colours: Android 17 `ColorScheme(art, light, CONTENT)`
+/// (`SPEC_2026`); defaults come from the phone's Monet scheme
+/// (`ColorSchemeTransition`: `system_on_surface_light`, `system_primary_dark`,
+/// `system_on_primary_dark`).
 class _MediaColors {
   const _MediaColors({
     required this.scrim,
@@ -135,10 +137,10 @@ class _MediaColors {
     required this.onButton,
   });
 
-  static const _MediaColors fallback = _MediaColors(
-    scrim: Color(0xFF41484D),
-    button: Color(0xFFE0E3E5),
-    onButton: Color(0xFF191C1E),
+  factory _MediaColors.defaults(ColorScheme scheme) => _MediaColors(
+    scrim: scheme.mediaBackgroundDefault,
+    button: scheme.mediaPrimaryDefault,
+    onButton: scheme.mediaOnPrimaryDefault,
   );
 
   final Color scrim;
@@ -153,7 +155,7 @@ class _PixelMediaCardState extends ConsumerState<PixelMediaCard>
   Duration _shown = Duration.zero;
   String _artUrl = '';
   ImageProvider? _art;
-  _MediaColors _colors = _MediaColors.fallback;
+  _MediaColors? _colors;
 
   /// A seek drag in progress, as a fraction of the track.
   double? _seeking;
@@ -180,8 +182,8 @@ class _PixelMediaCardState extends ConsumerState<PixelMediaCard>
     if (playback.artUrl != _artUrl) {
       _artUrl = playback.artUrl;
       _art = _imageFor(_artUrl);
-      _colors = _MediaColors.fallback;
-      if (_art case final art?) unawaited(_loadColors(_artUrl, art));
+      _colors = null;
+      if (_art != null) unawaited(_loadColors(_artUrl));
     }
     // The position moves while it plays.
     final ticking = playback.playing && playback.length > Duration.zero;
@@ -209,24 +211,16 @@ class _PixelMediaCardState extends ConsumerState<PixelMediaCard>
     return null;
   }
 
-  Future<void> _loadColors(String url, ImageProvider art) async {
-    try {
-      final scheme = await ColorScheme.fromImageProvider(
-        provider: art,
-        brightness: Brightness.light,
-        dynamicSchemeVariant: DynamicSchemeVariant.content,
+  Future<void> _loadColors(String url) async {
+    final scheme = await phoneMediaArtColorScheme(url);
+    if (!mounted || url != _artUrl || scheme == null) return;
+    setState(() {
+      _colors = _MediaColors(
+        scrim: scheme.onSurface,
+        button: scheme.primaryFixed,
+        onButton: scheme.onPrimaryFixed,
       );
-      if (!mounted || url != _artUrl) return;
-      setState(() {
-        _colors = _MediaColors(
-          scrim: scheme.onSurface,
-          button: scheme.primaryFixed,
-          onButton: scheme.onPrimaryFixed,
-        );
-      });
-    } on Object {
-      // A broken file keeps the plain colours.
-    }
+    });
   }
 
   void _open() {
@@ -246,7 +240,7 @@ class _PixelMediaCardState extends ConsumerState<PixelMediaCard>
     final playback = card?.playback ?? MprisPlaybackState.unavailable();
     _follow(playback);
     final service = ref.read(mediaPlayerServiceProvider);
-    final colors = _colors;
+    final colors = _colors ?? _MediaColors.defaults(phoneSchemeOf(context));
     final length = playback.length;
     final position = playback.positionAt(DateTime.now());
     final fraction =

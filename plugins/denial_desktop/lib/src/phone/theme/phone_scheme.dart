@@ -1,6 +1,11 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart' show ColorScheme;
 import 'package:flutter/widgets.dart';
 import 'package:material_color_utilities/hct/hct.dart';
+import 'package:material_color_utilities/quantize/quantizer_celebi.dart';
+import 'package:material_color_utilities/score/score.dart';
 
 import 'package:denial_flutter_sdk/settings.dart' show ShellPaletteStyle;
 import 'package:denial_flutter_sdk/shell_theme.dart';
@@ -264,6 +269,72 @@ extension PhoneSurfaceEffects on ColorScheme {
           0.5,
         )!.withValues(alpha: 0.5)
       : _tone(_dynamic.primaryPalette, 90, 0.5);
+
+  /// Media card fallback colours (SystemUI ColorSchemeTransition defaults:
+  /// system_on_surface_light, system_primary_dark, system_on_primary_dark).
+  Color get mediaBackgroundDefault => _tone(_dynamic.neutralPalette, 10);
+  Color get mediaPrimaryDefault => _tone(_dynamic.primaryPalette, 80);
+  Color get mediaOnPrimaryDefault => _tone(_dynamic.primaryPalette, 20);
+}
+
+/// Android 17's Monet CONTENT scheme (`ColorSpec.SpecVersion.SPEC_2026`, phone
+/// platform) for a media album-art seed colour.
+ColorScheme phoneContentColorScheme(int seedArgb, {bool dark = false}) {
+  final scheme = SchemeContent(
+    sourceColorHct: Hct.fromInt(seedArgb),
+    isDark: dark,
+    contrastLevel: 0,
+    specVersion: SpecVersion.SPEC_2026,
+  );
+  return phoneColorScheme(scheme);
+}
+
+/// Extracts a Monet `SPEC_2026` light CONTENT scheme from a local album art
+/// file URL (`file://` or absolute path), matching Android's `MediaColorSchemes`
+/// (`ColorScheme(art, light, CONTENT)`).
+Future<ColorScheme?> phoneMediaArtColorScheme(String url) async {
+  if (url.isEmpty) return null;
+  final uri = Uri.tryParse(url);
+  if (uri == null) return null;
+  final String path;
+  if (uri.scheme == 'file') {
+    path = uri.toFilePath();
+  } else if (uri.scheme.isEmpty && url.startsWith('/')) {
+    path = url;
+  } else {
+    return null;
+  }
+  try {
+    final bytes = await File(path).readAsBytes();
+    final codec = await ui.instantiateImageCodec(
+      bytes,
+      targetWidth: 112,
+      targetHeight: 112,
+    );
+    final frame = await codec.getNextFrame();
+    final data = await frame.image.toByteData(
+      format: ui.ImageByteFormat.rawRgba,
+    );
+    frame.image.dispose();
+    if (data == null) return null;
+    final rgba = data.buffer.asUint8List();
+    final pixels = <int>[];
+    for (var i = 0; i + 3 < rgba.length; i += 4) {
+      final a = rgba[i + 3];
+      if (a < 255) continue;
+      final r = rgba[i];
+      final g = rgba[i + 1];
+      final b = rgba[i + 2];
+      pixels.add((a << 24) | (r << 16) | (g << 8) | b);
+    }
+    if (pixels.isEmpty) return null;
+    final quantized = await QuantizerCelebi().quantize(pixels, 128);
+    final scored = Score.score(quantized.colorToCount);
+    if (scored.isEmpty) return null;
+    return phoneContentColorScheme(scored.first, dark: false);
+  } on Object {
+    return null;
+  }
 }
 
 /// The scrim Android's classic shade lays over the blurred scene
