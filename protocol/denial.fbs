@@ -828,6 +828,9 @@ table SettingsResponse {
 table DesktopNotificationAction {
   key:string;
   label:string;
+  // The Android action's intent name (`x-denial-action-intents`), empty for
+  // none: the Dynamic Bar tells a clock's pause from its start by it.
+  intent:string;
 }
 
 table DesktopNotificationImageData {
@@ -901,6 +904,18 @@ table DesktopNotification {
   // Android's sub text (`x-denial-sub-text`), shown in the header beside the
   // app's name: a download's time left, say. Empty for none.
   sub_text:string;
+  // The Android package that posted it (`x-denial-package`), empty for
+  // desktop senders.
+  app_package:string;
+  // Android's channel id (`x-denial-channel-id`), not its shown name.
+  channel_id:string;
+  // Milliseconds since the epoch the notification's chronometer counts from
+  // (or down to, with count_down): `x-denial-chronometer`, 0 for none.
+  chronometer_ms:long;
+  count_down:bool;
+  // Android's CallStyle (`x-denial-call`): "incoming", "ongoing" or
+  // "screening"; empty when it is no call.
+  call_type:string;
 }
 
 table DesktopNotificationEvent {

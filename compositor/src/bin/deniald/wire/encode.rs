@@ -1658,11 +1658,13 @@ fn encode_notification<'a>(
     for action in &notification.actions {
         let key = builder.create_string(&action.key);
         let label = builder.create_string(&action.label);
+        let intent = builder.create_string(&action.intent);
         action_offsets.push(fb::DesktopNotificationAction::create(
             builder,
             &fb::DesktopNotificationActionArgs {
                 key: Some(key),
                 label: Some(label),
+                intent: Some(intent),
             },
         ));
     }
@@ -1697,6 +1699,9 @@ fn encode_notification<'a>(
     let group_key = builder.create_string(&notification.group_key);
     let channel = builder.create_string(&notification.channel);
     let sub_text = builder.create_string(&notification.sub_text);
+    let app_package = builder.create_string(&notification.app_package);
+    let channel_id = builder.create_string(&notification.channel_id);
+    let call_type = builder.create_string(&notification.call_type);
     let control_offsets = notification
         .controls
         .iter()
@@ -1744,6 +1749,11 @@ fn encode_notification<'a>(
             controls: Some(controls),
             number: notification.number,
             sub_text: Some(sub_text),
+            app_package: Some(app_package),
+            channel_id: Some(channel_id),
+            chronometer_ms: notification.chronometer_ms,
+            count_down: notification.count_down,
+            call_type: Some(call_type),
             resident: notification.resident,
             transient: notification.transient,
             suppress_sound: notification.suppress_sound,

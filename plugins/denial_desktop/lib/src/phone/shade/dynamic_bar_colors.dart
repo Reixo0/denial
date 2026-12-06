@@ -21,6 +21,7 @@ const Color dynamicBarTeal = Color(0xFF5AC8FA);
 const Color dynamicBarBlue = Color(0xFF007AFF);
 const Color dynamicBarIndigo = Color(0xFF5856D6);
 const Color dynamicBarPurple = Color(0xFFAF52DE);
+const Color dynamicBarPausedGray = Color(0xFF8E8E93);
 
 /// ChipContentDark.
 const Color dynamicBarDarkContent = Color(0xFF1B1B1B);

@@ -1378,6 +1378,9 @@ class DenialWireCodec {
     final groupKey = source.groupKey ?? '';
     final channel = source.channel ?? '';
     final subText = source.subText ?? '';
+    final appPackage = source.appPackage ?? '';
+    final channelId = source.channelId ?? '';
+    final callType = source.callType ?? '';
     final controls = source.controls ?? const <String>[];
     final sourceMessages =
         source.messages ?? const <generated.DesktopNotificationMessage>[];
@@ -1396,6 +1399,9 @@ class DenialWireCodec {
         groupKey.length > denialWireMaxStringLength ||
         channel.length > denialWireMaxStringLength ||
         subText.length > denialWireMaxStringLength ||
+        appPackage.length > denialWireMaxStringLength ||
+        channelId.length > denialWireMaxStringLength ||
+        callType.length > denialWireMaxStringLength ||
         controls.length > 4 ||
         controls.any((control) => control.length > denialWireMaxStringLength) ||
         sourceActions.length > denialWireMaxNotificationActions ||
@@ -1408,12 +1414,16 @@ class DenialWireCodec {
     for (final action in sourceActions) {
       final key = action.key ?? '';
       final label = action.label ?? '';
+      final intent = action.intent ?? '';
       if (key.length > denialWireMaxStringLength ||
-          label.length > denialWireMaxStringLength) {
+          label.length > denialWireMaxStringLength ||
+          intent.length > denialWireMaxStringLength) {
         rejectedStructuredMessages += 1;
         return null;
       }
-      actions.add(model.DesktopNotificationAction(key: key, label: label));
+      actions.add(
+        model.DesktopNotificationAction(key: key, label: label, intent: intent),
+      );
     }
 
     final messages = <model.DesktopNotificationMessage>[];
@@ -1517,6 +1527,11 @@ class DenialWireCodec {
         controls: List<String>.unmodifiable(controls),
         number: source.number < 0 ? 0 : source.number,
         subText: subText,
+        appPackage: appPackage,
+        channelId: channelId,
+        chronometerMs: source.chronometerMs < 0 ? 0 : source.chronometerMs,
+        countDown: source.countDown,
+        callType: callType,
       ),
     );
   }

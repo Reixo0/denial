@@ -30,6 +30,81 @@ import 'dynamic_bar_colors.dart';
 // and the collapsed chip; the expanded panel, the lock screen chip and the
 // remaining events come later.
 
+/// How a clock event's chip text moves (PillIslandContent's TimerText,
+/// StopwatchText, AudioRecText, CallTimerText).
+enum DynamicBarClockKind {
+  /// Time left to [DynamicBarClock.epochMs]: formatCountdownLong.
+  countdown,
+
+  /// Time since [DynamicBarClock.epochMs]: formatCountdownLong.
+  elapsed,
+
+  /// Time since, with tenths: formatStopwatch.
+  stopwatch,
+
+  /// Time since, mm:ss only: formatElapsedTime (a call).
+  call,
+}
+
+/// A chip text that ticks; [paused] shows [pausedText] instead.
+@immutable
+class DynamicBarClock {
+  const DynamicBarClock(
+    this.kind,
+    this.epochMs, {
+    this.paused = false,
+    this.pausedText = 'Paused',
+  });
+
+  final DynamicBarClockKind kind;
+  final int epochMs;
+  final bool paused;
+  final String pausedText;
+
+  /// How often the text changes.
+  Duration get tick => kind == DynamicBarClockKind.stopwatch
+      ? const Duration(milliseconds: 200)
+      : const Duration(milliseconds: 500);
+
+  String format(int nowMs) {
+    if (paused) return pausedText;
+    final ms = kind == DynamicBarClockKind.countdown
+        ? epochMs - nowMs
+        : nowMs - epochMs;
+    final clamped = ms < 0 ? 0 : ms;
+    final secs = clamped ~/ 1000;
+    String two(int value) => value.toString().padLeft(2, '0');
+    switch (kind) {
+      case DynamicBarClockKind.countdown || DynamicBarClockKind.elapsed:
+        final mins = secs ~/ 60;
+        final hrs = mins ~/ 60;
+        return hrs > 0
+            ? '${two(hrs)}:${two(mins % 60)}:${two(secs % 60)}'
+            : '${two(mins)}:${two(secs % 60)}';
+      case DynamicBarClockKind.stopwatch:
+        final hrs = secs ~/ 3600;
+        final mins = (secs % 3600) ~/ 60;
+        final tenths = (clamped % 1000) ~/ 100;
+        return hrs > 0
+            ? '$hrs:${two(mins)}:${two(secs % 60)}.$tenths'
+            : '$mins:${two(secs % 60)}.$tenths';
+      case DynamicBarClockKind.call:
+        return '${two(secs ~/ 60)}:${two(secs % 60)}';
+    }
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is DynamicBarClock &&
+      other.kind == kind &&
+      other.epochMs == epochMs &&
+      other.paused == paused &&
+      other.pausedText == pausedText;
+
+  @override
+  int get hashCode => Object.hash(kind, epochMs, paused, pausedText);
+}
+
 /// One Dynamic Bar event (IslandEvent), with what its chip shows.
 class DynamicBarEvent {
   const DynamicBarEvent({
@@ -45,6 +120,7 @@ class DynamicBarEvent {
     this.plainText = false,
     this.label = '',
     this.detail = '',
+    this.clock,
   });
 
   final String id;
@@ -68,6 +144,12 @@ class DynamicBarEvent {
   /// text after it (secondaryTextFor), where they differ from [text].
   final String label;
   final String detail;
+
+  /// A ticking chip text (timer, stopwatch, recording, call), else [text].
+  final DynamicBarClock? clock;
+
+  /// The chip text as it reads now.
+  String textAt(int nowMs) => clock?.format(nowMs) ?? text;
 }
 
 class DynamicBarState {
@@ -132,7 +214,13 @@ class DynamicBarState {
       events.isEmpty ? null : events[pinned.clamp(0, events.length - 1)];
 
   /// The chip's badge counts events other than notifications.
-  int get count => events.where((event) => event.notification == null).length;
+  int get count => events
+      .where(
+        (event) =>
+            event.type != DynamicBarEventType.notification &&
+            event.type != DynamicBarEventType.promoted,
+      )
+      .length;
 }
 
 final dynamicBarProvider =
@@ -151,6 +239,37 @@ class DynamicBarController extends Notifier<DynamicBarState> {
   static const int _charging = 50;
   static const int _ringer = 40;
   static const int _promoted = 72;
+  static const int _call = 100;
+  static const int _recording = 84;
+  static const int _alarm = 48;
+  static const int _timer = 45;
+  static const int _stopwatch = 44;
+  static const int _clipboard = 25;
+
+  /// NotificationIslandManager's CLOCK_PACKAGES / ALARM_PACKAGES.
+  static const Set<String> _clockPackages = {
+    'com.google.android.deskclock',
+    'com.android.deskclock',
+  };
+  static const String _deskClock = 'com.android.deskclock.action.';
+
+  /// A timer's end while it is paused (its notification then says none).
+  final Map<int, int> _timerEnds = {};
+
+  /// A stopwatch's start, kept while its notification carries none.
+  final Map<int, int> _stopwatchStarts = {};
+
+  /// Alarms, with when each (re)posted: shown 5 s, 30 s while ringing.
+  final Map<int, (DateTime, bool)> _alarms = {};
+
+  /// The recording notification (AudioRecording) and its start.
+  int? _recordingId;
+  String _recordingOwner = '';
+  int _recordingStart = 0;
+
+  /// The clipboard entry the event shows; it stays until swiped away.
+  DynamicBarEvent? _clipboardEvent;
+  int? _clipboardId;
 
   /// Settings arrive from disk just after the shell starts; a ringer
   /// "change" then is the saved mode loading, not the user.
@@ -298,9 +417,406 @@ class DynamicBarController extends Notifier<DynamicBarState> {
           _raiseAlert(notification, next);
         }
       }
+      _trackAlarms(previous, next);
+      _trackRecording(previous, next);
+      _update();
+    });
+    // SystemIslandManager's clipboard listener: each new copy.
+    ref.listen(clipboardHistoryProvider, (previous, next) {
+      final entry = next.entries.where((entry) => entry.active).firstOrNull;
+      final known = _clipboardId;
+      _clipboardId = entry?.id ?? known;
+      if (entry == null || previous?.snapshot == null || entry.id == known) {
+        return;
+      }
+      final image = entry.kind == ClipboardHistoryContentKind.image;
+      final preview = image
+          ? ''
+          : entry.preview.trim().replaceAll(RegExp(r'\s+'), ' ');
+      _dismissed.remove('clipboard');
+      _clipboardEvent = DynamicBarEvent(
+        id: 'clipboard',
+        type: DynamicBarEventType.clipboard,
+        priority: _clipboard,
+        accent: dynamicBarIndigo,
+        icon: Icons.content_copy,
+        text: preview.isEmpty ? 'Copied' : preview,
+        label: preview.isEmpty ? (image ? 'Image copied' : 'Copied') : preview,
+      );
       _update();
     });
     return _compute();
+  }
+
+  /// onAlarmEvent: each post of an ongoing alarm shows it again, 5 s (30 s
+  /// while it rings).
+  void _trackAlarms(
+    DesktopNotificationsState? previous,
+    DesktopNotificationsState next,
+  ) {
+    _alarms.removeWhere((id, _) => !next.active.containsKey(id));
+    for (final notification in next.active.values) {
+      if (!_isAlarm(notification) ||
+          identical(previous?.active[notification.id], notification)) {
+        continue;
+      }
+      _dismissed.remove('alarm');
+      _alarms[notification.id] = (
+        DateTime.now(),
+        notification.category == 'alarm',
+      );
+    }
+  }
+
+  /// The recording's notification turning into a finished one from the same
+  /// app: "Saved" for 5 s (RecordingState.SAVED).
+  void _trackRecording(
+    DesktopNotificationsState? previous,
+    DesktopNotificationsState next,
+  ) {
+    final id = _recordingId;
+    if (id == null) return;
+    final now = next.active[id];
+    if (now != null && _recordingOf(now) != null) return;
+    final owner = _recordingOwner;
+    _recordingId = null;
+    final saved = next.active.values
+        .where(
+          (notification) =>
+              !notification.resident &&
+              _ownerOf(notification) == owner &&
+              !identical(previous?.active[notification.id], notification),
+        )
+        .firstOrNull;
+    if (saved == null) return;
+    _show(
+      DynamicBarEvent(
+        id: 'audio_recording',
+        type: DynamicBarEventType.audioRecording,
+        priority: _recording,
+        accent: dynamicBarGreen,
+        icon: Icons.check_circle,
+        text: 'Saved',
+        label: saved.summary.isEmpty ? saved.appName : saved.summary,
+        owner: saved.desktopEntry,
+        notification: saved,
+      ),
+      const Duration(seconds: 5),
+    );
+  }
+
+  static String _ownerOf(DesktopNotification notification) =>
+      notification.appPackage.isNotEmpty
+      ? notification.appPackage
+      : notification.desktopEntry.isNotEmpty
+      ? notification.desktopEntry
+      : notification.appName;
+
+  bool _isClock(DesktopNotification notification) =>
+      _clockPackages.contains(notification.appPackage);
+
+  bool _isAlarm(DesktopNotification notification) =>
+      notification.resident &&
+      (notification.category == 'alarm' || _isClock(notification)) &&
+      _clockKind(notification) == null;
+
+  /// A DeskClock notification's kind (NotificationIslandManager): 'stopwatch',
+  /// 'timer', or null for neither.
+  String? _clockKind(DesktopNotification notification) {
+    if (!_isClock(notification)) return null;
+    final channel = notification.channelId.toLowerCase();
+    final actions = notification.actions.where((a) => a.key != 'default');
+    final labels = [for (final a in actions) a.label.toLowerCase()];
+    final intents = {for (final a in actions) a.intent};
+    bool has(String name) => intents.contains('$_deskClock$name');
+    final stopwatch =
+        [
+          'START',
+          'PAUSE',
+          'RESET',
+          'LAP',
+          'SHOW',
+        ].any((verb) => has('${verb}_STOPWATCH')) ||
+        channel.contains('stopwatch') ||
+        labels.any((label) => label.contains('lap'));
+    if (stopwatch) return 'stopwatch';
+    final timer =
+        [
+          'START',
+          'PAUSE',
+          'RESET',
+          'SHOW',
+        ].any((verb) => has('${verb}_TIMER')) ||
+        has('ADD_MINUTE_TIMER') ||
+        channel.contains('timer') ||
+        channel.contains('firing') ||
+        notification.countDown ||
+        labels.any((label) => label.contains('+1') || label.contains('add'));
+    return timer ? 'timer' : null;
+  }
+
+  /// An ongoing notification with Stop and Pause or Resume (a recorder):
+  /// whether it is paused, or null when it is no recording.
+  bool? _recordingOf(DesktopNotification notification) {
+    if (!notification.resident ||
+        notification.category == 'transport' ||
+        _isClock(notification) ||
+        notification.callType.isNotEmpty) {
+      return null;
+    }
+    final media = ref.read(mediaPlaybackProvider).value;
+    if (media != null &&
+        media.available &&
+        media.desktopEntry.isNotEmpty &&
+        media.desktopEntry == notification.desktopEntry) {
+      return null;
+    }
+    bool named(DesktopNotificationAction action, String word) =>
+        action.intent == word.toUpperCase() ||
+        action.label.toLowerCase().contains(word);
+    final actions = [
+      for (final action in notification.actions)
+        if (action.key != 'default' &&
+            (named(action, 'stop') ||
+                named(action, 'pause') ||
+                named(action, 'resume')))
+          action,
+    ];
+    if (actions.length < 2 || !actions.any((a) => named(a, 'stop'))) {
+      return null;
+    }
+    if (actions.any((a) => named(a, 'resume'))) return true;
+    return false;
+  }
+
+  /// parseRecorderElapsedMs: "m:ss" or "h:mm:ss" in the text.
+  static int? _elapsedIn(String text) {
+    final match = RegExp(r'(\d+):(\d+)(?::(\d+))?').firstMatch(text);
+    if (match == null) return null;
+    final a = int.parse(match.group(1)!);
+    final b = int.parse(match.group(2)!);
+    final c = match.group(3) == null ? null : int.parse(match.group(3)!);
+    return (c == null ? a * 60 + b : a * 3600 + b * 60 + c) * 1000;
+  }
+
+  /// The events notifications give besides notification events: calls,
+  /// alarms, a clock's timer and stopwatch, a recording. Returns when the
+  /// list must be built again (an alarm's time running out).
+  DateTime? _notificationEvents(
+    Map<int, DesktopNotification> active,
+    DateTime now,
+    List<DynamicBarEvent> events,
+  ) {
+    final nowMs = now.millisecondsSinceEpoch;
+    DateTime? wake;
+    void wakeAt(DateTime at) {
+      if (wake == null || at.isBefore(wake!)) wake = at;
+    }
+
+    _timerEnds.removeWhere((id, _) => !active.containsKey(id));
+    _stopwatchStarts.removeWhere((id, _) => !active.containsKey(id));
+    var recording = false;
+    for (final notification in active.values) {
+      if (notification.groupSummary) continue;
+      final id = notification.id;
+      final title = notification.summary;
+      // handleCallNotification: CallStyle, or a call ringing here.
+      final callType = notification.callType;
+      if ((callType == 'incoming' || callType == 'ongoing') ||
+          notification.incomingCall) {
+        final ongoing = callType == 'ongoing';
+        events.add(
+          DynamicBarEvent(
+            id: 'call_$id',
+            type: DynamicBarEventType.call,
+            priority: _call,
+            accent: dynamicBarGreen,
+            icon: Icons.call,
+            text: ongoing ? '' : 'Incoming Call',
+            label: title.isEmpty ? 'Call' : title,
+            owner: notification.desktopEntry,
+            notification: notification,
+            clock: ongoing
+                ? DynamicBarClock(
+                    DynamicBarClockKind.call,
+                    notification.timeMs > 0 ? notification.timeMs : nowMs,
+                  )
+                : null,
+          ),
+        );
+        continue;
+      }
+      switch (_clockKind(notification)) {
+        case 'timer':
+          // handleTimer: the end is `when` while it lies ahead, else the
+          // chronometer's; paused, the end it had.
+          final labels = [
+            for (final a in notification.actions) a.label.toLowerCase(),
+          ];
+          final intents = {for (final a in notification.actions) a.intent};
+          var end = notification.timeMs > nowMs
+              ? notification.timeMs
+              : (notification.chronometerMs > nowMs
+                    ? notification.chronometerMs
+                    : 0);
+          final bool paused;
+          if (intents.contains('${_deskClock}START_TIMER')) {
+            paused = true;
+          } else if (intents.contains('${_deskClock}PAUSE_TIMER')) {
+            paused = false;
+          } else {
+            final pause = labels.any((label) => label.contains('pause'));
+            final resume = labels.any(
+              (label) =>
+                  label.contains('resume') ||
+                  label.contains('play') ||
+                  (label.contains('start') && !label.contains('stop')),
+            );
+            // Google Clock's own notification offers only "Reset all
+            // timers": with neither, an end ahead means it runs.
+            paused =
+                resume ||
+                (!pause &&
+                    end <= 0 &&
+                    labels.where((l) => l != 'open').isNotEmpty);
+          }
+          final kept = _timerEnds[id];
+          if (paused && kept != null && kept > 0) {
+            end = kept;
+          }
+          if (!paused) _timerEnds[id] = end;
+          // timerJob: gone 3 s after it ends.
+          if (end > 0 && !paused) {
+            final gone = DateTime.fromMillisecondsSinceEpoch(end + 3000);
+            if (!now.isBefore(gone)) continue;
+            wakeAt(gone);
+          }
+          final label = title.isEmpty ? 'Timer' : title;
+          events.add(
+            DynamicBarEvent(
+              id: 'timer',
+              type: DynamicBarEventType.timer,
+              priority: _timer,
+              accent: dynamicBarBlue,
+              icon: Icons.timer,
+              text: label,
+              label: label,
+              owner: notification.desktopEntry,
+              notification: notification,
+              clock: end > 0 || paused
+                  ? DynamicBarClock(
+                      DynamicBarClockKind.countdown,
+                      end,
+                      paused: paused,
+                    )
+                  : null,
+            ),
+          );
+          continue;
+        case 'stopwatch':
+          final labels = [
+            for (final a in notification.actions) a.label.toLowerCase(),
+          ];
+          final intents = {for (final a in notification.actions) a.intent};
+          final bool running;
+          if (intents.contains('${_deskClock}PAUSE_STOPWATCH') ||
+              intents.contains('${_deskClock}LAP_STOPWATCH')) {
+            running = true;
+          } else if (intents.contains('${_deskClock}START_STOPWATCH')) {
+            running = false;
+          } else {
+            running = labels.any(
+              (l) => l.contains('pause') || l.contains('lap'),
+            );
+          }
+          final start = notification.chronometerMs > 0
+              ? notification.chronometerMs
+              : (_stopwatchStarts[id] ?? nowMs);
+          _stopwatchStarts[id] = start;
+          events.add(
+            DynamicBarEvent(
+              id: 'stopwatch',
+              type: DynamicBarEventType.stopwatch,
+              priority: _stopwatch,
+              accent: dynamicBarMint,
+              icon: Icons.av_timer,
+              label: title.isEmpty ? 'Stopwatch' : title,
+              owner: notification.desktopEntry,
+              notification: notification,
+              clock: DynamicBarClock(
+                DynamicBarClockKind.stopwatch,
+                start,
+                paused: !running,
+              ),
+            ),
+          );
+          continue;
+      }
+      if (_alarms[id] case (final at, final ringing)) {
+        final gone = at.add(Duration(seconds: ringing ? 30 : 5));
+        if (now.isBefore(gone)) {
+          wakeAt(gone);
+          final label = title.isEmpty ? 'Alarm' : title;
+          events.add(
+            DynamicBarEvent(
+              id: 'alarm',
+              type: DynamicBarEventType.alarm,
+              priority: _alarm,
+              accent: dynamicBarOrange,
+              icon: Icons.alarm,
+              text: label,
+              label: label,
+              owner: notification.desktopEntry,
+              notification: notification,
+            ),
+          );
+        }
+        continue;
+      }
+      if (recording) continue;
+      final paused = _recordingOf(notification);
+      if (paused == null) continue;
+      recording = true;
+      // The start: the time in its text, else the one it had, else its
+      // chronometer, else now.
+      final elapsed = _elapsedIn(notification.body) ?? _elapsedIn(title);
+      final int start;
+      if (elapsed != null) {
+        start = nowMs - elapsed;
+      } else if (_recordingId == id && _recordingStart > 0) {
+        start = _recordingStart;
+      } else if (notification.chronometerMs > 0) {
+        start = notification.chronometerMs;
+      } else {
+        start = nowMs;
+      }
+      _recordingId = id;
+      _recordingOwner = _ownerOf(notification);
+      _recordingStart = start;
+      _timed.remove('audio_recording')?.$2.cancel();
+      events.add(
+        DynamicBarEvent(
+          id: 'audio_recording',
+          type: DynamicBarEventType.audioRecording,
+          priority: _recording,
+          accent: paused ? dynamicBarPausedGray : dynamicBarRed,
+          icon: paused ? Icons.pause : Icons.mic,
+          label: paused ? 'Paused' : 'Recording',
+          owner: notification.desktopEntry,
+          notification: notification,
+          clock: DynamicBarClock(
+            DynamicBarClockKind.elapsed,
+            start,
+            paused: paused,
+            pausedText: DynamicBarClock(
+              DynamicBarClockKind.elapsed,
+              start,
+            ).format(nowMs),
+          ),
+        ),
+      );
+    }
+    return wake;
   }
 
   /// NotificationIslandManager: which notifications become events.
@@ -410,6 +926,12 @@ class DynamicBarController extends Notifier<DynamicBarState> {
       return;
     }
     _timed.remove(event.id)?.$2.cancel();
+    // clearClipboard: a swiped copy is gone, not only hidden.
+    if (event.type == DynamicBarEventType.clipboard) {
+      _clipboardEvent = null;
+      _update();
+      return;
+    }
     _dismissed.add(event.id);
     _update();
   }
@@ -526,6 +1048,8 @@ class DynamicBarController extends Notifier<DynamicBarState> {
     }
 
     final active = ref.read(desktopNotificationsProvider).active;
+    final clockWake = _notificationEvents(active, now, events);
+    if (_clipboardEvent case final clipboard?) events.add(clipboard);
     // NotificationIslandManager: an ongoing notification with progress (a
     // download, an upload) is a promoted ongoing event while it lasts.
     for (final notification in active.values) {
@@ -577,6 +1101,10 @@ class DynamicBarController extends Notifier<DynamicBarState> {
           notification: notification,
         ),
       );
+    }
+    if (clockWake != null &&
+        (nextDecay == null || clockWake.isBefore(nextDecay))) {
+      nextDecay = clockWake;
     }
     _decay?.cancel();
     _decay = nextDecay == null
@@ -876,7 +1404,10 @@ class _DynamicChip extends ConsumerWidget {
             ? NotificationSmallIcon(image: small, color: content)
             : _appIcon(notification),
       );
-    } else if (notification != null) {
+    } else if (notification != null &&
+        (event.type == DynamicBarEventType.notification ||
+            event.type == DynamicBarEventType.call)) {
+      // CallPillIcon: the app's icon too.
       icon = _appIcon(notification);
     } else {
       icon = Icon(event.icon, size: 14 * dp, color: content);
@@ -888,6 +1419,18 @@ class _DynamicChip extends ConsumerWidget {
           event.type == DynamicBarEventType.notification &&
           event.text.isEmpty)
         Icon(Icons.notifications, size: 14 * dp, color: dynamicBarBlue)
+      else if (event.clock case final clock?)
+        Flexible(
+          child: DynamicBarClockText(
+            clock: clock,
+            // PillMono: labelSmall in monospace.
+            style: _text(textColor).copyWith(
+              fontFamily: 'monospace',
+              fontVariations: const [],
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        )
       else
         _label(text, textColor, max: media != null ? 90 : null),
       if (count > 1) ...[
@@ -911,6 +1454,60 @@ class _DynamicChip extends ConsumerWidget {
       ],
     ];
   }
+}
+
+/// A [DynamicBarClock]'s text, redrawn as it changes.
+class DynamicBarClockText extends StatefulWidget {
+  const DynamicBarClockText({
+    super.key,
+    required this.clock,
+    required this.style,
+  });
+
+  final DynamicBarClock clock;
+  final TextStyle style;
+
+  @override
+  State<DynamicBarClockText> createState() => _DynamicBarClockTextState();
+}
+
+class _DynamicBarClockTextState extends State<DynamicBarClockText> {
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  @override
+  void didUpdateWidget(covariant DynamicBarClockText oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.clock != widget.clock) _start();
+  }
+
+  void _start() {
+    _tick?.cancel();
+    _tick = widget.clock.paused
+        ? null
+        : Timer.periodic(widget.clock.tick, (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Text(
+    widget.clock.format(DateTime.now().millisecondsSinceEpoch),
+    maxLines: 1,
+    softWrap: false,
+    overflow: TextOverflow.clip,
+    textScaler: TextScaler.noScaling,
+    style: widget.style,
+  );
 }
 
 /// The colour of [event]'s chip and cards (chipAccentColorFor): the

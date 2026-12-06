@@ -411,7 +411,18 @@ Widget _islandEventContent(
     accent: event.accent,
     scheme: scheme,
     icon: Icon(event.icon, size: 28, color: event.accent),
-    title: [Text(event.text, style: _titleMedium(scheme.onSurface))],
+    title: [
+      Text(
+        event.label.isNotEmpty ? event.label : event.text,
+        style: _titleMedium(scheme.onSurface),
+      ),
+      if (event.clock case final clock?)
+        DynamicBarClockText(
+          clock: clock,
+          style: _titleMedium(scheme.onSurfaceVariant)
+              .copyWith(fontFamily: 'monospace', fontVariations: const []),
+        ),
+    ],
   ),
 };
 

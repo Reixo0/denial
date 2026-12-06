@@ -5,10 +5,17 @@ enum DesktopNotificationEventKind { added, replaced, closed }
 enum DesktopNotificationUrgency { low, normal, critical }
 
 class DesktopNotificationAction {
-  const DesktopNotificationAction({required this.key, required this.label});
+  const DesktopNotificationAction({
+    required this.key,
+    required this.label,
+    this.intent = '',
+  });
 
   final String key;
   final String label;
+
+  /// The Android action's intent name, empty for none.
+  final String intent;
 }
 
 /// One message of a conversation, as the sender showed it.
@@ -76,6 +83,11 @@ class DesktopNotification {
     this.controls = const <String>[],
     this.number = 0,
     this.subText = '',
+    this.appPackage = '',
+    this.channelId = '',
+    this.chronometerMs = 0,
+    this.countDown = false,
+    this.callType = '',
   });
 
   final int id;
@@ -143,6 +155,20 @@ class DesktopNotification {
   /// Android's sub text, shown in the header beside the app's name (a
   /// download's time left): empty for none.
   final String subText;
+
+  /// The Android package that posted it; empty for desktop senders.
+  final String appPackage;
+
+  /// Android's channel id (not its shown name).
+  final String channelId;
+
+  /// Epoch ms the notification's chronometer counts from, or down to when
+  /// [countDown]; 0 for none (a clock's timer or stopwatch, a call).
+  final int chronometerMs;
+  final bool countDown;
+
+  /// Android's CallStyle: incoming, ongoing or screening; empty for none.
+  final String callType;
 
   /// Ongoing notifications belong in history, without a heads-up banner.
   bool get historyOnly => resident || expireTimeoutMs == 0;

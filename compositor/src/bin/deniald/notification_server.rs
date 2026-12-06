@@ -58,6 +58,8 @@ pub(super) enum NotificationUrgency {
 pub(super) struct NotificationAction {
     pub(super) key: String,
     pub(super) label: String,
+    /// `x-denial-action-intents`: the Android action's intent name.
+    pub(super) intent: String,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -125,6 +127,16 @@ pub(super) struct Notification {
     /// `x-denial-sub-text`: Android's sub text for the header (a
     /// download's time left), empty for none.
     pub(super) sub_text: String,
+    /// `x-denial-package`: the Android package that posted it.
+    pub(super) app_package: String,
+    /// `x-denial-channel-id`: Android's channel id.
+    pub(super) channel_id: String,
+    /// `x-denial-chronometer`: epoch ms the chronometer counts from, or
+    /// down to with `x-denial-count-down`; 0 for none.
+    pub(super) chronometer_ms: i64,
+    pub(super) count_down: bool,
+    /// `x-denial-call`: Android's CallStyle (incoming, ongoing, screening).
+    pub(super) call_type: String,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -866,7 +878,7 @@ fn normalize_notification(
         app_icon: bounded_string(app_icon),
         summary: bounded_string(summary),
         body: bounded_string(body),
-        actions: normalize_actions(actions),
+        actions: with_intents(normalize_actions(actions), hints),
         urgency,
         category: hint_string(hints, "category"),
         desktop_entry,
@@ -902,7 +914,37 @@ fn normalize_notification(
         controls: parse_controls(hints),
         number: hint_i32(hints, "x-denial-number").unwrap_or(0).max(0),
         sub_text: hint_string(hints, "x-denial-sub-text"),
+        app_package: hint_string(hints, "x-denial-package"),
+        channel_id: hint_string(hints, "x-denial-channel-id"),
+        chronometer_ms: hints
+            .get("x-denial-chronometer")
+            .and_then(|value| i64::try_from(value).ok())
+            .filter(|time| *time > 0)
+            .unwrap_or(0),
+        count_down: hint_bool(hints, "x-denial-count-down"),
+        call_type: hint_string(hints, "x-denial-call"),
     }
+}
+
+/// Each action's Android intent name, from `x-denial-action-intents`
+/// (pairs of action key and intent).
+fn with_intents(
+    mut actions: Vec<NotificationAction>,
+    hints: &HashMap<String, OwnedValue>,
+) -> Vec<NotificationAction> {
+    let Some(intents) = hints
+        .get("x-denial-action-intents")
+        .and_then(|value| value.try_clone().ok())
+        .and_then(|value| Vec::<(String, String)>::try_from(value).ok())
+    else {
+        return actions;
+    };
+    for action in &mut actions {
+        if let Some((_, intent)) = intents.iter().find(|(key, _)| *key == action.key) {
+            action.intent = bounded_str(intent);
+        }
+    }
+    actions
 }
 
 /// The settings a sender takes as actions: only Denial's known ones.
@@ -968,6 +1010,7 @@ fn normalize_actions(actions: Vec<String>) -> Vec<NotificationAction> {
         normalized.push(NotificationAction {
             key,
             label: bounded_str(&pair[1]),
+            intent: String::new(),
         });
     }
     normalized
@@ -980,13 +1023,12 @@ fn parse_image_data(
     type RawImage = (i32, i32, i32, bool, i32, i32, Vec<u8>);
 
     let (width, height, row_stride, has_alpha, bits_per_sample, channels, data) =
-        keys.iter()
-            .find_map(|key| {
-                hints
-                    .get(*key)
-                    .and_then(|value| value.try_clone().ok())
-                    .and_then(|value| RawImage::try_from(value).ok())
-            })?;
+        keys.iter().find_map(|key| {
+            hints
+                .get(*key)
+                .and_then(|value| value.try_clone().ok())
+                .and_then(|value| RawImage::try_from(value).ok())
+        })?;
     let expected_channels = if has_alpha { 4 } else { 3 };
     if width <= 0
         || height <= 0

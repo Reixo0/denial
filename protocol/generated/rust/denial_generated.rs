@@ -10450,6 +10450,7 @@ impl<'a> flatbuffers::Follow<'a> for DesktopNotificationAction<'a> {
 impl<'a> DesktopNotificationAction<'a> {
   pub const VT_KEY: flatbuffers::VOffsetT = 4;
   pub const VT_LABEL: flatbuffers::VOffsetT = 6;
+  pub const VT_INTENT: flatbuffers::VOffsetT = 8;
 
   #[inline]
   pub unsafe fn init_from_table(table: flatbuffers::Table<'a>) -> Self {
@@ -10461,6 +10462,7 @@ impl<'a> DesktopNotificationAction<'a> {
     args: &'args DesktopNotificationActionArgs<'args>
   ) -> flatbuffers::WIPOffset<DesktopNotificationAction<'bldr>> {
     let mut builder = DesktopNotificationActionBuilder::new(_fbb);
+    if let Some(x) = args.intent { builder.add_intent(x); }
     if let Some(x) = args.label { builder.add_label(x); }
     if let Some(x) = args.key { builder.add_key(x); }
     builder.finish()
@@ -10481,6 +10483,13 @@ impl<'a> DesktopNotificationAction<'a> {
     // which contains a valid value in this slot
     unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<&str>>(DesktopNotificationAction::VT_LABEL, None)}
   }
+  #[inline]
+  pub fn intent(&self) -> Option<&'a str> {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<&str>>(DesktopNotificationAction::VT_INTENT, None)}
+  }
 }
 
 impl flatbuffers::Verifiable for DesktopNotificationAction<'_> {
@@ -10492,6 +10501,7 @@ impl flatbuffers::Verifiable for DesktopNotificationAction<'_> {
     v.visit_table(pos)?
      .visit_field::<flatbuffers::ForwardsUOffset<&str>>("key", Self::VT_KEY, false)?
      .visit_field::<flatbuffers::ForwardsUOffset<&str>>("label", Self::VT_LABEL, false)?
+     .visit_field::<flatbuffers::ForwardsUOffset<&str>>("intent", Self::VT_INTENT, false)?
      .finish();
     Ok(())
   }
@@ -10499,6 +10509,7 @@ impl flatbuffers::Verifiable for DesktopNotificationAction<'_> {
 pub struct DesktopNotificationActionArgs<'a> {
     pub key: Option<flatbuffers::WIPOffset<&'a str>>,
     pub label: Option<flatbuffers::WIPOffset<&'a str>>,
+    pub intent: Option<flatbuffers::WIPOffset<&'a str>>,
 }
 impl<'a> Default for DesktopNotificationActionArgs<'a> {
   #[inline]
@@ -10506,6 +10517,7 @@ impl<'a> Default for DesktopNotificationActionArgs<'a> {
     DesktopNotificationActionArgs {
       key: None,
       label: None,
+      intent: None,
     }
   }
 }
@@ -10522,6 +10534,10 @@ impl<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> DesktopNotificationActionBuilde
   #[inline]
   pub fn add_label(&mut self, label: flatbuffers::WIPOffset<&'b  str>) {
     self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(DesktopNotificationAction::VT_LABEL, label);
+  }
+  #[inline]
+  pub fn add_intent(&mut self, intent: flatbuffers::WIPOffset<&'b  str>) {
+    self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(DesktopNotificationAction::VT_INTENT, intent);
   }
   #[inline]
   pub fn new(_fbb: &'b mut flatbuffers::FlatBufferBuilder<'a, A>) -> DesktopNotificationActionBuilder<'a, 'b, A> {
@@ -10543,6 +10559,7 @@ impl core::fmt::Debug for DesktopNotificationAction<'_> {
     let mut ds = f.debug_struct("DesktopNotificationAction");
       ds.field("key", &self.key());
       ds.field("label", &self.label());
+      ds.field("intent", &self.intent());
       ds.finish()
   }
 }
@@ -10910,6 +10927,11 @@ impl<'a> DesktopNotification<'a> {
   pub const VT_CONTROLS: flatbuffers::VOffsetT = 68;
   pub const VT_NUMBER: flatbuffers::VOffsetT = 70;
   pub const VT_SUB_TEXT: flatbuffers::VOffsetT = 72;
+  pub const VT_APP_PACKAGE: flatbuffers::VOffsetT = 74;
+  pub const VT_CHANNEL_ID: flatbuffers::VOffsetT = 76;
+  pub const VT_CHRONOMETER_MS: flatbuffers::VOffsetT = 78;
+  pub const VT_COUNT_DOWN: flatbuffers::VOffsetT = 80;
+  pub const VT_CALL_TYPE: flatbuffers::VOffsetT = 82;
 
   #[inline]
   pub unsafe fn init_from_table(table: flatbuffers::Table<'a>) -> Self {
@@ -10921,7 +10943,11 @@ impl<'a> DesktopNotification<'a> {
     args: &'args DesktopNotificationArgs<'args>
   ) -> flatbuffers::WIPOffset<DesktopNotification<'bldr>> {
     let mut builder = DesktopNotificationBuilder::new(_fbb);
+    builder.add_chronometer_ms(args.chronometer_ms);
     builder.add_time_ms(args.time_ms);
+    if let Some(x) = args.call_type { builder.add_call_type(x); }
+    if let Some(x) = args.channel_id { builder.add_channel_id(x); }
+    if let Some(x) = args.app_package { builder.add_app_package(x); }
     if let Some(x) = args.sub_text { builder.add_sub_text(x); }
     builder.add_number(args.number);
     if let Some(x) = args.controls { builder.add_controls(x); }
@@ -10946,6 +10972,7 @@ impl<'a> DesktopNotification<'a> {
     if let Some(x) = args.app_name { builder.add_app_name(x); }
     if let Some(x) = args.sender { builder.add_sender(x); }
     builder.add_id(args.id);
+    builder.add_count_down(args.count_down);
     builder.add_clearable(args.clearable);
     builder.add_group_summary(args.group_summary);
     builder.add_alert(args.alert);
@@ -11205,6 +11232,41 @@ impl<'a> DesktopNotification<'a> {
     // which contains a valid value in this slot
     unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<&str>>(DesktopNotification::VT_SUB_TEXT, None)}
   }
+  #[inline]
+  pub fn app_package(&self) -> Option<&'a str> {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<&str>>(DesktopNotification::VT_APP_PACKAGE, None)}
+  }
+  #[inline]
+  pub fn channel_id(&self) -> Option<&'a str> {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<&str>>(DesktopNotification::VT_CHANNEL_ID, None)}
+  }
+  #[inline]
+  pub fn chronometer_ms(&self) -> i64 {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<i64>(DesktopNotification::VT_CHRONOMETER_MS, Some(0)).unwrap()}
+  }
+  #[inline]
+  pub fn count_down(&self) -> bool {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<bool>(DesktopNotification::VT_COUNT_DOWN, Some(false)).unwrap()}
+  }
+  #[inline]
+  pub fn call_type(&self) -> Option<&'a str> {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<&str>>(DesktopNotification::VT_CALL_TYPE, None)}
+  }
 }
 
 impl flatbuffers::Verifiable for DesktopNotification<'_> {
@@ -11249,6 +11311,11 @@ impl flatbuffers::Verifiable for DesktopNotification<'_> {
      .visit_field::<flatbuffers::ForwardsUOffset<flatbuffers::Vector<'_, flatbuffers::ForwardsUOffset<&'_ str>>>>("controls", Self::VT_CONTROLS, false)?
      .visit_field::<i32>("number", Self::VT_NUMBER, false)?
      .visit_field::<flatbuffers::ForwardsUOffset<&str>>("sub_text", Self::VT_SUB_TEXT, false)?
+     .visit_field::<flatbuffers::ForwardsUOffset<&str>>("app_package", Self::VT_APP_PACKAGE, false)?
+     .visit_field::<flatbuffers::ForwardsUOffset<&str>>("channel_id", Self::VT_CHANNEL_ID, false)?
+     .visit_field::<i64>("chronometer_ms", Self::VT_CHRONOMETER_MS, false)?
+     .visit_field::<bool>("count_down", Self::VT_COUNT_DOWN, false)?
+     .visit_field::<flatbuffers::ForwardsUOffset<&str>>("call_type", Self::VT_CALL_TYPE, false)?
      .finish();
     Ok(())
   }
@@ -11289,6 +11356,11 @@ pub struct DesktopNotificationArgs<'a> {
     pub controls: Option<flatbuffers::WIPOffset<flatbuffers::Vector<'a, flatbuffers::ForwardsUOffset<&'a str>>>>,
     pub number: i32,
     pub sub_text: Option<flatbuffers::WIPOffset<&'a str>>,
+    pub app_package: Option<flatbuffers::WIPOffset<&'a str>>,
+    pub channel_id: Option<flatbuffers::WIPOffset<&'a str>>,
+    pub chronometer_ms: i64,
+    pub count_down: bool,
+    pub call_type: Option<flatbuffers::WIPOffset<&'a str>>,
 }
 impl<'a> Default for DesktopNotificationArgs<'a> {
   #[inline]
@@ -11329,6 +11401,11 @@ impl<'a> Default for DesktopNotificationArgs<'a> {
       controls: None,
       number: 0,
       sub_text: None,
+      app_package: None,
+      channel_id: None,
+      chronometer_ms: 0,
+      count_down: false,
+      call_type: None,
     }
   }
 }
@@ -11479,6 +11556,26 @@ impl<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> DesktopNotificationBuilder<'a, 
     self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(DesktopNotification::VT_SUB_TEXT, sub_text);
   }
   #[inline]
+  pub fn add_app_package(&mut self, app_package: flatbuffers::WIPOffset<&'b  str>) {
+    self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(DesktopNotification::VT_APP_PACKAGE, app_package);
+  }
+  #[inline]
+  pub fn add_channel_id(&mut self, channel_id: flatbuffers::WIPOffset<&'b  str>) {
+    self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(DesktopNotification::VT_CHANNEL_ID, channel_id);
+  }
+  #[inline]
+  pub fn add_chronometer_ms(&mut self, chronometer_ms: i64) {
+    self.fbb_.push_slot::<i64>(DesktopNotification::VT_CHRONOMETER_MS, chronometer_ms, 0);
+  }
+  #[inline]
+  pub fn add_count_down(&mut self, count_down: bool) {
+    self.fbb_.push_slot::<bool>(DesktopNotification::VT_COUNT_DOWN, count_down, false);
+  }
+  #[inline]
+  pub fn add_call_type(&mut self, call_type: flatbuffers::WIPOffset<&'b  str>) {
+    self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(DesktopNotification::VT_CALL_TYPE, call_type);
+  }
+  #[inline]
   pub fn new(_fbb: &'b mut flatbuffers::FlatBufferBuilder<'a, A>) -> DesktopNotificationBuilder<'a, 'b, A> {
     let start = _fbb.start_table();
     DesktopNotificationBuilder {
@@ -11531,6 +11628,11 @@ impl core::fmt::Debug for DesktopNotification<'_> {
       ds.field("controls", &self.controls());
       ds.field("number", &self.number());
       ds.field("sub_text", &self.sub_text());
+      ds.field("app_package", &self.app_package());
+      ds.field("channel_id", &self.channel_id());
+      ds.field("chronometer_ms", &self.chronometer_ms());
+      ds.field("count_down", &self.count_down());
+      ds.field("call_type", &self.call_type());
       ds.finish()
   }
 }
