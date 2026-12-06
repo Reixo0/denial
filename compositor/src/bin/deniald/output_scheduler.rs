@@ -1192,21 +1192,76 @@ impl OutputScheduler {
             .position(|pool| pool.output_id == output.output_id)
             .ok_or("Flutter published a frame for an unknown output")?;
         let pool = &self.ready_fences[fence_pool_index];
-        if output.configuration_generation == 0
-            || output.configuration_generation != pool.configuration_generation
-            || output.render_view_id != pool.render_view_id
-            || !output
-                .damage
-                .matches_size(pool.size.width, pool.size.height)
-            || pool
-                .slots
-                .get(output.index)
-                .is_none_or(|slot| !slot.is_available())
-            || output.request.tick.output != output.output_id
-            || output.request.tick.presentation_target
-                != output.request.tick.render_deadline + output.request.tick.interval
+        let gen_zero = output.configuration_generation == 0;
+        let gen_mismatch = output.configuration_generation != pool.configuration_generation;
+        let view_mismatch = output.render_view_id != pool.render_view_id;
+        let damage_mismatch = !output
+            .damage
+            .matches_size(pool.size.width, pool.size.height);
+        let slot_unavailable = pool
+            .slots
+            .get(output.index)
+            .is_none_or(|slot| !slot.is_available());
+        let tick_output_mismatch = output.request.tick.output != output.output_id;
+        let tick_target_mismatch = output.request.tick.presentation_target
+            != output.request.tick.render_deadline + output.request.tick.interval;
+        if gen_zero
+            || gen_mismatch
+            || view_mismatch
+            || damage_mismatch
+            || slot_unavailable
+            || tick_output_mismatch
+            || tick_target_mismatch
         {
-            return Err("Flutter output metadata does not match its native pool".into());
+            warn!(
+                output_id = ?output.output_id,
+                index = output.index,
+                output_gen = output.configuration_generation,
+                pool_gen = pool.configuration_generation,
+                output_view = ?output.render_view_id,
+                pool_view = ?pool.render_view_id,
+                pool_width = pool.size.width,
+                pool_height = pool.size.height,
+                gen_zero,
+                gen_mismatch,
+                view_mismatch,
+                damage_mismatch,
+                slot_unavailable,
+                tick_output_mismatch,
+                tick_target_mismatch,
+                tick_interval_ns = output.request.tick.interval.as_nanos(),
+                tick_nominal_ns = output.request.tick.nominal_interval.as_nanos(),
+                "dropping Flutter output frame whose metadata does not match its native pool"
+            );
+            if !gen_zero && !gen_mismatch && !view_mismatch && !slot_unavailable {
+                let token = next_ready_fence_token();
+                let watch = output
+                    .fence
+                    .as_ref()
+                    .map(|fence| fence.as_fd().try_clone_to_owned())
+                    .transpose()?
+                    .map(|fence| ReadyFenceWatch {
+                        fence,
+                        signal: ReadyFenceSignal {
+                            output: output.output_id,
+                            index: output.index,
+                            token,
+                        },
+                    });
+                if runtime.publish_output(&output).is_ok() {
+                    let slot = &mut self.ready_fences[fence_pool_index].slots[output.index];
+                    slot.claim(output.fence, 1, token)
+                        .expect("prevalidated Flutter fence slot changed during drop");
+                    if slot.signaled {
+                        runtime.release_output(output.output_id, output.index)?;
+                        slot.release_user()?;
+                    } else {
+                        slot.discard_user_when_signaled()?;
+                    }
+                    return Ok(watch);
+                }
+            }
+            return Ok(None);
         }
         if self
             .pipelines

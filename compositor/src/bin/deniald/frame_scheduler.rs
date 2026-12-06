@@ -513,6 +513,7 @@ impl OutputTimelines {
                 let interval = refresh_interval(scanout);
                 if interval != timeline.source.interval {
                     timeline.source.interval = interval;
+                    timeline.pending_phase_adjustment_nanos = 0;
                     timeline.phase_snaps = PHASE_SNAP_PRESENTATIONS;
                 }
             }
@@ -661,10 +662,10 @@ impl OutputTimeline {
             advance_deadline(self.next_tick, self.source.interval, missed_periods);
         let sequence = self.next_sequence.wrapping_add(missed_periods as u64);
         let nominal_next_tick = render_deadline + self.source.interval;
-        self.next_tick = shift_instant(
-            nominal_next_tick,
-            std::mem::take(&mut self.pending_phase_adjustment_nanos),
-        );
+        let half_period = (self.source.interval.as_nanos() / 2).min(i64::MAX as u128) as i64;
+        let phase_adjustment = std::mem::take(&mut self.pending_phase_adjustment_nanos)
+            .clamp(-half_period, half_period);
+        self.next_tick = shift_instant(nominal_next_tick, phase_adjustment);
         self.next_sequence = sequence.wrapping_add(1);
         let presentation_target = self.next_tick;
         Some(FrameTick {
@@ -961,5 +962,28 @@ mod tests {
             scheduler.render_requests()[0].tick.render_deadline,
             now + interval * 2
         );
+    }
+
+    #[test]
+    fn phase_adjustment_cannot_invert_presentation_target_after_interval_shrinks() {
+        let now = Instant::now();
+        let slow = Duration::from_nanos(16_666_667);
+        let fast = Duration::from_nanos(6_944_444);
+        let mut timeline = OutputTimeline::new(
+            TimelineSource {
+                output: OutputId(1),
+                interval: slow,
+            },
+            now,
+        );
+        timeline.phase_snaps = PHASE_SNAP_PRESENTATIONS;
+        let target = now + slow;
+        timeline.observe_presentation(target, target - Duration::from_millis(8));
+        assert!(timeline.pending_phase_adjustment_nanos < -(fast.as_nanos() as i64));
+
+        timeline.source.interval = fast;
+        let tick = timeline.take_tick(now).expect("tick should be due");
+        assert!(tick.interval > Duration::ZERO);
+        assert_eq!(tick.presentation_target, tick.render_deadline + tick.interval);
     }
 }
