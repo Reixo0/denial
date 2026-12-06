@@ -20,6 +20,7 @@ import 'package:denial_flutter_sdk/state.dart';
 import '../../core/state/adaptive_brightness.dart';
 import '../../core/state/airplane.dart';
 import '../../core/state/cooling.dart';
+import '../../core/state/data_usage.dart';
 import '../../core/state/flashlight.dart';
 import '../state/unlock_then.dart';
 import '../../core/state/quick_settings.dart';
@@ -1233,11 +1234,12 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
               child: RepaintBoundary(
                 child: SizedBox(
                   height: PixelPagedTileGrid.footerHeight,
-                  // AOSP FooterBar: the page dots centred, the edit button
-                  // at the end.
+                  // AOSP FooterBar: the build number (EvolutionX: data
+                  // usage) at the start, the page dots centred, the edit
+                  // button at the end.
                   child: Row(
                     children: <Widget>[
-                      const Spacer(),
+                      const Expanded(child: _DataUsageLine()),
                       PixelPagerDots(controller: _pages, count: pages.length),
                       Expanded(
                         child: Align(
@@ -1600,6 +1602,55 @@ class _EmptyNotifications extends StatelessWidget {
             color: scheme.onSurfaceVariant,
             fontSize: 14,
             fontWeight: FontWeight.w500,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// EvolutionX's footer data usage (BuildNumber with qs_show_data_usage):
+/// bodySmall in onSurface, clipped at the page dots. A long press opens the
+/// mobile network settings (Android: data usage).
+class _DataUsageLine extends ConsumerWidget {
+  const _DataUsageLine();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final usage = ref.watch(dataUsageProvider);
+    final bytes = usage.bytes;
+    if (!usage.show || bytes == null) return const SizedBox.shrink();
+    final l10n = context.l10n;
+    final network = dataUsageNetworkLabel(
+      usage,
+      wifiDefault: l10n.commonWifi,
+      dataDefault: l10n.quickSettingsDataDefault,
+    );
+    final amount = formatDataSize(bytes);
+    final text = usage.weekly
+        ? l10n.quickSettingsDataUsedThisWeek(amount, network)
+        : l10n.quickSettingsDataUsedToday(amount, network);
+    final scheme = phoneSchemeOf(context);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onLongPress: () {
+        Haptic.heavyClick.play();
+        ref
+            .read(unlockThenProvider.notifier)
+            .run(() => openPhoneSettingsFromShade(ref, 'mobile'));
+      },
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(
+          text,
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.clip,
+          style: TextStyle(
+            color: scheme.onSurface,
+            fontSize: 12,
+            height: 16 / 12,
+            letterSpacing: 0.4,
           ),
         ),
       ),

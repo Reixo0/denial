@@ -1675,5 +1675,8 @@
   "quickSettingsCoolingOff": "关闭",
   "quickSettingsGameMode": "游戏模式",
   "quickSettingsAirplane": "飞行模式",
-  "quickSettingsAdaptiveBrightness": "自动调节亮度"
+  "quickSettingsAdaptiveBrightness": "自动调节亮度",
+  "quickSettingsDataUsedToday": "今天已使用 {amount}（{network}）",
+  "quickSettingsDataUsedThisWeek": "本周已使用 {amount}（{network}）",
+  "quickSettingsDataDefault": "数据"
 }

@@ -7419,5 +7419,11 @@
   "quickSettingsAirplane": "Airplane mode",
   "@quickSettingsAirplane": {"description": "Quick Settings text: quickSettingsAirplane."},
   "quickSettingsAdaptiveBrightness": "Adaptive brightness",
-  "@quickSettingsAdaptiveBrightness": {"description": "Quick Settings text: quickSettingsAdaptiveBrightness."}
+  "@quickSettingsAdaptiveBrightness": {"description": "Quick Settings text: quickSettingsAdaptiveBrightness."},
+  "quickSettingsDataUsedToday": "{amount} used today ({network})",
+  "@quickSettingsDataUsedToday": {"description": "Quick Settings footer: data used since midnight on a network.", "placeholders": {"amount": {"type": "String"}, "network": {"type": "String"}}},
+  "quickSettingsDataUsedThisWeek": "{amount} used this week ({network})",
+  "@quickSettingsDataUsedThisWeek": {"description": "Quick Settings footer: data used this week on a network.", "placeholders": {"amount": {"type": "String"}, "network": {"type": "String"}}},
+  "quickSettingsDataDefault": "Data",
+  "@quickSettingsDataDefault": {"description": "Quick Settings footer: name for mobile data when the carrier is unknown."}
 }

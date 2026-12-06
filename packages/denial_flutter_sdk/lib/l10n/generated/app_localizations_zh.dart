@@ -5397,4 +5397,17 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get quickSettingsAdaptiveBrightness => '自动调节亮度';
+
+  @override
+  String quickSettingsDataUsedToday(String amount, String network) {
+    return '今天已使用 $amount（$network）';
+  }
+
+  @override
+  String quickSettingsDataUsedThisWeek(String amount, String network) {
+    return '本周已使用 $amount（$network）';
+  }
+
+  @override
+  String get quickSettingsDataDefault => '数据';
 }

@@ -10065,6 +10065,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Adaptive brightness'**
   String get quickSettingsAdaptiveBrightness;
+
+  /// Quick Settings footer: data used since midnight on a network.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} used today ({network})'**
+  String quickSettingsDataUsedToday(String amount, String network);
+
+  /// Quick Settings footer: data used this week on a network.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} used this week ({network})'**
+  String quickSettingsDataUsedThisWeek(String amount, String network);
+
+  /// Quick Settings footer: name for mobile data when the carrier is unknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Data'**
+  String get quickSettingsDataDefault;
 }
 
 class _AppLocalizationsDelegate

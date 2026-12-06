@@ -5658,4 +5658,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get quickSettingsAdaptiveBrightness => 'Adaptive brightness';
+
+  @override
+  String quickSettingsDataUsedToday(String amount, String network) {
+    return '$amount used today ($network)';
+  }
+
+  @override
+  String quickSettingsDataUsedThisWeek(String amount, String network) {
+    return '$amount used this week ($network)';
+  }
+
+  @override
+  String get quickSettingsDataDefault => 'Data';
 }
