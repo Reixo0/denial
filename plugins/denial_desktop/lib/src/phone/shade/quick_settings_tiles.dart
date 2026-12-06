@@ -390,11 +390,17 @@ class QsTileMotion {
     required this.sharedRows,
     required this.squish,
     required this.contentAlpha,
+    this.quickTilesAlpha = kAlwaysCompleteAnimation,
   });
 
   final int sharedRows;
   final Animation<double> squish;
   final Animation<double> contentAlpha;
+
+  /// From another page the tiles can't morph (AOSP animateTilesExpansion is
+  /// off): the quick tiles fade in by themselves over the first half
+  /// (QqsTileMatcher, fractionRange(end = 0.5f)), above the fading page.
+  final Animation<double> quickTilesAlpha;
 }
 
 class PixelTileGrid extends StatelessWidget {
@@ -1154,9 +1160,10 @@ class PixelPagedTileGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final motion = this.motion;
     final pages = pagesOf(tiles);
     if (pages.length <= 1) return PixelTileGrid(tiles: tiles, motion: motion);
-    return LayoutBuilder(
+    final pager = LayoutBuilder(
       builder: (context, constraints) => OverflowBox(
         minWidth: constraints.maxWidth + pageSpacing * 2,
         maxWidth: constraints.maxWidth + pageSpacing * 2,
@@ -1171,17 +1178,103 @@ class PixelPagedTileGrid extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: pageSpacing),
                 child: Align(
                   alignment: Alignment.topCenter,
-                  child: PixelTileGrid(
-                    tiles: page,
-                    motion: index == 0 ? motion : null,
-                  ),
+                  child: index == 0
+                      ? PixelTileGrid(tiles: page, motion: motion)
+                      // The other pages fade with the quick settings'
+                      // content (QuickSettingsContent, from 0.43).
+                      : motion == null
+                      ? PixelTileGrid(tiles: page)
+                      : FadeTransition(
+                          opacity: motion.contentAlpha,
+                          child: PixelTileGrid(tiles: page),
+                        ),
                 ),
               ),
           ],
         ),
       ),
     );
+    if (motion == null) return pager;
+    return Stack(
+      children: <Widget>[
+        pager,
+        // Off the first page, the first page's quick tiles over it.
+        Positioned.fill(
+          child: IgnorePointer(
+            child: _OffFirstPage(
+              controller: controller,
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: FadeTransition(
+                  opacity: motion.quickTilesAlpha,
+                  child: PixelTileGrid(
+                    tiles: pages.first,
+                    motion: QsTileMotion(
+                      sharedRows: motion.sharedRows,
+                      squish: motion.squish,
+                      contentAlpha: kAlwaysDismissedAnimation,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
   }
+}
+
+/// Shows [child] only while the pager rests away from the first page
+/// (AOSP inFirstPage: currentPage == 0), rebuilt only when that changes.
+class _OffFirstPage extends StatefulWidget {
+  const _OffFirstPage({required this.controller, required this.child});
+
+  final PageController controller;
+  final Widget child;
+
+  @override
+  State<_OffFirstPage> createState() => _OffFirstPageState();
+}
+
+class _OffFirstPageState extends State<_OffFirstPage> {
+  bool _off = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_check);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+  }
+
+  @override
+  void didUpdateWidget(covariant _OffFirstPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_check);
+      widget.controller.addListener(_check);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_check);
+    super.dispose();
+  }
+
+  void _check() {
+    if (!mounted) return;
+    final controller = widget.controller;
+    final off =
+        controller.hasClients &&
+        controller.positions.length == 1 &&
+        (controller.page ?? 0).round() != 0;
+    if (off != _off) setState(() => _off = off);
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      _off ? widget.child : const SizedBox.shrink();
 }
 
 /// Android's pager dots (AOSP PagerDots): 6 dp dots 4 dp apart, the current

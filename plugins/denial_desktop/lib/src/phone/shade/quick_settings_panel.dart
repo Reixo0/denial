@@ -475,11 +475,27 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
         (e) => ((e - 0.43) / 0.57).clamp(0.0, 1.0),
       ),
     ),
+    quickTilesAlpha: widget.expansion.qs.drive(
+      Animatable<double>.fromCallback((e) => (1 - e / 0.5).clamp(0.0, 1.0)),
+    ),
   );
 
   void _trackQs() {
     final e = _expansion.value;
-    _qsCollapsed.value = e < 0.01;
+    final collapsed = e < 0.01;
+    if (collapsed && !_qsCollapsed.value) {
+      // Back on the quick tiles: the next expansion starts on the first
+      // page (AOSP PaginatedGridLayout scrolls to it when QS listens again);
+      // its quick tiles already show the same.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_pages.hasClients &&
+            _expansion.value < 0.01 &&
+            (_pages.page ?? 0) != 0) {
+          _pages.jumpToPage(0);
+        }
+      });
+    }
+    _qsCollapsed.value = collapsed;
     _qsFull.value = e >= 1;
     // AOSP stops editing as soon as the quick settings start to collapse.
     if (e < 1 && ref.read(qsEditingProvider)) {
