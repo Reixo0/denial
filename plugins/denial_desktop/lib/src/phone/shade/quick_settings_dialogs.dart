@@ -23,7 +23,9 @@ import '../notifications/notification_media.dart'
 import '../../core/state/airplane.dart';
 import '../theme/phone_scheme.dart';
 import 'quick_settings_panel.dart' show PixelShadeViewport;
+import 'shade_launch.dart' show LaunchSource;
 import 'shade_expansion_motion.dart' show androidAnimatorScale, androidDuration;
+import 'bluetooth_device_art.dart';
 import 'status_glyphs.dart' show SignalBars;
 import 'status_icon_art.dart' show networkType5gArt;
 
@@ -39,7 +41,9 @@ void showQuickSettingsDialog(
   required String keyName,
   required String debugLabel,
   required Rect origin,
-  required Widget Function(VoidCallback close) builder,
+  required Widget Function(QsDialogClose close) builder,
+  Color? surfaceColor,
+  double? radius,
 }) {
   ref
       .read(shellPopupControllerProvider.notifier)
@@ -49,12 +53,28 @@ void showQuickSettingsDialog(
         // The dialog runs its own motion and scrim.
         transitionDuration: const Duration(milliseconds: 16),
         barrierColor: const Color(0x00000000),
-        builder: (_, handle) => _QsDialogFrame(
+        builder: (_, handle) => QsDialogFrame(
           origin: origin,
           onClosed: handle.close,
           builder: builder,
+          surfaceColor: surfaceColor,
+          radius: radius,
         ),
       );
+}
+
+/// Closes a Quick Settings dialog: called, it shrinks back into its tile;
+/// [now] takes it away at once, for an app launched out of it, as Android
+/// hides the dialog when the launch takes it over.
+final class QsDialogClose {
+  QsDialogClose._(this._animated, this._now);
+
+  final VoidCallback _animated;
+  final VoidCallback _now;
+
+  void call() => _animated();
+
+  void now() => _now();
 }
 
 /// Android's dialog geometry, in dp.
@@ -105,22 +125,35 @@ abstract final class _QsDialog {
   static const Tolerance tolerance = Tolerance(distance: 0.002, velocity: 0.01);
 }
 
-class _QsDialogFrame extends StatefulWidget {
-  const _QsDialogFrame({
+/// A Quick Settings dialog's window: the scrim, and the card that grows
+/// out of [origin] and shrinks back into it. [showQuickSettingsDialog]
+/// puts it in the shell's popups; a layer above them (the volume panel)
+/// can hold one itself. [onClosed] removes it once it has shrunk away.
+class QsDialogFrame extends StatefulWidget {
+  const QsDialogFrame({
+    super.key,
     required this.origin,
     required this.onClosed,
     required this.builder,
+    this.surfaceColor,
+    this.radius,
   });
 
   final Rect origin;
   final VoidCallback onClosed;
-  final Widget Function(VoidCallback close) builder;
+  final Widget Function(QsDialogClose close) builder;
+
+  /// The card's colour; surfaceContainer when null.
+  final Color? surfaceColor;
+
+  /// The card's corners; Quick Settings' 28 dp when null.
+  final double? radius;
 
   @override
-  State<_QsDialogFrame> createState() => _QsDialogFrameState();
+  State<QsDialogFrame> createState() => _QsDialogFrameState();
 }
 
-class _QsDialogFrameState extends State<_QsDialogFrame>
+class _QsDialogFrameState extends State<QsDialogFrame>
     with TickerProviderStateMixin {
   late final AnimationController _x = AnimationController.unbounded(
     vsync: this,
@@ -141,6 +174,21 @@ class _QsDialogFrameState extends State<_QsDialogFrame>
   ]);
   bool _started = false;
   bool _closing = false;
+
+  /// Taken away at once for a launch out of it.
+  bool _gone = false;
+
+  late final QsDialogClose _closer = QsDialogClose._(_close, _closeNow);
+
+  void _closeNow() {
+    if (_gone) return;
+    _closing = true;
+    _x.stop();
+    _y.stop();
+    _scale.stop();
+    setState(() => _gone = true);
+    widget.onClosed();
+  }
 
   @override
   void didChangeDependencies() {
@@ -263,6 +311,7 @@ class _QsDialogFrameState extends State<_QsDialogFrame>
 
   @override
   Widget build(BuildContext context) {
+    if (_gone) return const SizedBox.shrink();
     return PixelShadeViewport(
       child: Builder(
         builder: (context) {
@@ -287,7 +336,7 @@ class _QsDialogFrameState extends State<_QsDialogFrame>
               onTap: () {},
               child: AnimatedBuilder(
                 animation: _scale,
-                child: widget.builder(_close),
+                child: widget.builder(_closer),
                 builder: (context, child) =>
                     Opacity(opacity: _contentOpacity(), child: child),
               ),
@@ -315,9 +364,17 @@ class _QsDialogFrameState extends State<_QsDialogFrame>
                 y: _y,
                 scale: _scale,
                 motion: _motion,
-                surfaceColor: scheme.surfaceContainer,
-                radius: _QsDialog.radius,
-                child: content,
+                surfaceColor: widget.surfaceColor ?? scheme.surfaceContainer,
+                radius: widget.radius ?? _QsDialog.radius,
+                // An app opened from the dialog grows out of it
+                // (DialogTransitionAnimator.createActivityTransitionController).
+                child: LaunchSource(
+                  color: widget.surfaceColor ?? scheme.surfaceContainer,
+                  radius: BorderRadius.circular(
+                    widget.radius ?? _QsDialog.radius,
+                  ),
+                  child: content,
+                ),
               ),
             ],
           );
@@ -1089,7 +1146,7 @@ void showQuickSettingsAlert(
       title: title,
       message: message,
       action: action,
-      onCancel: close,
+      onCancel: close.call,
       onAction: () {
         close();
         onAction();
@@ -1728,40 +1785,68 @@ class _NetworkPillState extends State<_NetworkPill> {
 
 // Bluetooth ------------------------------------------------------------------
 
-/// Android's Bluetooth dialog: the switch, saved devices to connect or
-/// disconnect, and pairing in Phone Settings.
+/// What a device is in Android's Bluetooth dialog (DeviceItemType), in its
+/// display order.
+enum _BtKind {
+  /// Plays the phone's audio: highlighted; a tap disconnects it.
+  activeMedia,
+
+  /// Connected audio that is not playing: a tap makes it the output.
+  availableMedia,
+
+  /// Connected, not audio: a tap disconnects it.
+  connected,
+
+  /// Paired, not connected: a tap connects it.
+  saved,
+}
+
+/// Android's Bluetooth dialog (BluetoothTileDialogDelegate,
+/// bluetooth_tile_dialog.xml, with EvolutionX's centred subtitle): the
+/// switch, the first three paired devices by DeviceItemInteractor's order,
+/// "See all" past three, and "Pair new device" while Bluetooth is on.
 class QuickSettingsBluetoothDialog extends ConsumerWidget {
   const QuickSettingsBluetoothDialog({
     super.key,
     required this.onClose,
     required this.onOpenSettings,
+    required this.onOpenDevice,
   });
 
-  static const int _shown = 4;
+  /// DeviceItemInteractor.MAX_DEVICE_ITEM_ENTRY.
+  static const int _shown = 3;
 
   final VoidCallback onClose;
 
   /// Closes the shade and opens the Bluetooth page in Phone Settings.
   final VoidCallback onOpenSettings;
 
+  /// Opens the device's own page in Phone Settings (the gear), by its BlueZ
+  /// object path.
+  final ValueChanged<String> onOpenDevice;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final scheme = phoneSchemeOf(context);
     final state = ref.watch(bluetoothProvider);
+    final audio = ref.watch(audioDevicesProvider);
     final controller = ref.read(bluetoothProvider.notifier);
     final usable =
         !state.initializing &&
         state.serviceAvailable &&
         state.available &&
         !state.powerChanging;
-    final devices = state.powered
-        ? ([...state.devices.where((device) => device.paired)]..sort(
-                (a, b) => (b.connected ? 1 : 0).compareTo(a.connected ? 1 : 0),
-              ))
-              .take(_shown)
-              .toList()
-        : const <BluetoothDeviceInfo>[];
+    final items = state.powered
+        ? <(BluetoothDeviceInfo, _BtKind, AudioOutputDevice?)>[
+            for (final device in state.devices)
+              if (device.paired) _classify(device, audio),
+          ]
+        : const <(BluetoothDeviceInfo, _BtKind, AudioOutputDevice?)>[];
+    // By kind; the order BlueZ lists them in stands in for Android's most
+    // recently connected.
+    final sorted = [
+      for (final kind in _BtKind.values) ...items.where((i) => i.$2 == kind),
+    ];
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1779,12 +1864,36 @@ class QuickSettingsBluetoothDialog extends ConsumerWidget {
               enabled: usable,
               onChanged: controller.togglePower,
             ),
-            for (final device in devices)
-              _deviceRow(context, scheme, state, controller, device),
+            for (final (device, kind, sink) in sorted.take(_shown))
+              _BluetoothDeviceRow(
+                device: device,
+                active: kind == _BtKind.activeMedia,
+                busy: state.busyDevices.contains(device.objectPath),
+                summary: _summary(
+                  l10n,
+                  device,
+                  kind,
+                  state.busyDevices.contains(device.objectPath),
+                ),
+                onTap: () {
+                  if (kind == _BtKind.availableMedia && sink != null) {
+                    ref.read(audioDevicesProvider.notifier).select(sink.name);
+                  } else {
+                    unawaited(controller.toggleConnection(device));
+                  }
+                },
+                onSettings: () => onOpenDevice(device.objectPath),
+              ),
+            if (sorted.length > _shown)
+              _BluetoothActionRow(
+                icon: Icons.arrow_forward_rounded,
+                label: l10n.quickSettingsSeeAll,
+                onTap: onOpenSettings,
+              ),
             if (state.powered)
-              _ItemRow(
-                leading: const Icon(Icons.add_rounded),
-                title: l10n.quickSettingsPairNewDevice,
+              _BluetoothActionRow(
+                icon: Icons.add_rounded,
+                label: l10n.quickSettingsPairNewDevice,
                 onTap: onOpenSettings,
               ),
           ],
@@ -1794,63 +1903,288 @@ class QuickSettingsBluetoothDialog extends ConsumerWidget {
     );
   }
 
-  Widget _deviceRow(
-    BuildContext context,
-    ColorScheme scheme,
-    BluetoothState state,
-    BluetoothController controller,
+  /// PipeWire names a Bluetooth output `bluez_output.<address with _>.N`.
+  static (BluetoothDeviceInfo, _BtKind, AudioOutputDevice?) _classify(
     BluetoothDeviceInfo device,
+    AudioDevicesState audio,
   ) {
-    final l10n = context.l10n;
-    final busy = state.busyDevices.contains(device.objectPath);
-    final name = device.name.isEmpty ? device.address : device.name;
-    return _ItemRow(
-      leading: Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          color: device.connected
-              ? scheme.onPrimaryContainer
-              : scheme.tertiaryContainer,
-          shape: BoxShape.circle,
-        ),
-        alignment: Alignment.center,
-        child: Icon(
-          _deviceIcon(device.icon),
-          size: 18,
-          color: device.connected
-              ? scheme.primaryContainer
-              : scheme.onTertiaryContainer,
-        ),
-      ),
-      title: name,
-      subtitle: busy
-          ? l10n.commonConnecting
-          : device.connected
-          ? l10n.settingsConnected
-          : l10n.quickSettingsSaved,
-      highlighted: device.connected,
-      onTap: busy ? null : () => unawaited(controller.toggleConnection(device)),
-      trailing: _IconAction(
-        icon: Icons.settings_outlined,
-        label: l10n.quickSettingsItemSettings(name),
-        onTap: onOpenSettings,
-      ),
+    if (!device.connected) return (device, _BtKind.saved, null);
+    final prefix = 'bluez_output.${device.address.replaceAll(':', '_')}.';
+    AudioOutputDevice? sink;
+    for (final output in audio.devices) {
+      if (output.name.startsWith(prefix) && output.available) sink = output;
+    }
+    if (sink == null) return (device, _BtKind.connected, null);
+    return (
+      device,
+      sink.active ? _BtKind.activeMedia : _BtKind.availableMedia,
+      sink,
     );
   }
 
-  static IconData _deviceIcon(String icon) {
-    if (icon.contains('audio') || icon.contains('headset')) {
-      return Icons.headphones_rounded;
+  /// CachedBluetoothDevice.getConnectionSummary, then the dialog's
+  /// "Connected" and "Saved" when it has none.
+  static String _summary(
+    AppLocalizations l10n,
+    BluetoothDeviceInfo device,
+    _BtKind kind,
+    bool busy,
+  ) {
+    if (busy) {
+      return device.connected
+          ? l10n.quickSettingsBluetoothDisconnecting
+          : l10n.commonConnecting;
     }
-    if (icon.contains('input') || icon.contains('keyboard')) {
-      return Icons.keyboard_rounded;
+    final battery = device.battery;
+    final level = battery == null ? null : '$battery%';
+    return switch (kind) {
+      _BtKind.activeMedia =>
+        level == null
+            ? l10n.quickSettingsBluetoothActive
+            : l10n.quickSettingsBluetoothActiveBattery(level),
+      _BtKind.availableMedia || _BtKind.connected =>
+        level == null
+            ? l10n.settingsConnected
+            : l10n.quickSettingsBluetoothBattery(level),
+      _BtKind.saved => l10n.quickSettingsSaved,
+    };
+  }
+}
+
+/// bluetooth_device_item.xml in the dialog: 72 dp, 16 dp from the sides,
+/// the device's icon in its pastel circle, name and summary (14 sp, one
+/// colour), and past 80% of the width a divider and the gear. The active
+/// device sits on the "on" pill; a busy one on a faint one.
+class _BluetoothDeviceRow extends StatefulWidget {
+  const _BluetoothDeviceRow({
+    required this.device,
+    required this.active,
+    required this.busy,
+    required this.summary,
+    required this.onTap,
+    required this.onSettings,
+  });
+
+  final BluetoothDeviceInfo device;
+  final bool active;
+  final bool busy;
+  final String summary;
+  final VoidCallback onTap;
+  final VoidCallback onSettings;
+
+  @override
+  State<_BluetoothDeviceRow> createState() => _BluetoothDeviceRowState();
+}
+
+class _BluetoothDeviceRowState extends State<_BluetoothDeviceRow> {
+  bool _pressed = false;
+
+  void _press(bool pressed) {
+    if (pressed != _pressed) setState(() => _pressed = pressed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final scheme = phoneSchemeOf(context);
+    final device = widget.device;
+    final name = device.name.isEmpty ? device.address : device.name;
+    final foreground = widget.active
+        ? scheme.onPrimaryContainer
+        : scheme.onSurface;
+    var background = widget.active
+        ? scheme.primaryContainer
+        : widget.busy
+        ? scheme.onSurface.withValues(alpha: 0.12)
+        : const Color(0x00000000);
+    if (_pressed) {
+      background = Color.alphaBlend(
+        foreground.withValues(alpha: 0.10),
+        background,
+      );
     }
-    if (icon.contains('mouse')) return Icons.mouse_rounded;
-    if (icon.contains('phone')) return Icons.smartphone_rounded;
-    if (icon.contains('computer')) return Icons.computer_rounded;
-    if (icon.contains('watch')) return Icons.watch_rounded;
-    return Icons.bluetooth_rounded;
+    final color = btIconColorIndex(device.address);
+    final text = TextStyle(color: foreground, fontSize: 14, height: 20 / 14);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+      child: Semantics(
+        button: true,
+        enabled: !widget.busy,
+        label: name,
+        value: widget.summary,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: widget.busy ? null : (_) => _press(true),
+          onTapUp: (_) => _press(false),
+          onTapCancel: () => _press(false),
+          onTap: widget.busy ? null : widget.onTap,
+          child: AnimatedContainer(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : androidDuration(150),
+            height: 72,
+            decoration: BoxDecoration(
+              color: background,
+              borderRadius: BorderRadius.circular(36),
+            ),
+            child: LayoutBuilder(
+              builder: (context, box) {
+                // The guideline at 80% of the row.
+                final guide = box.maxWidth * 0.8;
+                return Row(
+                  children: <Widget>[
+                    SizedBox(
+                      width: guide,
+                      child: Row(
+                        children: <Widget>[
+                          const SizedBox(width: 20),
+                          Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: btIconBackgrounds[color],
+                              shape: BoxShape.circle,
+                            ),
+                            alignment: Alignment.center,
+                            child: SvgPicture.string(
+                              btIconFor(device.icon),
+                              width: 24,
+                              height: 24,
+                              colorFilter: ColorFilter.mode(
+                                btIconForegrounds[color],
+                                BlendMode.srcIn,
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsetsDirectional.only(
+                                start: 20,
+                                end: 10,
+                              ),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  Text(
+                                    name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: text,
+                                  ),
+                                  Text(
+                                    widget.summary,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: text,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(width: 1, height: 38, color: foreground),
+                    Expanded(
+                      child: Semantics(
+                        button: true,
+                        label: l10n.quickSettingsItemSettings(name),
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: widget.onSettings,
+                          child: Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: Padding(
+                              padding: const EdgeInsetsDirectional.only(
+                                end: 24,
+                              ),
+                              child: Icon(
+                                Icons.settings_outlined,
+                                size: 24,
+                                color: foreground,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The dialog's "See all" and "Pair new device" buttons: 64 dp, the icon
+/// 26 dp in and 26 dp before the label (14 sp).
+class _BluetoothActionRow extends StatefulWidget {
+  const _BluetoothActionRow({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  State<_BluetoothActionRow> createState() => _BluetoothActionRowState();
+}
+
+class _BluetoothActionRowState extends State<_BluetoothActionRow> {
+  bool _pressed = false;
+
+  void _press(bool pressed) {
+    if (pressed != _pressed) setState(() => _pressed = pressed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = phoneSchemeOf(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Semantics(
+        button: true,
+        label: widget.label,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) => _press(true),
+          onTapUp: (_) => _press(false),
+          onTapCancel: () => _press(false),
+          onTap: widget.onTap,
+          child: Container(
+            height: 64,
+            padding: const EdgeInsetsDirectional.only(start: 26),
+            decoration: BoxDecoration(
+              color: _pressed
+                  ? scheme.onSurface.withValues(alpha: 0.10)
+                  : const Color(0x00000000),
+              borderRadius: BorderRadius.circular(32),
+            ),
+            child: Row(
+              children: <Widget>[
+                Icon(widget.icon, size: 24, color: scheme.onSurface),
+                const SizedBox(width: 26),
+                Expanded(
+                  child: Text(
+                    widget.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: scheme.onSurface, fontSize: 14),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

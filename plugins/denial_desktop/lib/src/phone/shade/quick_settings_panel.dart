@@ -709,18 +709,21 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
                   debugLabel: 'Wi-Fi details',
                   origin: origin,
                   builder: (close) => QuickSettingsInternetDialog(
-                    onClose: close,
+                    onClose: close.call,
                     onOpenSettings: () {
-                      close();
                       _openSettingsPage('wifi');
+                      // Settings grows out of the dialog, which goes at once.
+                      close.now();
                     },
                     onOpenMobileSettings: () {
-                      close();
                       _openSettingsPage('mobile');
+                      // Settings grows out of the dialog, which goes at once.
+                      close.now();
                     },
                     onOpenHotspotSettings: () {
-                      close();
                       _openSettingsPage('hotspot');
+                      // Settings grows out of the dialog, which goes at once.
+                      close.now();
                     },
                   ),
                 ),
@@ -761,10 +764,15 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
                   debugLabel: 'Bluetooth details',
                   origin: origin,
                   builder: (close) => QuickSettingsBluetoothDialog(
-                    onClose: close,
+                    onClose: close.call,
                     onOpenSettings: () {
-                      close();
                       _openSettingsPage('bluetooth');
+                      // Settings grows out of the dialog, which goes at once.
+                      close.now();
+                    },
+                    onOpenDevice: (path) {
+                      _openSettingsPage('bluetooth:$path');
+                      close.now();
                     },
                   ),
                 ),
@@ -1005,18 +1013,21 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
                   origin: origin,
                   builder: (close) => QuickSettingsInternetDialog(
                     canConfigMobileData: true,
-                    onClose: close,
+                    onClose: close.call,
                     onOpenSettings: () {
-                      close();
                       _openSettingsPage('wifi');
+                      // Settings grows out of the dialog, which goes at once.
+                      close.now();
                     },
                     onOpenMobileSettings: () {
-                      close();
                       _openSettingsPage('mobile');
+                      // Settings grows out of the dialog, which goes at once.
+                      close.now();
                     },
                     onOpenHotspotSettings: () {
-                      close();
                       _openSettingsPage('hotspot');
+                      // Settings grows out of the dialog, which goes at once.
+                      close.now();
                     },
                   ),
                 ),
@@ -1077,10 +1088,11 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
                   debugLabel: 'VPN details',
                   origin: origin,
                   builder: (close) => QuickSettingsVpnDialog(
-                    onClose: close,
+                    onClose: close.call,
                     onOpenSettings: () {
-                      close();
                       _openSettingsPage('vpn');
+                      // Settings grows out of the dialog, which goes at once.
+                      close.now();
                     },
                   ),
                 ),
@@ -1361,7 +1373,7 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
                                     origin: origin,
                                     builder: (close) =>
                                         QuickSettingsActiveAppsDialog(
-                                          onClose: close,
+                                          onClose: close.call,
                                         ),
                                   ),
                           ),

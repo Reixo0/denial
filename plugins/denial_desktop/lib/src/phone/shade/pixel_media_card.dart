@@ -11,10 +11,16 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:denial_flutter_sdk/rendering.dart' show AppIconImage;
+import 'package:denial_flutter_sdk/localization.dart';
+import 'package:denial_flutter_sdk/state.dart'
+    show audioDevicesProvider, bluetoothProvider;
 import 'package:denial_flutter_sdk/system_services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../core/state/reference_shell_controller.dart';
 import '../state/unlock_then.dart';
+import '../theme/phone_scheme.dart';
+import 'media_output_dialog.dart';
 import '../notifications/notification_media.dart';
 import '../notifications/notification_open.dart';
 
@@ -350,7 +356,7 @@ class _PixelMediaCardState extends ConsumerState<PixelMediaCard>
                 right: 16,
                 top: 15,
                 height: 23,
-                child: _OutputChip(colors: colors),
+                child: _OutputChip(colors: colors, playback: playback),
               ),
               Positioned(
                 left: 16,
@@ -460,36 +466,77 @@ class _PlayerIcon extends ConsumerWidget {
   }
 }
 
-/// The output switcher's chip ("This phone").
-class _OutputChip extends StatelessWidget {
-  const _OutputChip({required this.colors});
+/// The output switcher's chip: where audio plays (its icon and name); a
+/// tap opens the switcher in the art's colours.
+class _OutputChip extends ConsumerWidget {
+  const _OutputChip({required this.colors, required this.playback});
 
   final _MediaColors colors;
+  final MprisPlaybackState playback;
 
   @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.button,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Icon(Icons.phone_android_rounded, size: 14, color: colors.onButton),
-            const SizedBox(width: 4),
-            Text(
-              'This phone',
-              style: TextStyle(
-                fontFamily: 'Google Sans',
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: colors.onButton,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final output = activeMediaOutput(
+      ref.watch(audioDevicesProvider),
+      ref.watch(bluetoothProvider),
+      l10n,
+    );
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        final box = context.findRenderObject() as RenderBox?;
+        if (box == null || !box.hasSize) return;
+        showMediaOutputDialog(
+          ref,
+          origin: box.localToGlobal(Offset.zero) & box.size,
+          playback: playback,
+          dark: phoneSchemeOf(context).brightness == Brightness.dark,
+        );
+      },
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.button,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              if (output == null)
+                Icon(
+                  Icons.phone_android_rounded,
+                  size: 14,
+                  color: colors.onButton,
+                )
+              else
+                SvgPicture.string(
+                  output.icon,
+                  width: 14,
+                  height: 14,
+                  colorFilter: ColorFilter.mode(
+                    colors.onButton,
+                    BlendMode.srcIn,
+                  ),
+                ),
+              const SizedBox(width: 4),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 120),
+                child: Text(
+                  output?.name ?? l10n.volumePanelThisPhone,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'Google Sans',
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: colors.onButton,
+                  ),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

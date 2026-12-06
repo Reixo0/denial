@@ -12,8 +12,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:denial_flutter_sdk/input.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/settings.dart' show PhoneRingerMode;
+import 'package:denial_flutter_sdk/state.dart'
+    show audioDevicesProvider, bluetoothProvider;
 import 'package:denial_flutter_sdk/system_services.dart';
 
+import 'package:flutter_svg/flutter_svg.dart';
+
+import '../shade/media_output_dialog.dart';
+import '../shade/pixel_media_card.dart' show mediaCardProvider;
+import '../shade/quick_settings_dialogs.dart' show QsDialogFrame;
 import '../shade/shade_expansion_motion.dart' show androidAnimatorScale;
 
 /// Android 16/17's volume panel (SystemUI `volume/panel`, VolumePanelRoot
@@ -29,6 +36,7 @@ class PixelVolumePanel extends ConsumerStatefulWidget {
     required this.onClose,
     required this.onSettings,
     required this.onRinger,
+    required this.onConnectDevice,
     super.key,
   });
 
@@ -39,6 +47,9 @@ class PixelVolumePanel extends ConsumerStatefulWidget {
   final VoidCallback onClose;
   final VoidCallback onSettings;
   final ValueChanged<PhoneRingerMode> onRinger;
+
+  /// The output switcher's "Connect Device": Bluetooth in Phone Settings.
+  final VoidCallback onConnectDevice;
 
   @override
   ConsumerState<PixelVolumePanel> createState() => _PixelVolumePanelState();
@@ -56,6 +67,17 @@ const List<AudioRole> _order = <AudioRole>[
 
 class _PixelVolumePanelState extends ConsumerState<PixelVolumePanel>
     with SingleTickerProviderStateMixin {
+  /// The output switcher, grown out of the "Plays on" row; drawn here
+  /// since the volume layer is above the shell's popups.
+  final GlobalKey _outputRow = GlobalKey();
+  Rect? _switcher;
+
+  void _openSwitcher() {
+    final box = _outputRow.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    setState(() => _switcher = box.localToGlobal(Offset.zero) & box.size);
+  }
+
   // A sheet dialog's window animation: in with emphasized deceleration, out
   // with emphasized acceleration (M3 bottom sheet), at the phone's 0.75.
   late final AnimationController _sheet = AnimationController(
@@ -106,9 +128,11 @@ class _PixelVolumePanelState extends ConsumerState<PixelVolumePanel>
     final scheme = widget.scheme;
     final l10n = context.l10n;
     final padding = MediaQuery.viewPaddingOf(context);
-    final devices =
-        ref.watch(_outputDevicesProvider).value ?? const <AudioOutputDevice>[];
-    final active = devices.where((device) => device.active).firstOrNull;
+    final active = activeMediaOutput(
+      ref.watch(audioDevicesProvider),
+      ref.watch(bluetoothProvider),
+      l10n,
+    );
     final levels = {for (final role in widget.roles) role.role: role};
     final roles = [
       for (final role in _order)
@@ -125,45 +149,63 @@ class _PixelVolumePanelState extends ConsumerState<PixelVolumePanel>
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // MediaOutputComponent: where audio plays.
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.volumePanelPlaysOn,
-                      style: TextStyle(
-                        fontSize: 14,
-                        height: 20 / 14,
-                        color: scheme.onSurface,
+          // MediaOutputComponent: where audio plays; a tap opens the
+          // output switcher.
+          GestureDetector(
+            key: _outputRow,
+            behavior: HitTestBehavior.opaque,
+            onTap: _openSwitcher,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.volumePanelPlaysOn,
+                        style: TextStyle(
+                          fontSize: 14,
+                          height: 20 / 14,
+                          color: scheme.onSurface,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      active?.description ?? l10n.volumePanelThisPhone,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 18,
-                        height: 24 / 18,
-                        color: scheme.onSurface,
+                      const SizedBox(height: 4),
+                      Text(
+                        active?.name ?? l10n.volumePanelThisPhone,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 18,
+                          height: 24 / 18,
+                          color: scheme.onSurface,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              SizedBox(
-                width: 56,
-                height: 56,
-                child: Icon(
-                  _deviceIcon(active),
-                  size: 24,
-                  color: scheme.primary,
+                SizedBox(
+                  width: 56,
+                  height: 56,
+                  child: Center(
+                    child: active == null
+                        ? Icon(
+                            Icons.smartphone_outlined,
+                            size: 24,
+                            color: scheme.primary,
+                          )
+                        : SvgPicture.string(
+                            active.icon,
+                            width: 24,
+                            height: 24,
+                            colorFilter: ColorFilter.mode(
+                              scheme.primary,
+                              BlendMode.srcIn,
+                            ),
+                          ),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 20),
           for (final (i, role) in roles.indexed) ...[
@@ -246,6 +288,32 @@ class _PixelVolumePanelState extends ConsumerState<PixelVolumePanel>
                 ),
               ),
             ),
+            if (_switcher case final origin?)
+              Positioned.fill(
+                child: ShellInputRegion(
+                  debugLabel: 'Output switcher',
+                  active: true,
+                  child: QsDialogFrame(
+                    origin: origin,
+                    surfaceColor: widget.scheme.surfaceContainer,
+                    radius: MediaOutputDialog.radius,
+                    onClosed: () {
+                      if (mounted) setState(() => _switcher = null);
+                    },
+                    // From the volume panel the switcher keeps the
+                    // system's colours (useSystemColors).
+                    builder: (close) => MediaOutputDialog(
+                      close: close,
+                      scheme: widget.scheme,
+                      playback: ref.read(mediaCardProvider)?.playback,
+                      onConnectDevice: () {
+                        close.now();
+                        widget.onConnectDevice();
+                      },
+                    ),
+                  ),
+                ),
+              ),
           ],
         );
       },
@@ -270,7 +338,7 @@ class _PixelVolumePanelState extends ConsumerState<PixelVolumePanel>
         : (ring || notification) && (quiet || value <= 0)
         ? Icons.notifications_off_outlined
         : _icon(role.role);
-    return _PanelSlider(
+    return PixelPanelSlider(
       value: value,
       icon: icon,
       scheme: widget.scheme,
@@ -296,20 +364,6 @@ class _PixelVolumePanelState extends ConsumerState<PixelVolumePanel>
     );
   }
 
-  static IconData _deviceIcon(AudioOutputDevice? device) {
-    final name = '${device?.name} ${device?.description}'.toLowerCase();
-    if (name.contains('headphone') || name.contains('headset')) {
-      return Icons.headphones_outlined;
-    }
-    if (name.contains('bluez') || name.contains('bluetooth')) {
-      return Icons.bluetooth_audio_outlined;
-    }
-    if (name.contains('hdmi') || name.contains('display')) {
-      return Icons.tv_outlined;
-    }
-    return Icons.smartphone_outlined;
-  }
-
   static IconData _icon(AudioRole role) => switch (role) {
     AudioRole.media => Icons.music_note_outlined,
     AudioRole.call => Icons.call_outlined,
@@ -329,11 +383,6 @@ class _PixelVolumePanelState extends ConsumerState<PixelVolumePanel>
     };
   }
 }
-
-final _outputDevicesProvider =
-    StreamProvider.autoDispose<List<AudioOutputDevice>>(
-      (ref) => ref.watch(audioServiceProvider).outputDeviceStates,
-    );
 
 /// M3 button, 40 dp tall: outlined (Settings) or filled primary (Done).
 class _PillButton extends StatelessWidget {
@@ -381,28 +430,53 @@ class _PillButton extends StatelessWidget {
 /// 40 dp, 12 dp outer and 2 dp inner corners, 6 dp gaps around a 4 x 52 dp
 /// thumb, the role's 24 dp icon at the end of the empty part or, when that
 /// is too short, just left of the thumb. Inactive parts surfaceContainerHigh.
-class _PanelSlider extends StatefulWidget {
-  const _PanelSlider({
+/// The output switcher's is the same Material slider smaller ([track] 32,
+/// [gap] 4, [thumbHeight] 44) in its own colours.
+class PixelPanelSlider extends StatefulWidget {
+  const PixelPanelSlider({
+    super.key,
     required this.value,
-    required this.icon,
     required this.scheme,
     required this.onChanged,
     required this.onEnd,
+    this.icon,
+    this.iconBuilder,
     this.enabled = true,
+    this.track = 40,
+    this.gap = 6,
+    this.thumbHeight = 52,
+    this.inactiveColor,
+    this.iconColor,
+    this.activeIconColor,
   });
 
   final double value;
-  final IconData icon;
+  final IconData? icon;
+
+  /// Draws the end icon in the colour given, in place of [icon].
+  final Widget Function(Color color)? iconBuilder;
   final ColorScheme scheme;
   final bool enabled;
   final ValueChanged<double> onChanged;
   final VoidCallback onEnd;
+  final double track;
+  final double gap;
+  final double thumbHeight;
+
+  /// The empty part; surfaceContainerHigh when null.
+  final Color? inactiveColor;
+
+  /// The icon on the empty part; onSurfaceVariant when null.
+  final Color? iconColor;
+
+  /// The icon on the filled part; surfaceContainerHigh when null.
+  final Color? activeIconColor;
 
   @override
-  State<_PanelSlider> createState() => _PanelSliderState();
+  State<PixelPanelSlider> createState() => _PanelSliderState();
 }
 
-class _PanelSliderState extends State<_PanelSlider>
+class _PanelSliderState extends State<PixelPanelSlider>
     with SingleTickerProviderStateMixin {
   static final SpringDescription _spring = SpringDescription.withDampingRatio(
     mass: 1,
@@ -411,8 +485,9 @@ class _PanelSliderState extends State<_PanelSlider>
   );
 
   static const double _thumbWidth = 4;
-  static const double _gap = 6;
-  static const double _track = 40;
+
+  /// The icon's square: its centre 20 dp from the end at either size.
+  static const double _iconSquare = 40;
 
   late final AnimationController _shown = AnimationController.unbounded(
     vsync: this,
@@ -431,7 +506,7 @@ class _PanelSliderState extends State<_PanelSlider>
   );
 
   @override
-  void didUpdateWidget(_PanelSlider oldWidget) {
+  void didUpdateWidget(PixelPanelSlider oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (_pointer == null && oldWidget.value != widget.value) {
       _shown.animateWith(
@@ -490,8 +565,16 @@ class _PanelSliderState extends State<_PanelSlider>
             final thumbX = value * (w - _thumbWidth) + _thumbWidth / 2;
             // TrackMeasurePolicy: at the end of the empty part while it has
             // room for the icon's square, else just left of the thumb.
-            final onInactive = w - (thumbX + _gap) > _track;
-            final iconLeft = onInactive ? w - _track : thumbX - _gap - _track;
+            final gap = widget.gap;
+            final onInactive = w - (thumbX + gap) > _iconSquare;
+            final iconLeft = onInactive
+                ? w - _iconSquare
+                : thumbX - gap - _iconSquare;
+            final iconColor =
+                (onInactive
+                        ? widget.iconColor ?? scheme.onSurfaceVariant
+                        : widget.activeIconColor ?? scheme.surfaceContainerHigh)
+                    .withValues(alpha: widget.enabled ? 1 : 0.38);
             return Stack(
               children: [
                 Positioned.fill(
@@ -499,24 +582,23 @@ class _PanelSliderState extends State<_PanelSlider>
                     painter: _PanelSliderPainter(
                       thumbX: thumbX,
                       scheme: scheme,
-                      track: _track,
-                      height: h,
+                      track: widget.track,
+                      gap: gap,
+                      thumbHeight: widget.thumbHeight,
+                      inactive:
+                          widget.inactiveColor ?? scheme.surfaceContainerHigh,
                     ),
                   ),
                 ),
                 Positioned(
                   left: math.max(0, iconLeft),
-                  top: (h - _track) / 2,
-                  width: _track,
-                  height: _track,
-                  child: Icon(
-                    widget.icon,
-                    size: 24,
-                    color:
-                        (onInactive
-                                ? scheme.onSurfaceVariant
-                                : scheme.surfaceContainerHigh)
-                            .withValues(alpha: widget.enabled ? 1 : 0.38),
+                  top: (h - _iconSquare) / 2,
+                  width: _iconSquare,
+                  height: _iconSquare,
+                  child: Center(
+                    child:
+                        widget.iconBuilder?.call(iconColor) ??
+                        Icon(widget.icon, size: 24, color: iconColor),
                   ),
                 ),
               ],
@@ -533,17 +615,20 @@ class _PanelSliderPainter extends CustomPainter {
     required this.thumbX,
     required this.scheme,
     required this.track,
-    required this.height,
+    required this.gap,
+    required this.thumbHeight,
+    required this.inactive,
   });
 
   final double thumbX;
   final ColorScheme scheme;
   final double track;
-  final double height;
+  final double gap;
+  final double thumbHeight;
+  final Color inactive;
 
   @override
   void paint(Canvas canvas, Size size) {
-    const gap = 6.0;
     const outer = Radius.circular(12);
     const inner = Radius.circular(2);
     final top = (size.height - track) / 2;
@@ -577,7 +662,7 @@ class _PanelSliderPainter extends CustomPainter {
           topRight: outer,
           bottomRight: outer,
         ),
-        Paint()..color = scheme.surfaceContainerHigh,
+        Paint()..color = inactive,
       );
     }
     canvas.drawRRect(
@@ -585,7 +670,7 @@ class _PanelSliderPainter extends CustomPainter {
         Rect.fromCenter(
           center: Offset(thumbX, size.height / 2),
           width: 4,
-          height: 52,
+          height: thumbHeight,
         ),
         const Radius.circular(2),
       ),
@@ -595,5 +680,8 @@ class _PanelSliderPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_PanelSliderPainter old) =>
-      old.thumbX != thumbX || old.scheme != scheme;
+      old.thumbX != thumbX ||
+      old.scheme != scheme ||
+      old.inactive != inactive ||
+      old.track != track;
 }

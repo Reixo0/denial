@@ -2200,6 +2200,32 @@
   "@quickSettingsPairNewDevice": {
     "description": "Row in the phone's Bluetooth dialog that opens Bluetooth pairing in Phone Settings."
   },
+  "quickSettingsBluetoothActive": "Active",
+  "@quickSettingsBluetoothActive": {
+    "description": "State of the Bluetooth device that plays the phone's audio (SettingsLib bluetooth_active_no_battery_level)."
+  },
+  "quickSettingsBluetoothActiveBattery": "Active, {level} battery",
+  "@quickSettingsBluetoothActiveBattery": {
+    "description": "State of the Bluetooth device that plays the phone's audio, with its battery, such as \"Active, 80% battery\".",
+    "placeholders": {
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "quickSettingsBluetoothBattery": "{level} battery",
+  "@quickSettingsBluetoothBattery": {
+    "description": "State of a connected Bluetooth device with its battery, such as \"80% battery\".",
+    "placeholders": {
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "quickSettingsBluetoothDisconnecting": "Disconnecting…",
+  "@quickSettingsBluetoothDisconnecting": {
+    "description": "State of a Bluetooth device while it disconnects."
+  },
   "quickSettingsFlashlight": "Flashlight",
   "@quickSettingsFlashlight": {
     "description": "Quick Settings tile that turns the rear flash on as a torch."
@@ -7347,6 +7373,14 @@
   "@volumePanelPlaysOn": {"description": "Volume panel: heading over where sound plays."},
   "volumePanelThisPhone": "This phone",
   "@volumePanelThisPhone": {"description": "Volume panel: sound plays on the phone's own speaker."},
+  "mediaOutputConnectDevice": "Connect Device",
+  "@mediaOutputConnectDevice": {"description": "Output switcher: button that opens Bluetooth pairing (media_output_dialog_button_connect_device)."},
+  "mediaOutputSpeakersAndDisplays": "Speakers & Displays",
+  "@mediaOutputSpeakersAndDisplays": {"description": "Output switcher: heading over the outputs not playing (media_output_group_title_speakers_and_displays)."},
+  "mediaOutputWiredHeadphone": "Wired headphone",
+  "@mediaOutputWiredHeadphone": {"description": "Output switcher: headphones on a cable (media_transfer_wired_headphone_name)."},
+  "mediaOutputExternalDevice": "External Device",
+  "@mediaOutputExternalDevice": {"description": "Output switcher: a display on the USB-C port (media_transfer_external_device_name)."},
   "volumePanelMedia": "Media",
   "@volumePanelMedia": {"description": "Volume panel: the media volume's label."},
   "volumePanelCall": "Call",

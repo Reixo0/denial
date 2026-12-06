@@ -20,6 +20,7 @@ import 'package:denial_flutter_sdk/system_services.dart';
 
 import '../../core/output/phone_desk.dart';
 import '../../core/state/quick_settings.dart';
+import '../../core/state/reference_shell_controller.dart';
 import '../../core/state/system_level_hud.dart';
 import '../theme/phone_scheme.dart';
 import 'pixel_volume_panel.dart';
@@ -110,6 +111,7 @@ class _PixelVolumeDialogState extends ConsumerState<PixelVolumeDialog>
 
   Timer? _hideTimer;
   StreamSubscription<DenialShellActionEvent>? _shellActions;
+  StreamSubscription<bool>? _ambient;
   int _revision = -1;
   bool _shown = false;
   double _level = 0;
@@ -136,12 +138,40 @@ class _PixelVolumeDialogState extends ConsumerState<PixelVolumeDialog>
       if (event.action == DenialShellAction.clientPointerPressed) _dismiss();
     });
     GestureBinding.instance.pointerRouter.addGlobalRoute(_globalPointer);
+    // The screen going dark takes it all away (VolumeDialogImpl's
+    // DISMISS_REASON_SCREEN_OFF).
+    _ambient = ref.read(denialBridgeProvider).ambientDisplay.listen((dark) {
+      if (dark) _screenOff();
+    });
+  }
+
+  /// Screen off: the dialog, the panel and the output switcher go at once.
+  void _screenOff() {
+    if (!mounted) return;
+    _hideTimer?.cancel();
+    _closeDrawer?.cancel();
+    _panelGone?.cancel();
+    _held = 0;
+    _shown = false;
+    _overscroll.stop();
+    _overscroll.value = 0;
+    _visibility.stop();
+    _visibility.value = 0;
+    _drawer.stop();
+    _drawer.value = 0;
+    setState(() {
+      _drawerOpen = false;
+      _panelOpen = false;
+      _panelShowing = false;
+    });
+    _visibilityChanged();
   }
 
   @override
   void dispose() {
     _hideTimer?.cancel();
     unawaited(_shellActions?.cancel());
+    unawaited(_ambient?.cancel());
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_globalPointer);
     _visibility.dispose();
     _overscroll.dispose();
@@ -289,6 +319,14 @@ class _PixelVolumeDialogState extends ConsumerState<PixelVolumeDialog>
     ]);
   }
 
+  void _openBluetoothSettings() {
+    _closePanel();
+    ref.read(denialBridgeProvider).launchApplication(<String>[
+      'denial-phone-settings',
+      'bluetooth',
+    ]);
+  }
+
   void _grab() {
     _held++;
     _hideTimer?.cancel();
@@ -326,6 +364,7 @@ class _PixelVolumeDialogState extends ConsumerState<PixelVolumeDialog>
   /// at most 56 dp (VolumeDialogOverscrollViewModel).
   void _overscrollBy(double beyond) {
     _overscroll.stop();
+    _overscroll.value = 0;
     final travel = math.min(beyond.abs() / 3, _Dimens.maxDeviation);
     _overscroll.value =
         beyond.sign *
@@ -338,6 +377,12 @@ class _PixelVolumeDialogState extends ConsumerState<PixelVolumeDialog>
   @override
   Widget build(BuildContext context) {
     final part = ShellPart.of(context);
+    ref.listen<bool>(
+      referenceShellProvider.select((state) => state.lockLayerVisible),
+      (_, locked) {
+        if (locked) _screenOff();
+      },
+    );
     ref.listen<SystemLevelHudState?>(systemLevelHudProvider, (_, hud) {
       if (hud == null) return;
       if (part == ShellPart.whole ||
@@ -365,6 +410,7 @@ class _PixelVolumeDialogState extends ConsumerState<PixelVolumeDialog>
                 scheme: phoneSchemeOf(context),
                 onClose: _closePanel,
                 onSettings: _openSoundSettings,
+                onConnectDevice: _openBluetoothSettings,
                 onRinger: (mode) => ref
                     .read(shellSettingsProvider.notifier)
                     .setRingerMode(mode),

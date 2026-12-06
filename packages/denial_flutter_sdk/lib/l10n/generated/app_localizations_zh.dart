@@ -1488,6 +1488,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get quickSettingsPairNewDevice => '与新设备配对';
 
   @override
+  String get quickSettingsBluetoothActive => '使用中';
+
+  @override
+  String quickSettingsBluetoothActiveBattery(String level) {
+    return '使用中，电池电量：$level';
+  }
+
+  @override
+  String quickSettingsBluetoothBattery(String level) {
+    return '电池电量：$level';
+  }
+
+  @override
+  String get quickSettingsBluetoothDisconnecting => '正在断开连接…';
+
+  @override
   String get quickSettingsFlashlight => '手电筒';
 
   @override
@@ -5301,6 +5317,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get volumePanelThisPhone => 'This phone';
+
+  @override
+  String get mediaOutputConnectDevice => '连接设备';
+
+  @override
+  String get mediaOutputSpeakersAndDisplays => '音箱和显示屏';
+
+  @override
+  String get mediaOutputWiredHeadphone => '有线耳机';
+
+  @override
+  String get mediaOutputExternalDevice => '外部设备';
 
   @override
   String get volumePanelMedia => 'Media';

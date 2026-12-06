@@ -1536,6 +1536,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get quickSettingsPairNewDevice => 'Pair new device';
 
   @override
+  String get quickSettingsBluetoothActive => 'Active';
+
+  @override
+  String quickSettingsBluetoothActiveBattery(String level) {
+    return 'Active, $level battery';
+  }
+
+  @override
+  String quickSettingsBluetoothBattery(String level) {
+    return '$level battery';
+  }
+
+  @override
+  String get quickSettingsBluetoothDisconnecting => 'Disconnecting…';
+
+  @override
   String get quickSettingsFlashlight => 'Flashlight';
 
   @override
@@ -5561,6 +5577,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get volumePanelThisPhone => 'This phone';
+
+  @override
+  String get mediaOutputConnectDevice => 'Connect Device';
+
+  @override
+  String get mediaOutputSpeakersAndDisplays => 'Speakers & Displays';
+
+  @override
+  String get mediaOutputWiredHeadphone => 'Wired headphone';
+
+  @override
+  String get mediaOutputExternalDevice => 'External Device';
 
   @override
   String get volumePanelMedia => 'Media';

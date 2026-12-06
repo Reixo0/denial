@@ -2706,6 +2706,30 @@ abstract class AppLocalizations {
   /// **'Pair new device'**
   String get quickSettingsPairNewDevice;
 
+  /// State of the Bluetooth device that plays the phone's audio (SettingsLib bluetooth_active_no_battery_level).
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get quickSettingsBluetoothActive;
+
+  /// State of the Bluetooth device that plays the phone's audio, with its battery, such as "Active, 80% battery".
+  ///
+  /// In en, this message translates to:
+  /// **'Active, {level} battery'**
+  String quickSettingsBluetoothActiveBattery(String level);
+
+  /// State of a connected Bluetooth device with its battery, such as "80% battery".
+  ///
+  /// In en, this message translates to:
+  /// **'{level} battery'**
+  String quickSettingsBluetoothBattery(String level);
+
+  /// State of a Bluetooth device while it disconnects.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnecting…'**
+  String get quickSettingsBluetoothDisconnecting;
+
   /// Quick Settings tile that turns the rear flash on as a torch.
   ///
   /// In en, this message translates to:
@@ -9891,6 +9915,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This phone'**
   String get volumePanelThisPhone;
+
+  /// Output switcher: button that opens Bluetooth pairing (media_output_dialog_button_connect_device).
+  ///
+  /// In en, this message translates to:
+  /// **'Connect Device'**
+  String get mediaOutputConnectDevice;
+
+  /// Output switcher: heading over the outputs not playing (media_output_group_title_speakers_and_displays).
+  ///
+  /// In en, this message translates to:
+  /// **'Speakers & Displays'**
+  String get mediaOutputSpeakersAndDisplays;
+
+  /// Output switcher: headphones on a cable (media_transfer_wired_headphone_name).
+  ///
+  /// In en, this message translates to:
+  /// **'Wired headphone'**
+  String get mediaOutputWiredHeadphone;
+
+  /// Output switcher: a display on the USB-C port (media_transfer_external_device_name).
+  ///
+  /// In en, this message translates to:
+  /// **'External Device'**
+  String get mediaOutputExternalDevice;
 
   /// Volume panel: the media volume's label.
   ///
