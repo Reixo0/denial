@@ -389,6 +389,9 @@ class NetworkManagerService implements NetworkBackend {
     for (final MapEntry(key: path, value: device) in _accessPointOwners(
       wifiDevices,
     ).entries) {
+      if (device.isAp && device.activeAccessPointPath == path) {
+        continue;
+      }
       final properties = objects.accessPoints[path];
       final ssidBytes = _bytes(properties, 'Ssid');
       if (ssidBytes.isEmpty || ssidBytes.length > 32) {
@@ -410,7 +413,9 @@ class NetworkManagerService implements NetworkBackend {
           networkPath: path,
           savedNetworkPath: null,
           connected:
-              device.state == 100 && device.activeAccessPointPath == path,
+              !device.isAp &&
+              device.state == 100 &&
+              device.activeAccessPointPath == path,
           available: true,
         ),
       );
@@ -422,11 +427,12 @@ class NetworkManagerService implements NetworkBackend {
       defaultDevicePath: primaryDevice.path,
     );
     final activeConnection = wifiDevices
+        .where((device) => !device.isAp)
         .map((device) => device.activeNetworkPath)
         .whereType<String>()
         .firstOrNull;
     final deviceState = wifiDevices
-        .map((device) => device.state)
+        .map((device) => device.isAp ? 30 : device.state)
         .fold<int>(0, (current, value) => value > current ? value : current);
     final managerState = _uint32(rootProperties, 'State');
     final connectivity = _uint32(rootProperties, 'Connectivity');
@@ -565,7 +571,8 @@ class NetworkManagerService implements NetworkBackend {
           final connection = settings['connection'];
           final wireless = settings['802-11-wireless'];
           if (_string(connection, 'type') != '802-11-wireless' ||
-              wireless == null) {
+              wireless == null ||
+              _string(wireless, 'mode') == 'ap') {
             return null;
           }
           final ssid = _bytes(wireless, 'ssid');
@@ -900,6 +907,7 @@ class _WifiDeviceSnapshot {
   const _WifiDeviceSnapshot({
     required this.path,
     required this.state,
+    required this.mode,
     required this.activeNetworkPath,
     required this.activeAccessPointPath,
     required this.accessPoints,
@@ -908,10 +916,14 @@ class _WifiDeviceSnapshot {
 
   final String path;
   final int state;
+  final int mode;
   final String? activeNetworkPath;
   final String? activeAccessPointPath;
   final List<String> accessPoints;
   final int lastScan;
+
+  /// `NM_802_11_MODE_AP` (3): the radio is hosting a hotspot, not joined to one.
+  bool get isAp => mode == 3;
 }
 
 class _WifiDeviceObjects {
@@ -924,6 +936,7 @@ class _WifiDeviceObjects {
   _WifiDeviceSnapshot get snapshot => _WifiDeviceSnapshot(
     path: path,
     state: _uint32(device, 'State'),
+    mode: _uint32(wireless, 'Mode'),
     activeNetworkPath: _objectPath(device, 'ActiveConnection'),
     activeAccessPointPath: _objectPath(wireless, 'ActiveAccessPoint'),
     accessPoints: _objectPaths(wireless, 'AccessPoints'),
