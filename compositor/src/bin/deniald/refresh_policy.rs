@@ -12,8 +12,8 @@ use std::collections::VecDeque;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use super::*;
 use super::kms_state::optional_named_property;
+use super::*;
 
 /// Stay at the configured rate this long after the last input event.
 const BOOST_AFTER_INPUT: Duration = Duration::from_millis(1000);
@@ -123,6 +123,8 @@ impl RefreshPolicy {
         let enabled = std::env::var("DENIAL_AUTO_REFRESH").map_or(true, |value| value != "0");
         if !enabled {
             info!("automatic refresh rate disabled by DENIAL_AUTO_REFRESH=0");
+        } else {
+            gamepad_boost::spawn();
         }
         Self {
             enabled,
@@ -187,9 +189,12 @@ impl RefreshPolicy {
             return;
         }
         let changed = self.observed.len() != scanouts.len()
-            || scanouts.iter().zip(&self.observed).any(|(scanout, observed)| {
-                *observed != (scanout.output.id, scanout.output.mode, scanout.powered)
-            });
+            || scanouts
+                .iter()
+                .zip(&self.observed)
+                .any(|(scanout, observed)| {
+                    *observed != (scanout.output.id, scanout.output.mode, scanout.powered)
+                });
         let retry_pending = self.pending_at.is_some_and(|at| now >= at);
         if changed || retry_pending {
             if changed {
@@ -312,7 +317,10 @@ impl RefreshPolicy {
             };
             output.live = live;
             if output.low_active != low_active {
-                debug!(low_active, "the CRTC's refresh rate changed outside the policy");
+                debug!(
+                    low_active,
+                    "the CRTC's refresh rate changed outside the policy"
+                );
                 output.low_active = low_active;
                 if let Some(scanout) = scanouts
                     .iter_mut()
@@ -437,4 +445,304 @@ fn commit_mode(
         debug!(%error, "could not release a refresh mode blob");
     }
     result
+}
+
+/// Watches `/dev/input/event*` gamepad devices read-only (never grabbing) and
+/// calls `cpu_scheduling::note_interaction()` on button presses or meaningful
+/// stick/trigger movement so controller navigation boosts refresh rate and
+/// scheduling hints just like touch/pointer/keyboard input.
+mod gamepad_boost {
+    use std::collections::HashMap;
+    use std::ffi::CString;
+    use std::fs;
+    use std::os::fd::RawFd;
+    use std::path::PathBuf;
+    use std::sync::Once;
+    use std::time::{Duration, Instant};
+
+    use tracing::{debug, info};
+
+    const EV_KEY: u16 = 0x01;
+    const EV_ABS: u16 = 0x03;
+    const ABS_HAT0X: u16 = 0x10;
+    const ABS_HAT3Y: u16 = 0x17;
+    const BTN_JOYSTICK: usize = 0x120;
+    const BTN_GAMEPAD_FIRST: usize = 0x130;
+    const BTN_GAMEPAD_LAST: usize = 0x13f;
+    const EVIOCGBIT_EV_KEY_96: libc::c_ulong = 0x8060_4521;
+    const INTERACTION_THROTTLE: Duration = Duration::from_millis(50);
+
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    struct InputEvent {
+        tv_sec: i64,
+        tv_usec: i64,
+        type_: u16,
+        code: u16,
+        value: i32,
+    }
+
+    #[repr(C)]
+    #[derive(Default)]
+    struct InputAbsInfo {
+        value: i32,
+        minimum: i32,
+        maximum: i32,
+        fuzz: i32,
+        flat: i32,
+        resolution: i32,
+    }
+
+    struct OpenPad {
+        fd: RawFd,
+        path: PathBuf,
+        abs_anchor: HashMap<u16, (i32, i32)>, // code -> (last_triggered, threshold)
+    }
+
+    impl Drop for OpenPad {
+        fn drop(&mut self) {
+            unsafe {
+                libc::close(self.fd);
+            }
+        }
+    }
+
+    fn eviocgabs(code: u16) -> libc::c_ulong {
+        (2u64 << 30 | 24u64 << 16 | (u64::from(b'E') << 8) | (0x40 + u64::from(code)))
+            as libc::c_ulong
+    }
+
+    fn bit_set(bits: &[u8], bit: usize) -> bool {
+        let byte = bit / 8;
+        byte < bits.len() && (bits[byte] & (1 << (bit % 8))) != 0
+    }
+
+    fn is_gamepad_fd(fd: RawFd) -> bool {
+        let mut key_bits = [0u8; 96];
+        let rc = unsafe { libc::ioctl(fd, EVIOCGBIT_EV_KEY_96 as _, key_bits.as_mut_ptr()) };
+        if rc < 0 {
+            return false;
+        }
+        bit_set(&key_bits, BTN_JOYSTICK)
+            || (BTN_GAMEPAD_FIRST..=BTN_GAMEPAD_LAST).any(|b| bit_set(&key_bits, b))
+    }
+
+    fn axis_threshold(fd: RawFd, code: u16) -> i32 {
+        let mut info = InputAbsInfo::default();
+        let rc = unsafe { libc::ioctl(fd, eviocgabs(code) as _, &mut info as *mut InputAbsInfo) };
+        if rc < 0 {
+            return 64;
+        }
+        let span = i64::from(info.maximum) - i64::from(info.minimum);
+        let pct = (span.abs() * 3 / 100) as i32;
+        pct.max(info.flat).max(info.fuzz * 2).max(16)
+    }
+
+    fn try_open_gamepad(path: &PathBuf) -> Option<OpenPad> {
+        let cpath = CString::new(path.to_str()?).ok()?;
+        let fd = unsafe {
+            libc::open(
+                cpath.as_ptr(),
+                libc::O_RDONLY | libc::O_NONBLOCK | libc::O_CLOEXEC,
+            )
+        };
+        if fd < 0 {
+            return None;
+        }
+        if !is_gamepad_fd(fd) {
+            unsafe { libc::close(fd) };
+            return None;
+        }
+        info!(device = %path.display(), "watching gamepad for interaction boost");
+        Some(OpenPad {
+            fd,
+            path: path.clone(),
+            abs_anchor: HashMap::new(),
+        })
+    }
+
+    fn scan_gamepads(pads: &mut Vec<OpenPad>) {
+        let Ok(entries) = fs::read_dir("/dev/input") else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            let Some(name_str) = name.to_str() else {
+                continue;
+            };
+            if !name_str.starts_with("event") {
+                continue;
+            }
+            let path = entry.path();
+            if pads.iter().any(|p| p.path == path) {
+                continue;
+            }
+            if let Some(pad) = try_open_gamepad(&path) {
+                pads.push(pad);
+            }
+        }
+    }
+
+    pub(super) fn spawn() {
+        static STARTED: Once = Once::new();
+        STARTED.call_once(|| {
+            if let Err(error) = std::thread::Builder::new()
+                .name("gamepad-boost".into())
+                .spawn(run)
+            {
+                debug!(%error, "could not start gamepad interaction watcher");
+            }
+        });
+    }
+
+    fn run() {
+        let inotify_fd = unsafe { libc::inotify_init1(libc::IN_NONBLOCK | libc::IN_CLOEXEC) };
+        if inotify_fd >= 0 {
+            if let Ok(dir) = CString::new("/dev/input") {
+                unsafe {
+                    libc::inotify_add_watch(
+                        inotify_fd,
+                        dir.as_ptr(),
+                        libc::IN_CREATE | libc::IN_ATTRIB | libc::IN_DELETE,
+                    );
+                }
+            }
+        }
+
+        let mut pads: Vec<OpenPad> = Vec::new();
+        scan_gamepads(&mut pads);
+
+        let mut last_boost = Instant::now() - INTERACTION_THROTTLE;
+        let mut ev_buf = [InputEvent {
+            tv_sec: 0,
+            tv_usec: 0,
+            type_: 0,
+            code: 0,
+            value: 0,
+        }; 32];
+        let mut inotify_buf = [0u8; 4096];
+
+        loop {
+            let mut pfds: Vec<libc::pollfd> = Vec::with_capacity(pads.len() + 1);
+            if inotify_fd >= 0 {
+                pfds.push(libc::pollfd {
+                    fd: inotify_fd,
+                    events: libc::POLLIN,
+                    revents: 0,
+                });
+            }
+            let pad_offset = pfds.len();
+            for pad in &pads {
+                pfds.push(libc::pollfd {
+                    fd: pad.fd,
+                    events: libc::POLLIN,
+                    revents: 0,
+                });
+            }
+
+            if pfds.is_empty() {
+                std::thread::sleep(Duration::from_secs(2));
+                scan_gamepads(&mut pads);
+                continue;
+            }
+
+            let rc = unsafe { libc::poll(pfds.as_mut_ptr(), pfds.len() as libc::nfds_t, -1) };
+            if rc < 0 {
+                let err = std::io::Error::last_os_error();
+                if err.raw_os_error() == Some(libc::EINTR) {
+                    continue;
+                }
+                std::thread::sleep(Duration::from_millis(200));
+                continue;
+            }
+
+            let mut need_rescan = false;
+            if inotify_fd >= 0 && (pfds[0].revents & libc::POLLIN) != 0 {
+                loop {
+                    let n = unsafe {
+                        libc::read(
+                            inotify_fd,
+                            inotify_buf.as_mut_ptr().cast(),
+                            inotify_buf.len(),
+                        )
+                    };
+                    if n <= 0 {
+                        break;
+                    }
+                    need_rescan = true;
+                }
+            }
+
+            let mut interacted = false;
+            let mut remove_indices: Vec<usize> = Vec::new();
+            for (idx, pfd) in pfds[pad_offset..].iter().enumerate() {
+                if (pfd.revents & (libc::POLLERR | libc::POLLHUP | libc::POLLNVAL)) != 0 {
+                    remove_indices.push(idx);
+                    continue;
+                }
+                if (pfd.revents & libc::POLLIN) == 0 {
+                    continue;
+                }
+                let pad = &mut pads[idx];
+                loop {
+                    let n = unsafe {
+                        libc::read(
+                            pad.fd,
+                            ev_buf.as_mut_ptr().cast(),
+                            std::mem::size_of_val(&ev_buf),
+                        )
+                    };
+                    if n < 0 {
+                        let errno = std::io::Error::last_os_error().raw_os_error();
+                        if errno == Some(libc::EAGAIN) || errno == Some(libc::EWOULDBLOCK) {
+                            break;
+                        }
+                        remove_indices.push(idx);
+                        break;
+                    }
+                    if n == 0 {
+                        remove_indices.push(idx);
+                        break;
+                    }
+                    let count = (n as usize) / std::mem::size_of::<InputEvent>();
+                    for ev in &ev_buf[..count] {
+                        match ev.type_ {
+                            EV_KEY => {
+                                interacted = true;
+                            }
+                            EV_ABS => {
+                                if (ABS_HAT0X..=ABS_HAT3Y).contains(&ev.code) {
+                                    interacted = true;
+                                } else {
+                                    let entry =
+                                        pad.abs_anchor.entry(ev.code).or_insert_with(|| {
+                                            (ev.value, axis_threshold(pad.fd, ev.code))
+                                        });
+                                    if (ev.value - entry.0).abs() >= entry.1 {
+                                        entry.0 = ev.value;
+                                        interacted = true;
+                                    }
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+            }
+
+            for idx in remove_indices.into_iter().rev() {
+                pads.swap_remove(idx);
+            }
+            if need_rescan {
+                scan_gamepads(&mut pads);
+            }
+            if interacted {
+                let now = Instant::now();
+                if now.saturating_duration_since(last_boost) >= INTERACTION_THROTTLE {
+                    last_boost = now;
+                    crate::cpu_scheduling::note_interaction();
+                }
+            }
+        }
+    }
 }
