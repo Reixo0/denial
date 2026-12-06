@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -97,6 +98,10 @@ class DataUsageController extends Notifier<DataUsageState> {
       _publish();
     });
     ref.listen(mobileNetworkProvider, (_, _) => _publish());
+    ref.listen(
+      shellSettingsProvider.select((s) => s.quickSettings),
+      (_, _) => _publish(),
+    );
     _timer = Timer.periodic(_period, (_) => refresh());
     ref.onDispose(() {
       _timer?.cancel();
@@ -165,15 +170,17 @@ class DataUsageController extends Notifier<DataUsageState> {
   }
 
   DataUsageState _compute() {
-    final options = _options();
+    final options = ref.read(shellSettingsProvider).quickSettings;
     final network = ref.read(networkConnectivityProvider).snapshot;
     final mobile = ref.read(mobileNetworkProvider).value;
     final connected = network.connectedNetwork;
-    final from = options.weekly ? _weekStart(DateTime.now()) : DateTime.now();
+    final from = options.dataUsageWeekly
+        ? _weekStart(DateTime.now())
+        : DateTime.now();
     if (connected != null) {
       return DataUsageState(
-        show: options.show,
-        weekly: options.weekly,
+        show: options.dataUsage,
+        weekly: options.dataUsageWeekly,
         bytes: _sum(_keyOf(connected)!, from),
         wifi: true,
         network: connected.ssid,
@@ -182,8 +189,8 @@ class DataUsageController extends Notifier<DataUsageState> {
     final sim =
         mobile != null && mobile.simPresence == MobileSimPresence.present;
     return DataUsageState(
-      show: options.show,
-      weekly: options.weekly,
+      show: options.dataUsage,
+      weekly: options.dataUsageWeekly,
       bytes: sim ? _sum('mobile', from) : null,
       network: mobile?.operatorName.trim() ?? '',
     );
@@ -255,28 +262,6 @@ class DataUsageController extends Notifier<DataUsageState> {
         env['XDG_STATE_HOME'] ??
         (_home() == null ? null : '${_home()}/.local/state');
     return base == null ? null : File('$base/denial/data-usage.json');
-  }
-
-  /// The Evolver footer keys, as Phone Settings writes them.
-  static ({bool show, bool weekly}) _options() {
-    final home = _home();
-    var show = true;
-    var weekly = true;
-    if (home == null) return (show: show, weekly: weekly);
-    try {
-      final data = jsonDecode(
-        File('$home/.config/denial/quick-settings.json').readAsStringSync(),
-      );
-      if (data is Map) {
-        final s = data['qs_show_data_usage'];
-        final w = data['qs_show_data_usage_window'];
-        if (s is bool) show = s;
-        if (w is int) weekly = w == 1;
-      }
-    } on Object {
-      // Not written yet: the owner's values (on, weekly).
-    }
-    return (show: show, weekly: weekly);
   }
 
   void _load() {

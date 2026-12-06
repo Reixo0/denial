@@ -12,7 +12,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import 'package:denial_flutter_sdk/localization.dart';
+import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../theme/phone_scheme.dart';
 import 'qs_tile_bounce.dart';
@@ -101,8 +103,9 @@ class _QuickTileState extends State<QuickTile> {
 
   void _toggle() {
     if (!widget.enabled) return;
-    // TileHapticsViewModel: SWITCH_ON / SWITCH_OFF.
-    Haptic.switchToggle.play();
+    // TileHapticsViewModel: SWITCH_ON / SWITCH_OFF; EvolutionX's
+    // qs_tile_haptic turns it off.
+    if (_quickSettingsOf(context).tileHaptic) Haptic.switchToggle.play();
     widget.onTap();
   }
 
@@ -181,7 +184,9 @@ class _QuickTileState extends State<QuickTile> {
               ? null
               : () {
                   // TileHapticsViewModel: the LONG_PRESS token.
-                  Haptic.click.play();
+                  if (_quickSettingsOf(context).tileHaptic) {
+                    Haptic.click.play();
+                  }
                   (widget.onSettings ?? details)!();
                 },
           child: LaunchSource(
@@ -657,7 +662,9 @@ class _PixelBrightnessSliderState extends State<PixelBrightnessSlider>
 
   void _update(double x, double width, {required bool reduceMotion}) {
     final value = _valueAt(x, width);
-    _haptics.update(value);
+    if (_quickSettingsOf(context).brightnessSliderHaptic) {
+      _haptics.update(value);
+    }
     setState(() => _dragValue = value);
     _setDragging(true);
     // The icon's side follows the drawn handle (build), not the finger.
@@ -871,12 +878,18 @@ class ShadeActions extends StatelessWidget {
     super.key,
     required this.onOpenPower,
     this.onOpenSettings,
+    this.showSettings = true,
+    this.showPower = true,
     this.activeApps = 0,
     this.onActiveApps,
   });
 
   final VoidCallback onOpenPower;
   final VoidCallback? onOpenSettings;
+
+  /// EvolutionX's qs_footer_show_settings and qs_footer_show_power_menu.
+  final bool showSettings;
+  final bool showPower;
 
   /// How many apps Android calls active, and what a tap on that does, given
   /// where the chip is on the screen.
@@ -894,22 +907,26 @@ class ShadeActions extends StatelessWidget {
               ? _ActiveAppsChip(count: activeApps, onTap: onActiveApps)
               : const SizedBox.shrink(),
         ),
-        const SizedBox(width: 8),
-        _RoundButton(
-          label: l10n.settingsApplicationTitle,
-          icon: Icons.settings_rounded,
-          color: scheme.surfaceEffect1,
-          iconColor: scheme.onSurface,
-          onPressed: onOpenSettings,
-        ),
-        const SizedBox(width: 8),
-        _RoundButton(
-          label: l10n.desktopOpenPowerControls,
-          icon: Icons.power_settings_new_rounded,
-          color: scheme.primary,
-          iconColor: scheme.onPrimary,
-          onPressed: onOpenPower,
-        ),
+        if (showSettings) ...[
+          const SizedBox(width: 8),
+          _RoundButton(
+            label: l10n.settingsApplicationTitle,
+            icon: Icons.settings_rounded,
+            color: scheme.surfaceEffect1,
+            iconColor: scheme.onSurface,
+            onPressed: onOpenSettings,
+          ),
+        ],
+        if (showPower) ...[
+          const SizedBox(width: 8),
+          _RoundButton(
+            label: l10n.desktopOpenPowerControls,
+            icon: Icons.power_settings_new_rounded,
+            color: scheme.primary,
+            iconColor: scheme.onPrimary,
+            onPressed: onOpenPower,
+          ),
+        ],
       ],
     );
   }
@@ -1494,3 +1511,11 @@ class _RenderSquishedWell extends RenderProxyBox {
     );
   }
 }
+
+/// The Evolver quick settings options, read when a tile or the slider
+/// plays a haptic.
+ShellQuickSettingsSettings _quickSettingsOf(BuildContext context) =>
+    ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(shellSettingsProvider).quickSettings;

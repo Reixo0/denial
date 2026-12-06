@@ -1260,11 +1260,19 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
                       Expanded(
                         child: Align(
                           alignment: AlignmentDirectional.centerEnd,
-                          child: _EditButton(
-                            onTap: () => _unlocked(
-                              ref.read(qsEditingProvider.notifier).start,
-                            ),
-                          ),
+                          // EvolutionX's qs_footer_show_edit.
+                          child:
+                              ref.watch(
+                                shellSettingsProvider.select(
+                                  (s) => s.quickSettings.showEdit,
+                                ),
+                              )
+                              ? _EditButton(
+                                  onTap: () => _unlocked(
+                                    ref.read(qsEditingProvider.notifier).start,
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
                         ),
                       ),
                     ],
@@ -1294,6 +1302,16 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
                       child: Center(
                         child: Consumer(
                           builder: (context, ref, _) => ShadeActions(
+                            showSettings: ref.watch(
+                              shellSettingsProvider.select(
+                                (s) => s.quickSettings.showSettings,
+                              ),
+                            ),
+                            showPower: ref.watch(
+                              shellSettingsProvider.select(
+                                (s) => s.quickSettings.showPowerMenu,
+                              ),
+                            ),
                             onOpenPower: () => showPowerSessionSurface(ref),
                             onOpenSettings: _openSettings,
                             activeApps: ref.watch(
@@ -1485,7 +1503,10 @@ class _BrightnessSlider extends ConsumerWidget {
     );
     // EvolutionX's qs_show_auto_brightness (on by default): the button
     // 10 dp after the slider, as tall as its thumb.
-    if (!adaptive.available) return slider;
+    final button = ref.watch(
+      shellSettingsProvider.select((s) => s.quickSettings.autoBrightnessButton),
+    );
+    if (!adaptive.available || !button) return slider;
     return Row(
       children: [
         Expanded(child: slider),

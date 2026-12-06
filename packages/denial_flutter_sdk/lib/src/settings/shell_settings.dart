@@ -4,6 +4,8 @@ import 'input_deck_settings.dart';
 export 'input_deck_settings.dart';
 import 'status_bar_settings.dart';
 export 'status_bar_settings.dart';
+import 'quick_settings_settings.dart';
+export 'quick_settings_settings.dart';
 
 import 'package:flutter/foundation.dart';
 
@@ -1281,6 +1283,7 @@ class ShellSettings {
     this.home = const ShellHomeSettings(),
     this.lockScreen = const ShellLockScreenSettings(),
     this.statusBar = const ShellStatusBarSettings(),
+    this.quickSettings = const ShellQuickSettingsSettings(),
     this.power = const ShellPowerSettings(),
     this.notifications = const ShellNotificationSettings(),
     this.sound = const ShellSoundSettings(),
@@ -1301,6 +1304,7 @@ class ShellSettings {
   final ShellHomeSettings home;
   final ShellLockScreenSettings lockScreen;
   final ShellStatusBarSettings statusBar;
+  final ShellQuickSettingsSettings quickSettings;
   final ShellPowerSettings power;
   final ShellNotificationSettings notifications;
   final ShellSoundSettings sound;
@@ -1317,6 +1321,7 @@ class ShellSettings {
     ShellHomeSettings? home,
     ShellLockScreenSettings? lockScreen,
     ShellStatusBarSettings? statusBar,
+    ShellQuickSettingsSettings? quickSettings,
     ShellPowerSettings? power,
     ShellNotificationSettings? notifications,
     ShellSoundSettings? sound,
@@ -1333,6 +1338,7 @@ class ShellSettings {
       home: home ?? this.home,
       lockScreen: lockScreen ?? this.lockScreen,
       statusBar: statusBar ?? this.statusBar,
+      quickSettings: quickSettings ?? this.quickSettings,
       power: power ?? this.power,
       notifications: notifications ?? this.notifications,
       sound: sound ?? this.sound,
@@ -1545,6 +1551,9 @@ class ShellSettings {
     if (statusBar != previous.statusBar) {
       patch['statusBar'] = statusBar.toJson();
     }
+    if (quickSettings != previous.quickSettings) {
+      patch['quickSettings'] = quickSettings.toJson();
+    }
     if (home != previous.home) {
       patch['home'] = home.toJson();
     }
@@ -1698,6 +1707,7 @@ class ShellSettings {
       },
       'home': home.toJson(),
       'statusBar': statusBar.toJson(),
+      'quickSettings': quickSettings.toJson(),
       'lockScreen': <String, Object>{
         'useSystemWallpaper': lockScreen.useSystemWallpaper,
         'dimAmount': lockScreen.dimAmount,
@@ -2170,6 +2180,7 @@ class ShellSettings {
         ),
       ),
       statusBar: ShellStatusBarSettings.fromJson(json['statusBar']),
+      quickSettings: ShellQuickSettingsSettings.fromJson(json['quickSettings']),
       notifications: ShellNotificationSettings.fromJson(json['notifications']),
       sound: ShellSoundSettings.fromJson(json['sound']),
       osk: ShellOskSettings.fromJson(json['osk']),
@@ -2192,6 +2203,7 @@ class ShellSettings {
         other.home == home &&
         other.lockScreen == lockScreen &&
         other.statusBar == statusBar &&
+        other.quickSettings == quickSettings &&
         other.power == power &&
         other.notifications == notifications &&
         other.sound == sound &&
@@ -2210,6 +2222,7 @@ class ShellSettings {
     home,
     lockScreen,
     statusBar,
+    quickSettings,
     power,
     notifications,
     sound,

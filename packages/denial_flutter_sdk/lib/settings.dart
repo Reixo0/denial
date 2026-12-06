@@ -77,6 +77,8 @@ export 'src/settings/shell_settings.dart'
         ShellHomeSettings,
         ShellLockScreenSettings,
         ShellStatusBarSettings,
+        ShellQuickSettingsSettings,
+        QsBrightnessSliderShown,
         BatteryBarStyle,
         DynamicBarEventType,
         NetworkTrafficMode,
