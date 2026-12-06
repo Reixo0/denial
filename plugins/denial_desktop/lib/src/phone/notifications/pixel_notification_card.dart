@@ -844,6 +844,14 @@ class _PixelAppIcon extends StatelessWidget {
         ),
       );
     }
+    if (notification.desktopEntry.startsWith('droidloom-')) {
+      // An Android app: its launcher icon fills the circle, cropped round
+      // (NotificationRowIconView's circular crop of the app icon).
+      return SizedBox.square(
+        dimension: PixelNotificationMetrics.iconCircle,
+        child: ClipOval(child: NotificationAppIcon(notification: notification)),
+      );
+    }
     return Container(
       width: PixelNotificationMetrics.iconCircle,
       height: PixelNotificationMetrics.iconCircle,
@@ -1495,6 +1503,7 @@ class PixelNotificationGroupCard extends StatelessWidget {
     final notification = group.newest.notification;
     final appName = notificationAppName(notification, l10n);
     final age = pixelNotificationAge(context, notification);
+    final subText = group.summary?.notification.subText ?? '';
     const big = Radius.circular(PixelNotificationMetrics.radius);
     const small = Radius.circular(PixelNotificationMetrics.innerRadius);
     final info = TextStyle(
@@ -1548,7 +1557,9 @@ class PixelNotificationGroupCard extends StatelessWidget {
                     children: <Widget>[
                       Flexible(
                         child: Text(
-                          appName,
+                          // The summary's header: app name, then its sub
+                          // text (Gmail's account), as Android shows it.
+                          subText.isEmpty ? appName : '$appName · $subText',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: info,
