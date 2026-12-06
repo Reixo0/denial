@@ -226,6 +226,148 @@ class NetworkManagerService implements NetworkBackend {
         .timeout(_methodTimeout);
   }
 
+  @override
+  Future<bool> setHotspotEnabled(bool enabled) =>
+      _setProfileActive(enabled, (profile) => profile.accessPoint);
+
+  @override
+  Future<bool> setVpnEnabled(bool enabled) =>
+      _setProfileActive(enabled, _isVpn);
+
+  static bool _isVpn(_SavedProfile profile) =>
+      profile.type == 'wireguard' || profile.type == 'vpn';
+
+  @override
+  Future<List<VpnProfile>> vpnProfiles() async {
+    final profiles = (await _readSavedProfiles()).where(_isVpn).toList()
+      ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+    final active = (await _activeProfiles()).keys.toSet();
+    return <VpnProfile>[
+      for (final profile in profiles)
+        VpnProfile(
+          path: profile.path,
+          name: profile.id.isEmpty ? 'VPN' : profile.id,
+          active: active.contains(profile.path),
+        ),
+    ];
+  }
+
+  @override
+  Future<void> setVpnProfile(String path, bool enabled) async {
+    final vpns = {
+      for (final profile in await _readSavedProfiles())
+        if (_isVpn(profile)) profile.path,
+    };
+    if (!vpns.contains(path)) return;
+    for (final MapEntry(key: profile, value: active)
+        in (await _activeProfiles()).entries) {
+      if (!vpns.contains(profile) || (enabled && profile == path)) continue;
+      if (!enabled && profile != path) continue;
+      await _deactivate(active);
+    }
+    if (enabled) {
+      await _root
+          .callMethod(_managerInterface, 'ActivateConnection', <DBusValue>[
+            DBusObjectPath(path),
+            DBusObjectPath('/'),
+            DBusObjectPath('/'),
+          ], replySignature: DBusSignature('o'))
+          .timeout(_methodTimeout);
+    }
+    await refresh();
+  }
+
+  /// Saved profile path to its active connection path.
+  Future<Map<String, String>> _activeProfiles() async {
+    final manager = await _tryGetAll(_rootPath, _managerInterface);
+    final result = <String, String>{};
+    for (final active in _objectPaths(manager, 'ActiveConnections')) {
+      final props = await _tryGetAll(active, _activeConnectionInterface);
+      final connection = props['Connection'];
+      if (connection is DBusObjectPath) result[connection.value] = active;
+    }
+    return result;
+  }
+
+  Future<void> _deactivate(String active) => _root
+      .callMethod(_managerInterface, 'DeactivateConnection', <DBusValue>[
+        DBusObjectPath(active),
+      ], replySignature: DBusSignature(''))
+      .timeout(_methodTimeout);
+
+  /// Starts the most recently used saved profile that [matches], or stops
+  /// every active one. False when there is no such profile to start (the
+  /// caller then opens its Settings page to make one).
+  Future<bool> _setProfileActive(
+    bool enabled,
+    bool Function(_SavedProfile profile) matches,
+  ) async {
+    final profiles = (await _readSavedProfiles()).where(matches).toList();
+    if (enabled) {
+      if (profiles.isEmpty) return false;
+      // The hotspot profile Phone Settings makes is named "Hotspot".
+      profiles.sort((a, b) {
+        if (a.id == 'Hotspot' && b.id != 'Hotspot') return -1;
+        if (b.id == 'Hotspot' && a.id != 'Hotspot') return 1;
+        return b.timestamp.compareTo(a.timestamp);
+      });
+      await _root
+          .callMethod(_managerInterface, 'ActivateConnection', <DBusValue>[
+            DBusObjectPath(profiles.first.path),
+            DBusObjectPath('/'),
+            DBusObjectPath('/'),
+          ], replySignature: DBusSignature('o'))
+          .timeout(_methodTimeout);
+    } else {
+      final wanted = {for (final profile in profiles) profile.path};
+      for (final MapEntry(key: profile, value: active)
+          in (await _activeProfiles()).entries) {
+        if (wanted.contains(profile)) await _deactivate(active);
+      }
+    }
+    await refresh();
+    return true;
+  }
+
+  Future<List<_SavedProfile>> _readSavedProfiles() async {
+    final reply = await _settings
+        .callMethod(
+          _settingsInterface,
+          'ListConnections',
+          const <DBusValue>[],
+          replySignature: DBusSignature('ao'),
+        )
+        .timeout(_readTimeout);
+    final paths = reply.returnValues.first.asObjectPathArray().take(
+      _maxSavedConnections,
+    );
+    final profiles = await _mapInBatches(paths, _readBatchSize, (path) async {
+      try {
+        final settingsReply = await _object(path.value)
+            .callMethod(
+              _settingsConnectionInterface,
+              'GetSettings',
+              const <DBusValue>[],
+              replySignature: DBusSignature('a{sa{sv}}'),
+            )
+            .timeout(_readTimeout);
+        final settings = _settingsMap(settingsReply.returnValues.first);
+        final connection = settings['connection'];
+        final timestamp = connection?['timestamp'];
+        return _SavedProfile(
+          path: path.value,
+          id: _string(connection, 'id'),
+          type: _string(connection, 'type'),
+          accessPoint: _string(settings['802-11-wireless'], 'mode') == 'ap',
+          timestamp: timestamp is DBusUint64 ? timestamp.value : 0,
+        );
+      } on Object {
+        return null;
+      }
+    });
+    return profiles.whereType<_SavedProfile>().toList();
+  }
+
   Future<NetworkSnapshot> _readSnapshot() async {
     // Property signals that arrive during the read are not patched into
     // objects the read may already have passed; they request another read.
@@ -1042,4 +1184,20 @@ class _NetworkPermissions {
   final NetworkPermission radio;
   final NetworkPermission control;
   final NetworkPermission modify;
+}
+
+class _SavedProfile {
+  const _SavedProfile({
+    required this.path,
+    required this.id,
+    required this.type,
+    required this.accessPoint,
+    required this.timestamp,
+  });
+
+  final String path;
+  final String id;
+  final String type;
+  final bool accessPoint;
+  final int timestamp;
 }

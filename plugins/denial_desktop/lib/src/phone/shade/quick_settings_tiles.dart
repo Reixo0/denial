@@ -8,6 +8,7 @@ import 'package:flutter/material.dart' show ColorScheme, Icons;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
@@ -58,9 +59,18 @@ class QuickTile extends StatefulWidget {
     this.busy = false,
     this.onDetails,
     this.onSettings,
+    this.iconSvg,
+    this.iconTurns = 0,
   });
 
   final IconData icon;
+
+  /// A vector icon (white on clear, tinted like [icon]) drawn instead of
+  /// [icon], for tiles whose AOSP icon has no font glyph.
+  final String? iconSvg;
+
+  /// The icon's rotation in turns (the compass needle).
+  final double iconTurns;
   final String title;
   final String? subtitle;
   final bool active;
@@ -196,11 +206,7 @@ class _QuickTileState extends State<QuickTile> {
     QsBounceableController? bounce,
   ) {
     final active = widget.active;
-    final icon = Icon(
-      widget.icon,
-      size: phoneIconSize,
-      color: active ? scheme.onPrimary : scheme.onSurface,
-    );
+    final icon = _icon(active ? scheme.onPrimary : scheme.onSurface);
     return AnimatedContainer(
       duration: _morph,
       curve: Curves.easeOutCubic,
@@ -224,6 +230,27 @@ class _QuickTileState extends State<QuickTile> {
             : ScaleTransition(scale: bounce.iconScale, child: icon),
       ),
     );
+  }
+
+  /// AOSP common_tile_default_large_tile_icon_size (wide tiles) and
+  /// common_tile_default_icon_size (icon-only tiles), as on EvolutionX.
+  static const double largeTileIconSize = 28;
+  static const double smallTileIconSize = 32;
+
+  Widget _icon(Color color) {
+    final svg = widget.iconSvg;
+    final size = widget.wide ? largeTileIconSize : smallTileIconSize;
+    final Widget icon = svg == null
+        ? Icon(widget.icon, size: size, color: color)
+        : SvgPicture.string(
+            svg,
+            width: size,
+            height: size,
+            colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+          );
+    return widget.iconTurns == 0
+        ? icon
+        : Transform.rotate(angle: widget.iconTurns * 2 * math.pi, child: icon);
   }
 
   Widget _wide(
@@ -253,11 +280,7 @@ class _QuickTileState extends State<QuickTile> {
       alignment: Alignment.center,
       child: Opacity(
         opacity: widget.busy ? 0.6 : 1,
-        child: Icon(
-          widget.icon,
-          size: phoneIconSize,
-          color: active ? scheme.onPrimary : scheme.onSurface,
-        ),
+        child: _icon(active ? scheme.onPrimary : scheme.onSurface),
       ),
     );
     // AOSP squishes the icon well alone (LargeTileContent's verticalSquish):

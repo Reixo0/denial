@@ -6,6 +6,7 @@ import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 
 import '../../state/unlock_then.dart';
+import '../qs_tile_icons.dart';
 import '../quick_settings_tiles.dart';
 
 class MobileDataTile extends ConsumerStatefulWidget {
@@ -31,6 +32,9 @@ class _MobileDataTileState extends ConsumerState<MobileDataTile> {
     final l10n = context.l10n;
     final subtitle = _failed
         ? l10n.mobileChangeFailed
+        // CellularTile: unavailable, "Airplane mode", while it is on.
+        : state.airplane
+        ? l10n.quickSettingsAirplane
         : state.modemPath == null
         ? l10n.mobileUnavailable
         : state.locked
@@ -44,10 +48,13 @@ class _MobileDataTileState extends ConsumerState<MobileDataTile> {
         : l10n.mobileDisconnected;
     return QuickTile(
       icon: Icons.network_cell_rounded,
+      iconSvg: state.enabled && !state.airplane
+          ? QsTileIcons.cellOn
+          : QsTileIcons.cellOff,
       title: l10n.mobileData,
       subtitle: subtitle,
-      active: state.enabled,
-      enabled: state.canToggle && !_busy,
+      active: state.enabled && !state.airplane,
+      enabled: state.canToggle && !state.airplane && !_busy,
       busy: _busy,
       wide: widget.wide,
       onSettings: widget.onSettings,

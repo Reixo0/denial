@@ -7366,5 +7366,56 @@
   "volumeRingerVibrate": "Vibrate",
   "@volumeRingerVibrate": {"description": "Volume dialog: ringer mode that only vibrates."},
   "volumeRingerSilent": "Mute",
-  "@volumeRingerSilent": {"description": "Volume dialog: ringer mode with neither sound nor vibration."}
+  "@volumeRingerSilent": {"description": "Volume dialog: ringer mode with neither sound nor vibration."},
+  "quickSettingsHotspot": "Hotspot",
+  "@quickSettingsHotspot": {
+    "description": "Quick Settings tile: Wi-Fi hotspot."
+  },
+  "quickSettingsVpn": "VPN",
+  "@quickSettingsVpn": {
+    "description": "Quick Settings tile: VPN."
+  },
+  "quickSettingsAlarm": "Alarm",
+  "@quickSettingsAlarm": {
+    "description": "Quick Settings tile: next alarm."
+  },
+  "quickSettingsDoNotDisturb": "Do Not Disturb",
+  "@quickSettingsDoNotDisturb": {
+    "description": "Quick Settings tile: Do Not Disturb."
+  },
+  "quickSettingsHotspotDevices": "{count, plural, =1{1 device} other{{count} devices}}",
+  "@quickSettingsHotspotDevices": {
+    "description": "Quick Settings hotspot tile: devices connected.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "quickSettingsVpnHint": "Tap a VPN to connect or disconnect",
+  "@quickSettingsVpnHint": {"description": "Quick Settings text: quickSettingsVpnHint."},
+  "quickSettingsAddVpn": "Add VPN",
+  "@quickSettingsAddVpn": {"description": "Quick Settings text: quickSettingsAddVpn."},
+  "quickSettingsNoVpns": "No VPNs saved",
+  "@quickSettingsNoVpns": {"description": "Quick Settings text: quickSettingsNoVpns."},
+  "quickSettingsNfc": "NFC",
+  "@quickSettingsNfc": {"description": "Quick Settings text: quickSettingsNfc."},
+  "quickSettingsCompass": "Compass",
+  "@quickSettingsCompass": {"description": "Quick Settings text: quickSettingsCompass."},
+  "quickSettingsCompassInit": "Initializing…",
+  "@quickSettingsCompassInit": {"description": "Quick Settings text: quickSettingsCompassInit."},
+  "quickSettingsCompassValue": "{degrees}° {direction}",
+  "@quickSettingsCompassValue": {"description": "Quick Settings text: quickSettingsCompassValue.", "placeholders": {"degrees": {"type": "String"}, "direction": {"type": "String"}}},
+  "quickSettingsCoolingFan": "Cooling Fan",
+  "@quickSettingsCoolingFan": {"description": "Quick Settings text: quickSettingsCoolingFan."},
+  "quickSettingsLiquidCooling": "Liquid Cooling",
+  "@quickSettingsLiquidCooling": {"description": "Quick Settings text: quickSettingsLiquidCooling."},
+  "quickSettingsCoolingAuto": "Auto",
+  "@quickSettingsCoolingAuto": {"description": "Quick Settings text: quickSettingsCoolingAuto."},
+  "quickSettingsCoolingOff": "Off",
+  "@quickSettingsCoolingOff": {"description": "Quick Settings text: quickSettingsCoolingOff."},
+  "quickSettingsGameMode": "Game Mode",
+  "@quickSettingsGameMode": {"description": "Quick Settings text: quickSettingsGameMode."},
+  "quickSettingsAirplane": "Airplane mode",
+  "@quickSettingsAirplane": {"description": "Quick Settings text: quickSettingsAirplane."}
 }

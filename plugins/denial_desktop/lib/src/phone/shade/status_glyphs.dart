@@ -376,6 +376,11 @@ class StatusCluster extends ConsumerWidget {
     final vpn = ref.watch(
       networkConnectivityProvider.select((state) => state.snapshot.vpnActive),
     );
+    // Android hides the mobile icon in airplane mode and shows the plane in
+    // its own slot after it (config_statusBarIcons).
+    final airplane = ref.watch(
+      mobileNetworkProvider.select((value) => value.value?.airplane ?? false),
+    );
     final icons = <StatusIconArt>[
       if (hotspot && tuner.shows(StatusIcon.hotspot)) hotspotArt,
       if (alarm != null && tuner.shows(StatusIcon.alarmClock)) alarmArt,
@@ -409,9 +414,11 @@ class StatusCluster extends ConsumerWidget {
         MobileConnectivityMarks(
           color: color,
           scale: s,
-          showMobile: tuner.shows(StatusIcon.mobile),
+          showMobile: tuner.shows(StatusIcon.mobile) && !airplane,
           showWifi: tuner.shows(StatusIcon.wifi),
         ),
+        if (airplane && tuner.shows(StatusIcon.airplane))
+          SystemStatusIcon(airplaneModeArt, color: foreground, scale: s),
         if (tuner.shows(StatusIcon.battery)) ...[
           SizedBox(width: 6.5 * s),
           StatusBattery(

@@ -221,6 +221,22 @@ class NetworkService implements NetworkBackend {
     await (await _activeBackend()).forget(network);
   }
 
+  @override
+  Future<bool> setHotspotEnabled(bool enabled) async =>
+      (await _activeBackend()).setHotspotEnabled(enabled);
+
+  @override
+  Future<bool> setVpnEnabled(bool enabled) async =>
+      (await _activeBackend()).setVpnEnabled(enabled);
+
+  @override
+  Future<List<VpnProfile>> vpnProfiles() async =>
+      (await _activeBackend()).vpnProfiles();
+
+  @override
+  Future<void> setVpnProfile(String path, bool enabled) async =>
+      (await _activeBackend()).setVpnProfile(path, enabled);
+
   void _emit(NetworkSnapshot snapshot) {
     if (_disposed || snapshot == _current) {
       return;

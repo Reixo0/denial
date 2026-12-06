@@ -170,6 +170,7 @@ class MobileNetworkService {
       pinRetries: (modem['PinRetries'] as DBusUint32?)?.value ?? 0,
       dataEnabled: (data['Enabled'] as DBusBoolean?)?.value ?? false,
       dataState: (data['State'] as DBusString?)?.value ?? 'off',
+      airplane: (modem['Airplane'] as DBusBoolean?)?.value ?? false,
       previous: current.modemPath == dmailPath
           ? current.simPresence
           : MobileSimPresence.unknown,
@@ -270,6 +271,31 @@ class MobileNetworkService {
               'WwanEnabled',
               DBusBoolean(enabled),
             )
+            .timeout(const Duration(seconds: 25));
+      }
+    } finally {
+      await refresh();
+      _mutating = false;
+    }
+  }
+
+  /// Airplane mode for the modem: dmail keeps its radio in low power (and
+  /// remembers it); without dmail, NetworkManager's WWAN switch. Wi-Fi and
+  /// Bluetooth are the caller's.
+  Future<void> setAirplane(bool on) async {
+    if (_mutating) throw StateError('Another mobile operation is in progress');
+    _mutating = true;
+    try {
+      await refresh();
+      if (_dmail) {
+        await _object(dmailName, dmailPath)
+            .callMethod('$dmailName.Modem1', 'SetAirplane', [
+              DBusBoolean(on),
+            ], replySignature: DBusSignature(''))
+            .timeout(const Duration(seconds: 25));
+      } else {
+        await _nm
+            .setProperty(networkManagerName, 'WwanEnabled', DBusBoolean(!on))
             .timeout(const Duration(seconds: 25));
       }
     } finally {

@@ -5591,4 +5591,68 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get volumeRingerSilent => 'Mute';
+
+  @override
+  String get quickSettingsHotspot => 'Hotspot';
+
+  @override
+  String get quickSettingsVpn => 'VPN';
+
+  @override
+  String get quickSettingsAlarm => 'Alarm';
+
+  @override
+  String get quickSettingsDoNotDisturb => 'Do Not Disturb';
+
+  @override
+  String quickSettingsHotspotDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count devices',
+      one: '1 device',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get quickSettingsVpnHint => 'Tap a VPN to connect or disconnect';
+
+  @override
+  String get quickSettingsAddVpn => 'Add VPN';
+
+  @override
+  String get quickSettingsNoVpns => 'No VPNs saved';
+
+  @override
+  String get quickSettingsNfc => 'NFC';
+
+  @override
+  String get quickSettingsCompass => 'Compass';
+
+  @override
+  String get quickSettingsCompassInit => 'Initializing…';
+
+  @override
+  String quickSettingsCompassValue(String degrees, String direction) {
+    return '$degrees° $direction';
+  }
+
+  @override
+  String get quickSettingsCoolingFan => 'Cooling Fan';
+
+  @override
+  String get quickSettingsLiquidCooling => 'Liquid Cooling';
+
+  @override
+  String get quickSettingsCoolingAuto => 'Auto';
+
+  @override
+  String get quickSettingsCoolingOff => 'Off';
+
+  @override
+  String get quickSettingsGameMode => 'Game Mode';
+
+  @override
+  String get quickSettingsAirplane => 'Airplane mode';
 }

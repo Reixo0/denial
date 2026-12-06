@@ -23,6 +23,7 @@ class QsTileLayoutController extends Notifier<List<QsTileSlot>> {
   static const List<QsTileSlot> defaults = <QsTileSlot>[
     QsTileSlot('wifi', wide: true),
     QsTileSlot('bluetooth', wide: true),
+    QsTileSlot('airplane'),
     QsTileSlot('silent'),
     QsTileSlot('rotation'),
     QsTileSlot('power_profile'),

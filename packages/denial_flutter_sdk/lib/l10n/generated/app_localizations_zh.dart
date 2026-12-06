@@ -5331,4 +5331,67 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get volumeRingerSilent => 'Mute';
+
+  @override
+  String get quickSettingsHotspot => '热点';
+
+  @override
+  String get quickSettingsVpn => 'VPN';
+
+  @override
+  String get quickSettingsAlarm => '闹钟';
+
+  @override
+  String get quickSettingsDoNotDisturb => '勿扰';
+
+  @override
+  String quickSettingsHotspotDevices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 台设备',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get quickSettingsVpnHint => '点按 VPN 以连接或断开';
+
+  @override
+  String get quickSettingsAddVpn => '添加 VPN';
+
+  @override
+  String get quickSettingsNoVpns => '没有已保存的 VPN';
+
+  @override
+  String get quickSettingsNfc => 'NFC';
+
+  @override
+  String get quickSettingsCompass => '指南针';
+
+  @override
+  String get quickSettingsCompassInit => '正在初始化…';
+
+  @override
+  String quickSettingsCompassValue(String degrees, String direction) {
+    return '$degrees° $direction';
+  }
+
+  @override
+  String get quickSettingsCoolingFan => '散热风扇';
+
+  @override
+  String get quickSettingsLiquidCooling => '液冷';
+
+  @override
+  String get quickSettingsCoolingAuto => '自动';
+
+  @override
+  String get quickSettingsCoolingOff => '关闭';
+
+  @override
+  String get quickSettingsGameMode => '游戏模式';
+
+  @override
+  String get quickSettingsAirplane => '飞行模式';
 }

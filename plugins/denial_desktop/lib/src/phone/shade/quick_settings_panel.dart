@@ -1,5 +1,6 @@
 import 'package:denial_desktop/src/core/state/reference_shell_controller.dart';
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart' show Icons;
@@ -7,11 +8,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:denial_flutter_sdk/applications.dart'
+    show appLauncherProvider, homeGridControllerProvider;
 import 'package:denial_flutter_sdk/localization.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/state.dart';
 
+import '../../core/state/airplane.dart';
+import '../../core/state/cooling.dart';
 import '../../core/state/flashlight.dart';
 import '../state/unlock_then.dart';
 import '../../core/state/quick_settings.dart';
@@ -33,6 +39,7 @@ import 'package:denial_flutter_sdk/effects.dart';
 import 'quick_settings_dialogs.dart';
 import 'quick_settings_editor.dart';
 import 'quick_settings_tiles.dart';
+import 'qs_tile_icons.dart';
 import 'qs_tile_layout.dart';
 
 import 'mobile_notification_history.dart';
@@ -41,7 +48,8 @@ import 'shade_card_blur.dart';
 import 'pixel_media_card.dart';
 import 'shade_dismiss_gesture.dart';
 import 'shade_expansion.dart';
-import 'shade_launch.dart' show openPhoneSettingsFromShade;
+import 'shade_launch.dart'
+    show launchEntryFromShade, openPhoneSettingsFromShade;
 import 'shade_expansion_motion.dart';
 import 'shade_stack_layout.dart';
 import 'status_glyphs.dart';
@@ -558,6 +566,58 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
     return true;
   }
 
+  /// ic_qs_compass (EvolutionX, from crDroid).
+  static const String _compassIcon =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path '
+      'fill="#fff" fill-rule="evenodd" d="M25.9,3.3l7.8,19.1c0.4,1,0.4,2.2,0,'
+      '3.3l-7.8,19.1c-0.7,1.7-3.1,1.7-3.8,0l-7.8-19.1c-0.4-1-0.4-2.2,0-3.3'
+      'l7.8-19.1C22.8,1.6,25.2,1.6,25.9,3.3Z M24,20c-2.2,0-4,1.8-4,4s1.8,4,4,4'
+      's4-1.8,4-4S26.2,20,24,20z M26,14v-4c0-1.1-0.9-2-2-2s-2,0.9-2,2v4c0,1.1,'
+      '0.9,2,2,2S26,15.1,26,14z"/></svg>';
+
+  /// CompassTile's label: the heading while on, "Compass" off.
+  static String _compassLabel(CompassState compass, AppLocalizations l10n) {
+    final heading = compass.heading;
+    if (!compass.active) return l10n.quickSettingsCompass;
+    if (heading == null) return l10n.quickSettingsCompassInit;
+    return l10n.quickSettingsCompassValue(
+      heading.toStringAsFixed(0),
+      _cardinal(heading),
+    );
+  }
+
+  /// CompassTile.formatValueWithCardinalDirection's eight directions.
+  static String _cardinal(double degrees) {
+    const directions = <String>['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+    return directions[(((degrees - 22.5) % 360) / 45).floor() + 1 & 7];
+  }
+
+  static const Set<String> _clockPackages = <String>{
+    'com.google.android.deskclock',
+    'com.android.deskclock',
+  };
+
+  /// The Alarm tile opens the clock app, as AOSP's AlarmTile does.
+  void _openClock() => _unlocked(() {
+    final apps = ref.read(homeGridControllerProvider).value?.apps;
+    final app = apps
+        ?.map((item) => item.app)
+        .where((app) => _clockPackages.contains(app?.startupWmClass))
+        .firstOrNull;
+    if (app == null) return;
+    unawaited(
+      launchEntryFromShade(
+        ref,
+        desktopEntry: app.id,
+        start: (requestId, running) async =>
+            running != null ||
+            await ref
+                .read(appLauncherProvider)
+                .launch(app, launchRequestId: requestId),
+      ),
+    );
+  });
+
   /// Every tile this phone can show, for the grid and the editor.
   List<QsTileSpec> _catalog(BuildContext context) {
     final ref = this.ref;
@@ -587,14 +647,26 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
             0) <=
         1;
     final snapshot = network.snapshot;
+    final nextAlarm = ref.watch(nextAlarmProvider).value;
+    final nfc = ref.watch(androidNfcProvider).value ?? -1;
+    final compass = ref.watch(compassProvider);
+    final cooling = ref.watch(coolingProvider);
+    final airplane = ref.watch(airplaneModeProvider);
+    final use24h = MediaQuery.alwaysUse24HourFormatOf(context);
     return <QsTileSpec>[
       QsTileSpec(
         id: 'wifi',
+        iconSvg: QsTileIcons.wifiOff,
         category: QsTileCategory.connectivity,
         icon: Icons.wifi_rounded,
         label: l10n.commonWifi,
         build: (wide) => QuickTile(
           icon: Icons.wifi_rounded,
+          iconSvg: !snapshot.wirelessEnabled
+              ? QsTileIcons.wifiOff
+              : snapshot.networks.any((n) => n.connected)
+              ? QsTileIcons.wifiConnected
+              : QsTileIcons.wifiOn,
           onSettings: () => _openSettingsPage('wifi'),
           title: l10n.commonWifi,
           subtitle: wifiStatusLabel(network, l10n),
@@ -629,11 +701,19 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
       ),
       QsTileSpec(
         id: 'bluetooth',
+        iconSvg: QsTileIcons.bluetoothOff,
         category: QsTileCategory.connectivity,
         icon: Icons.bluetooth_rounded,
         label: l10n.commonBluetooth,
         build: (wide) => QuickTile(
           icon: Icons.bluetooth_rounded,
+          iconSvg: bluetooth.powerChanging
+              ? QsTileIcons.bluetoothSearch
+              : !bluetooth.powered
+              ? QsTileIcons.bluetoothOff
+              : bluetooth.devices.any((d) => d.connected)
+              ? QsTileIcons.bluetoothConnected
+              : QsTileIcons.bluetoothOn,
           onSettings: () => _openSettingsPage('bluetooth'),
           title: l10n.commonBluetooth,
           subtitle: bluetoothStatusLabel(bluetooth, l10n),
@@ -664,14 +744,34 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
         ),
       ),
       QsTileSpec(
+        id: 'airplane',
+        iconSvg: QsTileIcons.airplane,
+        category: QsTileCategory.connectivity,
+        icon: Icons.airplanemode_active_rounded,
+        label: l10n.quickSettingsAirplane,
+        build: (wide) => QuickTile(
+          icon: Icons.airplanemode_active_rounded,
+          iconSvg: QsTileIcons.airplane,
+          onSettings: () => _openSettingsPage('mobile'),
+          title: l10n.quickSettingsAirplane,
+          active: airplane.on,
+          enabled: airplane.available && !airplane.changing,
+          busy: airplane.changing,
+          wide: wide,
+          onTap: ref.read(airplaneModeProvider.notifier).toggle,
+        ),
+      ),
+      QsTileSpec(
         id: 'silent',
+        iconSvg: QsTileIcons.dndOff,
         category: QsTileCategory.utilities,
         icon: Icons.do_not_disturb_on_rounded,
-        label: l10n.quickSettingsSilent,
+        label: l10n.quickSettingsDoNotDisturb,
         build: (wide) => QuickTile(
           icon: Icons.do_not_disturb_on_rounded,
+          iconSvg: doNotDisturb ? QsTileIcons.dndOn : QsTileIcons.dndOff,
           onSettings: () => _openSettingsPage('notifications'),
-          title: l10n.quickSettingsSilent,
+          title: l10n.quickSettingsDoNotDisturb,
           active: doNotDisturb,
           enabled: settingsReady,
           wide: wide,
@@ -683,6 +783,7 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
       if (rotationLock.supported)
         QsTileSpec(
           id: 'rotation',
+          iconSvg: QsTileIcons.autoRotate,
           category: QsTileCategory.display,
           icon: Icons.screen_rotation_rounded,
           label: l10n.quickSettingsAutoRotate,
@@ -690,6 +791,7 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
             icon: rotationLock.locked
                 ? Icons.screen_lock_rotation_rounded
                 : Icons.screen_rotation_rounded,
+            iconSvg: QsTileIcons.autoRotate,
             title: l10n.quickSettingsAutoRotate,
             onSettings: () => _openSettingsPage('display'),
             active: !rotationLock.locked,
@@ -716,6 +818,7 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
       if (flashlight.available)
         QsTileSpec(
           id: 'flashlight',
+          iconSvg: QsTileIcons.flashlightOff,
           category: QsTileCategory.utilities,
           icon: Icons.flashlight_on_rounded,
           label: l10n.quickSettingsFlashlight,
@@ -723,15 +826,117 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
             icon: flashlight.on
                 ? Icons.flashlight_on_rounded
                 : Icons.flashlight_off_rounded,
+            iconSvg: flashlight.on
+                ? QsTileIcons.flashlightOn
+                : QsTileIcons.flashlightOff,
             title: l10n.quickSettingsFlashlight,
             active: flashlight.on,
             wide: wide,
             onTap: () => ref.read(flashlightProvider.notifier).toggle(),
           ),
         ),
+      QsTileSpec(
+        id: 'battery',
+        iconSvg: QsTileIcons.batterySaverOff,
+        category: QsTileCategory.utilities,
+        icon: Icons.battery_saver_rounded,
+        label: l10n.quickSettingsBatterySaver,
+        build: (wide) => QuickTile(
+          icon: Icons.battery_saver_rounded,
+          iconSvg: profile == PowerProfile.powerSave
+              ? QsTileIcons.batterySaverOn
+              : QsTileIcons.batterySaverOff,
+          onSettings: () => _openSettingsPage('battery'),
+          title: l10n.quickSettingsBatterySaver,
+          active: profile == PowerProfile.powerSave,
+          wide: wide,
+          onTap: () => ref
+              .read(quickSettingsProvider.notifier)
+              .setProfile(
+                profile == PowerProfile.powerSave
+                    ? PowerProfile.balanced
+                    : PowerProfile.powerSave,
+              ),
+        ),
+      ),
+      QsTileSpec(
+        id: 'alarm',
+        iconSvg: QsTileIcons.alarm,
+        category: QsTileCategory.utilities,
+        icon: Icons.alarm_rounded,
+        label: l10n.quickSettingsAlarm,
+        build: (wide) => QuickTile(
+          icon: Icons.alarm_rounded,
+          iconSvg: QsTileIcons.alarm,
+          title: l10n.quickSettingsAlarm,
+          // AOSP AlarmTile: the next alarm as "EHm" (or "Ehma").
+          subtitle: nextAlarm == null
+              ? null
+              : DateFormat(use24h ? 'E HH:mm' : 'E h:mm a').format(nextAlarm),
+          active: nextAlarm != null,
+          wide: wide,
+          onTap: _openClock,
+        ),
+      ),
+      if (compass.available)
+        QsTileSpec(
+          id: 'compass',
+          iconSvg: _compassIcon,
+          category: QsTileCategory.utilities,
+          icon: Icons.explore_rounded,
+          label: l10n.quickSettingsCompass,
+          build: (wide) => QuickTile(
+            icon: Icons.explore_rounded,
+            iconSvg: _compassIcon,
+            // CompassTile turns the needle to north.
+            iconTurns: -(compass.heading ?? 0) / 360,
+            title: _compassLabel(compass, l10n),
+            active: compass.active,
+            wide: wide,
+            onTap: () => unawaited(ref.read(compassProvider.notifier).toggle()),
+          ),
+        ),
+      for (final part in CoolingPart.values)
+        if (cooling.auto(part) case final auto?)
+          QsTileSpec(
+            id: part == CoolingPart.fan ? 'fan' : 'cooling',
+            iconSvg: part == CoolingPart.fan
+                ? QsTileIcons.fan
+                : QsTileIcons.liquidCooling,
+            category: QsTileCategory.utilities,
+            icon: part == CoolingPart.fan
+                ? Icons.toys_rounded
+                : Icons.water_drop_rounded,
+            label: part == CoolingPart.fan
+                ? l10n.quickSettingsCoolingFan
+                : l10n.quickSettingsLiquidCooling,
+            build: (wide) => QuickTile(
+              icon: part == CoolingPart.fan
+                  ? Icons.toys_rounded
+                  : Icons.water_drop_rounded,
+              iconSvg: part == CoolingPart.fan
+                  ? QsTileIcons.fan
+                  : QsTileIcons.liquidCooling,
+              title: part == CoolingPart.fan
+                  ? l10n.quickSettingsCoolingFan
+                  : l10n.quickSettingsLiquidCooling,
+              // Game Mode's own fan and pump settings win while it runs.
+              subtitle: cooling.gameMode
+                  ? l10n.quickSettingsGameMode
+                  : auto
+                  ? l10n.quickSettingsCoolingAuto
+                  : l10n.quickSettingsCoolingOff,
+              active: auto && !cooling.gameMode,
+              enabled: !cooling.gameMode,
+              wide: wide,
+              onTap: () =>
+                  unawaited(ref.read(coolingProvider.notifier).toggle(part)),
+            ),
+          ),
       if (recording.available)
         QsTileSpec(
           id: 'screen_record',
+          iconSvg: QsTileIcons.screenRecordOff,
           category: QsTileCategory.utilities,
           icon: Icons.radio_button_checked_rounded,
           label: l10n.quickSettingsScreenRecording,
@@ -739,6 +944,9 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
             icon: recording.recording
                 ? Icons.stop_circle_rounded
                 : Icons.radio_button_checked_rounded,
+            iconSvg: recording.recording
+                ? QsTileIcons.screenRecordOn
+                : QsTileIcons.screenRecordOff,
             title: recording.recording
                 ? l10n.quickSettingsRecording
                 : l10n.quickSettingsScreenRecording,
@@ -753,6 +961,7 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
         ),
       QsTileSpec(
         id: 'mobile_data',
+        iconSvg: QsTileIcons.cellOff,
         category: QsTileCategory.connectivity,
         icon: Icons.swap_vert_rounded,
         label: l10n.mobileData,
@@ -761,14 +970,101 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
           onSettings: () => _openSettingsPage('mobile'),
         ),
       ),
+      QsTileSpec(
+        id: 'hotspot',
+        iconSvg: QsTileIcons.hotspotOff,
+        category: QsTileCategory.connectivity,
+        icon: Icons.wifi_tethering_rounded,
+        label: l10n.quickSettingsHotspot,
+        build: (wide) => QuickTile(
+          icon: Icons.wifi_tethering_rounded,
+          iconSvg: snapshot.hotspotActive
+              ? QsTileIcons.hotspotOn
+              : QsTileIcons.hotspotOff,
+          onSettings: () => _openSettingsPage('hotspot'),
+          title: l10n.quickSettingsHotspot,
+          // AOSP HotspotTile: the connected devices while on.
+          subtitle: snapshot.hotspotActive
+              ? l10n.quickSettingsHotspotDevices(snapshot.hotspotClientCount)
+              : null,
+          active: snapshot.hotspotActive,
+          enabled: snapshot.serviceAvailable && snapshot.wifiDeviceAvailable,
+          wide: wide,
+          onTap: () => _unlocked(() async {
+            if (!await networkController.toggleHotspot()) {
+              _openSettingsPage('hotspot');
+            }
+          }),
+        ),
+      ),
+      QsTileSpec(
+        id: 'vpn',
+        iconSvg: QsTileIcons.vpn,
+        category: QsTileCategory.connectivity,
+        icon: Icons.vpn_key_rounded,
+        label: l10n.quickSettingsVpn,
+        build: (wide) => QuickTile(
+          icon: Icons.vpn_key_rounded,
+          iconSvg: QsTileIcons.vpn,
+          onSettings: () => _openSettingsPage('vpn'),
+          title: l10n.quickSettingsVpn,
+          subtitle: snapshot.activeVpnName,
+          active: snapshot.vpnActive,
+          enabled: snapshot.serviceAvailable,
+          wide: wide,
+          onTap: () => _unlocked(() async {
+            if (!await networkController.toggleVpn()) {
+              _openSettingsPage('vpn');
+            }
+          }),
+          onDetails: (origin) => _askUnlock()
+              ? null
+              : showQuickSettingsDialog(
+                  ref,
+                  keyName: 'vpn-details',
+                  debugLabel: 'VPN details',
+                  origin: origin,
+                  builder: (close) => QuickSettingsVpnDialog(
+                    onClose: close,
+                    onOpenSettings: () {
+                      close();
+                      _openSettingsPage('vpn');
+                    },
+                  ),
+                ),
+        ),
+      ),
+      if (nfc >= 0)
+        QsTileSpec(
+          id: 'nfc',
+          iconSvg: QsTileIcons.nfc,
+          category: QsTileCategory.connectivity,
+          icon: Icons.nfc_rounded,
+          label: l10n.quickSettingsNfc,
+          build: (wide) => QuickTile(
+            icon: Icons.nfc_rounded,
+            iconSvg: QsTileIcons.nfc,
+            title: l10n.quickSettingsNfc,
+            active: nfc == 1,
+            wide: wide,
+            // NfcTile asks for the unlock.
+            onTap: () => _unlocked(
+              () => unawaited(
+                ref.read(androidNfcServiceProvider).setEnabled(nfc != 1),
+              ),
+            ),
+          ),
+        ),
       if (singleOutput)
         QsTileSpec(
           id: 'desktop',
+          iconSvg: QsTileIcons.desktop,
           category: QsTileCategory.display,
           icon: Icons.desktop_windows_rounded,
           label: l10n.shellPresentationDesktop,
           build: (wide) => QuickTile(
             icon: Icons.desktop_windows_rounded,
+            iconSvg: QsTileIcons.desktop,
             onSettings: () => _openSettingsPage('monitor'),
             title: l10n.shellPresentationDesktop,
             active: presentation == ReferenceShellProfile.desktop,

@@ -173,6 +173,50 @@ class NetworkConnectivityController extends Notifier<NetworkConnectivityState>
     }
   }
 
+  bool _profileChanging = false;
+
+  /// Turns the hotspot on or off. False when no hotspot profile exists yet.
+  Future<bool> toggleHotspot() => _switchProfile(
+    () => _service.setHotspotEnabled(!state.snapshot.hotspotActive),
+  );
+
+  /// Starts the last-used VPN or stops the active one. False when no VPN
+  /// profile exists yet.
+  Future<bool> toggleVpn() =>
+      _switchProfile(() => _service.setVpnEnabled(!state.snapshot.vpnActive));
+
+  /// The saved VPN profiles, for the VPN dialog.
+  Future<List<VpnProfile>> vpnProfiles() async {
+    try {
+      return await _service.vpnProfiles();
+    } on Object {
+      return const <VpnProfile>[];
+    }
+  }
+
+  /// Starts or stops one VPN profile.
+  Future<void> setVpnProfile(String path, bool enabled) =>
+      _switchProfile(() async {
+        await _service.setVpnProfile(path, enabled);
+        return true;
+      });
+
+  Future<bool> _switchProfile(Future<bool> Function() operation) async {
+    if (_profileChanging || !state.snapshot.serviceAvailable) return true;
+    final generation = _buildGeneration;
+    _profileChanging = true;
+    try {
+      return await operation();
+    } on Object catch (error) {
+      if (isBuildGenerationActive(generation)) {
+        state = state.copyWith(error: _safeMessage(error));
+      }
+      return true;
+    } finally {
+      _profileChanging = false;
+    }
+  }
+
   Future<void> scan() async {
     if (state.scanning ||
         !state.snapshot.serviceAvailable ||

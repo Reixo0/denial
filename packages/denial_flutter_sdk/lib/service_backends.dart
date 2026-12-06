@@ -48,6 +48,7 @@ export 'src/services/network_backend.dart'
         NetworkPermission,
         NetworkSnapshot,
         SavedWifiConnectionInfo,
+        VpnProfile,
         WifiNetwork,
         WifiSecurity;
 export 'src/services/network_manager_service.dart' show NetworkManagerService;

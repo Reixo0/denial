@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' show ColorScheme, Icons;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import 'package:denial_flutter_sdk/system_services.dart' show Haptic;
 import 'package:denial_flutter_sdk/localization.dart';
@@ -24,9 +25,13 @@ class QsTileSpec {
     required this.icon,
     required this.label,
     required this.build,
+    this.iconSvg,
   });
 
   final String id;
+
+  /// The tile's Android icon as it looks off ([QuickTile.iconSvg]).
+  final String? iconSvg;
   final QsTileCategory category;
   final IconData icon;
   final String label;
@@ -595,6 +600,7 @@ class _TileFace extends StatelessWidget {
     child: ExcludeSemantics(
       child: QuickTile(
         icon: spec.icon,
+        iconSvg: spec.iconSvg,
         title: spec.label,
         active: false,
         wide: wide,
@@ -918,11 +924,21 @@ class _AvailableTile extends StatelessWidget {
                               borderRadius: BorderRadius.circular(r),
                             ),
                             alignment: Alignment.center,
-                            child: Icon(
-                              spec.icon,
-                              size: phoneIconSize,
-                              color: scheme.onSurface,
-                            ),
+                            child: spec.iconSvg != null
+                                ? SvgPicture.string(
+                                    spec.iconSvg!,
+                                    width: 32,
+                                    height: 32,
+                                    colorFilter: ColorFilter.mode(
+                                      scheme.onSurface,
+                                      BlendMode.srcIn,
+                                    ),
+                                  )
+                                : Icon(
+                                    spec.icon,
+                                    size: phoneIconSize,
+                                    color: scheme.onSurface,
+                                  ),
                           ),
                         ),
                         Positioned(

@@ -557,6 +557,19 @@ class IwdService implements NetworkBackend {
         .timeout(_methodTimeout);
   }
 
+  // iwd has no hotspot or VPN profiles.
+  @override
+  Future<bool> setHotspotEnabled(bool enabled) async => false;
+
+  @override
+  Future<bool> setVpnEnabled(bool enabled) async => false;
+
+  @override
+  Future<List<VpnProfile>> vpnProfiles() async => const <VpnProfile>[];
+
+  @override
+  Future<void> setVpnProfile(String path, bool enabled) async {}
+
   @override
   Future<void> forget(WifiNetwork network) async {
     final path = network.savedNetworkPath;

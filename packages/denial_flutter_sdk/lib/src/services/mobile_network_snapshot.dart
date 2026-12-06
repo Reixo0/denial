@@ -50,6 +50,7 @@ class MobileNetworkSnapshot {
     this.managerAvailable = false,
     this.operatorName = '',
     this.technology = '',
+    this.airplane = false,
   });
 
   final String? modemPath;
@@ -67,6 +68,9 @@ class MobileNetworkSnapshot {
 
   /// The network generation: '2G' to '5G', empty when not registered.
   final String technology;
+
+  /// Airplane mode: the modem's radio is off (dmail's Modem1.Airplane).
+  final bool airplane;
   bool get showCellular => simPresence != MobileSimPresence.absent;
   bool get cellularWorking =>
       simPresence == MobileSimPresence.present &&
@@ -109,7 +113,8 @@ class MobileNetworkSnapshot {
       other.hardwareEnabled == hardwareEnabled &&
       other.managerAvailable == managerAvailable &&
       other.operatorName == operatorName &&
-      other.technology == technology;
+      other.technology == technology &&
+      other.airplane == airplane;
 
   @override
   int get hashCode => Object.hash(
@@ -126,6 +131,7 @@ class MobileNetworkSnapshot {
     managerAvailable,
     operatorName,
     technology,
+    airplane,
   );
 }
 
@@ -195,6 +201,7 @@ MobileNetworkSnapshot dmailNetworkSnapshot({
   required int pinRetries,
   required bool dataEnabled,
   required String dataState,
+  bool airplane = false,
   MobileSimPresence previous = MobileSimPresence.unknown,
 }) {
   final simPresence = switch (state) {
@@ -227,5 +234,6 @@ MobileNetworkSnapshot dmailNetworkSnapshot({
     managerAvailable: true,
     operatorName: operatorName,
     technology: technology == 'none' ? '' : technology.toUpperCase(),
+    airplane: airplane,
   );
 }

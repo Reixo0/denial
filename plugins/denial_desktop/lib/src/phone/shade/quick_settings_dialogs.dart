@@ -1283,6 +1283,150 @@ class QuickSettingsBluetoothDialog extends ConsumerWidget {
   }
 }
 
+// VPN ------------------------------------------------------------------------
+
+/// The VPN tile's details, laid out as the Bluetooth dialog: the saved
+/// profiles (the connected one marked; a tap connects or disconnects it,
+/// one VPN at a time as on Android), a way to add one in Phone Settings.
+class QuickSettingsVpnDialog extends ConsumerStatefulWidget {
+  const QuickSettingsVpnDialog({
+    super.key,
+    required this.onClose,
+    required this.onOpenSettings,
+  });
+
+  final VoidCallback onClose;
+
+  /// Closes the shade and opens the VPN page in Phone Settings.
+  final VoidCallback onOpenSettings;
+
+  @override
+  ConsumerState<QuickSettingsVpnDialog> createState() =>
+      _QuickSettingsVpnDialogState();
+}
+
+class _QuickSettingsVpnDialogState
+    extends ConsumerState<QuickSettingsVpnDialog> {
+  List<VpnProfile>? _profiles;
+  String? _busy;
+  int _reads = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    final read = ++_reads;
+    final profiles = await ref
+        .read(networkConnectivityProvider.notifier)
+        .vpnProfiles();
+    if (!mounted || read != _reads) return;
+    setState(() => _profiles = profiles);
+  }
+
+  Future<void> _toggle(VpnProfile profile) async {
+    setState(() => _busy = profile.path);
+    await ref
+        .read(networkConnectivityProvider.notifier)
+        .setVpnProfile(profile.path, !profile.active);
+    await _load();
+    if (mounted) setState(() => _busy = null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final scheme = phoneSchemeOf(context);
+    // A VPN that connects or drops on its own: read the list again.
+    ref.listen(
+      networkConnectivityProvider.select((s) => s.snapshot.activeVpnName),
+      (_, _) => unawaited(_load()),
+    );
+    final profiles = _profiles;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        _DialogHeader(
+          title: l10n.quickSettingsVpn,
+          subtitle: l10n.quickSettingsVpnHint,
+          busy: profiles == null || _busy != null,
+        ),
+        _DialogBody(
+          children: <Widget>[
+            if (profiles != null && profiles.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 16,
+                ),
+                child: Text(
+                  l10n.quickSettingsNoVpns,
+                  style: TextStyle(
+                    color: scheme.onSurfaceVariant,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+            for (final profile in profiles ?? const <VpnProfile>[])
+              _profileRow(context, scheme, profile),
+            _ItemRow(
+              leading: const Icon(Icons.add_rounded),
+              title: l10n.quickSettingsAddVpn,
+              onTap: widget.onOpenSettings,
+            ),
+          ],
+        ),
+        _DialogButtons(onDone: widget.onClose),
+      ],
+    );
+  }
+
+  Widget _profileRow(
+    BuildContext context,
+    ColorScheme scheme,
+    VpnProfile profile,
+  ) {
+    final l10n = context.l10n;
+    final busy = _busy == profile.path;
+    return _ItemRow(
+      leading: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: profile.active
+              ? scheme.onPrimaryContainer
+              : scheme.tertiaryContainer,
+          shape: BoxShape.circle,
+        ),
+        alignment: Alignment.center,
+        child: Icon(
+          Icons.vpn_key_rounded,
+          size: 18,
+          color: profile.active
+              ? scheme.primaryContainer
+              : scheme.onTertiaryContainer,
+        ),
+      ),
+      title: profile.name,
+      subtitle: busy
+          ? l10n.commonConnecting
+          : profile.active
+          ? l10n.settingsConnected
+          : l10n.quickSettingsSaved,
+      highlighted: profile.active,
+      onTap: _busy != null ? null : () => unawaited(_toggle(profile)),
+      trailing: _IconAction(
+        icon: Icons.settings_outlined,
+        label: l10n.quickSettingsItemSettings(profile.name),
+        onTap: widget.onOpenSettings,
+      ),
+    );
+  }
+}
+
 // Active apps ----------------------------------------------------------------
 
 /// Android's task manager dialog: the apps that are active, how long, and a

@@ -317,6 +317,20 @@ class NetworkSnapshot {
   );
 }
 
+/// A saved VPN profile, for the Quick Settings VPN dialog.
+@immutable
+class VpnProfile {
+  const VpnProfile({
+    required this.path,
+    required this.name,
+    required this.active,
+  });
+
+  final String path;
+  final String name;
+  final bool active;
+}
+
 abstract interface class NetworkBackend {
   Stream<NetworkSnapshot> get snapshots;
 
@@ -335,6 +349,21 @@ abstract interface class NetworkBackend {
   Future<void> disconnect();
 
   Future<void> forget(WifiNetwork network);
+
+  /// Starts the saved hotspot profile, or stops it. False when there is no
+  /// profile to start.
+  Future<bool> setHotspotEnabled(bool enabled);
+
+  /// Starts the most recently used VPN profile, or stops the active ones.
+  /// False when there is no profile to start.
+  Future<bool> setVpnEnabled(bool enabled);
+
+  /// The saved VPN profiles, the active ones marked.
+  Future<List<VpnProfile>> vpnProfiles();
+
+  /// Starts the VPN profile at [path] (stopping any other VPN first, as
+  /// Android runs one at a time), or stops it.
+  Future<void> setVpnProfile(String path, bool enabled);
 
   Future<void> dispose();
 }

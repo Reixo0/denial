@@ -192,6 +192,12 @@ class BluetoothController extends Notifier<BluetoothState>
     }
   }
 
+  /// Switches Bluetooth to [on] unless it already is.
+  Future<void> setPowered(bool on) async {
+    if (state.powered == on) return;
+    await togglePower();
+  }
+
   Future<void> togglePower() async {
     if (state.powerChanging || !state.available) {
       return;

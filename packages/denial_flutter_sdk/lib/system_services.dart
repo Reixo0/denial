@@ -90,8 +90,13 @@ export 'src/services/network_backend.dart'
         NetworkPermission,
         NetworkSnapshot,
         SavedWifiConnectionInfo,
+        VpnProfile,
         WifiNetwork,
         WifiSecurity;
+export 'src/services/android_nfc_service.dart'
+    show AndroidNfcService, androidNfcProvider, androidNfcServiceProvider;
+export 'src/services/compass_service.dart'
+    show CompassController, CompassState, compassProvider;
 export 'src/services/network_service.dart' show networkServiceProvider;
 export 'src/services/power_profile_service.dart'
     show PowerProfileService, powerProfileServiceProvider;

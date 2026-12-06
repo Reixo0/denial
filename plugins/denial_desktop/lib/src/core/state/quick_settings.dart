@@ -296,6 +296,12 @@ class QuickSettingsController extends Notifier<QuickSettingsState>
     });
   }
 
+  void setProfile(String profile) {
+    if (profile == state.profile) return;
+    state = state.copyWith(profile: profile);
+    unawaited(_power.write(profile));
+  }
+
   void cycleProfile() {
     final next = PowerProfile.next(state.profile);
     state = state.copyWith(profile: next);

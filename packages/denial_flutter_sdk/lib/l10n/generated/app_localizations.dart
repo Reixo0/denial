@@ -9951,6 +9951,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Mute'**
   String get volumeRingerSilent;
+
+  /// Quick Settings tile: Wi-Fi hotspot.
+  ///
+  /// In en, this message translates to:
+  /// **'Hotspot'**
+  String get quickSettingsHotspot;
+
+  /// Quick Settings tile: VPN.
+  ///
+  /// In en, this message translates to:
+  /// **'VPN'**
+  String get quickSettingsVpn;
+
+  /// Quick Settings tile: next alarm.
+  ///
+  /// In en, this message translates to:
+  /// **'Alarm'**
+  String get quickSettingsAlarm;
+
+  /// Quick Settings tile: Do Not Disturb.
+  ///
+  /// In en, this message translates to:
+  /// **'Do Not Disturb'**
+  String get quickSettingsDoNotDisturb;
+
+  /// Quick Settings hotspot tile: devices connected.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 device} other{{count} devices}}'**
+  String quickSettingsHotspotDevices(int count);
+
+  /// Quick Settings text: quickSettingsVpnHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a VPN to connect or disconnect'**
+  String get quickSettingsVpnHint;
+
+  /// Quick Settings text: quickSettingsAddVpn.
+  ///
+  /// In en, this message translates to:
+  /// **'Add VPN'**
+  String get quickSettingsAddVpn;
+
+  /// Quick Settings text: quickSettingsNoVpns.
+  ///
+  /// In en, this message translates to:
+  /// **'No VPNs saved'**
+  String get quickSettingsNoVpns;
+
+  /// Quick Settings text: quickSettingsNfc.
+  ///
+  /// In en, this message translates to:
+  /// **'NFC'**
+  String get quickSettingsNfc;
+
+  /// Quick Settings text: quickSettingsCompass.
+  ///
+  /// In en, this message translates to:
+  /// **'Compass'**
+  String get quickSettingsCompass;
+
+  /// Quick Settings text: quickSettingsCompassInit.
+  ///
+  /// In en, this message translates to:
+  /// **'Initializing…'**
+  String get quickSettingsCompassInit;
+
+  /// Quick Settings text: quickSettingsCompassValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{degrees}° {direction}'**
+  String quickSettingsCompassValue(String degrees, String direction);
+
+  /// Quick Settings text: quickSettingsCoolingFan.
+  ///
+  /// In en, this message translates to:
+  /// **'Cooling Fan'**
+  String get quickSettingsCoolingFan;
+
+  /// Quick Settings text: quickSettingsLiquidCooling.
+  ///
+  /// In en, this message translates to:
+  /// **'Liquid Cooling'**
+  String get quickSettingsLiquidCooling;
+
+  /// Quick Settings text: quickSettingsCoolingAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get quickSettingsCoolingAuto;
+
+  /// Quick Settings text: quickSettingsCoolingOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get quickSettingsCoolingOff;
+
+  /// Quick Settings text: quickSettingsGameMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Game Mode'**
+  String get quickSettingsGameMode;
+
+  /// Quick Settings text: quickSettingsAirplane.
+  ///
+  /// In en, this message translates to:
+  /// **'Airplane mode'**
+  String get quickSettingsAirplane;
 }
 
 class _AppLocalizationsDelegate
