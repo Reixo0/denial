@@ -30,6 +30,9 @@ const FRAME_SCHEDULER_AUDIT_INTERVAL: Duration = Duration::from_secs(1);
 const PHASE_LOCK_DEADBAND: Duration = Duration::from_micros(50);
 const PHASE_LOCK_MAX_ADJUSTMENT: Duration = Duration::from_micros(250);
 const PHASE_LOCK_GAIN_DIVISOR: i128 = 8;
+/// Presentations after a refresh rate change whose whole phase error is
+/// taken at once: the first may still be the old rate's flip.
+const PHASE_SNAP_PRESENTATIONS: u8 = 2;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) struct FrameTick {
@@ -507,7 +510,11 @@ impl OutputTimelines {
                 .iter()
                 .find(|scanout| scanout.output.id == timeline.source.output)
             {
-                timeline.source.interval = refresh_interval(scanout);
+                let interval = refresh_interval(scanout);
+                if interval != timeline.source.interval {
+                    timeline.source.interval = interval;
+                    timeline.phase_snaps = PHASE_SNAP_PRESENTATIONS;
+                }
             }
         }
         self.flutter_output = self
@@ -589,6 +596,8 @@ struct OutputTimeline {
     next_tick: Instant,
     next_sequence: u64,
     pending_phase_adjustment_nanos: i64,
+    /// Presentations left to snap to after a refresh rate change.
+    phase_snaps: u8,
 }
 
 impl OutputTimeline {
@@ -598,6 +607,7 @@ impl OutputTimeline {
             next_tick: now,
             next_sequence: 1,
             pending_phase_adjustment_nanos: 0,
+            phase_snaps: 0,
         }
     }
 
@@ -606,6 +616,14 @@ impl OutputTimeline {
             signed_instant_delta(presented_at, presentation_target),
             self.source.interval,
         );
+        if self.phase_snaps > 0 {
+            // The panel's new rate has its own phase: the gentle lock below
+            // would take ~200 ms (250 us a frame) to find it, presenting
+            // every other refresh meanwhile. Take it whole.
+            self.phase_snaps -= 1;
+            self.pending_phase_adjustment_nanos = phase_error as i64;
+            return;
+        }
         if phase_error.unsigned_abs() <= PHASE_LOCK_DEADBAND.as_nanos() {
             return;
         }
