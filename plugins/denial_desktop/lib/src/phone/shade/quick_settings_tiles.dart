@@ -56,6 +56,7 @@ class QuickTile extends StatefulWidget {
     required this.title,
     required this.active,
     required this.onTap,
+    this.onTapWithOrigin,
     this.subtitle,
     this.wide = false,
     this.enabled = true,
@@ -79,6 +80,10 @@ class QuickTile extends StatefulWidget {
   final String? subtitle;
   final bool active;
   final VoidCallback onTap;
+
+  /// When set, tapping the tile passes its screen rectangle (e.g. Screen
+  /// record opening its dialog from the tile).
+  final ValueChanged<Rect>? onTapWithOrigin;
   final bool wide;
   final bool enabled;
   final bool busy;
@@ -111,7 +116,12 @@ class _QuickTileState extends State<QuickTile> {
     // TileHapticsViewModel: SWITCH_ON / SWITCH_OFF; EvolutionX's
     // qs_tile_haptic turns it off.
     if (_quickSettingsOf(context).tileHaptic) Haptic.switchToggle.play();
-    widget.onTap();
+    final withOrigin = widget.onTapWithOrigin;
+    if (withOrigin != null) {
+      withOrigin(_onScreen());
+    } else {
+      widget.onTap();
+    }
   }
 
   /// The tile on screen, for a dialog that grows out of it.

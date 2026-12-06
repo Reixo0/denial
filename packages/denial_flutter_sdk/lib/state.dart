@@ -82,7 +82,9 @@ export 'src/state/privacy_usage.dart'
     show PrivacyUsage, PrivacyUsageController, privacyUsageProvider;
 export 'src/state/screen_recording.dart'
     show
+        ScreenRecordingAudioSource,
         ScreenRecordingController,
+        ScreenRecordingOptions,
         ScreenRecordingState,
         screenRecordingProvider;
 export 'src/state/screenshot_selection.dart'

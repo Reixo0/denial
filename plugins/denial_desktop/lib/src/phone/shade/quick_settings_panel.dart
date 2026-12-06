@@ -39,6 +39,7 @@ import '../../core/session/power_session_surface.dart';
 
 import 'package:denial_flutter_sdk/effects.dart';
 
+import 'screen_record_dialog.dart';
 import 'torch_strength_dialog.dart';
 import 'quick_settings_dialogs.dart';
 import 'quick_settings_editor.dart';
@@ -1027,22 +1028,56 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
           icon: Icons.radio_button_checked_rounded,
           label: l10n.quickSettingsScreenRecording,
           build: (wide) => QuickTile(
-            icon: recording.recording
+            icon: recording.recording || recording.countingDown
                 ? Icons.stop_circle_rounded
                 : Icons.radio_button_checked_rounded,
-            iconSvg: recording.recording
+            iconSvg: recording.recording || recording.countingDown
                 ? QsTileIcons.screenRecordOn
                 : QsTileIcons.screenRecordOff,
-            title: recording.recording
+            title: recording.countingDown
+                ? 'Starting in ${recording.countdownSeconds}...'
+                : recording.recording
                 ? l10n.quickSettingsRecording
                 : l10n.quickSettingsScreenRecording,
-            active: recording.recording,
+            subtitle: recording.countingDown
+                ? 'Tap to cancel'
+                : recording.recording
+                ? 'Tap to stop'
+                : null,
+            active: recording.recording || recording.countingDown,
             enabled: !recording.busy,
             busy: recording.busy,
             wide: wide,
-            onTap: () => _unlocked(
-              () => ref.read(screenRecordingProvider.notifier).toggle(),
-            ),
+            onTap: () {},
+            onTapWithOrigin: (origin) {
+              if (recording.countingDown) {
+                ref.read(screenRecordingProvider.notifier).cancelCountdown();
+                return;
+              }
+              if (recording.recording) {
+                ref.read(screenRecordingProvider.notifier).stop();
+                return;
+              }
+              if (_askUnlock()) return;
+              showQuickSettingsDialog(
+                ref,
+                keyName: 'screen-record',
+                debugLabel: 'Record your screen',
+                origin: origin,
+                builder: (close) => ScreenRecordDialog(
+                  close: close,
+                  onStart: (options) {
+                    close.now();
+                    ref
+                        .read(referenceShellProvider.notifier)
+                        .closeQuickSettings();
+                    ref
+                        .read(screenRecordingProvider.notifier)
+                        .startWithOptions(options);
+                  },
+                ),
+              );
+            },
           ),
         ),
       QsTileSpec(
