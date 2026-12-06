@@ -5656,6 +5656,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get quickSettingsVpnHint => 'Tap a VPN to connect or disconnect';
 
   @override
+  String get quickSettingsVpnConnectTitle => 'Connect to VPN';
+
+  @override
   String get quickSettingsAddVpn => 'Add VPN';
 
   @override

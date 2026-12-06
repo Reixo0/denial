@@ -278,9 +278,14 @@ class ShadeExpansion {
     pullsBoth.value = true;
   }
 
-  /// Over once the panel rests at an end.
+  /// Over once the panel rests at an end. A settle's first frame still
+  /// reads the end it leaves, so a running animation is not at rest.
   void _finishPullBoth() {
-    if (_dragging || (panel.value > 0 && panel.value < 1)) return;
+    if (_dragging ||
+        panel.isAnimating ||
+        (panel.value > 0 && panel.value < 1)) {
+      return;
+    }
     _catchUp.stop();
     qs.value = panel.value;
     _bothScale = 1;

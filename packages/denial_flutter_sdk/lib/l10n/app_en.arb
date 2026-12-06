@@ -7434,6 +7434,8 @@
   },
   "quickSettingsVpnHint": "Tap a VPN to connect or disconnect",
   "@quickSettingsVpnHint": {"description": "Quick Settings text: quickSettingsVpnHint."},
+  "quickSettingsVpnConnectTitle": "Connect to VPN",
+  "@quickSettingsVpnConnectTitle": {"description": "Title of the list the VPN tile shows when several VPNs are saved (quick_settings_vpn_connect_dialog_title)."},
   "quickSettingsAddVpn": "Add VPN",
   "@quickSettingsAddVpn": {"description": "Quick Settings text: quickSettingsAddVpn."},
   "quickSettingsNoVpns": "No VPNs saved",

@@ -578,6 +578,43 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
   void _unlocked(VoidCallback action) =>
       ref.read(unlockThenProvider.notifier).run(action);
 
+  /// VpnTile.showConnectDialogOrDisconnect: disconnects a running VPN;
+  /// otherwise connects the only one, or lists them in "Connect to VPN"
+  /// as the shade collapses.
+  Future<void> _vpnTap() async {
+    final network = ref.read(networkConnectivityProvider.notifier);
+    if (ref.read(networkConnectivityProvider).snapshot.vpnActive) {
+      await network.toggleVpn();
+      return;
+    }
+    final profiles = await network.vpnProfiles();
+    if (!mounted || profiles.isEmpty) return;
+    if (profiles.length == 1) {
+      await network.setVpnProfile(profiles.single.path, true);
+      return;
+    }
+    // The shade collapses first: the dialog's layer would hold the shade's
+    // frames back while it shows, and the shade would vanish in place.
+    ref.read(referenceShellProvider.notifier).closeQuickSettings();
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    if (!mounted) return;
+    showQuickSettingsDialog(
+      ref,
+      keyName: 'vpn-connect',
+      debugLabel: 'Connect to VPN',
+      // A plain AlertDialog: it grows from the middle, not the tile.
+      origin: Rect.zero,
+      builder: (close) => QuickSettingsVpnConnectDialog(
+        profiles: profiles,
+        onCancel: close.call,
+        onPick: (profile) {
+          close();
+          unawaited(network.setVpnProfile(profile.path, true));
+        },
+      ),
+    );
+  }
+
   /// A dialog over a locked phone asks for the unlock instead.
   bool _askUnlock() {
     final gate = ref.read(unlockThenProvider.notifier);
@@ -1083,33 +1120,17 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
         build: (wide) => QuickTile(
           icon: Icons.vpn_key_rounded,
           iconSvg: QsTileIcons.vpn,
+          // VpnTile: a long press opens VPN settings.
           onSettings: () => _openSettingsPage('vpn'),
           title: l10n.quickSettingsVpn,
           subtitle: snapshot.activeVpnName,
           active: snapshot.vpnActive,
-          enabled: snapshot.serviceAvailable,
+          // Unavailable without a VPN to connect.
+          enabled:
+              snapshot.serviceAvailable &&
+              (ref.watch(_vpnProfilesProvider).value?.isNotEmpty ?? true),
           wide: wide,
-          onTap: () => _unlocked(() async {
-            if (!await networkController.toggleVpn()) {
-              _openSettingsPage('vpn');
-            }
-          }),
-          onDetails: (origin) => _askUnlock()
-              ? null
-              : showQuickSettingsDialog(
-                  ref,
-                  keyName: 'vpn-details',
-                  debugLabel: 'VPN details',
-                  origin: origin,
-                  builder: (close) => QuickSettingsVpnDialog(
-                    onClose: close.call,
-                    onOpenSettings: () {
-                      _openSettingsPage('vpn');
-                      // Settings grows out of the dialog, which goes at once.
-                      close.now();
-                    },
-                  ),
-                ),
+          onTap: () => _unlocked(_vpnTap),
         ),
       ),
       if (nfc >= 0)
@@ -1818,3 +1839,16 @@ String wifiStatusLabel(NetworkConnectivityState state, AppLocalizations l10n) {
     NetworkConnectivityStatus.unavailable => l10n.commonUnavailable,
   };
 }
+
+/// The saved VPNs, for the VPN tile's availability; read again when a VPN
+/// starts or stops.
+final _vpnProfilesProvider = FutureProvider.autoDispose<List<VpnProfile>>((
+  ref,
+) {
+  ref.watch(
+    networkConnectivityProvider.select(
+      (state) => (state.snapshot.vpnActive, state.snapshot.serviceAvailable),
+    ),
+  );
+  return ref.read(networkConnectivityProvider.notifier).vpnProfiles();
+});

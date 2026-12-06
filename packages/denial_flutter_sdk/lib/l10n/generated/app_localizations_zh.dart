@@ -5395,6 +5395,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get quickSettingsVpnHint => '点按 VPN 以连接或断开';
 
   @override
+  String get quickSettingsVpnConnectTitle => '连接到 VPN';
+
+  @override
   String get quickSettingsAddVpn => '添加 VPN';
 
   @override

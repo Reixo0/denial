@@ -1674,6 +1674,7 @@
   "quickSettingsDoNotDisturb": "勿扰",
   "quickSettingsHotspotDevices": "{count, plural, other{{count} 台设备}}",
   "quickSettingsVpnHint": "点按 VPN 以连接或断开",
+  "quickSettingsVpnConnectTitle": "连接到 VPN",
   "quickSettingsAddVpn": "添加 VPN",
   "quickSettingsNoVpns": "没有已保存的 VPN",
   "quickSettingsNfc": "NFC",

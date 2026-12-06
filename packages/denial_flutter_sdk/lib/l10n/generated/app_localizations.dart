@@ -10054,6 +10054,12 @@ abstract class AppLocalizations {
   /// **'Tap a VPN to connect or disconnect'**
   String get quickSettingsVpnHint;
 
+  /// Title of the list the VPN tile shows when several VPNs are saved (quick_settings_vpn_connect_dialog_title).
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to VPN'**
+  String get quickSettingsVpnConnectTitle;
+
   /// Quick Settings text: quickSettingsAddVpn.
   ///
   /// In en, this message translates to:

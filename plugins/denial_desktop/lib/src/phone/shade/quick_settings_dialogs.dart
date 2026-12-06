@@ -2190,146 +2190,139 @@ class _BluetoothActionRowState extends State<_BluetoothActionRow> {
 
 // VPN ------------------------------------------------------------------------
 
-/// The VPN tile's details, laid out as the Bluetooth dialog: the saved
-/// profiles (the connected one marked; a tap connects or disconnects it,
-/// one VPN at a time as on Android), a way to add one in Phone Settings.
-class QuickSettingsVpnDialog extends ConsumerStatefulWidget {
-  const QuickSettingsVpnDialog({
+/// EvolutionX's VpnTile with several VPNs: an AlertDialog "Connect to
+/// VPN" listing them (select_dialog_item_material rows: 48 dp, 24 dp in,
+/// 16 sp) and Cancel; a pick connects that VPN.
+class QuickSettingsVpnConnectDialog extends StatelessWidget {
+  const QuickSettingsVpnConnectDialog({
     super.key,
-    required this.onClose,
-    required this.onOpenSettings,
+    required this.profiles,
+    required this.onPick,
+    required this.onCancel,
   });
 
-  final VoidCallback onClose;
-
-  /// Closes the shade and opens the VPN page in Phone Settings.
-  final VoidCallback onOpenSettings;
-
-  @override
-  ConsumerState<QuickSettingsVpnDialog> createState() =>
-      _QuickSettingsVpnDialogState();
-}
-
-class _QuickSettingsVpnDialogState
-    extends ConsumerState<QuickSettingsVpnDialog> {
-  List<VpnProfile>? _profiles;
-  String? _busy;
-  int _reads = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_load());
-  }
-
-  Future<void> _load() async {
-    final read = ++_reads;
-    final profiles = await ref
-        .read(networkConnectivityProvider.notifier)
-        .vpnProfiles();
-    if (!mounted || read != _reads) return;
-    setState(() => _profiles = profiles);
-  }
-
-  Future<void> _toggle(VpnProfile profile) async {
-    setState(() => _busy = profile.path);
-    await ref
-        .read(networkConnectivityProvider.notifier)
-        .setVpnProfile(profile.path, !profile.active);
-    await _load();
-    if (mounted) setState(() => _busy = null);
-  }
+  final List<VpnProfile> profiles;
+  final ValueChanged<VpnProfile> onPick;
+  final VoidCallback onCancel;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
     final scheme = phoneSchemeOf(context);
-    // A VPN that connects or drops on its own: read the list again.
-    ref.listen(
-      networkConnectivityProvider.select((s) => s.snapshot.activeVpnName),
-      (_, _) => unawaited(_load()),
-    );
-    final profiles = _profiles;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        _DialogHeader(
-          title: l10n.quickSettingsVpn,
-          subtitle: l10n.quickSettingsVpnHint,
-          busy: profiles == null || _busy != null,
-        ),
-        _DialogBody(
-          children: <Widget>[
-            if (profiles != null && profiles.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 16,
-                ),
-                child: Text(
-                  l10n.quickSettingsNoVpns,
-                  style: TextStyle(
-                    color: scheme.onSurfaceVariant,
-                    fontSize: 14,
+    final l10n = context.l10n;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0, 24, 0, 18),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Text(
+              l10n.quickSettingsVpnConnectTitle,
+              style: TextStyle(
+                color: scheme.onSurface,
+                fontSize: 24,
+                height: 1.3,
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  for (final profile in profiles)
+                    _VpnItem(
+                      label: profile.name,
+                      scheme: scheme,
+                      onTap: () => onPick(profile),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Semantics(
+                button: true,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onCancel,
+                  child: Container(
+                    height: 40,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    alignment: Alignment.center,
+                    child: Text(
+                      l10n.commonCancel,
+                      style: TextStyle(
+                        color: scheme.primary,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
                   ),
                 ),
               ),
-            for (final profile in profiles ?? const <VpnProfile>[])
-              _profileRow(context, scheme, profile),
-            _ItemRow(
-              leading: const Icon(Icons.add_rounded),
-              title: l10n.quickSettingsAddVpn,
-              onTap: widget.onOpenSettings,
             ),
-          ],
-        ),
-        _DialogButtons(onDone: widget.onClose),
-      ],
+          ),
+        ],
+      ),
     );
+  }
+}
+
+class _VpnItem extends StatefulWidget {
+  const _VpnItem({
+    required this.label,
+    required this.scheme,
+    required this.onTap,
+  });
+
+  final String label;
+  final ColorScheme scheme;
+  final VoidCallback onTap;
+
+  @override
+  State<_VpnItem> createState() => _VpnItemState();
+}
+
+class _VpnItemState extends State<_VpnItem> {
+  bool _pressed = false;
+
+  void _press(bool pressed) {
+    if (pressed != _pressed) setState(() => _pressed = pressed);
   }
 
-  Widget _profileRow(
-    BuildContext context,
-    ColorScheme scheme,
-    VpnProfile profile,
-  ) {
-    final l10n = context.l10n;
-    final busy = _busy == profile.path;
-    return _ItemRow(
-      leading: Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          color: profile.active
-              ? scheme.onPrimaryContainer
-              : scheme.tertiaryContainer,
-          shape: BoxShape.circle,
-        ),
-        alignment: Alignment.center,
-        child: Icon(
-          Icons.vpn_key_rounded,
-          size: 18,
-          color: profile.active
-              ? scheme.primaryContainer
-              : scheme.onTertiaryContainer,
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => _press(true),
+      onTapUp: (_) => _press(false),
+      onTapCancel: () => _press(false),
+      onTap: widget.onTap,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        alignment: AlignmentDirectional.centerStart,
+        color: _pressed
+            ? widget.scheme.onSurface.withValues(alpha: 0.10)
+            : null,
+        child: Text(
+          widget.label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: widget.scheme.onSurface, fontSize: 16),
         ),
       ),
-      title: profile.name,
-      subtitle: busy
-          ? l10n.commonConnecting
-          : profile.active
-          ? l10n.settingsConnected
-          : l10n.quickSettingsSaved,
-      highlighted: profile.active,
-      onTap: _busy != null ? null : () => unawaited(_toggle(profile)),
-      trailing: _IconAction(
-        icon: Icons.settings_outlined,
-        label: l10n.quickSettingsItemSettings(profile.name),
-        onTap: widget.onOpenSettings,
-      ),
-    );
-  }
+    ),
+  );
 }
 
 // Active apps ----------------------------------------------------------------
