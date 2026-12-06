@@ -48,6 +48,55 @@ abstract final class PixelNotificationMetrics {
   static const double titleSize = 14;
   static const double textSize = 14;
   static const double infoSize = 12;
+
+  /// Google Sans Flex's axes in Android's notification styles
+  /// (TextAppearance.Material.Notification*: variable-body-medium and
+  /// -small at 400, variable-title-small-emphasized SemiBold). Android
+  /// sets the optical size from the text size, which draws small text
+  /// wider and looser than the font's default.
+  static List<FontVariation> axes(double size, {double weight = 400}) => [
+    FontVariation('wght', weight),
+    FontVariation('opsz', size),
+  ];
+}
+
+/// Sets a notification in Android's own face: Google Sans Flex
+/// (config_bodyFontFamily on the owner's EvolutionX) at Android's sp sizes.
+/// The phone UI's [phoneTextScale] sizes Roboto Flex to look like Google
+/// Sans, so it is undone here. Applied once per card tree.
+class _AndroidNotificationType extends StatelessWidget {
+  const _AndroidNotificationType({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (context.dependOnInheritedWidgetOfExactType<_AndroidTypeScope>() !=
+        null) {
+      return child;
+    }
+    final media = MediaQuery.of(context);
+    return _AndroidTypeScope(
+      child: MediaQuery(
+        data: media.copyWith(
+          textScaler: TextScaler.linear(
+            media.textScaler.scale(1) / phoneTextScale,
+          ),
+        ),
+        child: DefaultTextStyle.merge(
+          style: const TextStyle(fontFamily: ShellText.clockFontFamily),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+class _AndroidTypeScope extends InheritedWidget {
+  const _AndroidTypeScope({required super.child});
+
+  @override
+  bool updateShouldNotify(_AndroidTypeScope oldWidget) => false;
 }
 
 /// One notification, or a folded group, as Android 17 draws it in the
@@ -72,6 +121,7 @@ class PixelNotificationCard extends StatefulWidget {
     this.onControl,
     this.embedded = false,
     this.island = false,
+    this.systemExpanded = false,
   });
 
   final DesktopNotification notification;
@@ -120,13 +170,25 @@ class PixelNotificationCard extends StatefulWidget {
   /// [DesktopNotification.controls]).
   final ValueChanged<String>? onControl;
 
+  /// Shown expanded until the user expands or collapses it themselves:
+  /// RowAppearanceCoordinator expands the shade's first notification
+  /// (config_autoExpandFirstNotification), not in the silent section.
+  final bool systemExpanded;
+
   @override
   State<PixelNotificationCard> createState() => _PixelNotificationCardState();
 }
 
 class _PixelNotificationCardState extends State<PixelNotificationCard>
     with SingleTickerProviderStateMixin {
-  late bool _expanded = widget.island;
+  /// The user's own choice, which wins over [PixelNotificationCard.island]
+  /// and [PixelNotificationCard.systemExpanded] once made.
+  bool? _userExpanded;
+  bool get _expanded =>
+      _userExpanded ??
+      (widget.island ||
+          (widget.systemExpanded && !(widget.group?.stacked ?? false)));
+  set _expanded(bool value) => _userExpanded = value;
   bool _pressed = false;
 
   /// The settings are coming or going: the card's height follows.
@@ -256,17 +318,27 @@ class _PixelNotificationCardState extends State<PixelNotificationCard>
     final info = TextStyle(
       color: island ? scheme.onSurface : scheme.onSurfaceVariant,
       fontSize: island ? 14 : PixelNotificationMetrics.infoSize,
+      fontVariations: PixelNotificationMetrics.axes(
+        island ? 14 : PixelNotificationMetrics.infoSize,
+      ),
       height: 1.35,
     );
     final strong = TextStyle(
       color: scheme.onSurface,
       fontSize: island ? 16 : PixelNotificationMetrics.titleSize,
-      fontWeight: island ? FontWeight.w600 : FontWeight.w500,
+      fontWeight: FontWeight.w600,
+      fontVariations: PixelNotificationMetrics.axes(
+        island ? 16 : PixelNotificationMetrics.titleSize,
+        weight: 600,
+      ),
       height: 1.3,
     );
     final plain = TextStyle(
       color: island ? scheme.onSurface : scheme.onSurfaceVariant,
       fontSize: island ? 16 : PixelNotificationMetrics.textSize,
+      fontVariations: PixelNotificationMetrics.axes(
+        island ? 16 : PixelNotificationMetrics.textSize,
+      ),
       height: 1.43,
     );
 
@@ -304,7 +376,7 @@ class _PixelNotificationCardState extends State<PixelNotificationCard>
                     child: Text(
                       notification.subText.isEmpty
                           ? appName
-                          : '$appName${island ? ' • ' : ' · '}'
+                          : '$appName • '
                                 '${notification.subText}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -316,7 +388,7 @@ class _PixelNotificationCardState extends State<PixelNotificationCard>
           MorphPart(
             id: 'age',
             same: age,
-            child: Text(island ? ' • $age' : ' · $age', style: info),
+            child: Text(' • $age', style: info),
           ),
           // alerted_icon: notification_2025_badge_size 14, margin 4.
           if (widget.headsUp && !headed)
@@ -515,40 +587,45 @@ class _PixelNotificationCardState extends State<PixelNotificationCard>
         full &&
         !_expanded &&
         !_guts;
-    return Semantics(
-      container: true,
-      expanded: _expanded,
-      label: text.isEmpty
-          ? l10n.notificationSemantics(appName, title)
-          : l10n.notificationSemanticsWithBody(appName, title, text),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: onTap == null ? null : (_) => _press(true),
-        onTapUp: (_) => _press(false),
-        onTapCancel: () => _press(false),
-        onTap: onTap,
-        onLongPressStart: canGuts && !_guts
-            ? (details) => _openGuts(details.localPosition)
-            : null,
-        child: LaunchSource(
-          color: background,
-          radius: radius,
-          // The row grows around its content (ExpandableNotificationRow's
-          // launch): it keeps its size.
-          scales: false,
-          child: AnimatedContainer(
-            duration: androidDuration(120),
-            decoration: BoxDecoration(color: background, borderRadius: radius),
-            child: AnimatedSize(
-              // Opening and closing move the height themselves.
-              duration: _sizing ? androidDuration(360) : Duration.zero,
-              curve: Curves.fastOutSlowIn,
-              alignment: Alignment.topCenter,
-              child: _buildGutsTransition(
-                notification: notification,
-                appName: appName,
-                pullable: pullable,
-                layout: layout,
+    return _AndroidNotificationType(
+      child: Semantics(
+        container: true,
+        expanded: _expanded,
+        label: text.isEmpty
+            ? l10n.notificationSemantics(appName, title)
+            : l10n.notificationSemanticsWithBody(appName, title, text),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: onTap == null ? null : (_) => _press(true),
+          onTapUp: (_) => _press(false),
+          onTapCancel: () => _press(false),
+          onTap: onTap,
+          onLongPressStart: canGuts && !_guts
+              ? (details) => _openGuts(details.localPosition)
+              : null,
+          child: LaunchSource(
+            color: background,
+            radius: radius,
+            // The row grows around its content (ExpandableNotificationRow's
+            // launch): it keeps its size.
+            scales: false,
+            child: AnimatedContainer(
+              duration: androidDuration(120),
+              decoration: BoxDecoration(
+                color: background,
+                borderRadius: radius,
+              ),
+              child: AnimatedSize(
+                // Opening and closing move the height themselves.
+                duration: _sizing ? androidDuration(360) : Duration.zero,
+                curve: Curves.fastOutSlowIn,
+                alignment: Alignment.topCenter,
+                child: _buildGutsTransition(
+                  notification: notification,
+                  appName: appName,
+                  pullable: pullable,
+                  layout: layout,
+                ),
               ),
             ),
           ),
@@ -701,13 +778,15 @@ class _PixelNotificationCardState extends State<PixelNotificationCard>
         ? messages.sublist(messages.length - 7)
         : messages;
     final rows = <Widget>[];
-    var senders = 0;
     for (var i = 0; i < shown.length; i++) {
       final message = shown[i];
       final fromLast = shown.length - 1 - i;
+      // Each older message comes in on its own as the card grows, as
+      // Android's MessagingLinearLayout shows only those that fit; a
+      // sender's name comes with their first message.
+      final group = i + 1;
       final first = i == 0 || shown[i - 1].sender != message.sender;
       if (first) {
-        senders++;
         rows.add(
           SizedBox(
             height: _named(message, title)
@@ -725,7 +804,7 @@ class _PixelNotificationCardState extends State<PixelNotificationCard>
               id: last ? 'sender0' : 'sender$fromLast',
               kind: last ? MorphKind.similar : MorphKind.normal,
               linear: true,
-              group: last ? null : senders,
+              group: last ? null : group,
               child: Text(
                 message.sender,
                 maxLines: 1,
@@ -741,7 +820,7 @@ class _PixelNotificationCardState extends State<PixelNotificationCard>
           id: 'message$fromLast',
           same: message.text,
           linear: true,
-          group: fromLast == 0 ? null : senders,
+          group: fromLast == 0 ? null : group,
           child: Text(
             message.text,
             maxLines: 8,
@@ -989,7 +1068,11 @@ class _PixelGroupLine extends StatelessWidget {
                   style: TextStyle(
                     color: scheme.onSurface,
                     fontSize: PixelNotificationMetrics.titleSize,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w600,
+                    fontVariations: PixelNotificationMetrics.axes(
+                      PixelNotificationMetrics.titleSize,
+                      weight: 600,
+                    ),
                     height: 1.3,
                   ),
                 ),
@@ -997,7 +1080,8 @@ class _PixelGroupLine extends StatelessWidget {
             ),
           ),
           if (text.isNotEmpty) ...[
-            const SizedBox(width: 6),
+            // notification_2025_hybrid.xml: the title's paddingEnd.
+            const SizedBox(width: 4),
             Expanded(
               child: MorphPart(
                 id: 'text',
@@ -1008,6 +1092,9 @@ class _PixelGroupLine extends StatelessWidget {
                   style: TextStyle(
                     color: scheme.onSurfaceVariant,
                     fontSize: PixelNotificationMetrics.textSize,
+                    fontVariations: PixelNotificationMetrics.axes(
+                      PixelNotificationMetrics.textSize,
+                    ),
                     height: 1.3,
                   ),
                 ),
@@ -1509,86 +1596,93 @@ class PixelNotificationGroupCard extends StatelessWidget {
     final info = TextStyle(
       color: scheme.onSurfaceVariant,
       fontSize: PixelNotificationMetrics.infoSize,
+      fontVariations: PixelNotificationMetrics.axes(
+        PixelNotificationMetrics.infoSize,
+      ),
       height: 1.35,
     );
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: scheme.surfaceEffect1,
-        borderRadius: BorderRadius.vertical(
-          top: roundTop ? big : small,
-          bottom: roundBottom ? big : small,
+    return _AndroidNotificationType(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: scheme.surfaceEffect1,
+          borderRadius: BorderRadius.vertical(
+            top: roundTop ? big : small,
+            bottom: roundBottom ? big : small,
+          ),
         ),
-      ),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: interactive && !open ? () => onOpen(true) : null,
-        child: NotificationPullExpand(
-          enabled: interactive,
-          open: open,
-          pullKey: interactive ? group.key : null,
-          onOpen: (value) {
-            if (value != open) onOpen(value);
-          },
-          builder: (context, motion) {
-            final toggle = interactive ? () => onOpen(!motion.open) : null;
-            final members = group.members
-                .take(motion.showsExpanded ? most : folded)
-                .toList();
-            return _PixelGroupBody(
-              motion: motion,
-              children: <Widget>[
-                Semantics(
-                  button: toggle != null,
-                  expanded: motion.open,
-                  label: l10n.notificationGroupHeader(
-                    appName,
-                    group.members.length,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: interactive && !open ? () => onOpen(true) : null,
+          child: NotificationPullExpand(
+            enabled: interactive,
+            open: open,
+            pullKey: interactive ? group.key : null,
+            onOpen: (value) {
+              if (value != open) onOpen(value);
+            },
+            builder: (context, motion) {
+              final toggle = interactive ? () => onOpen(!motion.open) : null;
+              final members = group.members
+                  .take(motion.showsExpanded ? most : folded)
+                  .toList();
+              return _PixelGroupBody(
+                motion: motion,
+                children: <Widget>[
+                  Semantics(
+                    button: toggle != null,
+                    expanded: motion.open,
+                    label: l10n.notificationGroupHeader(
+                      appName,
+                      group.members.length,
+                    ),
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: toggle,
+                      child: const SizedBox.expand(),
+                    ),
                   ),
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: toggle,
-                    child: const SizedBox.expand(),
+                  IgnorePointer(
+                    child: _PixelAppIcon(notification: notification),
                   ),
-                ),
-                IgnorePointer(child: _PixelAppIcon(notification: notification)),
-                IgnorePointer(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Flexible(
-                        child: Text(
-                          // The summary's header: app name, then its sub
-                          // text (Gmail's account), as Android shows it.
-                          subText.isEmpty ? appName : '$appName · $subText',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: info,
+                  IgnorePointer(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Flexible(
+                          child: Text(
+                            // The summary's header: app name, then its sub
+                            // text (Gmail's account), as Android shows it.
+                            subText.isEmpty ? appName : '$appName • $subText',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: info,
+                          ),
                         ),
-                      ),
-                      Text(' · $age', style: info),
-                    ],
+                        Text(' • $age', style: info),
+                      ],
+                    ),
                   ),
-                ),
-                _PixelExpandPill(
-                  expanded: motion.open,
-                  count: group.members.length,
-                  onTap: toggle,
-                ),
-                for (final (index, record) in members.indexed)
-                  NotificationMorph(
-                    key: ValueKey<Object>(record.notification.id),
-                    fromLine: true,
-                    collapsed: index < folded && motion.showsCollapsed
-                        ? _PixelGroupLine(
-                            notification: record.notification,
-                            full: true,
-                          )
-                        : null,
-                    expanded: motion.showsExpanded ? row(record) : null,
+                  _PixelExpandPill(
+                    expanded: motion.open,
+                    count: group.members.length,
+                    onTap: toggle,
                   ),
-              ],
-            );
-          },
+                  for (final (index, record) in members.indexed)
+                    NotificationMorph(
+                      key: ValueKey<Object>(record.notification.id),
+                      fromLine: true,
+                      collapsed: index < folded && motion.showsCollapsed
+                          ? _PixelGroupLine(
+                              notification: record.notification,
+                              full: true,
+                            )
+                          : null,
+                      expanded: motion.showsExpanded ? row(record) : null,
+                    ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
@@ -1746,7 +1840,9 @@ class _RenderPixelGroup extends RenderBox
     var progress = _motion.open ? 1.0 : 0.0;
     var height = _motion.open ? openHeight : foldedHeight;
     if (moving) {
-      _motion.range = math.max(0, openHeight - foldedHeight);
+      _motion
+        ..range = math.max(0, openHeight - foldedHeight)
+        ..collapsedExtent = foldedHeight;
       height = foldedHeight + _motion.grown;
       if (byHand) {
         // getGroupExpandFraction: 1 once the lines are full rows.
@@ -1890,8 +1986,28 @@ class _RenderPixelGroup extends RenderBox
 
   @override
   bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
-    if (_motion.active) return false;
-    return defaultHitTestChildren(result, position: position);
+    if (!_motion.active) {
+      return defaultHitTestChildren(result, position: position);
+    }
+    // On the way, only the header (tap area, icon, text, pill: the first
+    // four children) takes touches, as Android keeps the expand button live:
+    // a quick second tap turns the group back. The moving rows stay out.
+    final header = <RenderBox>[];
+    for (var child = firstChild; child != null && header.length < 4;) {
+      header.add(child);
+      child = childAfter(child);
+    }
+    for (final child in header.reversed) {
+      final data = child.parentData! as _PixelGroupParentData;
+      final hit = result.addWithPaintOffset(
+        offset: data.offset,
+        position: position,
+        hitTest: (result, transformed) =>
+            child.hitTest(result, position: transformed),
+      );
+      if (hit) return true;
+    }
+    return false;
   }
 }
 

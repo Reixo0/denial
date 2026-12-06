@@ -670,7 +670,14 @@ class _VolumeSliderState extends State<_VolumeSlider>
 
   /// DRAG_INDICATOR_DISCRETE on each volume step (15, STREAM_MUSIC's
   /// default) and DRAG_THRESHOLD_INDICATOR_LIMIT at either end.
-  final SliderHaptics _steps = SliderHaptics(steps: 15);
+  // VolumeHapticsConfigsProvider's continuous configs: EvolutionX's volume
+  // slider hums while dragged (vibrator history: a texture every ~48 ms),
+  // no tick per step.
+  final SliderHaptics _steps = SliderHaptics(
+    deltaProgress: 0.02,
+    lowerBookend: 0.01,
+    upperBookend: 0.99,
+  );
   Timer? _debounceTimer;
 
   @override

@@ -1,11 +1,78 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../core/motion/android_motion.dart' show androidAnimatorScale;
 import '../shade/shade_expansion_motion.dart'
     show AospFling, androidDuration, aospFling;
+
+/// Android 16's notification movement (physicalNotificationMovement):
+/// ExpandableViewState animates a row's height with
+/// PhysicsPropertyAnimator's default spring, the standard spatial material
+/// spring (stiffness 380, damping 0.68), as fast as the animator scale
+/// makes it. Once it has overshot and turns back it loses its bounce
+/// (avoidDoubleOvershoot), and a collapse overshoots at most a quarter of
+/// the height it goes to (calculateMaxOvershoot). Measured on the owner's
+/// EvolutionX: 22 px past a collapse, 23 past an expand, then a slow return.
+class NotificationHeightSpring {
+  NotificationHeightSpring._();
+
+  static const double stiffness = 380;
+  static const double damping = 0.68;
+
+  static double get _scaledStiffness =>
+      stiffness / (androidAnimatorScale * androidAnimatorScale);
+
+  static const Tolerance tolerance = Tolerance(distance: 0.001, velocity: 0.01);
+
+  /// The spring from [from] to [to] (fractions of the height range), its
+  /// overshoot limited to [maxOvershoot] (a fraction too) as
+  /// SpringForce.limitOvershoot does.
+  static SpringDescription describe(
+    double from,
+    double to, {
+    double? maxOvershoot,
+  }) {
+    var k = _scaledStiffness;
+    var zeta = damping;
+    final displacement = (from - to).abs();
+    if (maxOvershoot != null && maxOvershoot > 0 && displacement > 0) {
+      final ratio = maxOvershoot / displacement;
+      if (ratio < 1) {
+        final ln = math.log(ratio);
+        final required = -ln / math.sqrt(math.pi * math.pi + ln * ln);
+        if (required >= 1) {
+          zeta = 1;
+        } else if (required > zeta) {
+          // Keep the time of the peak.
+          final omegaD = math.sqrt(k) * math.sqrt(1 - zeta * zeta);
+          final peak = (math.pi / 2 + math.asin(zeta)) / omegaD;
+          final w =
+              (math.pi / 2 + math.asin(required)) /
+              (peak * math.sqrt(1 - required * required));
+          k = w * w;
+          zeta = required;
+        }
+      }
+    }
+    return SpringDescription.withDampingRatio(
+      mass: 1,
+      stiffness: k,
+      ratio: zeta,
+    );
+  }
+
+  /// SpringForce.DAMPING_RATIO_NO_BOUNCY at the same stiffness.
+  static SpringDescription get settle => SpringDescription.withDampingRatio(
+    mass: 1,
+    stiffness: _scaledStiffness,
+    ratio: 1,
+  );
+}
 
 /// How far a notification (or a group) has opened, for what lays it out.
 ///
@@ -37,6 +104,9 @@ class NotificationExpandMotion extends ChangeNotifier {
   /// How much taller the expanded layout is, from the last layout.
   double range = 0;
 
+  /// The collapsed height, from the last layout.
+  double collapsedExtent = 0;
+
   /// The contents turn into the expanded layout, else back to the collapsed.
   bool get toExpanded => _byHand || _opening;
 
@@ -51,8 +121,13 @@ class NotificationExpandMotion extends ChangeNotifier {
     return _opening ? eased : 1 - eased;
   }
 
-  double get grown =>
-      _byHand ? _pulled.clamp(0.0, range).toDouble() : progress * range;
+  /// The height's own fraction while a tap plays it: the spring
+  /// ([NotificationHeightSpring]), which may pass 0 or 1.
+  double? _height;
+
+  double get grown => _byHand
+      ? _pulled.clamp(0.0, range).toDouble()
+      : (_height ?? progress) * range;
 
   void _set(VoidCallback change) {
     change();
@@ -153,12 +228,68 @@ class NotificationPullExpand extends StatefulWidget {
 }
 
 class _NotificationPullExpandState extends State<NotificationPullExpand>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final NotificationExpandMotion _motion = NotificationExpandMotion(
     open: widget.open,
   );
   late final AnimationController _run = AnimationController(vsync: this)
     ..addListener(_onTick);
+
+  /// The height's spring on a tap (the contents keep their timed change).
+  late final AnimationController _spring = AnimationController.unbounded(
+    vsync: this,
+  )..addListener(_onSpring);
+  double _springTarget = 0;
+  double _springStart = 0;
+  bool _springSettling = false;
+
+  void _onSpring() {
+    final value = _spring.value;
+    _motion._set(() => _motion._height = value);
+    // avoidDoubleOvershoot: past the end and turning back, no more bounce.
+    if (_springSettling) return;
+    final startSign = (_springStart - _springTarget).sign;
+    final offset = value - _springTarget;
+    final overshooting = offset != 0 && offset.sign != startSign;
+    final turningBack = _spring.velocity.sign == startSign;
+    if (overshooting && turningBack) {
+      _springSettling = true;
+      _watchSpring(
+        _spring.animateWith(
+          SpringSimulation(
+            NotificationHeightSpring.settle,
+            value,
+            _springTarget,
+            _spring.velocity,
+            tolerance: NotificationHeightSpring.tolerance,
+            snapToEnd: true,
+          ),
+        ),
+      );
+    }
+  }
+
+  /// A tap's animation ends when both its timed contents and its height
+  /// spring have (the spring may be replaced on the way: only the run that
+  /// finishes counts).
+  bool _runDone = false;
+  bool _springDone = false;
+  int _playing = 0;
+
+  void _watchSpring(TickerFuture future) {
+    final playing = _playing;
+    future.then((_) {
+      if (playing != _playing) return;
+      _springDone = true;
+      _maybeRest();
+    });
+  }
+
+  void _maybeRest() {
+    if (!_runDone || !_springDone || !mounted) return;
+    final open = _motion._opening;
+    setState(() => _rest(open));
+  }
 
   /// What the running animation moves.
   void Function(double value)? _follow;
@@ -182,6 +313,8 @@ class _NotificationPullExpandState extends State<NotificationPullExpand>
       if (!_motion._active) {
         if (_motion._open) return;
         _run.stop();
+        _spring.stop();
+        _playing++;
         _follow = null;
         setState(() {
           _motion._set(() {
@@ -236,14 +369,22 @@ class _NotificationPullExpandState extends State<NotificationPullExpand>
   void _toggle(bool open) {
     // Taken back on its way: the rest of the time, the other way.
     final from = _motion._active ? 1 - _motion._time : 0.0;
+    final height = _motion._active
+        ? (_motion._height ?? _motion.progress)
+        : (open ? 0.0 : 1.0);
+    final velocity = _motion._active && !_motion._byHand
+        ? _spring.velocity
+        : 0.0;
     _run.stop();
+    _spring.stop();
     _follow = null;
     _motion._set(() {
       _motion
         .._active = true
         .._byHand = false
         .._opening = open
-        .._time = from;
+        .._time = from
+        .._height = height;
     });
     if (MediaQuery.disableAnimationsOf(context)) {
       _rest(open);
@@ -253,9 +394,40 @@ class _NotificationPullExpandState extends State<NotificationPullExpand>
     _run
       ..duration = androidDuration(360)
       ..value = from;
-    _run.forward().whenComplete(() {
-      if (mounted) setState(() => _rest(open));
+    final target = open ? 1.0 : 0.0;
+    _springTarget = target;
+    _springStart = height;
+    _springSettling = false;
+    final range = _motion.range;
+    // calculateMaxOvershoot: a collapse, a quarter of the collapsed height.
+    final collapsed = _motion.collapsedExtent;
+    final spring = NotificationHeightSpring.describe(
+      height,
+      target,
+      maxOvershoot: !open && range > 0 && collapsed > 0
+          ? collapsed / 4 / range
+          : null,
+    );
+    final playing = ++_playing;
+    _runDone = false;
+    _springDone = false;
+    _run.forward().then((_) {
+      if (playing != _playing) return;
+      _runDone = true;
+      _maybeRest();
     });
+    _watchSpring(
+      _spring.animateWith(
+        SpringSimulation(
+          spring,
+          height,
+          target,
+          velocity,
+          tolerance: NotificationHeightSpring.tolerance,
+          snapToEnd: true,
+        ),
+      ),
+    );
   }
 
   void _rest(bool open) {
@@ -266,7 +438,8 @@ class _NotificationPullExpandState extends State<NotificationPullExpand>
         .._byHand = false
         .._open = open
         .._pulled = 0
-        .._time = 0;
+        .._time = 0
+        .._height = null;
     });
   }
 
@@ -274,6 +447,7 @@ class _NotificationPullExpandState extends State<NotificationPullExpand>
   void dispose() {
     RemoteNotificationPull.instance.removeListener(_remote);
     _run.dispose();
+    _spring.dispose();
     _motion.dispose();
     super.dispose();
   }
@@ -282,6 +456,8 @@ class _NotificationPullExpandState extends State<NotificationPullExpand>
     if (_motion._active || _motion._open) return;
     HapticFeedback.lightImpact();
     _run.stop();
+    _spring.stop();
+    _playing++;
     _follow = null;
     setState(() {
       _motion._set(() {
@@ -376,4 +552,59 @@ class _PullDownRecognizer extends VerticalDragGestureRecognizer {
   ) =>
       globalDistanceMoved >
       computeHitSlop(pointerDeviceKind, gestureSettings) - 1;
+}
+
+/// Plays [NotificationHeightSpring] on [controller] from its value to
+/// [target], losing its bounce once it has overshot and turns back
+/// (avoidDoubleOvershoot). Completes when it rests; never if stopped.
+Future<void> playNotificationSpring(
+  AnimationController controller,
+  double target, {
+  double velocity = 0,
+}) {
+  final done = Completer<void>();
+  final start = controller.value;
+  final startSign = (start - target).sign;
+  var settling = false;
+  void watch(TickerFuture future) {
+    future.then((_) {
+      if (!done.isCompleted) done.complete();
+    });
+  }
+
+  void onTick() {
+    if (settling) return;
+    final offset = controller.value - target;
+    final overshooting = offset != 0 && offset.sign != startSign;
+    if (overshooting && controller.velocity.sign == startSign) {
+      settling = true;
+      watch(
+        controller.animateWith(
+          SpringSimulation(
+            NotificationHeightSpring.settle,
+            controller.value,
+            target,
+            controller.velocity,
+            tolerance: NotificationHeightSpring.tolerance,
+            snapToEnd: true,
+          ),
+        ),
+      );
+    }
+  }
+
+  controller.addListener(onTick);
+  watch(
+    controller.animateWith(
+      SpringSimulation(
+        NotificationHeightSpring.describe(start, target),
+        start,
+        target,
+        velocity,
+        tolerance: NotificationHeightSpring.tolerance,
+        snapToEnd: true,
+      ),
+    ),
+  );
+  return done.future.whenComplete(() => controller.removeListener(onTick));
 }

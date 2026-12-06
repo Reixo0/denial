@@ -129,12 +129,12 @@ class NotificationArtwork extends ConsumerWidget {
     final imagePath = _localImagePath(notification.imagePath);
     Widget content;
     if (preferContentImage && image != null) {
-      content = Stack(
-        fit: StackFit.expand,
-        children: [
-          NotificationAppIcon(notification: notification),
-          _RawNotificationImage(image: image),
-        ],
+      // The app icon only until the picture is decoded: drawn under it, a
+      // light icon (Gmail's white circle) showed through the picture's soft
+      // round edge as a white ring.
+      content = _RawNotificationImage(
+        image: image,
+        placeholder: NotificationAppIcon(notification: notification),
       );
     } else if (preferContentImage && imagePath != null) {
       final cacheSize = (size * MediaQuery.devicePixelRatioOf(context))
@@ -257,9 +257,12 @@ Future<ui.Image?> _decodeRawImage(DesktopNotificationImageData image) async {
 }
 
 class _RawNotificationImage extends StatefulWidget {
-  const _RawNotificationImage({required this.image});
+  const _RawNotificationImage({required this.image, this.placeholder});
 
   final DesktopNotificationImageData image;
+
+  /// Shown until the picture is decoded.
+  final Widget? placeholder;
 
   @override
   State<_RawNotificationImage> createState() => _RawNotificationImageState();
@@ -317,7 +320,7 @@ class _RawNotificationImageState extends State<_RawNotificationImage> {
   Widget build(BuildContext context) {
     final decoded = _decoded;
     if (decoded == null) {
-      return const SizedBox.expand();
+      return widget.placeholder ?? const SizedBox.expand();
     }
     return RawImage(
       image: decoded,
@@ -356,10 +359,13 @@ Uint8List? _rgbaPixels(DesktopNotificationImageData image) {
     for (var x = 0; x < image.width; x += 1) {
       final source = sourceRow + x * image.channels;
       final target = outputRow + x * 4;
-      output[target] = image.data[source];
-      output[target + 1] = image.data[source + 1];
-      output[target + 2] = image.data[source + 2];
-      output[target + 3] = image.channels == 4 ? image.data[source + 3] : 0xff;
+      // The spec's image-data is straight alpha; Flutter takes raw pixels
+      // premultiplied, so a round picture's soft edge would come out light.
+      final alpha = image.channels == 4 ? image.data[source + 3] : 0xff;
+      output[target] = (image.data[source] * alpha + 127) ~/ 255;
+      output[target + 1] = (image.data[source + 1] * alpha + 127) ~/ 255;
+      output[target + 2] = (image.data[source + 2] * alpha + 127) ~/ 255;
+      output[target + 3] = alpha;
     }
   }
   return output;

@@ -185,9 +185,11 @@ fn pattern(kind: Kind) -> &'static [(u32, f64)] {
         Kind::Unlock => &[(10, 1.0), (52, 0.0), (20, 1.0)],
         Kind::Success => &[(20, 1.0), (114, 0.0), (20, 1.0)],
         Kind::Failure => &[(20, 1.0), (114, 0.0), (20, 1.0), (114, 0.0), (20, 1.0)],
-        // Three middle clicks back to back (the stock driver's wave 2 is
-        // 15 ms long).
-        Kind::DragTexture => &[(20, 1.0), (20, 1.0), (20, 1.0)],
+        // Android on this phone: the motor has no amplitude control, so the
+        // texture's fallback waveform (10/20/20/10 ms steps) plays as one
+        // 60 ms vibration, the stock driver's loop wave (a sine at f0) at
+        // full gain; each new texture restarts it, so a drag hums.
+        Kind::DragTexture => &[(60, 1.0)],
         Kind::FingerprintRejected => &[(35, 0.7), (60, 0.0), (35, 0.7)],
     }
 }

@@ -563,7 +563,7 @@ class _MobileNotificationHistoryState
                                 clearable: clearable,
                                 child: entry,
                               );
-                              return index == silentStart
+                              final item = index == silentStart
                                   ? Column(
                                       mainAxisSize: MainAxisSize.min,
                                       crossAxisAlignment:
@@ -579,6 +579,13 @@ class _MobileNotificationHistoryState
                                       ],
                                     )
                                   : slide;
+                              // A dismissed row's place closing past its
+                              // end pulls the rows after it up.
+                              return _FillShift(
+                                manager: _magnetic,
+                                index: index,
+                                child: item,
+                              );
                             },
                             childCount: rows.length + (rows.isNotEmpty ? 1 : 0),
                             findChildIndexCallback: (key) =>
@@ -721,6 +728,7 @@ class _HistoryNotification extends StatelessWidget {
                 ? onDismiss
                 : null,
             onControl: group == null ? onControl : null,
+            systemExpanded: index == 0 && section == 0,
           );
     final clearable =
         interactive && (group?.clearable ?? notification.clearable);
@@ -773,6 +781,31 @@ class _HistoryNotification extends StatelessWidget {
 /// A card cut to [AndroidStackExpansion.squish] of its height, keeping its
 /// corners: Android shortens a row's actual height while the shade moves.
 /// Near the stack's end the shelf rounds and cuts it.
+class _FillShift extends StatelessWidget {
+  const _FillShift({
+    required this.manager,
+    required this.index,
+    required this.child,
+  });
+
+  final MagneticNotificationSwipeManager manager;
+  final int index;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: manager,
+    child: child,
+    builder: (context, child) {
+      // Always the same widget, so the row keeps its state.
+      return Transform.translate(
+        offset: Offset(0, -manager.fillShiftOf(index)),
+        child: child,
+      );
+    },
+  );
+}
+
 class _SquishClipper extends CustomClipper<RRect> {
   _SquishClipper(
     this.expansion,

@@ -7,6 +7,8 @@ import 'package:flutter/widgets.dart';
 
 import '../notifications/notification_banner.dart'
     show PixelNotificationMetrics;
+import '../notifications/notification_pull_expand.dart'
+    show playNotificationSpring;
 import 'notification_shade_list.dart';
 import 'slider_haptics.dart' show hapticFeel;
 import 'shade_expansion_motion.dart' show androidAnimatorScale, androidDuration;
@@ -106,6 +108,26 @@ class _RowMagneticState {
 /// top-level notification rows.
 class MagneticNotificationSwipeManager extends ChangeNotifier {
   MagneticNotificationSwipeManager(this._vsync);
+
+  /// A dismissed row's place closing past its end: the rows after
+  /// [fillIndex] sit [fillShift] higher (Android 16 moves them with the
+  /// notification spring, ANIMATION_TYPE_REMOVE_SWIPED_OUT's animateY).
+  int get fillIndex => _fillIndex;
+  int _fillIndex = -1;
+  double get fillShift => _fillShift;
+  double _fillShift = 0;
+
+  void setFill(int index, double shift) {
+    if (shift == 0 && _fillShift == 0) return;
+    if (index == _fillIndex && shift == _fillShift) return;
+    _fillIndex = shift == 0 ? -1 : index;
+    _fillShift = shift;
+    notifyListeners();
+  }
+
+  /// How far the row at [index] sits higher for a closing place above it.
+  double fillShiftOf(int index) =>
+      _fillIndex >= 0 && index > _fillIndex ? _fillShift : 0;
 
   /// AOSP `MagneticNotificationRowManagerImpl` constants.
   static const double detachThresholdDp = 72;
@@ -589,6 +611,18 @@ class MagneticNotificationSwipeManager extends ChangeNotifier {
   }
 }
 
+/// A swiped-out row's place closes once the row is a third of the way out
+/// (the slide takes the first half of 360 ms), on the notification spring.
+Future<void> _closePlace(
+  AnimationController collapse,
+  bool Function() mounted,
+) async {
+  await Future<void>.delayed(androidDuration(126));
+  if (!mounted()) return;
+  collapse.value = 1;
+  await playNotificationSpring(collapse, 0);
+}
+
 Widget _buildSwipeChild({
   required double width,
   required bool exiting,
@@ -597,6 +631,7 @@ Widget _buildSwipeChild({
   required double exitStartTx,
   required double exitDir,
   required Widget child,
+  double collapse = 1,
 }) {
   if (!exiting) {
     return Transform.translate(offset: Offset(currentTx, 0), child: child);
@@ -607,18 +642,13 @@ Widget _buildSwipeChild({
     0.5,
     curve: Cubic(0.4, 0, 1, 1),
   ).transform(t);
-  final collapseT = const Interval(
-    0.35,
-    1.0,
-    curve: Curves.fastOutSlowIn,
-  ).transform(t);
   final dx = lerpDouble(exitStartTx, exitDir * (width + 48), slideT)!;
   final opacity = (1 - slideT).clamp(0.0, 1.0);
   return ClipRect(
     clipBehavior: t > 0 ? Clip.hardEdge : Clip.none,
     child: Align(
       alignment: Alignment.topCenter,
-      heightFactor: (1 - collapseT).clamp(0.0, 1.0),
+      heightFactor: collapse.clamp(0.0, 1.0),
       child: Opacity(
         opacity: opacity,
         child: Transform.translate(offset: Offset(dx, 0), child: child),
@@ -652,11 +682,26 @@ class MagneticSwipeRow extends StatefulWidget {
 }
 
 class _MagneticSwipeRowState extends State<MagneticSwipeRow>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final AnimationController _dismissController = AnimationController(
     vsync: this,
     duration: androidDuration(360),
   );
+
+  /// What is left of the row's place as it closes (below 0: past its end).
+  late final AnimationController _collapse = AnimationController.unbounded(
+    vsync: this,
+    value: 1,
+  )..addListener(_onCollapse);
+  double _height = 0;
+
+  void _onCollapse() {
+    widget.manager.setFill(
+      widget.index,
+      math.max(0.0, -_collapse.value) * _height,
+    );
+  }
+
   double _exitStartTx = 0;
   double _exitDir = 1;
   bool _exiting = false;
@@ -700,19 +745,26 @@ class _MagneticSwipeRowState extends State<MagneticSwipeRow>
       _exitDir = dir;
     });
     widget.manager.clearRowTranslation(widget.index);
+    _height = context.size?.height ?? 0;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     if (reduceMotion) {
       _dismissController.value = 1;
+      _collapse.value = 0;
     } else {
-      await _dismissController.forward(from: 0).orCancel.catchError((_) {});
+      await Future.wait<void>([
+        _dismissController.forward(from: 0).orCancel.catchError((_) {}),
+        _closePlace(_collapse, () => mounted),
+      ]);
     }
     if (!mounted) return;
+    widget.manager.setFill(widget.index, 0);
     final ok = widget.onDismiss();
     if (!ok && mounted) {
       setState(() {
         _exiting = false;
       });
       _dismissController.value = 0;
+      _collapse.value = 1;
     }
   }
 
@@ -722,6 +774,7 @@ class _MagneticSwipeRowState extends State<MagneticSwipeRow>
     _dismissController
       ..removeListener(_invalidateOcclusion)
       ..dispose();
+    _collapse.dispose();
     super.dispose();
   }
 
@@ -729,7 +782,11 @@ class _MagneticSwipeRowState extends State<MagneticSwipeRow>
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final content = AnimatedBuilder(
-      animation: Listenable.merge([widget.manager, _dismissController]),
+      animation: Listenable.merge([
+        widget.manager,
+        _dismissController,
+        _collapse,
+      ]),
       child: widget.child,
       builder: (context, child) => _buildSwipeChild(
         width: MediaQuery.sizeOf(context).width,
@@ -738,6 +795,7 @@ class _MagneticSwipeRowState extends State<MagneticSwipeRow>
         currentTx: widget.manager.translationOf(widget.index),
         exitStartTx: _exitStartTx,
         exitDir: _exitDir,
+        collapse: _collapse.value,
         child: child!,
       ),
     );
@@ -815,6 +873,12 @@ class _MagneticSingleSwipeRowState extends State<MagneticSingleSwipeRow>
     duration: androidDuration(360),
   );
 
+  /// What is left of the row's place as it closes.
+  late final AnimationController _collapse = AnimationController.unbounded(
+    vsync: this,
+    value: 1,
+  );
+
   _MagneticState _state = _MagneticState.idle;
   double _rawDx = 0;
   double _detachSign = 0;
@@ -829,6 +893,7 @@ class _MagneticSingleSwipeRowState extends State<MagneticSingleSwipeRow>
   void dispose() {
     _catchup.dispose();
     _dismissController.dispose();
+    _collapse.dispose();
     super.dispose();
   }
 
@@ -963,14 +1028,19 @@ class _MagneticSingleSwipeRowState extends State<MagneticSingleSwipeRow>
     });
     if (reduceMotion) {
       _dismissController.value = 1;
+      _collapse.value = 0;
     } else {
-      await _dismissController.forward(from: 0).orCancel.catchError((_) {});
+      await Future.wait<void>([
+        _dismissController.forward(from: 0).orCancel.catchError((_) {}),
+        _closePlace(_collapse, () => mounted),
+      ]);
     }
     if (!mounted) return;
     final ok = widget.onDismiss();
     if (!ok && mounted) {
       setState(() => _exiting = false);
       _dismissController.value = 0;
+      _collapse.value = 1;
     }
   }
 
@@ -978,7 +1048,7 @@ class _MagneticSingleSwipeRowState extends State<MagneticSingleSwipeRow>
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final content = AnimatedBuilder(
-      animation: Listenable.merge([_catchup, _dismissController]),
+      animation: Listenable.merge([_catchup, _dismissController, _collapse]),
       child: widget.child,
       builder: (context, child) => _buildSwipeChild(
         width: MediaQuery.sizeOf(context).width,
@@ -987,6 +1057,7 @@ class _MagneticSingleSwipeRowState extends State<MagneticSingleSwipeRow>
         currentTx: _tx,
         exitStartTx: _exitStartTx,
         exitDir: _exitDir,
+        collapse: _collapse.value,
         child: child!,
       ),
     );

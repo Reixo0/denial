@@ -422,7 +422,13 @@ class _PanelSliderState extends State<_PanelSlider>
 
   /// Android's volume slider: a tick per volume step (15, STREAM_MUSIC's
   /// default) and at either end.
-  final SliderHaptics _haptics = SliderHaptics(steps: 15);
+  // VolumeHapticsConfigsProvider's continuous configs: EvolutionX's volume
+  // slider hums while dragged (vibrator history), no tick per step.
+  final SliderHaptics _haptics = SliderHaptics(
+    deltaProgress: 0.02,
+    lowerBookend: 0.01,
+    upperBookend: 0.99,
+  );
 
   @override
   void didUpdateWidget(_PanelSlider oldWidget) {

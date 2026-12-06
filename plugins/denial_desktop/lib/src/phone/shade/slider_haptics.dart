@@ -2,23 +2,29 @@ import 'dart:math' as math;
 
 import 'package:denial_flutter_sdk/system_services.dart' show Haptic;
 
-/// Android's dynamic haptic scale as a strength this motor makes felt.
-/// Android scales primitives perceptually; the stock driver's gain is
-/// linear, so the small scales of drag textures (0.02 to 0.35) would vanish.
-/// On Android they are strong enough to be heard (owner): they start at
-/// 70 % of full gain and grow with the scale.
-double hapticFeel(double androidScale) =>
-    (0.7 + 1.5 * androidScale).clamp(0.0, 1.0);
+/// Android's dynamic haptic scale as this phone plays it. Its vibrator
+/// has no amplitude control (dumpsys vibrator_manager: capabilities
+/// ON_CALLBACK, PERFORM_CALLBACK; no primitives), so Android plays every
+/// scaled texture and click at the stock driver's full gain (measured
+/// 2026-12-06: gain register 0x80 throughout a slider drag).
+double hapticFeel(double androidScale) => 1.0;
 
-/// SliderHapticFeedbackProvider with SliderHapticFeedbackConfig's
-/// defaults: while dragging, a drag texture every 1.5 % of progress (and at
-/// most every 60 ms, the length of one texture): DRAG_INDICATOR_CONTINUOUS (PRIMITIVE_LOW_TICK at 0.3)
-/// on a continuous slider, DRAG_INDICATOR_DISCRETE (PRIMITIVE_TICK at 0.5)
-/// on each step of a stepped one, scaled by position and speed; reaching
-/// an end plays DRAG_THRESHOLD_INDICATOR_LIMIT (PRIMITIVE_CLICK) scaled by
-/// the speed it arrives at.
+/// SliderHapticFeedbackProvider: while dragging, a drag texture every
+/// [deltaProgress] of progress (SliderHapticFeedbackConfig's
+/// deltaMillisForDragInterval is 0: each new texture replaces the one
+/// playing, so a moving finger feels a hum): DRAG_INDICATOR_CONTINUOUS on a
+/// continuous slider, DRAG_INDICATOR_DISCRETE on each step of a stepped
+/// one; reaching an end plays DRAG_THRESHOLD_INDICATOR_LIMIT, an
+/// EFFECT_TICK on this phone (vibrator history at the brightness slider's
+/// end).
 class SliderHaptics {
-  SliderHaptics({this.steps = 0, this.bookends = true});
+  SliderHaptics({
+    this.steps = 0,
+    this.bookends = true,
+    this.deltaProgress = 0.015,
+    this.lowerBookend = 0,
+    this.upperBookend = 1,
+  });
 
   /// Steps over the slider's range; 0 for a continuous slider.
   final int steps;
@@ -26,15 +32,21 @@ class SliderHaptics {
   /// Whether reaching an end vibrates.
   final bool bookends;
 
+  /// Progress between two textures (deltaProgressForDragThreshold).
+  final double deltaProgress;
+
+  /// Where the ends count as reached (SeekableSliderTrackerConfig's
+  /// bookend thresholds).
+  final double lowerBookend;
+  final double upperBookend;
+
   static const double _progressMax = 0.2;
   static const double _velocityBump = 0.15;
-  static const double _deltaProgress = 0.015;
-  static const int _intervalMs = 60;
 
   /// maxVelocityToScale (2000 px/s) over a slider about 1000 px long.
   static const double _maxVelocity = 2.0;
-  static const double _lowerBookend = 0.05;
-  static const double _upperBookend = 1;
+  static const double _lowerBookendScale = 0.05;
+  static const double _upperBookendScale = 1;
   static const double _exponent = 1 / 0.89;
 
   final Stopwatch _clock = Stopwatch()..start();
@@ -43,7 +55,6 @@ class SliderHaptics {
   int _lastMs = 0;
   double _velocity = 0;
   double _textureProgress = 0;
-  int _textureMs = -_intervalMs;
   int? _step;
   bool _atLower = false;
   bool _atUpper = false;
@@ -59,8 +70,8 @@ class SliderHaptics {
       _velocity = 0;
       _textureProgress = value;
       _step = steps > 0 ? (value * steps).round() : null;
-      _atLower = value <= 0;
-      _atUpper = value >= 1;
+      _atLower = value <= lowerBookend;
+      _atUpper = value >= upperBookend;
       return;
     }
     final dt = math.max(1, now - _lastMs) / 1000;
@@ -68,14 +79,13 @@ class SliderHaptics {
     _last = value;
     _lastMs = now;
 
-    final lower = value <= 0;
-    final upper = value >= 1;
+    final lower = value <= lowerBookend;
+    final upper = value >= upperBookend;
     if (bookends && ((lower && !_atLower) || (upper && !_atUpper))) {
       _atLower = lower;
       _atUpper = upper;
-      _textureMs = now;
       _textureProgress = value;
-      Haptic.click.play(scale: hapticFeel(_edgeScale()));
+      Haptic.tick.play(scale: hapticFeel(_edgeScale()));
       return;
     }
     final comingFromEnd = (_atLower && !lower) || (_atUpper && !upper);
@@ -91,11 +101,8 @@ class SliderHaptics {
       return;
     }
     final due =
-        comingFromEnd ||
-        (now - _textureMs >= _intervalMs &&
-            (value - _textureProgress).abs() >= _deltaProgress);
+        comingFromEnd || (value - _textureProgress).abs() >= deltaProgress;
     if (!due || lower || upper) return;
-    _textureMs = now;
     _textureProgress = value;
     Haptic.dragTexture.play(scale: hapticFeel(0.3 * _dragScale(value)));
   }
@@ -115,7 +122,8 @@ class SliderHaptics {
   double _edgeScale() {
     final speed = math.min(_velocity / _maxVelocity, 1.0);
     final scale =
-        (_upperBookend - _lowerBookend) * speed * speed + _lowerBookend;
+        (_upperBookendScale - _lowerBookendScale) * speed * speed +
+        _lowerBookendScale;
     return math.pow(scale, _exponent).toDouble().clamp(0.0, 1.0);
   }
 }

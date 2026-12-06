@@ -51,9 +51,9 @@ enum Haptic {
   /// NEGATIVE_CONFIRMATION_MEDIUM_EMPHASIS: the FAILURE token.
   failure(9),
 
-  /// A drag texture (SliderHapticFeedbackProvider composes numberOfLowTicks,
-  /// 5, low ticks per texture): a 60 ms burst of the middle click, so
-  /// textures delivered while the finger moves run into a buzz.
+  /// A drag texture (DRAG_INDICATOR_CONTINUOUS): as Android plays it on
+  /// this motor, 60 ms of the stock driver's sine at f0; textures delivered
+  /// while the finger moves replace each other and run into a hum.
   dragTexture(10);
 
   const Haptic(this.code);

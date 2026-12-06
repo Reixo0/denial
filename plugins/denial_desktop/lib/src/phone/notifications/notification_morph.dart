@@ -373,7 +373,9 @@ class RenderNotificationMorph extends RenderBox
       );
       return;
     }
-    motion.range = math.max(0, expandedHeight - collapsedHeight);
+    motion
+      ..range = math.max(0, expandedHeight - collapsedHeight)
+      ..collapsedExtent = collapsedHeight;
     _amount = motion.amount;
     _toExpanded = motion.toExpanded;
     _byHand = motion.byHand;
@@ -387,6 +389,13 @@ class RenderNotificationMorph extends RenderBox
       const Cubic(0.4, 0, 1, 1).transform(math.min(1, amount * 360 / 210));
   static double _fadeOut(double amount) =>
       const Cubic(0, 0, 0.8, 1).transform(1 - math.min(1, amount * 360 / 210));
+
+  /// A group row's text into its card's, as the owner's Android 16 does it
+  /// (recorded 2026-12-06): the card's text is half there within ~30 ms and
+  /// the row's leaves over ~120 ms, so the two never both go faint.
+  static double _lineIn(double amount) =>
+      const Cubic(0, 0, 0.2, 1).transform(math.min(1, amount * 360 / 150));
+  static double _lineOut(double amount) => 1 - math.min(1, amount * 360 / 120);
 
   /// ImageTransformState.mapToDuration.
   static double _lateAmount(double amount) =>
@@ -534,7 +543,7 @@ class RenderNotificationMorph extends RenderBox
   ) {
     if (id != 'text') return false;
     final title = others['title'];
-    part._alpha = shown ? _fadeIn(amount) : _fadeOut(amount);
+    part._alpha = shown ? _lineIn(amount) : _lineOut(amount);
     if (title == null) return true;
     final inLine = identical(_from['text'], part);
     final own = _placeOf(part).dy;
@@ -569,9 +578,14 @@ class RenderNotificationMorph extends RenderBox
 
   @override
   bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
-    if (morphing) return false;
-    final resting = _collapsed ?? _expanded;
-    return resting != null && resting.hitTest(result, position: position);
+    // On the way, the layout it goes to takes the touch, as Android keeps
+    // the expand button live during the change: a quick second tap on the
+    // arrow turns it back instead of falling through to the card's own tap
+    // (which opens the app).
+    final target = morphing
+        ? (_toExpanded ? _expanded : _collapsed)
+        : _collapsed ?? _expanded;
+    return target != null && target.hitTest(result, position: position);
   }
 
   @override
