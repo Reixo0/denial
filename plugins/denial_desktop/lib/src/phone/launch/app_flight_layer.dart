@@ -24,6 +24,8 @@ import '../../launcher/widgets/rect_follower.dart';
 import '../../core/state/reference_shell_controller.dart';
 import '../../core/state/reference_shell_metrics.dart';
 import '../recents/overview_geometry.dart';
+import '../shade/quick_settings_panel.dart' show PixelShadeViewport;
+import '../theme/phone_scheme.dart';
 
 enum _Heading { open, home }
 
@@ -54,8 +56,17 @@ class AppFlightLayer extends ConsumerStatefulWidget {
 
 class _AppFlightLayerState extends ConsumerState<AppFlightLayer>
     with TickerProviderStateMixin {
-  /// The icon riding a new app's card, once the card fills the screen.
-  static const double _placeholderIcon = 112;
+  /// Android's `starting_surface_default_icon_size` (108 dp), scaled to the
+  /// scene's logical pixels.
+  static const double _splashIconDp = 108;
+
+  /// Android's `SplashScreenExitAnimationUtils` exit curves: the splash icon
+  /// fades out first, followed by the opaque splash surface revealing the app.
+  static const Curve _splashIconExit = Cubic(0.15, 0.0, 1.0, 1.0);
+  static const Curve _splashSurfaceExit = Cubic(0.0, 0.0, 0.4, 1.0);
+
+  double _splashIconSize() =>
+      _splashIconDp * PixelShadeViewport.scaleFor(_size);
 
   static const _converter = RectCenterSizeConverter();
 
@@ -442,7 +453,18 @@ class _AppFlightLayerState extends ConsumerState<AppFlightLayer>
     // icon then gives way. From a plain card it fades in as it grows.
     final shown = flight.hasIcon ? _ease(grown / 0.14) : _ease(grown / 0.3);
     final iconCovers = flight.hasIcon ? 1 - _ease((grown - 0.06) / 0.26) : 0.0;
-    final waiting = flight.placeholder ? 1 - ready : 0.0;
+    // Android SplashScreenExitAnimation: the icon fades out first on
+    // ICON_INTERPOLATOR, then the opaque splash surface fades out behind it
+    // on MASK_RADIUS_INTERPOLATOR to reveal the app's first frame.
+    final splashIconWaiting = flight.placeholder
+        ? 1.0 - _splashIconExit.transform((ready / 0.55).clamp(0.0, 1.0))
+        : 0.0;
+    final splashSurfaceWaiting = flight.placeholder
+        ? 1.0 -
+              _splashSurfaceExit.transform(
+                ((ready - 0.15) / 0.85).clamp(0.0, 1.0),
+              )
+        : 0.0;
     final windowShown =
         flight.window != null &&
         !flight.handedOver &&
@@ -452,17 +474,18 @@ class _AppFlightLayerState extends ConsumerState<AppFlightLayer>
       radius,
       opacity: windowShown ? shown : 0,
     );
-    flight.glassOpacity.value = shown * waiting;
+    flight.glassOpacity.value = shown * splashSurfaceWaiting;
     flight.iconOpacity.value = math.max(
       iconCovers,
-      waiting * (flight.hasIcon ? 1 : shown),
+      splashIconWaiting * (flight.hasIcon ? 1 : shown),
     );
-    // A new app's icon rides the card's centre to its placeholder size; an
-    // icon turning into its window fills the card.
+    // A new app's icon rides the card's centre to Android's 108 dp splash
+    // size; an icon turning into its window fills the card.
+    final splashIcon = _splashIconSize();
     final ride = flight.hasIcon
-        ? lerpDouble(anchor, _placeholderIcon, grown)!
-        : _placeholderIcon;
-    final side = lerpDouble(rect.shortestSide, ride, waiting)!;
+        ? lerpDouble(anchor, splashIcon, grown)!
+        : splashIcon;
+    final side = lerpDouble(rect.shortestSide, ride, splashSurfaceWaiting)!;
     flight.iconRect.value = Rect.fromCenter(
       center: rect.center,
       width: side,
@@ -550,9 +573,8 @@ class _AppFlightLayerState extends ConsumerState<AppFlightLayer>
   @override
   Widget build(BuildContext context) {
     if (_flights.isEmpty) return const SizedBox.expand();
-    final glass = WindowBackdropCache.maybeOf(context);
-    final shading = ShellTheme.of(context).windowGlassShading;
-    final launchSurface = context.shellColors.launchSurface;
+    final splashSurface = phoneSchemeOf(context).surface;
+    final splashIcon = _splashIconSize();
     final l10n = context.l10n;
     return Positioned.fill(
       child: IgnorePointer(
@@ -570,17 +592,11 @@ class _AppFlightLayerState extends ConsumerState<AppFlightLayer>
                 },
                 child: _FlightView(
                   flight: flight,
-                  glass: glass == null
-                      ? FadeTransition(
-                          opacity: flight.glassFade,
-                          child: ColoredBox(color: launchSurface),
-                        )
-                      : WindowBackdropSlice(
-                          cache: glass,
-                          glass: shading,
-                          opacity: flight.glassOpacity,
-                          fadeOverlay: true,
-                        ),
+                  splashIconSize: splashIcon,
+                  glass: FadeTransition(
+                    opacity: flight.glassFade,
+                    child: ColoredBox(color: splashSurface),
+                  ),
                 ),
               ),
           ],
@@ -590,16 +606,20 @@ class _AppFlightLayerState extends ConsumerState<AppFlightLayer>
   }
 }
 
-/// One flight: the window, then the glass a new app opens on, then the icon.
-/// The window draws under the glass so its first frame can fade in where
-/// the glass was without fading the window itself, which would allocate a
-/// layer for a rectangle that changes every frame.
+/// One flight: the window, then the splash surface a new app opens on, then
+/// the icon. The window draws under the splash so its first frame can reveal
+/// cleanly without allocating a per-frame opacity layer on the window itself.
 class _FlightView extends StatelessWidget {
-  const _FlightView({required this.flight, required this.glass});
+  const _FlightView({
+    required this.flight,
+    required this.splashIconSize,
+    required this.glass,
+  });
 
   final _Flight flight;
+  final double splashIconSize;
 
-  /// The new app's glass, drawn in place under the card's clip.
+  /// The new app's splash surface, drawn in place under the card's clip.
   final Widget glass;
 
   @override
@@ -627,12 +647,12 @@ class _FlightView extends StatelessWidget {
         if (icon != null)
           RectFollower(
             rect: flight.iconRect,
-            // Drawn at the home icon's own size, the icon shares home's
-            // decoded image and shows on the flight's first frame.
+            // Cold launches render at the 108 dp splash size so the icon stays
+            // sharp; warm launches and closes share home's decoded icon size.
             size: Size.square(
-              flight.hasIcon
-                  ? HomeTileMetrics.icon
-                  : _AppFlightLayerState._placeholderIcon,
+              flight.placeholder || !flight.hasIcon
+                  ? splashIconSize
+                  : HomeTileMetrics.icon,
             ),
             child: FadeTransition(opacity: flight.iconFade, child: icon),
           ),

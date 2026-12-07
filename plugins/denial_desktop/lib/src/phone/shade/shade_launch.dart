@@ -14,9 +14,11 @@ import 'package:denial_flutter_sdk/rendering.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/state.dart' show denialBridgeProvider;
 
+import '../../core/motion/android_motion.dart';
 import '../../launcher/widgets/launcher_icon.dart';
 import '../../core/state/reference_shell_controller.dart';
 import '../../core/state/reference_shell_metrics.dart';
+import '../theme/phone_scheme.dart';
 import 'quick_settings_panel.dart' show PixelShadeViewport;
 
 /// Something in the shade an app opens out of (Android's
@@ -276,9 +278,9 @@ class ShadeLaunchLayer extends ConsumerStatefulWidget {
 
 class _ShadeLaunchLayerState extends ConsumerState<ShadeLaunchLayer>
     with TickerProviderStateMixin {
-  static const _total = Duration(milliseconds: 500);
+  static const _totalMs = 500;
   static const _fadeIn = 150 / 500;
-  static const _reveal = Duration(milliseconds: 183);
+  static const _revealMs = 183;
 
   /// An app that has not shown a window by then opens without the launch.
   static const _patience = Duration(seconds: 5);
@@ -332,8 +334,8 @@ class _ShadeLaunchLayerState extends ConsumerState<ShadeLaunchLayer>
       requestId: start.requestId,
       origin: start.origin,
       iconPath: start.iconPath,
-      grow: _total,
-      reveal: _reveal,
+      grow: androidDuration(_totalMs),
+      reveal: androidDuration(_revealMs),
     );
     _run = run;
     run.grow.addListener(() => _tick(run));
@@ -462,8 +464,8 @@ class _ShadeLaunchLayerState extends ConsumerState<ShadeLaunchLayer>
     final runs = [..._leaving, ?_run];
     // Kept full size: a launch measures where it starts in it.
     if (runs.isEmpty) return const Positioned.fill(child: SizedBox.expand());
-    final surface = context.shellColors.launchSurface;
-    final splashIcon = 160 * PixelShadeViewport.scaleFor(size);
+    final surface = phoneSchemeOf(context).surface;
+    final splashIcon = 108 * PixelShadeViewport.scaleFor(size);
     return Positioned.fill(
       child: IgnorePointer(
         child: Stack(
