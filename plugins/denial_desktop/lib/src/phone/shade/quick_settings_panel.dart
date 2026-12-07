@@ -701,10 +701,6 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
     final profile = ref.watch(
       quickSettingsProvider.select((state) => state.profile),
     );
-    final network = ref.watch(networkConnectivityProvider);
-    final networkController = ref.read(networkConnectivityProvider.notifier);
-    final bluetooth = ref.watch(bluetoothProvider);
-    final bluetoothController = ref.read(bluetoothProvider.notifier);
     final doNotDisturb = ref.watch(
       desktopNotificationsProvider.select((state) => state.doNotDisturb),
     );
@@ -712,8 +708,12 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
         ref.watch(shellSettingsSyncStatusProvider).phase ==
         ShellSettingsSyncPhase.ready;
     final rotationLock = ref.watch(rotationLockProvider);
-    final recording = ref.watch(screenRecordingProvider);
-    final flashlight = ref.watch(flashlightProvider);
+    final recordingAvailable = ref.watch(
+      screenRecordingProvider.select((s) => s.available),
+    );
+    final flashlightAvailable = ref.watch(
+      flashlightProvider.select((s) => s.available),
+    );
     final presentation = ref.watch(referenceShellPresentationProvider);
     final singleOutput =
         (ref
@@ -722,12 +722,11 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
                 .length ??
             0) <=
         1;
-    final snapshot = network.snapshot;
-    final nextAlarm = ref.watch(nextAlarmProvider).value;
     final nfc = ref.watch(androidNfcProvider).value ?? -1;
-    final compass = ref.watch(compassProvider);
+    final compassAvailable = ref.watch(
+      compassProvider.select((s) => s.available),
+    );
     final cooling = ref.watch(coolingProvider);
-    final airplane = ref.watch(airplaneModeProvider);
     final use24h = MediaQuery.alwaysUse24HourFormatOf(context);
     return <QsTileSpec>[
       QsTileSpec(
@@ -736,54 +735,60 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
         category: QsTileCategory.connectivity,
         icon: Icons.wifi_rounded,
         label: l10n.commonWifi,
-        build: (wide) => QuickTile(
-          icon: Icons.wifi_rounded,
-          iconSvg: !snapshot.wirelessEnabled
-              ? QsTileIcons.wifiOff
-              : snapshot.networks.any((n) => n.connected)
-              ? QsTileIcons.wifiConnected
-              : QsTileIcons.wifiOn,
-          onSettings: () => _openSettingsPage('wifi'),
-          title: l10n.commonWifi,
-          subtitle: wifiStatusLabel(network, l10n),
-          active: snapshot.wirelessEnabled && snapshot.wifiDeviceAvailable,
-          enabled:
-              !network.initializing &&
-              snapshot.serviceAvailable &&
-              snapshot.wifiDeviceAvailable &&
-              snapshot.wirelessHardwareEnabled &&
-              snapshot.radioPermission != NetworkPermission.denied &&
-              !network.radioChanging,
-          busy: network.radioChanging,
-          wide: wide,
-          // Android's Internet tile asks for the unlock.
-          onTap: () => _secureTile(networkController.toggleWireless),
-          onDetails: (origin) => _askUnlock()
-              ? null
-              : showQuickSettingsDialog(
-                  ref,
-                  keyName: 'wifi-details',
-                  debugLabel: 'Wi-Fi details',
-                  origin: origin,
-                  builder: (close) => QuickSettingsInternetDialog(
-                    onClose: close.call,
-                    onOpenSettings: () {
-                      _openSettingsPage('wifi');
-                      // Settings grows out of the dialog, which goes at once.
-                      close.now();
-                    },
-                    onOpenMobileSettings: () {
-                      _openSettingsPage('mobile');
-                      // Settings grows out of the dialog, which goes at once.
-                      close.now();
-                    },
-                    onOpenHotspotSettings: () {
-                      _openSettingsPage('hotspot');
-                      // Settings grows out of the dialog, which goes at once.
-                      close.now();
-                    },
-                  ),
-                ),
+        build: (wide) => Consumer(
+          builder: (context, ref, _) {
+            final network = ref.watch(networkConnectivityProvider);
+            final networkController =
+                ref.read(networkConnectivityProvider.notifier);
+            final snapshot = network.snapshot;
+            return QuickTile(
+              icon: Icons.wifi_rounded,
+              iconSvg: !snapshot.wirelessEnabled
+                  ? QsTileIcons.wifiOff
+                  : snapshot.networks.any((n) => n.connected)
+                  ? QsTileIcons.wifiConnected
+                  : QsTileIcons.wifiOn,
+              onSettings: () => _openSettingsPage('wifi'),
+              title: l10n.commonWifi,
+              subtitle: wifiStatusLabel(network, l10n),
+              active: snapshot.wirelessEnabled && snapshot.wifiDeviceAvailable,
+              enabled:
+                  !network.initializing &&
+                  snapshot.serviceAvailable &&
+                  snapshot.wifiDeviceAvailable &&
+                  snapshot.wirelessHardwareEnabled &&
+                  snapshot.radioPermission != NetworkPermission.denied &&
+                  !network.radioChanging,
+              busy: network.radioChanging,
+              wide: wide,
+              // Android's Internet tile asks for the unlock.
+              onTap: () => _secureTile(networkController.toggleWireless),
+              onDetails: (origin) => _askUnlock()
+                  ? null
+                  : showQuickSettingsDialog(
+                      ref,
+                      keyName: 'wifi-details',
+                      debugLabel: 'Wi-Fi details',
+                      origin: origin,
+                      builder: (close) => QuickSettingsInternetDialog(
+                        onClose: close.call,
+                        onOpenSettings: () {
+                          _openSettingsPage('wifi');
+                          // Settings grows out of the dialog, which goes at once.
+                          close.now();
+                        },
+                        onOpenMobileSettings: () {
+                          _openSettingsPage('mobile');
+                          close.now();
+                        },
+                        onOpenHotspotSettings: () {
+                          _openSettingsPage('hotspot');
+                          close.now();
+                        },
+                      ),
+                    ),
+            );
+          },
         ),
       ),
       QsTileSpec(
@@ -792,47 +797,53 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
         category: QsTileCategory.connectivity,
         icon: Icons.bluetooth_rounded,
         label: l10n.commonBluetooth,
-        build: (wide) => QuickTile(
-          icon: Icons.bluetooth_rounded,
-          iconSvg: bluetooth.powerChanging
-              ? QsTileIcons.bluetoothSearch
-              : !bluetooth.powered
-              ? QsTileIcons.bluetoothOff
-              : bluetooth.devices.any((d) => d.connected)
-              ? QsTileIcons.bluetoothConnected
-              : QsTileIcons.bluetoothOn,
-          onSettings: () => _openSettingsPage('bluetooth'),
-          title: l10n.commonBluetooth,
-          subtitle: bluetoothStatusLabel(bluetooth, l10n),
-          active: bluetooth.powered && bluetooth.available,
-          enabled:
-              !bluetooth.initializing &&
-              bluetooth.serviceAvailable &&
-              bluetooth.available &&
-              !bluetooth.powerChanging,
-          busy: bluetooth.powerChanging,
-          wide: wide,
-          onTap: () => _secureTile(bluetoothController.togglePower),
-          onDetails: (origin) => _askUnlock()
-              ? null
-              : showQuickSettingsDialog(
-                  ref,
-                  keyName: 'bluetooth-details',
-                  debugLabel: 'Bluetooth details',
-                  origin: origin,
-                  builder: (close) => QuickSettingsBluetoothDialog(
-                    onClose: close.call,
-                    onOpenSettings: () {
-                      _openSettingsPage('bluetooth');
-                      // Settings grows out of the dialog, which goes at once.
-                      close.now();
-                    },
-                    onOpenDevice: (path) {
-                      _openSettingsPage('bluetooth:$path');
-                      close.now();
-                    },
-                  ),
-                ),
+        build: (wide) => Consumer(
+          builder: (context, ref, _) {
+            final bluetooth = ref.watch(bluetoothProvider);
+            final bluetoothController = ref.read(bluetoothProvider.notifier);
+            return QuickTile(
+              icon: Icons.bluetooth_rounded,
+              iconSvg: bluetooth.powerChanging
+                  ? QsTileIcons.bluetoothSearch
+                  : !bluetooth.powered
+                  ? QsTileIcons.bluetoothOff
+                  : bluetooth.devices.any((d) => d.connected)
+                  ? QsTileIcons.bluetoothConnected
+                  : QsTileIcons.bluetoothOn,
+              onSettings: () => _openSettingsPage('bluetooth'),
+              title: l10n.commonBluetooth,
+              subtitle: bluetoothStatusLabel(bluetooth, l10n),
+              active: bluetooth.powered && bluetooth.available,
+              enabled:
+                  !bluetooth.initializing &&
+                  bluetooth.serviceAvailable &&
+                  bluetooth.available &&
+                  !bluetooth.powerChanging,
+              busy: bluetooth.powerChanging,
+              wide: wide,
+              onTap: () => _secureTile(bluetoothController.togglePower),
+              onDetails: (origin) => _askUnlock()
+                  ? null
+                  : showQuickSettingsDialog(
+                      ref,
+                      keyName: 'bluetooth-details',
+                      debugLabel: 'Bluetooth details',
+                      origin: origin,
+                      builder: (close) => QuickSettingsBluetoothDialog(
+                        onClose: close.call,
+                        onOpenSettings: () {
+                          _openSettingsPage('bluetooth');
+                          // Settings grows out of the dialog, which goes at once.
+                          close.now();
+                        },
+                        onOpenDevice: (path) {
+                          _openSettingsPage('bluetooth:$path');
+                          close.now();
+                        },
+                      ),
+                    ),
+            );
+          },
         ),
       ),
       QsTileSpec(
@@ -841,17 +852,22 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
         category: QsTileCategory.connectivity,
         icon: Icons.airplanemode_active_rounded,
         label: l10n.quickSettingsAirplane,
-        build: (wide) => QuickTile(
-          icon: Icons.airplanemode_active_rounded,
-          iconSvg: QsTileIcons.airplane,
-          onSettings: () => _openSettingsPage('mobile'),
-          title: l10n.quickSettingsAirplane,
-          active: airplane.on,
-          enabled: airplane.available && !airplane.changing,
-          busy: airplane.changing,
-          wide: wide,
-          onTap: () =>
-              _secureTile(ref.read(airplaneModeProvider.notifier).toggle),
+        build: (wide) => Consumer(
+          builder: (context, ref, _) {
+            final airplane = ref.watch(airplaneModeProvider);
+            return QuickTile(
+              icon: Icons.airplanemode_active_rounded,
+              iconSvg: QsTileIcons.airplane,
+              onSettings: () => _openSettingsPage('mobile'),
+              title: l10n.quickSettingsAirplane,
+              active: airplane.on,
+              enabled: airplane.available && !airplane.changing,
+              busy: airplane.changing,
+              wide: wide,
+              onTap: () =>
+                  _secureTile(ref.read(airplaneModeProvider.notifier).toggle),
+            );
+          },
         ),
       ),
       QsTileSpec(
@@ -911,37 +927,42 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
               _secureTile(ref.read(quickSettingsProvider.notifier).cycleProfile),
         ),
       ),
-      if (flashlight.available)
+      if (flashlightAvailable)
         QsTileSpec(
           id: 'flashlight',
           iconSvg: QsTileIcons.flashlightOff,
           category: QsTileCategory.utilities,
           icon: Icons.flashlight_on_rounded,
           label: l10n.quickSettingsFlashlight,
-          build: (wide) => QuickTile(
-            icon: flashlight.on
-                ? Icons.flashlight_on_rounded
-                : Icons.flashlight_off_rounded,
-            iconSvg: flashlight.on
-                ? QsTileIcons.flashlightOn
-                : QsTileIcons.flashlightOff,
-            title: l10n.quickSettingsFlashlight,
-            // FlashlightTile with strength control: the level while on.
-            subtitle: flashlight.on
-                ? '${(flashlight.percent * 100).round()}%'
-                : null,
-            active: flashlight.on,
-            wide: wide,
-            onTap: () => ref.read(flashlightProvider.notifier).toggle(),
-            // A long press opens the strength dialog (FlashlightDialog-
-            // Delegate), grown out of the tile.
-            onLongDetails: (origin) => showQuickSettingsDialog(
-              ref,
-              keyName: 'flashlight-strength',
-              debugLabel: 'Flashlight strength',
-              origin: origin,
-              builder: (close) => TorchStrengthDialog(close: close),
-            ),
+          build: (wide) => Consumer(
+            builder: (context, ref, _) {
+              final flashlight = ref.watch(flashlightProvider);
+              return QuickTile(
+                icon: flashlight.on
+                    ? Icons.flashlight_on_rounded
+                    : Icons.flashlight_off_rounded,
+                iconSvg: flashlight.on
+                    ? QsTileIcons.flashlightOn
+                    : QsTileIcons.flashlightOff,
+                title: l10n.quickSettingsFlashlight,
+                // FlashlightTile with strength control: the level while on.
+                subtitle: flashlight.on
+                    ? '${(flashlight.percent * 100).round()}%'
+                    : null,
+                active: flashlight.on,
+                wide: wide,
+                onTap: () => ref.read(flashlightProvider.notifier).toggle(),
+                // A long press opens the strength dialog (FlashlightDialog-
+                // Delegate), grown out of the tile.
+                onLongDetails: (origin) => showQuickSettingsDialog(
+                  ref,
+                  keyName: 'flashlight-strength',
+                  debugLabel: 'Flashlight strength',
+                  origin: origin,
+                  builder: (close) => TorchStrengthDialog(close: close),
+                ),
+              );
+            },
           ),
         ),
       QsTileSpec(
@@ -974,35 +995,47 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
         category: QsTileCategory.utilities,
         icon: Icons.alarm_rounded,
         label: l10n.quickSettingsAlarm,
-        build: (wide) => QuickTile(
-          icon: Icons.alarm_rounded,
-          iconSvg: QsTileIcons.alarm,
-          title: l10n.quickSettingsAlarm,
-          // AOSP AlarmTile: the next alarm as "EHm" (or "Ehma").
-          subtitle: nextAlarm == null
-              ? null
-              : DateFormat(use24h ? 'E HH:mm' : 'E h:mm a').format(nextAlarm),
-          active: nextAlarm != null,
-          wide: wide,
-          onTap: _openClock,
+        build: (wide) => Consumer(
+          builder: (context, ref, _) {
+            final nextAlarm = ref.watch(nextAlarmProvider).value;
+            return QuickTile(
+              icon: Icons.alarm_rounded,
+              iconSvg: QsTileIcons.alarm,
+              title: l10n.quickSettingsAlarm,
+              // AOSP AlarmTile: the next alarm as "EHm" (or "Ehma").
+              subtitle: nextAlarm == null
+                  ? null
+                  : DateFormat(use24h ? 'E HH:mm' : 'E h:mm a')
+                        .format(nextAlarm),
+              active: nextAlarm != null,
+              wide: wide,
+              onTap: _openClock,
+            );
+          },
         ),
       ),
-      if (compass.available)
+      if (compassAvailable)
         QsTileSpec(
           id: 'compass',
           iconSvg: _compassIcon,
           category: QsTileCategory.utilities,
           icon: Icons.explore_rounded,
           label: l10n.quickSettingsCompass,
-          build: (wide) => QuickTile(
-            icon: Icons.explore_rounded,
-            iconSvg: _compassIcon,
-            // CompassTile turns the needle to north.
-            iconTurns: -(compass.heading ?? 0) / 360,
-            title: _compassLabel(compass, l10n),
-            active: compass.active,
-            wide: wide,
-            onTap: () => unawaited(ref.read(compassProvider.notifier).toggle()),
+          build: (wide) => Consumer(
+            builder: (context, ref, _) {
+              final compass = ref.watch(compassProvider);
+              return QuickTile(
+                icon: Icons.explore_rounded,
+                iconSvg: _compassIcon,
+                // CompassTile turns the needle to north.
+                iconTurns: -(compass.heading ?? 0) / 360,
+                title: _compassLabel(compass, l10n),
+                active: compass.active,
+                wide: wide,
+                onTap: () =>
+                    unawaited(ref.read(compassProvider.notifier).toggle()),
+              );
+            },
           ),
         ),
       for (final part in CoolingPart.values)
@@ -1042,62 +1075,69 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
                   unawaited(ref.read(coolingProvider.notifier).toggle(part)),
             ),
           ),
-      if (recording.available)
+      if (recordingAvailable)
         QsTileSpec(
           id: 'screen_record',
           iconSvg: QsTileIcons.screenRecordOff,
           category: QsTileCategory.utilities,
           icon: Icons.radio_button_checked_rounded,
           label: l10n.quickSettingsScreenRecording,
-          build: (wide) => QuickTile(
-            icon: recording.recording || recording.countingDown
-                ? Icons.stop_circle_rounded
-                : Icons.radio_button_checked_rounded,
-            iconSvg: recording.recording || recording.countingDown
-                ? QsTileIcons.screenRecordOn
-                : QsTileIcons.screenRecordOff,
-            title: recording.countingDown
-                ? 'Starting in ${recording.countdownSeconds}...'
-                : recording.recording
-                ? l10n.quickSettingsRecording
-                : l10n.quickSettingsScreenRecording,
-            subtitle: recording.countingDown
-                ? 'Tap to cancel'
-                : recording.recording
-                ? 'Tap to stop'
-                : null,
-            active: recording.recording || recording.countingDown,
-            enabled: !recording.busy,
-            busy: recording.busy,
-            wide: wide,
-            onTap: () {},
-            onTapWithOrigin: (origin) {
-              if (recording.countingDown) {
-                ref.read(screenRecordingProvider.notifier).cancelCountdown();
-                return;
-              }
-              if (recording.recording) {
-                ref.read(screenRecordingProvider.notifier).stop();
-                return;
-              }
-              if (_askUnlock()) return;
-              showQuickSettingsDialog(
-                ref,
-                keyName: 'screen-record',
-                debugLabel: 'Record your screen',
-                origin: origin,
-                builder: (close) => ScreenRecordDialog(
-                  close: close,
-                  onStart: (options) {
-                    close.now();
-                    ref
-                        .read(referenceShellProvider.notifier)
-                        .closeQuickSettings();
+          build: (wide) => Consumer(
+            builder: (context, ref, _) {
+              final recording = ref.watch(screenRecordingProvider);
+              return QuickTile(
+                icon: recording.recording || recording.countingDown
+                    ? Icons.stop_circle_rounded
+                    : Icons.radio_button_checked_rounded,
+                iconSvg: recording.recording || recording.countingDown
+                    ? QsTileIcons.screenRecordOn
+                    : QsTileIcons.screenRecordOff,
+                title: recording.countingDown
+                    ? 'Starting in ${recording.countdownSeconds}...'
+                    : recording.recording
+                    ? l10n.quickSettingsRecording
+                    : l10n.quickSettingsScreenRecording,
+                subtitle: recording.countingDown
+                    ? 'Tap to cancel'
+                    : recording.recording
+                    ? 'Tap to stop'
+                    : null,
+                active: recording.recording || recording.countingDown,
+                enabled: !recording.busy,
+                busy: recording.busy,
+                wide: wide,
+                onTap: () {},
+                onTapWithOrigin: (origin) {
+                  if (recording.countingDown) {
                     ref
                         .read(screenRecordingProvider.notifier)
-                        .startWithOptions(options);
-                  },
-                ),
+                        .cancelCountdown();
+                    return;
+                  }
+                  if (recording.recording) {
+                    ref.read(screenRecordingProvider.notifier).stop();
+                    return;
+                  }
+                  if (_askUnlock()) return;
+                  showQuickSettingsDialog(
+                    ref,
+                    keyName: 'screen-record',
+                    debugLabel: 'Record your screen',
+                    origin: origin,
+                    builder: (close) => ScreenRecordDialog(
+                      close: close,
+                      onStart: (options) {
+                        close.now();
+                        ref
+                            .read(referenceShellProvider.notifier)
+                            .closeQuickSettings();
+                        ref
+                            .read(screenRecordingProvider.notifier)
+                            .startWithOptions(options);
+                      },
+                    ),
+                  );
+                },
               );
             },
           ),
@@ -1147,25 +1187,37 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
         category: QsTileCategory.connectivity,
         icon: Icons.wifi_tethering_rounded,
         label: l10n.quickSettingsHotspot,
-        build: (wide) => QuickTile(
-          icon: Icons.wifi_tethering_rounded,
-          iconSvg: snapshot.hotspotActive
-              ? QsTileIcons.hotspotOn
-              : QsTileIcons.hotspotOff,
-          onSettings: () => _openSettingsPage('hotspot'),
-          title: l10n.quickSettingsHotspot,
-          // AOSP HotspotTile: the connected devices while on.
-          subtitle: snapshot.hotspotActive
-              ? l10n.quickSettingsHotspotDevices(snapshot.hotspotClientCount)
-              : null,
-          active: snapshot.hotspotActive,
-          enabled: snapshot.serviceAvailable && snapshot.wifiDeviceAvailable,
-          wide: wide,
-          onTap: () => _secureTile(() async {
-            if (!await networkController.toggleHotspot()) {
-              _openSettingsPage('hotspot');
-            }
-          }),
+        build: (wide) => Consumer(
+          builder: (context, ref, _) {
+            final snapshot = ref.watch(
+              networkConnectivityProvider.select((s) => s.snapshot),
+            );
+            final networkController =
+                ref.read(networkConnectivityProvider.notifier);
+            return QuickTile(
+              icon: Icons.wifi_tethering_rounded,
+              iconSvg: snapshot.hotspotActive
+                  ? QsTileIcons.hotspotOn
+                  : QsTileIcons.hotspotOff,
+              onSettings: () => _openSettingsPage('hotspot'),
+              title: l10n.quickSettingsHotspot,
+              // AOSP HotspotTile: the connected devices while on.
+              subtitle: snapshot.hotspotActive
+                  ? l10n.quickSettingsHotspotDevices(
+                      snapshot.hotspotClientCount,
+                    )
+                  : null,
+              active: snapshot.hotspotActive,
+              enabled:
+                  snapshot.serviceAvailable && snapshot.wifiDeviceAvailable,
+              wide: wide,
+              onTap: () => _secureTile(() async {
+                if (!await networkController.toggleHotspot()) {
+                  _openSettingsPage('hotspot');
+                }
+              }),
+            );
+          },
         ),
       ),
       QsTileSpec(
@@ -1174,20 +1226,27 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
         category: QsTileCategory.connectivity,
         icon: Icons.vpn_key_rounded,
         label: l10n.quickSettingsVpn,
-        build: (wide) => QuickTile(
-          icon: Icons.vpn_key_rounded,
-          iconSvg: QsTileIcons.vpn,
-          // VpnTile: a long press opens VPN settings.
-          onSettings: () => _openSettingsPage('vpn'),
-          title: l10n.quickSettingsVpn,
-          subtitle: snapshot.activeVpnName,
-          active: snapshot.vpnActive,
-          // Unavailable without a VPN to connect.
-          enabled:
-              snapshot.serviceAvailable &&
-              (ref.watch(_vpnProfilesProvider).value?.isNotEmpty ?? true),
-          wide: wide,
-          onTap: () => _secureTile(_vpnTap),
+        build: (wide) => Consumer(
+          builder: (context, ref, _) {
+            final snapshot = ref.watch(
+              networkConnectivityProvider.select((s) => s.snapshot),
+            );
+            return QuickTile(
+              icon: Icons.vpn_key_rounded,
+              iconSvg: QsTileIcons.vpn,
+              // VpnTile: a long press opens VPN settings.
+              onSettings: () => _openSettingsPage('vpn'),
+              title: l10n.quickSettingsVpn,
+              subtitle: snapshot.activeVpnName,
+              active: snapshot.vpnActive,
+              // Unavailable without a VPN to connect.
+              enabled:
+                  snapshot.serviceAvailable &&
+                  (ref.watch(_vpnProfilesProvider).value?.isNotEmpty ?? true),
+              wide: wide,
+              onTap: () => _secureTile(_vpnTap),
+            );
+          },
         ),
       ),
       if (nfc >= 0)
@@ -1559,15 +1618,17 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
           ignoring: editing,
           child: shade,
         ),
-        // It stays while it fades out.
+        // Only build the tile editor while editing or fading out.
         AnimatedBuilder(
           animation: _edit,
-          child: IgnorePointer(
-            ignoring: !editing,
-            child: QsTileEditor(catalog: catalog),
-          ),
-          builder: (context, editor) => editing || !_edit.isDismissed
-              ? FadeTransition(opacity: _editorFade, child: editor)
+          builder: (context, _) => editing || !_edit.isDismissed
+              ? FadeTransition(
+                  opacity: _editorFade,
+                  child: IgnorePointer(
+                    ignoring: !editing,
+                    child: QsTileEditor(catalog: catalog),
+                  ),
+                )
               : const SizedBox.shrink(),
         ),
       ],
