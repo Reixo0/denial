@@ -15,9 +15,11 @@ import 'package:denial_flutter_sdk/input.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/platform.dart';
 import 'package:denial_flutter_sdk/settings.dart';
-import 'package:denial_flutter_sdk/state.dart' show denialBridgeProvider;
+import 'package:denial_flutter_sdk/state.dart'
+    show appAudioProvider, denialBridgeProvider;
 import 'package:denial_flutter_sdk/system_services.dart';
 
+import '../../core/motion/android_motion.dart';
 import '../../core/output/phone_desk.dart';
 import '../../core/state/quick_settings.dart';
 import '../../core/state/reference_shell_controller.dart';
@@ -25,7 +27,6 @@ import '../../core/state/system_level_hud.dart';
 import '../theme/phone_scheme.dart';
 import 'pixel_volume_panel.dart';
 import '../shade/quick_settings_panel.dart' show PixelShadeViewport;
-import '../shade/shade_expansion_motion.dart' show androidAnimatorScale;
 
 /// The volume of each kind of sound, while the dialog is up; empty when the
 /// system has no separate volumes.
@@ -123,6 +124,11 @@ class _PixelVolumeDialogState extends ConsumerState<PixelVolumeDialog>
   bool _panelShowing = false;
   Timer? _panelGone;
 
+  /// EvolutionX's per-app volume bottom sheet, opened from the app volume button.
+  bool _appVolumeOpen = false;
+  bool _appVolumeShowing = false;
+  Timer? _appVolumeGone;
+
   /// A finger is on a slider: the dialog stays.
   int _held = 0;
 
@@ -151,6 +157,7 @@ class _PixelVolumeDialogState extends ConsumerState<PixelVolumeDialog>
     _hideTimer?.cancel();
     _closeDrawer?.cancel();
     _panelGone?.cancel();
+    _appVolumeGone?.cancel();
     _held = 0;
     _shown = false;
     _overscroll.stop();
@@ -163,6 +170,8 @@ class _PixelVolumeDialogState extends ConsumerState<PixelVolumeDialog>
       _drawerOpen = false;
       _panelOpen = false;
       _panelShowing = false;
+      _appVolumeOpen = false;
+      _appVolumeShowing = false;
     });
     _visibilityChanged();
   }
@@ -178,6 +187,7 @@ class _PixelVolumeDialogState extends ConsumerState<PixelVolumeDialog>
     _drawer.dispose();
     _closeDrawer?.cancel();
     _panelGone?.cancel();
+    _appVolumeGone?.cancel();
     super.dispose();
   }
 
@@ -218,6 +228,9 @@ class _PixelVolumeDialogState extends ConsumerState<PixelVolumeDialog>
   void _show() {
     if (!_shown) {
       _shown = true;
+      if (ref.read(shellSettingsProvider).sound.appVolume) {
+        ref.read(appAudioProvider.notifier).refresh();
+      }
       _animate(_visibility, 1, _visibilitySpring);
       _visibilityChanged();
     }
@@ -311,6 +324,27 @@ class _PixelVolumeDialogState extends ConsumerState<PixelVolumeDialog>
     });
   }
 
+  void _openAppVolume() {
+    _hideTimer?.cancel();
+    _appVolumeGone?.cancel();
+    _shown = false;
+    _visibility.value = 0;
+    _setDrawer(false);
+    setState(() {
+      _appVolumeOpen = true;
+      _appVolumeShowing = true;
+    });
+  }
+
+  void _closeAppVolume() {
+    setState(() => _appVolumeOpen = false);
+    _appVolumeGone = Timer(const Duration(milliseconds: 400), () {
+      if (mounted && !_appVolumeOpen) {
+        setState(() => _appVolumeShowing = false);
+      }
+    });
+  }
+
   void _openSoundSettings() {
     _closePanel();
     ref.read(denialBridgeProvider).launchApplication(<String>[
@@ -390,7 +424,9 @@ class _PixelVolumeDialogState extends ConsumerState<PixelVolumeDialog>
         _present(hud);
       }
     });
-    if (!_onScreen && !_panelShowing) return const SizedBox.shrink();
+    if (!_onScreen && !_panelShowing && !_appVolumeShowing) {
+      return const SizedBox.shrink();
+    }
     final roles =
         ref.watch(_audioRolesProvider).value ?? const <AudioRoleLevel>[];
     final ringer = ref.watch(
@@ -414,6 +450,12 @@ class _PixelVolumeDialogState extends ConsumerState<PixelVolumeDialog>
                 onRinger: (mode) => ref
                     .read(shellSettingsProvider.notifier)
                     .setRingerMode(mode),
+              ),
+            if (_appVolumeShowing)
+              PixelAppVolumeSheet(
+                open: _appVolumeOpen,
+                scheme: phoneSchemeOf(context),
+                onClose: _closeAppVolume,
               ),
             if (_onScreen) _layout(context, roles, ringer),
           ],
@@ -442,11 +484,30 @@ class _PixelVolumeDialogState extends ConsumerState<PixelVolumeDialog>
       _Dimens.sliderWidth,
       sliderHeight,
     );
+    final appVolumeEnabled = ref.watch(
+      shellSettingsProvider.select((s) => s.sound.appVolume),
+    );
+    final hasAppVolume =
+        appVolumeEnabled &&
+        ref.watch(appAudioProvider.select((s) => s.streams.isNotEmpty));
+    final windowBlurs = ref.watch(
+      shellSettingsProvider.select((s) => s.home.windowBlurs),
+    );
+    final appVolumeRect = hasAppVolume
+        ? Rect.fromCenter(
+            center: Offset(
+              slider.center.dx,
+              slider.bottom + _Dimens.spacing + _Dimens.button / 2,
+            ),
+            width: _Dimens.button,
+            height: _Dimens.button,
+          )
+        : null;
+    final settingsTop = appVolumeRect != null
+        ? appVolumeRect.bottom + _Dimens.spacing
+        : slider.bottom + _Dimens.spacing;
     final settings = Rect.fromCenter(
-      center: Offset(
-        slider.center.dx,
-        slider.bottom + _Dimens.spacing + _Dimens.button / 2,
-      ),
+      center: Offset(slider.center.dx, settingsTop + _Dimens.button / 2),
       width: _Dimens.button,
       height: _Dimens.button,
     );
@@ -476,9 +537,11 @@ class _PixelVolumeDialogState extends ConsumerState<PixelVolumeDialog>
     );
     final hits = <Rect>[_drawerOpen ? open : rest];
     _hitRects = [for (final rect in hits) _scaled(rect, scale)];
-    // Effect 0 over a 23 dp blur, as Android 17 draws it with blur on. The
-    // colour's value on the phone is not known; this is a guess.
-    final panelColor = scheme.primaryContainer.withValues(alpha: 0x8a / 255);
+    // Android 17 surface_effect_0 over a 23 dp blur when window blurs are on;
+    // opaque surfaceContainer fallback when blurs are off.
+    final panelColor = windowBlurs
+        ? scheme.surfaceEffect0
+        : scheme.surfaceContainer;
     final percent = ((_muted ? 0 : _level) * 100).round();
     final active = roles.where((role) => role.active).firstOrNull?.role;
     // Vibrate and mute hold the ring and notification streams at zero.
@@ -501,12 +564,19 @@ class _PixelVolumeDialogState extends ConsumerState<PixelVolumeDialog>
                 rest.bottom,
               ),
               child: IgnorePointer(
-                child: ShellBackdropBlur(
-                  separateChild: true,
-                  strength: 23 / 34,
-                  borderRadius: BorderRadius.circular(_Dimens.radius),
-                  child: ColoredBox(color: panelColor),
-                ),
+                child: windowBlurs
+                    ? ShellBackdropBlur(
+                        separateChild: true,
+                        strength: 23 / 34,
+                        borderRadius: BorderRadius.circular(_Dimens.radius),
+                        child: ColoredBox(color: panelColor),
+                      )
+                    : DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: panelColor,
+                          borderRadius: BorderRadius.circular(_Dimens.radius),
+                        ),
+                      ),
               ),
             );
           },
@@ -565,6 +635,23 @@ class _PixelVolumeDialogState extends ConsumerState<PixelVolumeDialog>
             ),
           ),
         ),
+        if (appVolumeRect != null)
+          Positioned.fromRect(
+            rect: appVolumeRect,
+            child: Semantics(
+              button: true,
+              label: 'App volume',
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _openAppVolume,
+                child: Icon(
+                  Icons.graphic_eq_rounded,
+                  size: 24,
+                  color: scheme.secondaryFixedDim,
+                ),
+              ),
+            ),
+          ),
         Positioned.fromRect(
           rect: settings,
           child: Semantics(
@@ -1037,7 +1124,7 @@ class _RingerButton extends StatelessWidget {
           child: Center(
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 150),
-              curve: Curves.easeOut,
+              curve: AndroidInterpolators.standardDecelerate,
               // Both 40 dp: the selected one a circle (radius 20).
               width: 40,
               height: 40,

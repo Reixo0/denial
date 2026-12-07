@@ -11,10 +11,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:denial_flutter_sdk/effects.dart';
 import 'package:denial_flutter_sdk/localization.dart';
+import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/state.dart';
 
+import '../../core/motion/android_motion.dart';
 import '../../core/output/phone_desk.dart';
+import '../../core/state/airplane.dart';
+import '../../core/state/flashlight.dart';
 import '../../core/state/quick_settings.dart';
+import '../../core/state/reference_shell_controller.dart';
 import '../theme/phone_scheme.dart';
 import '../shade/quick_settings_panel.dart' show PixelShadeViewport;
 
@@ -44,7 +49,10 @@ enum _MenuAction {
   powerOff('power_off', 4, 1),
   restart('restart', 4, 1),
   lock('lock', 2, 1),
-  screenshot('screenshot', 2, 1);
+  screenshot('screenshot', 2, 1),
+  torch('torch', 2, 1),
+  rgbLights('rgb_lights', 2, 1),
+  airplane('airplane', 2, 1);
 
   const _MenuAction(this.id, this.cols, this.rows);
 
@@ -59,6 +67,9 @@ enum _MenuAction {
     restart => Icons.restart_alt_rounded,
     lock => Icons.lock_outline_rounded,
     screenshot => Icons.screenshot_rounded,
+    torch => Icons.flashlight_on_rounded,
+    rgbLights => Icons.lightbulb_outline_rounded,
+    airplane => Icons.airplanemode_active_rounded,
   };
 
   String label(AppLocalizations l10n) => switch (this) {
@@ -66,6 +77,9 @@ enum _MenuAction {
     restart => l10n.powerActionRestart,
     lock => l10n.powerActionLock,
     screenshot => l10n.powerMenuScreenshot,
+    torch => 'Torch',
+    rgbLights => 'RGB lights',
+    airplane => 'Airplane',
   };
 }
 
@@ -171,6 +185,87 @@ class _PhonePowerMenuState extends ConsumerState<PhonePowerMenu> {
   bool _running = false;
   bool _editing = false;
   List<_Tile> _tiles = _Layout.load();
+  bool _rgbOn = false;
+  Set<String> _rgbRemembered = const <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadRgbState());
+  }
+
+  Future<void> _loadRgbState() async {
+    final settings = await ref.read(rgbLightsProvider).load();
+    final on = settings.lights.values.any((l) => l.on);
+    if (mounted) setState(() => _rgbOn = on);
+  }
+
+  Future<void> _toggleRgbLights() async {
+    final rgb = ref.read(rgbLightsProvider);
+    final file = File(rgb.settingsPath);
+    Map<String, dynamic> doc;
+    try {
+      final decoded = jsonDecode(await file.readAsString());
+      doc = decoded is Map
+          ? Map<String, dynamic>.from(decoded)
+          : <String, dynamic>{};
+    } on Object {
+      doc = <String, dynamic>{};
+    }
+    final rawLights = doc['lights'];
+    final lightsMap = rawLights is Map
+        ? <String, Map<String, dynamic>>{
+            for (final entry in rawLights.entries)
+              if (entry.key is String && entry.value is Map)
+                entry.key as String: Map<String, dynamic>.from(
+                  entry.value as Map,
+                ),
+          }
+        : <String, Map<String, dynamic>>{};
+    final anyOn = lightsMap.values.any((m) => m['on'] == true);
+    if (anyOn) {
+      _rgbRemembered = <String>{
+        for (final entry in lightsMap.entries)
+          if (entry.value['on'] == true) entry.key,
+      };
+      for (final entry in lightsMap.values) {
+        entry['on'] = false;
+      }
+    } else {
+      var targets = _rgbRemembered;
+      if (targets.isEmpty) {
+        targets = lightsMap.keys.toSet();
+      }
+      if (targets.isEmpty) {
+        final detected = await rgb.leds();
+        targets = detected.isEmpty ? const <String>{'logo'} : detected.toSet();
+      }
+      for (final key in targets) {
+        final entry = lightsMap.putIfAbsent(
+          key,
+          () => <String, dynamic>{
+            'color': 0xff0000,
+            'brightness': 1.0,
+            'effect': 'solid',
+            'speed': 0.5,
+          },
+        );
+        entry['on'] = true;
+      }
+    }
+    doc['lights'] = lightsMap;
+    try {
+      await file.parent.create(recursive: true);
+      final tmp = File('${file.path}.tmp');
+      await tmp.writeAsString(jsonEncode(doc));
+      await tmp.rename(file.path);
+    } on Object {
+      // Best-effort persist; still apply below.
+    }
+    final updated = RgbLightsSettings.fromJson(doc);
+    unawaited(rgb.applyAll(updated));
+    if (mounted) setState(() => _rgbOn = !anyOn);
+  }
 
   void _setTiles(List<_Tile> tiles) {
     setState(() => _tiles = tiles);
@@ -203,6 +298,15 @@ class _PhonePowerMenuState extends ConsumerState<PhonePowerMenu> {
         final settings = ref.read(quickSettingsProvider.notifier);
         widget.onClose();
         unawaited(settings.takeScreenshot());
+      case _MenuAction.torch:
+        Haptic.click.play();
+        unawaited(ref.read(flashlightProvider.notifier).toggle());
+      case _MenuAction.rgbLights:
+        Haptic.click.play();
+        unawaited(_toggleRgbLights());
+      case _MenuAction.airplane:
+        Haptic.click.play();
+        unawaited(ref.read(airplaneModeProvider.notifier).toggle());
     }
   }
 
@@ -237,8 +341,15 @@ class _PhonePowerMenuState extends ConsumerState<PhonePowerMenu> {
   }
 
   void _openRestart(List<RestartTarget> targets) {
-    if (targets.length == 1) {
-      _confirm(_restart(targets.single, fromRestart: false));
+    final locked = ref.read(referenceShellProvider).lockLayerVisible;
+    final power = ref.read(shellSettingsProvider).power;
+    final allowAdvanced =
+        power.advancedRestart && (!locked || power.advancedRestartSecured);
+    if (!allowAdvanced || targets.length <= 1) {
+      final system = targets.contains(RestartTarget.system)
+          ? RestartTarget.system
+          : (targets.isNotEmpty ? targets.first : RestartTarget.system);
+      _confirm(_restart(system, fromRestart: false));
     } else {
       setState(() => _page = _Page.restart);
     }
@@ -283,12 +394,23 @@ class _PhonePowerMenuState extends ConsumerState<PhonePowerMenu> {
         ref.watch(restartTargetsProvider).value ??
         const <RestartTarget>[RestartTarget.system];
     final error = ref.watch(sessionPowerProvider.select((s) => s.error));
+    final windowBlurs = ref.watch(
+      shellSettingsProvider.select((s) => s.home.windowBlurs),
+    );
+    final torchOn = ref.watch(flashlightProvider.select((s) => s.on));
+    final airplaneOn = ref.watch(airplaneModeProvider.select((s) => s.on));
+    final activeActions = <_MenuAction>{
+      if (torchOn) _MenuAction.torch,
+      if (_rgbOn) _MenuAction.rgbLights,
+      if (airplaneOn) _MenuAction.airplane,
+    };
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final Widget page = switch (_page) {
       _Page.menu => _MenuCard(
         key: const ValueKey<String>('power-menu'),
         scheme: scheme,
         tiles: _tiles,
+        activeActions: activeActions,
         editing: _editing,
         onEdit: () => setState(() => _editing = !_editing),
         onTap: (action) => _activate(action, targets),
@@ -332,21 +454,30 @@ class _PhonePowerMenuState extends ConsumerState<PhonePowerMenu> {
           duration: reduceMotion
               ? Duration.zero
               : const Duration(milliseconds: 220),
-          curve: Curves.fastOutSlowIn,
+          curve: AndroidInterpolators.fastOutSlowIn,
           builder: (context, t, child) => Stack(
             fit: StackFit.expand,
             children: <Widget>[
-              // The dialog window: dim 0.4 with the blur behind it.
+              // The dialog window: dim 0.4 with the blur behind it (0.7 when
+              // window blurs are off, matching GlobalActionsComposeDialog).
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: _back,
-                child: ShellBackdropBlur(
-                  edgeless: true,
-                  strength: t,
-                  child: ColoredBox(
-                    color: const Color(0xff000000).withValues(alpha: 0.4 * t),
-                  ),
-                ),
+                child: windowBlurs
+                    ? ShellBackdropBlur(
+                        edgeless: true,
+                        strength: t,
+                        child: ColoredBox(
+                          color: const Color(
+                            0xff000000,
+                          ).withValues(alpha: 0.4 * t),
+                        ),
+                      )
+                    : ColoredBox(
+                        color: const Color(
+                          0xff000000,
+                        ).withValues(alpha: 0.7 * t),
+                      ),
               ),
               Positioned.fromRect(
                 rect: outputRect,
@@ -394,18 +525,20 @@ class _ViewTransition extends StatelessWidget {
     reverseDuration: reduceMotion
         ? Duration.zero
         : const Duration(milliseconds: 200),
-    switchInCurve: Curves.fastOutSlowIn,
-    switchOutCurve: Curves.fastOutSlowIn,
+    switchInCurve: AndroidInterpolators.fastOutSlowIn,
+    switchOutCurve: AndroidInterpolators.fastOutSlowIn,
     transitionBuilder: (child, animation) {
       final fade = FadeTransition(opacity: animation, child: child);
       if (child.key != current) return fade;
       return FadeTransition(
         opacity: animation,
         child: ScaleTransition(
-          scale: Tween<double>(
-            begin: 0.9,
-            end: 1,
-          ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOut)),
+          scale: Tween<double>(begin: 0.9, end: 1).animate(
+            CurvedAnimation(
+              parent: animation,
+              curve: AndroidInterpolators.linearOutSlowIn,
+            ),
+          ),
           child: child,
         ),
       );
@@ -504,6 +637,7 @@ class _MenuCard extends StatelessWidget {
   const _MenuCard({
     required this.scheme,
     required this.tiles,
+    required this.activeActions,
     required this.editing,
     required this.onEdit,
     required this.onTap,
@@ -515,6 +649,7 @@ class _MenuCard extends StatelessWidget {
 
   final ColorScheme scheme;
   final List<_Tile> tiles;
+  final Set<_MenuAction> activeActions;
   final bool editing;
   final VoidCallback onEdit;
   final ValueChanged<_MenuAction> onTap;
@@ -536,7 +671,7 @@ class _MenuCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: _Card.inset),
       child: AnimatedSize(
         duration: const Duration(milliseconds: 300),
-        curve: Curves.fastOutSlowIn,
+        curve: AndroidInterpolators.fastOutSlowIn,
         alignment: Alignment.topCenter,
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -558,6 +693,7 @@ class _MenuCard extends StatelessWidget {
               child: _TileGrid(
                 scheme: scheme,
                 tiles: tiles,
+                activeActions: activeActions,
                 editing: editing,
                 onTap: onTap,
                 onRemove: onRemove,
@@ -665,6 +801,7 @@ class _TileGrid extends StatelessWidget {
   const _TileGrid({
     required this.scheme,
     required this.tiles,
+    required this.activeActions,
     required this.editing,
     required this.onTap,
     required this.onRemove,
@@ -680,6 +817,7 @@ class _TileGrid extends StatelessWidget {
 
   final ColorScheme scheme;
   final List<_Tile> tiles;
+  final Set<_MenuAction> activeActions;
   final bool editing;
   final ValueChanged<_MenuAction> onTap;
   final ValueChanged<_Tile> onRemove;
@@ -736,7 +874,7 @@ class _TileGrid extends StatelessWidget {
                 AnimatedPositioned(
                   key: ValueKey<_MenuAction>(tiles[i].action),
                   duration: const Duration(milliseconds: 250),
-                  curve: Curves.fastOutSlowIn,
+                  curve: AndroidInterpolators.fastOutSlowIn,
                   left: bleed + spots[i].$1 * step,
                   top: spots[i].$2 * step,
                   width: tiles[i].cols * step - spacing + bleed,
@@ -744,6 +882,7 @@ class _TileGrid extends StatelessWidget {
                   child: _GridTile(
                     scheme: scheme,
                     tile: tiles[i],
+                    active: activeActions.contains(tiles[i].action),
                     editing: editing,
                     removable: tiles.length > 1,
                     step: step,
@@ -806,6 +945,7 @@ class _GridTile extends StatelessWidget {
   const _GridTile({
     required this.scheme,
     required this.tile,
+    required this.active,
     required this.editing,
     required this.removable,
     required this.step,
@@ -816,6 +956,7 @@ class _GridTile extends StatelessWidget {
 
   final ColorScheme scheme;
   final _Tile tile;
+  final bool active;
   final bool editing;
   final bool removable;
   final double step;
@@ -827,7 +968,12 @@ class _GridTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final label = tile.action.label(l10n);
-    final content = scheme.onSurfaceVariant;
+    final surface = active
+        ? scheme.primaryContainer
+        : scheme.surfaceContainerHighest;
+    final content = active
+        ? scheme.onPrimaryContainer
+        : scheme.onSurfaceVariant;
     const bleed = _TileGrid.bleed;
     return Stack(
       children: <Widget>[
@@ -843,11 +989,7 @@ class _GridTile extends StatelessWidget {
               onTap: editing ? null : onTap,
               builder: (context, pressed) => Container(
                 decoration: BoxDecoration(
-                  color: _pressedOn(
-                    scheme.surfaceContainerHighest,
-                    content,
-                    pressed,
-                  ),
+                  color: _pressedOn(surface, content, pressed),
                   borderRadius: BorderRadius.circular(24),
                 ),
                 foregroundDecoration: editing

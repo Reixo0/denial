@@ -1245,6 +1245,81 @@ fn transform_to_wire(transform: Transform) -> u32 {
     }
 }
 
+impl WaylandFrontend {
+    #[cfg(feature = "flutter")]
+    pub(super) fn window_title_for_pid(&self, stream_pid: u32) -> Option<String> {
+        self.window_title_for_pid_impl(stream_pid)
+    }
+
+    #[cfg(feature = "flutter")]
+    fn window_title_for_pid_impl(&self, stream_pid: u32) -> Option<String> {
+        let mut ancestors = Vec::with_capacity(8);
+        let mut current = stream_pid;
+        for _ in 0..8 {
+            if current <= 1 || ancestors.contains(&current) {
+                break;
+            }
+            ancestors.push(current);
+            let Some(ppid) = parent_pid(current) else {
+                break;
+            };
+            current = ppid;
+        }
+        let mut candidates: Vec<(u32, String)> = Vec::new();
+        for window in self.space.elements() {
+            let Some(managed) = managed_window::ManagedWindow::new(window) else {
+                continue;
+            };
+            let facts = managed.facts();
+            if facts.override_redirect {
+                continue;
+            }
+            let (title, app_id) = managed.metadata();
+            let label = if !title.trim().is_empty() {
+                title.trim().to_owned()
+            } else if !app_id.trim().is_empty() {
+                app_id.trim().to_owned()
+            } else {
+                continue;
+            };
+            let pid = window
+                .toplevel()
+                .and_then(|t| t.wl_surface().client())
+                .and_then(|c| c.get_credentials(&self.display_handle).ok())
+                .and_then(|cred| u32::try_from(cred.pid).ok())
+                .or_else(|| {
+                    #[cfg(feature = "xwayland")]
+                    {
+                        window.x11_surface().and_then(|x11| x11.pid())
+                    }
+                    #[cfg(not(feature = "xwayland"))]
+                    {
+                        None
+                    }
+                });
+            if let Some(pid) = pid {
+                candidates.push((pid, label));
+            }
+        }
+        // Match closest ancestor first so a child helper (e.g. steamwebhelper)
+        // resolves to its own window or its parent app's window.
+        for ancestor in ancestors {
+            if let Some((_, label)) = candidates.iter().find(|(pid, _)| *pid == ancestor) {
+                return Some(label.clone());
+            }
+        }
+        None
+    }
+}
+
+#[cfg(feature = "flutter")]
+fn parent_pid(pid: u32) -> Option<u32> {
+    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    let after_comm = stat.rsplit_once(')')?.1;
+    // Fields after ')': state (0), ppid (1), ...
+    after_comm.split_whitespace().nth(1)?.parse::<u32>().ok()
+}
+
 smithay::delegate_dispatch2!(RuntimeState);
 
 // Cache peer identity before inserting the socket. Global visibility callbacks

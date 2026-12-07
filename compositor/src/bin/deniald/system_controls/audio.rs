@@ -793,6 +793,8 @@ unsafe extern "C" fn on_sink_input_list(
                 level_percent: ((f64::from(average) / 65_536.0).clamp(0.0, 1.0) * 100.0).round()
                     as u8,
                 muted: info.mute != 0,
+                // SAFETY: proplist is valid for the active callback.
+                pid: unsafe { pulse_stream_pid(query.proplist_gets, info) },
             });
         }
     }
@@ -835,32 +837,76 @@ unsafe fn is_role_stream(
             .starts_with(ROLE_STREAM_PREFIX.as_bytes())
 }
 
+unsafe fn pulse_proplist_str(
+    proplist_gets: unsafe extern "C" fn(*const PaProplist, *const c_char) -> *const c_char,
+    proplist: *const PaProplist,
+    property: &CStr,
+) -> Option<String> {
+    if proplist.is_null() {
+        return None;
+    }
+    // SAFETY: proplist and property are valid for the active callback.
+    let value = unsafe { proplist_gets(proplist, property.as_ptr()) };
+    if value.is_null() {
+        return None;
+    }
+    // SAFETY: non-null value is a callback-lifetime NUL-terminated string.
+    let text = unsafe { CStr::from_ptr(value) }.to_string_lossy().into_owned();
+    if text.trim().is_empty() {
+        None
+    } else {
+        Some(text)
+    }
+}
+
+unsafe fn pulse_stream_pid(
+    proplist_gets: unsafe extern "C" fn(*const PaProplist, *const c_char) -> *const c_char,
+    info: &PaSinkInputInfoPrefix,
+) -> Option<u32> {
+    unsafe { pulse_proplist_str(proplist_gets, info.proplist, c"application.process.id") }
+        .and_then(|value| value.trim().parse::<u32>().ok())
+}
+
 unsafe fn pulse_stream_name(
     proplist_gets: unsafe extern "C" fn(*const PaProplist, *const c_char) -> *const c_char,
     info: &PaSinkInputInfoPrefix,
 ) -> String {
-    let mut selected = ptr::null();
-    if !info.proplist.is_null() {
-        for property in [c"application.name", c"media.name", c"application.id"] {
-            // SAFETY: proplist and property are valid for the active callback.
-            let value = unsafe { proplist_gets(info.proplist, property.as_ptr()) };
-            if !value.is_null() {
-                selected = value;
-                break;
+    let app_name =
+        unsafe { pulse_proplist_str(proplist_gets, info.proplist, c"application.name") };
+    let node_name = unsafe { pulse_proplist_str(proplist_gets, info.proplist, c"node.name") };
+    if app_name
+        .as_deref()
+        .is_some_and(|n| n.starts_with("droidloom."))
+        || node_name
+            .as_deref()
+            .is_some_and(|n| n.starts_with("droidloom."))
+    {
+        return "Android apps".into();
+    }
+    let binary =
+        unsafe { pulse_proplist_str(proplist_gets, info.proplist, c"application.process.binary") };
+    if binary
+        .as_deref()
+        .is_some_and(|b| b.eq_ignore_ascii_case("steamwebhelper") || b.eq_ignore_ascii_case("steam"))
+    {
+        return "Steam".into();
+    }
+    let name = app_name
+        .or_else(|| unsafe { pulse_proplist_str(proplist_gets, info.proplist, c"media.name") })
+        .or_else(|| unsafe { pulse_proplist_str(proplist_gets, info.proplist, c"application.id") })
+        .or_else(|| {
+            if info.name.is_null() {
+                None
+            } else {
+                // SAFETY: info.name is a callback-lifetime NUL-terminated PulseAudio string.
+                Some(
+                    unsafe { CStr::from_ptr(info.name) }
+                        .to_string_lossy()
+                        .into_owned(),
+                )
             }
-        }
-    }
-    if selected.is_null() {
-        selected = info.name;
-    }
-    let name = if selected.is_null() {
-        "Unknown application".into()
-    } else {
-        // SAFETY: selected is a callback-lifetime NUL-terminated PulseAudio string.
-        unsafe { CStr::from_ptr(selected) }
-            .to_string_lossy()
-            .into_owned()
-    };
+        })
+        .unwrap_or_else(|| "Unknown application".into());
     truncate_utf8(name, MAX_AUDIO_STREAM_NAME_BYTES)
 }
 

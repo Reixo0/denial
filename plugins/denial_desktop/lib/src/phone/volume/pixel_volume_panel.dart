@@ -13,15 +13,15 @@ import 'package:denial_flutter_sdk/input.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/settings.dart' show PhoneRingerMode;
 import 'package:denial_flutter_sdk/state.dart'
-    show audioDevicesProvider, bluetoothProvider;
+    show appAudioProvider, audioDevicesProvider, bluetoothProvider;
 import 'package:denial_flutter_sdk/system_services.dart';
 
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../../core/motion/android_motion.dart';
 import '../shade/media_output_dialog.dart';
 import '../shade/pixel_media_card.dart' show mediaCardProvider;
 import '../shade/quick_settings_dialogs.dart' show QsDialogFrame;
-import '../shade/shade_expansion_motion.dart' show androidAnimatorScale;
 
 /// Android 16/17's volume panel (SystemUI `volume/panel`, VolumePanelRoot
 /// in portrait), opened from the volume dialog's settings button: a bottom
@@ -252,8 +252,8 @@ class _PixelVolumePanelState extends ConsumerState<PixelVolumePanel>
       builder: (context, child) {
         final forward = _sheet.status != AnimationStatus.reverse;
         final t = forward
-            ? Curves.easeOutCubic.transform(_sheet.value)
-            : Curves.easeInCubic.transform(_sheet.value);
+            ? AndroidInterpolators.emphasizedDecelerate.transform(_sheet.value)
+            : AndroidInterpolators.emphasizedAccelerate.transform(_sheet.value);
         return Stack(
           fit: StackFit.expand,
           children: [
@@ -684,4 +684,246 @@ class _PanelSliderPainter extends CustomPainter {
       old.scheme != scheme ||
       old.inactive != inactive ||
       old.track != track;
+}
+
+/// EvolutionX's per-app volume panel (`APP_VOLUME_PANEL`), opened from the
+/// volume dialog's App Volume button: an M3 bottom sheet with one labelled
+/// slider per active PipeWire application stream.
+class PixelAppVolumeSheet extends ConsumerStatefulWidget {
+  const PixelAppVolumeSheet({
+    required this.open,
+    required this.scheme,
+    required this.onClose,
+    super.key,
+  });
+
+  final bool open;
+  final ColorScheme scheme;
+  final VoidCallback onClose;
+
+  @override
+  ConsumerState<PixelAppVolumeSheet> createState() =>
+      _PixelAppVolumeSheetState();
+}
+
+class _PixelAppVolumeSheetState extends ConsumerState<PixelAppVolumeSheet>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _sheet = AnimationController(
+    vsync: this,
+    duration: Duration(milliseconds: (400 * androidAnimatorScale).round()),
+    reverseDuration: Duration(
+      milliseconds: (200 * androidAnimatorScale).round(),
+    ),
+  );
+  bool _mounted = false;
+  final Map<int, double> _held = <int, double>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _sheet.addStatusListener((status) {
+      if (status == AnimationStatus.dismissed && mounted) {
+        setState(() => _mounted = false);
+      }
+    });
+    if (widget.open) _show();
+  }
+
+  @override
+  void didUpdateWidget(PixelAppVolumeSheet oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.open && !oldWidget.open) _show();
+    if (!widget.open && oldWidget.open) _sheet.reverse();
+  }
+
+  void _show() {
+    setState(() => _mounted = true);
+    ref.read(appAudioProvider.notifier).refresh();
+    _sheet.forward();
+  }
+
+  @override
+  void dispose() {
+    _sheet.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_mounted) return const SizedBox.shrink();
+    final scheme = widget.scheme;
+    final l10n = context.l10n;
+    final padding = MediaQuery.viewPaddingOf(context);
+    final appAudio = ref.watch(appAudioProvider);
+    final streams = appAudio.streams;
+
+    final sheet = Container(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainer,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      padding: EdgeInsets.fromLTRB(24, 24, 24, 20 + padding.bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'App volume',
+            style: TextStyle(
+              fontSize: 20,
+              height: 26 / 20,
+              fontWeight: FontWeight.w500,
+              color: scheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (streams.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 20),
+              child: Text(
+                'No apps playing audio',
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 20 / 14,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            )
+          else
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 340),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (i, stream) in streams.indexed) ...[
+                      if (i > 0) const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              stream.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 16,
+                                height: 24 / 16,
+                                fontWeight: FontWeight.w500,
+                                color: scheme.onSurface,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            '${((_held[stream.id] ?? (stream.muted ? 0.0 : stream.level)) * 100).round()}%',
+                            style: TextStyle(
+                              fontSize: 13,
+                              height: 18 / 13,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                      SizedBox(
+                        height: 52,
+                        child: PixelPanelSlider(
+                          value:
+                              _held[stream.id] ??
+                              (stream.muted ? 0.0 : stream.level),
+                          icon:
+                              (_held[stream.id] ??
+                                      (stream.muted ? 0.0 : stream.level)) <=
+                                  0
+                              ? Icons.volume_off_rounded
+                              : Icons.volume_up_rounded,
+                          scheme: scheme,
+                          enabled: true,
+                          onChanged: (value) {
+                            setState(() => _held[stream.id] = value);
+                            ref
+                                .read(appAudioProvider.notifier)
+                                .setVolume(stream.id, value);
+                          },
+                          onEnd: () {
+                            final value = _held.remove(stream.id);
+                            setState(() {});
+                            if (value != null) {
+                              ref
+                                  .read(appAudioProvider.notifier)
+                                  .commitVolume(stream.id, value);
+                            }
+                          },
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          const SizedBox(height: 20),
+          SizedBox(
+            height: 48,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                _PillButton(
+                  label: l10n.volumePanelDone,
+                  filled: true,
+                  scheme: scheme,
+                  onTap: widget.onClose,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return AnimatedBuilder(
+      animation: _sheet,
+      builder: (context, child) {
+        final forward = _sheet.status != AnimationStatus.reverse;
+        final t = forward
+            ? AndroidInterpolators.emphasizedDecelerate.transform(_sheet.value)
+            : AndroidInterpolators.emphasizedAccelerate.transform(_sheet.value);
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Positioned.fill(
+              child: ShellInputRegion(
+                debugLabel: 'App volume scrim',
+                active: widget.open,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: widget.onClose,
+                  child: ColoredBox(
+                    color: const Color(0xFF000000).withValues(alpha: 0.32 * t),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: FractionalTranslation(
+                translation: Offset(0, 1 - t),
+                child: ShellInputRegion(
+                  debugLabel: 'App volume panel',
+                  active: widget.open,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {},
+                    child: child,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+      child: sheet,
+    );
+  }
 }

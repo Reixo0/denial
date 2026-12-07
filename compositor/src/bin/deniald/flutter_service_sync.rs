@@ -197,12 +197,36 @@ pub(super) fn synchronize_system_control_events(
         }
     }
     if controls.take_event_signal() {
-        while let Some(event) = controls.try_event() {
+        while let Some(mut event) = controls.try_event() {
+            if let system_controls::SystemControlEvent::AudioStreams(ref mut streams) = event {
+                resolve_audio_stream_names(events, streams);
+            }
             resolve_system_control_waits(&mut events.control.system_waits, &event);
             runtime.send_system_control_event(&event)?;
         }
     }
     Ok(())
+}
+
+#[cfg(feature = "flutter")]
+fn resolve_audio_stream_names(
+    events: &RuntimeState,
+    streams: &mut [system_controls::AudioStreamState],
+) {
+    let Some(frontend) = events.wayland.as_ref() else {
+        return;
+    };
+    for stream in streams {
+        if stream.name == "Android apps" {
+            continue;
+        }
+        let Some(pid) = stream.pid else {
+            continue;
+        };
+        if let Some(title) = frontend.window_title_for_pid(pid) {
+            stream.name = title;
+        }
+    }
 }
 
 #[cfg(feature = "flutter")]

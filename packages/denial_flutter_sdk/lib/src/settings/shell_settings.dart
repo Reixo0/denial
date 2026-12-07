@@ -669,6 +669,7 @@ class ShellLockScreenSettings {
     this.fingerprintUnlock = true,
     this.callsApp = defaultCallsApp,
     this.chargingStats = true,
+    this.powerMenuOnLockScreen = true,
   });
 
   static const defaultCallsApp = 'org.denialwm.Calls';
@@ -691,6 +692,10 @@ class ShellLockScreenSettings {
   /// line adds the battery's current, power, voltage and temperature.
   final bool chargingStats;
 
+  /// EvolutionX's lockscreen_enable_power_menu: allow opening the power menu
+  /// while the device is locked.
+  final bool powerMenuOnLockScreen;
+
   ShellLockScreenSettings copyWith({
     bool? useSystemWallpaper,
     double? dimAmount,
@@ -700,6 +705,7 @@ class ShellLockScreenSettings {
     bool? fingerprintUnlock,
     String? callsApp,
     bool? chargingStats,
+    bool? powerMenuOnLockScreen,
   }) {
     return ShellLockScreenSettings(
       useSystemWallpaper: useSystemWallpaper ?? this.useSystemWallpaper,
@@ -710,6 +716,8 @@ class ShellLockScreenSettings {
       fingerprintUnlock: fingerprintUnlock ?? this.fingerprintUnlock,
       callsApp: callsApp ?? this.callsApp,
       chargingStats: chargingStats ?? this.chargingStats,
+      powerMenuOnLockScreen:
+          powerMenuOnLockScreen ?? this.powerMenuOnLockScreen,
     );
   }
 
@@ -723,7 +731,8 @@ class ShellLockScreenSettings {
         other.showSystemStatus == showSystemStatus &&
         other.fingerprintUnlock == fingerprintUnlock &&
         other.callsApp == callsApp &&
-        other.chargingStats == chargingStats;
+        other.chargingStats == chargingStats &&
+        other.powerMenuOnLockScreen == powerMenuOnLockScreen;
   }
 
   @override
@@ -736,6 +745,7 @@ class ShellLockScreenSettings {
     fingerprintUnlock,
     callsApp,
     chargingStats,
+    powerMenuOnLockScreen,
   );
 }
 
@@ -751,6 +761,8 @@ class ShellPowerSettings {
     this.idleSuspendTimeoutSeconds = 30 * 60,
     this.suspendMode = SuspendMode.deep,
     this.screenOffLockDelaySeconds = 0,
+    this.advancedRestart = true,
+    this.advancedRestartSecured = true,
   });
 
   /// Idle timeouts are whole seconds, from half a minute to two hours.
@@ -774,6 +786,14 @@ class ShellPowerSettings {
   /// locking on or off there, and the idle lock timeout has no say.
   final int screenOffLockDelaySeconds;
 
+  /// EvolutionX's advanced_reboot: show restart targets (bootloader,
+  /// recovery, Android, Linux, shell) in the power menu.
+  final bool advancedRestart;
+
+  /// EvolutionX's advanced_reboot_secured: show advanced restart targets
+  /// while the device is locked.
+  final bool advancedRestartSecured;
+
   ShellPowerSettings copyWith({
     PowerButtonAction? powerButtonAction,
     bool? idleLockEnabled,
@@ -784,6 +804,8 @@ class ShellPowerSettings {
     int? idleSuspendTimeoutSeconds,
     SuspendMode? suspendMode,
     int? screenOffLockDelaySeconds,
+    bool? advancedRestart,
+    bool? advancedRestartSecured,
   }) {
     return ShellPowerSettings(
       powerButtonAction: powerButtonAction ?? this.powerButtonAction,
@@ -799,6 +821,9 @@ class ShellPowerSettings {
       suspendMode: suspendMode ?? this.suspendMode,
       screenOffLockDelaySeconds:
           screenOffLockDelaySeconds ?? this.screenOffLockDelaySeconds,
+      advancedRestart: advancedRestart ?? this.advancedRestart,
+      advancedRestartSecured:
+          advancedRestartSecured ?? this.advancedRestartSecured,
     );
   }
 
@@ -813,7 +838,9 @@ class ShellPowerSettings {
         other.idleSuspendEnabled == idleSuspendEnabled &&
         other.idleSuspendTimeoutSeconds == idleSuspendTimeoutSeconds &&
         other.suspendMode == suspendMode &&
-        other.screenOffLockDelaySeconds == screenOffLockDelaySeconds;
+        other.screenOffLockDelaySeconds == screenOffLockDelaySeconds &&
+        other.advancedRestart == advancedRestart &&
+        other.advancedRestartSecured == advancedRestartSecured;
   }
 
   @override
@@ -827,6 +854,8 @@ class ShellPowerSettings {
     idleSuspendTimeoutSeconds,
     suspendMode,
     screenOffLockDelaySeconds,
+    advancedRestart,
+    advancedRestartSecured,
   );
 }
 
@@ -946,6 +975,7 @@ class ShellSoundSettings {
   const ShellSoundSettings({
     this.keyboardVibration = true,
     this.ringerMode = PhoneRingerMode.normal,
+    this.appVolume = true,
   });
 
   /// The on-screen keyboard's keys pulse the vibration motor.
@@ -954,19 +984,26 @@ class ShellSoundSettings {
   /// Read by deniald (notification sounds and vibration) and calls-ringer.
   final PhoneRingerMode ringerMode;
 
+  /// EvolutionX's show_app_volume: show per-app volume control in the volume
+  /// dialog when apps are playing audio.
+  final bool appVolume;
+
   ShellSoundSettings copyWith({
     bool? keyboardVibration,
     PhoneRingerMode? ringerMode,
+    bool? appVolume,
   }) {
     return ShellSoundSettings(
       keyboardVibration: keyboardVibration ?? this.keyboardVibration,
       ringerMode: ringerMode ?? this.ringerMode,
+      appVolume: appVolume ?? this.appVolume,
     );
   }
 
   Map<String, Object> toJson() => <String, Object>{
     'keyboardVibration': keyboardVibration,
     'ringerMode': ringerMode.name,
+    'appVolume': appVolume,
   };
 
   factory ShellSoundSettings.fromJson(Object? value) {
@@ -977,6 +1014,9 @@ class ShellSoundSettings {
           ? json['keyboardVibration'] as bool
           : defaults.keyboardVibration,
       ringerMode: PhoneRingerMode.fromName(json['ringerMode']),
+      appVolume: json['appVolume'] is bool
+          ? json['appVolume'] as bool
+          : defaults.appVolume,
     );
   }
 
@@ -984,11 +1024,12 @@ class ShellSoundSettings {
   bool operator ==(Object other) {
     return other is ShellSoundSettings &&
         other.keyboardVibration == keyboardVibration &&
-        other.ringerMode == ringerMode;
+        other.ringerMode == ringerMode &&
+        other.appVolume == appVolume;
   }
 
   @override
-  int get hashCode => Object.hash(keyboardVibration, ringerMode);
+  int get hashCode => Object.hash(keyboardVibration, ringerMode, appVolume);
 }
 
 /// The software keyboard. Its own section: deniald owns `keyboard`, the
@@ -1585,6 +1626,9 @@ class ShellSettings {
       if (lockScreen.chargingStats != before.chargingStats) {
         section['chargingStats'] = lockScreen.chargingStats;
       }
+      if (lockScreen.powerMenuOnLockScreen != before.powerMenuOnLockScreen) {
+        section['powerMenuOnLockScreen'] = lockScreen.powerMenuOnLockScreen;
+      }
       patch['lockScreen'] = section;
     }
 
@@ -1617,6 +1661,12 @@ class ShellSettings {
       }
       if (power.screenOffLockDelaySeconds != before.screenOffLockDelaySeconds) {
         section['screenOffLockDelaySeconds'] = power.screenOffLockDelaySeconds;
+      }
+      if (power.advancedRestart != before.advancedRestart) {
+        section['advancedRestart'] = power.advancedRestart;
+      }
+      if (power.advancedRestartSecured != before.advancedRestartSecured) {
+        section['advancedRestartSecured'] = power.advancedRestartSecured;
       }
       patch['power'] = section;
     }
@@ -1717,6 +1767,7 @@ class ShellSettings {
         'fingerprintUnlock': lockScreen.fingerprintUnlock,
         'callsApp': lockScreen.callsApp,
         'chargingStats': lockScreen.chargingStats,
+        'powerMenuOnLockScreen': lockScreen.powerMenuOnLockScreen,
       },
       'power': <String, Object>{
         'powerButtonAction': power.powerButtonAction.name,
@@ -1728,6 +1779,8 @@ class ShellSettings {
         'idleSuspendTimeoutSeconds': power.idleSuspendTimeoutSeconds,
         'suspendMode': power.suspendMode.name,
         'screenOffLockDelaySeconds': power.screenOffLockDelaySeconds,
+        'advancedRestart': power.advancedRestart,
+        'advancedRestartSecured': power.advancedRestartSecured,
       },
       'notifications': notifications.toJson(),
       'sound': sound.toJson(),
@@ -2148,6 +2201,9 @@ class ShellSettings {
         chargingStats: lockJson['chargingStats'] is bool
             ? lockJson['chargingStats'] as bool
             : defaults.lockScreen.chargingStats,
+        powerMenuOnLockScreen: lockJson['powerMenuOnLockScreen'] is bool
+            ? lockJson['powerMenuOnLockScreen'] as bool
+            : defaults.lockScreen.powerMenuOnLockScreen,
       ),
       power: ShellPowerSettings(
         powerButtonAction: _enumValue(
@@ -2178,6 +2234,12 @@ class ShellSettings {
           0,
           ShellPowerSettings.maximumScreenOffLockDelaySeconds,
         ),
+        advancedRestart: powerJson['advancedRestart'] is bool
+            ? powerJson['advancedRestart'] as bool
+            : defaults.power.advancedRestart,
+        advancedRestartSecured: powerJson['advancedRestartSecured'] is bool
+            ? powerJson['advancedRestartSecured'] as bool
+            : defaults.power.advancedRestartSecured,
       ),
       statusBar: ShellStatusBarSettings.fromJson(json['statusBar']),
       quickSettings: ShellQuickSettingsSettings.fromJson(json['quickSettings']),

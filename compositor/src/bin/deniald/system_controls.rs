@@ -42,6 +42,7 @@ pub(super) struct AudioStreamState {
     pub(super) name: String,
     pub(super) level_percent: u8,
     pub(super) muted: bool,
+    pub(super) pid: Option<u32>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

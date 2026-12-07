@@ -12,15 +12,24 @@ import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/platform.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:denial_flutter_sdk/input.dart';
+import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/motion.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
+import '../state/reference_shell_controller.dart';
 import 'main_output_centered_surface.dart';
 import '../../phone/power/phone_power_menu.dart';
 
+bool _powerMenuAllowed(WidgetRef ref) {
+  final locked = ref.read(referenceShellProvider).lockLayerVisible;
+  if (!locked) return true;
+  return ref.read(shellSettingsProvider).lockScreen.powerMenuOnLockScreen;
+}
+
 void showPowerSessionSurface(WidgetRef ref) {
+  if (!_powerMenuAllowed(ref)) return;
   unawaited(ref.read(sessionPowerProvider.notifier).refresh());
   ref
       .read(shellPopupControllerProvider.notifier)
@@ -30,6 +39,7 @@ void showPowerSessionSurface(WidgetRef ref) {
         pointerPolicy: ShellPointerPolicy.fullScene,
         keyboardPolicy: ShellKeyboardPolicy.capture,
         dismissPolicy: ShellDismissPolicy.outsideTapAndEscape,
+        transitionDuration: Duration.zero,
         builder: (_, handle) => PhonePowerMenu(onClose: handle.close),
       );
 }
@@ -51,6 +61,7 @@ class _PowerMenuShortcutState extends ConsumerState<PowerMenuShortcut> {
     super.initState();
     _shellActions = ref.read(denialBridgeProvider).shellActions.listen((event) {
       if (event.action != DenialShellAction.powerMenu) return;
+      if (!_powerMenuAllowed(ref)) return;
       ref.read(hapticsServiceProvider).pulse();
       showPowerSessionSurface(ref);
     });
