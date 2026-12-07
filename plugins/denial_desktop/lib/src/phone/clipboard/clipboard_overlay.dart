@@ -19,6 +19,7 @@ import 'package:denial_flutter_sdk/platform.dart';
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 
+import '../../core/motion/android_motion.dart';
 import '../../core/state/clipboard_tray.dart'
     show ClipboardDataKey, clipboardEntryDataProvider;
 import '../../core/state/reference_shell_controller.dart';
@@ -68,17 +69,17 @@ class _ClipboardOverlayState extends ConsumerState<ClipboardOverlay>
   static const _timeout = Duration(milliseconds: 6000);
 
   /// getEnterAnimation: root alpha 66 ms, preview scale 0.9 -> 1 over
-  /// 333 ms (path 0,0,0,1), content alpha 283 ms from 66 ms.
+  /// 333 ms (standardDecelerate), content alpha 283 ms from 66 ms.
   late final AnimationController _enter = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 349),
+    duration: androidDuration(349),
   );
 
   /// getExitAnimation: content alpha 166 ms, scale 1 -> 0.9 over 250 ms
-  /// (path 0.3,0,1,1); the root fade after it is no longer visible.
+  /// (standardAccelerate); the root fade after it is no longer visible.
   late final AnimationController _exit = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 250),
+    duration: androidDuration(250),
   );
 
   /// DraggableConstraintLayout's swipe: dismissal or return.
@@ -87,8 +88,16 @@ class _ClipboardOverlayState extends ConsumerState<ClipboardOverlay>
   /// The minimized pill's 66 ms fade when it expands.
   late final AnimationController _unminimize = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 66),
+    duration: androidDuration(66),
   );
+
+  final ValueNotifier<double> _dx = ValueNotifier<double>(0);
+  late final Listenable _motion = Listenable.merge([
+    _enter,
+    _exit,
+    _swipe,
+    _dx,
+  ]);
 
   final DateTime _started = DateTime.now();
   StreamSubscription<DenialShellActionEvent>? _shellActions;
@@ -104,7 +113,6 @@ class _ClipboardOverlayState extends ConsumerState<ClipboardOverlay>
   bool _keyboardUp = false;
   bool _exiting = false;
 
-  double _dx = 0;
   double _swipeFrom = 0;
   double _swipeTo = 0;
   double _directionX = 0;
@@ -136,9 +144,7 @@ class _ClipboardOverlayState extends ConsumerState<ClipboardOverlay>
       if (_dismissing) {
         _hideImmediate();
       } else {
-        setState(() {
-          _dx = 0;
-        });
+        _dx.value = 0;
       }
     });
     _exit.addStatusListener((status) {
@@ -167,6 +173,7 @@ class _ClipboardOverlayState extends ConsumerState<ClipboardOverlay>
     _exit.dispose();
     _swipe.dispose();
     _unminimize.dispose();
+    _dx.dispose();
     super.dispose();
   }
 
@@ -201,12 +208,12 @@ class _ClipboardOverlayState extends ConsumerState<ClipboardOverlay>
     _swipe.stop();
     _unminimize.reset();
     final keyboard = ref.read(referenceShellProvider).edgePanelDragProgress;
+    _dx.value = 0;
     setState(() {
       _entry = entry;
       _shown = true;
       _exiting = false;
       _dismissing = false;
-      _dx = 0;
       // shouldShowMinimized: the keyboard is up.
       _minimized = keyboard > 0;
     });
@@ -231,12 +238,12 @@ class _ClipboardOverlayState extends ConsumerState<ClipboardOverlay>
     _timer?.cancel();
     _onOverlay.clear();
     if (!mounted) return;
+    _dx.value = 0;
     setState(() {
       _shown = false;
       _exiting = false;
       _dismissing = false;
       _minimized = false;
-      _dx = 0;
     });
     _enter.reset();
     _exit.reset();
@@ -319,55 +326,52 @@ class _ClipboardOverlayState extends ConsumerState<ClipboardOverlay>
     if (_dismissing || _exiting) return;
     final delta = details.delta.dx;
     if (delta != 0) _directionX = delta.sign;
-    setState(() => _dx += delta);
+    _dx.value += delta;
   }
 
   void _dragEnd(DragEndDetails details, double dp) {
     if (_dismissing || _exiting) return;
+    final dx = _dx.value;
     final velocity = details.velocity.pixelsPerSecond.dx;
     // onFling in the direction it was moved, or past 20 dp still moving
     // outward (isPastDismissThreshold).
-    final flung = _dx * velocity > 0 && velocity.abs() > kMinFlingVelocity;
-    final past = _dx * _directionX > 0 && _dx.abs() >= 20 * dp;
+    final flung = dx * velocity > 0 && velocity.abs() > kMinFlingVelocity;
+    final past = dx * _directionX > 0 && dx.abs() >= 20 * dp;
     if (flung || past) {
       _dismiss(flung ? velocity : null, dp);
     } else {
-      _swipeFrom = _dx;
+      _swipeFrom = dx;
       _swipeTo = 0;
       _swipe
-        ..duration = const Duration(milliseconds: 300)
+        ..duration = androidDuration(300)
         ..forward(from: 0);
     }
   }
 
   void _dismiss(double? velocity, double dp) {
     _timer?.cancel();
+    final dx = _dx.value;
     final width = MediaQuery.sizeOf(context).width;
     final ratio = MediaQuery.devicePixelRatioOf(context);
-    final finalX = _dx > 0 ? width : -_chipRight;
-    final distance = math.min((finalX - _dx).abs(), 400 * dp);
+    final finalX = dx > 0 ? width : -_chipRight;
+    final distance = math.min((finalX - dx).abs(), 400 * dp);
     // px per ms, 1..3; 1 dp/ms without a fling.
     final speed = velocity == null
         ? (dp * ratio).clamp(1.0, 3.0)
         : (velocity.abs() * ratio / 1000).clamp(1.0, 3.0);
-    _swipeFrom = _dx;
-    _swipeTo = _dx + (finalX - _dx).sign * distance;
+    _swipeFrom = dx;
+    _swipeTo = dx + (finalX - dx).sign * distance;
     setState(() => _dismissing = true);
     _swipe
-      ..duration = Duration(
-        milliseconds: math.max(1, (distance * ratio / speed).round()),
-      )
+      ..duration = androidDuration(math.max(1, (distance * ratio / speed).round()))
       ..forward(from: 0);
   }
 
   void _swipeTick() {
     if (!_swipe.isAnimating && !_dismissing) return;
-    final t = _accelerateDecelerate(_swipe.value);
-    setState(() => _dx = _swipeFrom + (_swipeTo - _swipeFrom) * t);
+    final t = const AndroidAccelerateDecelerateCurve().transform(_swipe.value);
+    _dx.value = _swipeFrom + (_swipeTo - _swipeFrom) * t;
   }
-
-  static double _accelerateDecelerate(double t) =>
-      math.cos((t + 1) * math.pi) / 2 + 0.5;
 
   @override
   Widget build(BuildContext context) {
@@ -415,6 +419,8 @@ class _ClipboardOverlayState extends ConsumerState<ClipboardOverlay>
     final bottomInset = math.max(keyboard, 24 * dp);
 
     final Widget? content;
+    final Widget? actionPreview;
+    final Widget? shareChip;
     final double left;
     final double bottom;
     if (_minimized) {
@@ -425,6 +431,8 @@ class _ClipboardOverlayState extends ConsumerState<ClipboardOverlay>
         opacity: ReverseAnimation(_unminimize),
         child: _MinimizedPill(dp: dp, scheme: scheme),
       );
+      actionPreview = null;
+      shareChip = null;
       _chipRight = left + 64 * dp;
     } else if (entry.kind == ClipboardHistoryContentKind.text) {
       // showShareChip: actions_container_background shows, 6 dp above the
@@ -433,12 +441,16 @@ class _ClipboardOverlayState extends ConsumerState<ClipboardOverlay>
       left = 12 * dp;
       bottom = bottomInset + 6 * dp;
       content = null;
+      actionPreview = _Preview(entry: entry, dp: dp, scheme: scheme);
+      shareChip = _ShareChip(dp: dp, scheme: scheme, onShare: _shareTapped);
       _chipRight = left + _ActionBar.width * dp;
     } else {
       // preview_border: 12 dp edge guideline + 8 dp, 8 dp above the inset.
       left = 20 * dp;
       bottom = bottomInset + 8 * dp;
       content = _Preview(entry: entry, dp: dp, scheme: scheme);
+      actionPreview = null;
+      shareChip = null;
       _chipRight = left + 88 * dp;
     }
 
@@ -470,49 +482,33 @@ class _ClipboardOverlayState extends ConsumerState<ClipboardOverlay>
                 onHorizontalDragUpdate: _dragUpdate,
                 onHorizontalDragEnd: (details) => _dragEnd(details, dp),
                 child: AnimatedBuilder(
-                  animation: Listenable.merge([_enter, _exit]),
+                  animation: _motion,
                   builder: (context, child) {
                     final ms = _enter.value * 349;
+                    final enterCurve = AndroidInterpolators.standardDecelerate
+                        .transform((ms / 333).clamp(0.0, 1.0));
                     var alpha = ((ms - 66) / 283).clamp(0.0, 1.0);
-                    var scale =
-                        0.9 +
-                        0.1 *
-                            const Cubic(
-                              0,
-                              0,
-                              0,
-                              1,
-                            ).transform((ms / 333).clamp(0.0, 1.0));
+                    var scale = 0.9 + 0.1 * enterCurve;
                     if (_exiting) {
                       final out = _exit.value * 250;
+                      final exitCurve = AndroidInterpolators.standardAccelerate
+                          .transform(_exit.value);
                       alpha *= 1 - (out / 166).clamp(0.0, 1.0);
-                      scale *=
-                          1 -
-                          0.1 *
-                              const Cubic(0.3, 0, 1, 1).transform(_exit.value);
+                      scale *= 1 - 0.1 * exitCurve;
                     }
                     // The dismissal fades the whole view with its travel.
                     final travel = _dismissing ? 1 - _swipe.value : 1.0;
+                    final dx = _dx.value;
                     if (child == null) {
                       // The actions: x 0.7 -> 1, y 0.9 -> 1 entering;
                       // 1 -> 0.8 and 0.9 leaving. Their background shows
                       // with the root (66 ms in, faded last on the way out).
-                      final enter = const Cubic(
-                        0,
-                        0,
-                        0,
-                        1,
-                      ).transform((ms / 333).clamp(0.0, 1.0));
-                      var scaleX = 0.7 + 0.3 * enter;
-                      var scaleY = 0.9 + 0.1 * enter;
+                      var scaleX = 0.7 + 0.3 * enterCurve;
+                      var scaleY = 0.9 + 0.1 * enterCurve;
                       var root = (ms / 66).clamp(0.0, 1.0);
                       if (_exiting) {
-                        final out = const Cubic(
-                          0.3,
-                          0,
-                          1,
-                          1,
-                        ).transform(_exit.value);
+                        final out = AndroidInterpolators.standardAccelerate
+                            .transform(_exit.value);
                         scaleX *= 1 - 0.2 * out;
                         scaleY *= 1 - 0.1 * out;
                         root *=
@@ -520,11 +516,10 @@ class _ClipboardOverlayState extends ConsumerState<ClipboardOverlay>
                             ((_exit.value * 250 - 150) / 100).clamp(0.0, 1.0);
                       }
                       return Transform.translate(
-                        offset: Offset(_dx, 0),
+                        offset: Offset(dx, 0),
                         child: Opacity(
                           opacity: travel,
                           child: _ActionBar(
-                            entry: entry,
                             dp: dp,
                             scheme: scheme,
                             previewAlpha: alpha,
@@ -532,13 +527,14 @@ class _ClipboardOverlayState extends ConsumerState<ClipboardOverlay>
                             actionsScaleX: scaleX,
                             actionsScaleY: scaleY,
                             backgroundAlpha: root,
-                            onShare: _shareTapped,
+                            preview: actionPreview!,
+                            shareChip: shareChip!,
                           ),
                         ),
                       );
                     }
                     return Transform.translate(
-                      offset: Offset(_dx, 0),
+                      offset: Offset(dx, 0),
                       child: Opacity(
                         opacity: alpha * travel,
                         child: Transform.scale(scale: scale, child: child),
@@ -556,47 +552,21 @@ class _ClipboardOverlayState extends ConsumerState<ClipboardOverlay>
   }
 }
 
-/// The expanded overlay with actions: actions_container_background (a
-/// fully rounded surfaceBright bar, elevation 4) from the 12 dp guideline to
-/// the end of the actions, 64 dp tall (8 dp padding around 48 dp chips);
-/// preview_border 8 dp in from its start and 8 dp above its bottom, over it
-/// (elevation 7); the actions start 12 dp after the preview border. Only
-/// the Share chip (share_chip): icon only, a 48 dp circle on the secondary
-/// colour with ic_screenshot_share at 24 sp in onSecondary.
-class _ActionBar extends StatelessWidget {
-  const _ActionBar({
-    required this.entry,
+class _ShareChip extends StatelessWidget {
+  const _ShareChip({
     required this.dp,
     required this.scheme,
-    required this.previewAlpha,
-    required this.previewScale,
-    required this.actionsScaleX,
-    required this.actionsScaleY,
-    required this.backgroundAlpha,
     required this.onShare,
   });
 
-  /// From the guideline: 8 dp + 88 dp preview border + 12 dp + 48 dp chip
-  /// + 8 dp padding end.
-  static const double width = 164;
-  static const double height = 64;
-  static const double _chipStart = 108;
-  static const double _previewCentre = 8 + 44;
-
-  final ClipboardHistoryEntry entry;
   final double dp;
   final ColorScheme scheme;
-  final double previewAlpha;
-  final double previewScale;
-  final double actionsScaleX;
-  final double actionsScaleY;
-  final double backgroundAlpha;
   final VoidCallback onShare;
 
   @override
   Widget build(BuildContext context) {
     final icon = MediaQuery.textScalerOf(context).scale(24) * dp;
-    final chip = Semantics(
+    return Semantics(
       button: true,
       label: context.l10n.clipboardShare,
       child: GestureDetector(
@@ -619,6 +589,48 @@ class _ActionBar extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// The expanded overlay with actions: actions_container_background (a
+/// fully rounded surfaceBright bar, elevation 4) from the 12 dp guideline to
+/// the end of the actions, 64 dp tall (8 dp padding around 48 dp chips);
+/// preview_border 8 dp in from its start and 8 dp above its bottom, over it
+/// (elevation 7); the actions start 12 dp after the preview border. Only
+/// the Share chip (share_chip): icon only, a 48 dp circle on the secondary
+/// colour with ic_screenshot_share at 24 sp in onSecondary.
+class _ActionBar extends StatelessWidget {
+  const _ActionBar({
+    required this.dp,
+    required this.scheme,
+    required this.previewAlpha,
+    required this.previewScale,
+    required this.actionsScaleX,
+    required this.actionsScaleY,
+    required this.backgroundAlpha,
+    required this.preview,
+    required this.shareChip,
+  });
+
+  /// From the guideline: 8 dp + 88 dp preview border + 12 dp + 48 dp chip
+  /// + 8 dp padding end.
+  static const double width = 164;
+  static const double height = 64;
+  static const double _chipStart = 108;
+  static const double _previewCentre = 8 + 44;
+
+  final double dp;
+  final ColorScheme scheme;
+  final double previewAlpha;
+  final double previewScale;
+  final double actionsScaleX;
+  final double actionsScaleY;
+  final double backgroundAlpha;
+  final Widget preview;
+  final Widget shareChip;
+
+  @override
+  Widget build(BuildContext context) {
     // Both scale about the preview's centre, as setPivotX does.
     final pivot = Alignment(_previewCentre / width * 2 - 1, 0);
     final actions = SizedBox(
@@ -655,7 +667,7 @@ class _ActionBar extends StatelessWidget {
             Positioned(
               left: _chipStart * dp,
               top: 8 * dp,
-              child: Opacity(opacity: previewAlpha, child: chip),
+              child: Opacity(opacity: previewAlpha, child: shareChip),
             ),
           ],
         ),
@@ -676,10 +688,7 @@ class _ActionBar extends StatelessWidget {
             ),
             child: Opacity(
               opacity: previewAlpha,
-              child: Transform.scale(
-                scale: previewScale,
-                child: _Preview(entry: entry, dp: dp, scheme: scheme),
-              ),
+              child: Transform.scale(scale: previewScale, child: preview),
             ),
           ),
         ],
@@ -763,7 +772,7 @@ class _Preview extends ConsumerWidget {
 /// weight 500 in onSecondary, at most 500 characters. updateTextSize: one
 /// word that fits at 10 sp takes the biggest size that keeps it on one line,
 /// centred; anything else autosizes 10-50 sp, start-aligned.
-class _TextPreview extends StatelessWidget {
+class _TextPreview extends StatefulWidget {
   const _TextPreview({
     required this.text,
     required this.dp,
@@ -775,23 +784,49 @@ class _TextPreview extends StatelessWidget {
   final ColorScheme scheme;
 
   @override
-  Widget build(BuildContext context) {
-    final shown = text.length > 500 ? text.substring(0, 500) : text;
-    final inner = 64 * dp;
-    final style = TextStyle(
-      color: scheme.onSecondary,
-      fontWeight: FontWeight.w500,
-    );
+  State<_TextPreview> createState() => _TextPreviewState();
+}
+
+class _TextPreviewState extends State<_TextPreview> {
+  static final _whitespace = RegExp(r'\s');
+
+  String _cachedText = '';
+  double _cachedDp = -1;
+  double _cachedDpr = -1;
+  TextScaler _cachedScaler = TextScaler.noScaling;
+  String _shown = '';
+  double _fontSize = 10;
+  bool _centred = false;
+
+  void _ensureMeasured(BuildContext context) {
     final textScaler = MediaQuery.textScalerOf(context);
-    final oneWord = !shown.contains(RegExp(r'\s'));
-    final step = 4 / MediaQuery.devicePixelRatioOf(context);
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    if (_cachedText == widget.text &&
+        _cachedDp == widget.dp &&
+        _cachedDpr == dpr &&
+        _cachedScaler == textScaler) {
+      return;
+    }
+    _cachedText = widget.text;
+    _cachedDp = widget.dp;
+    _cachedDpr = dpr;
+    _cachedScaler = textScaler;
+
+    final shown = widget.text.length > 500
+        ? widget.text.substring(0, 500)
+        : widget.text;
+    final dp = widget.dp;
+    final inner = 64 * dp;
+    const baseStyle = TextStyle(fontWeight: FontWeight.w500);
+    final oneWord = !_whitespace.hasMatch(shown);
+    final step = 4 / dpr;
     double sizeFor(double sp) => textScaler.scale(sp) * dp;
 
     double width(double fontSize) {
       final painter = TextPainter(
         text: TextSpan(
           text: shown,
-          style: style.copyWith(fontSize: fontSize),
+          style: baseStyle.copyWith(fontSize: fontSize),
         ),
         textDirection: TextDirection.ltr,
         maxLines: 1,
@@ -805,7 +840,7 @@ class _TextPreview extends StatelessWidget {
       final painter = TextPainter(
         text: TextSpan(
           text: shown,
-          style: style.copyWith(fontSize: fontSize),
+          style: baseStyle.copyWith(fontSize: fontSize),
         ),
         textDirection: TextDirection.ltr,
       )..layout(maxWidth: inner);
@@ -816,34 +851,59 @@ class _TextPreview extends StatelessWidget {
 
     final min = sizeFor(10);
     final max = sizeFor(50);
-    var fontSize = min;
+    var lo = min;
+    var hi = max;
     final bool centred;
     if (oneWord && width(min) < inner) {
       centred = true;
-      while (fontSize + step < max && width(fontSize + step) < inner) {
-        fontSize += step;
+      while (hi - lo > step) {
+        final mid = (lo + hi) * 0.5;
+        if (width(mid) < inner) {
+          lo = mid;
+        } else {
+          hi = mid;
+        }
       }
     } else {
       centred = false;
-      var size = max;
-      while (size > min && !fitsBox(size)) {
-        size -= step;
+      while (hi - lo > step) {
+        final mid = (lo + hi) * 0.5;
+        if (fitsBox(mid)) {
+          lo = mid;
+        } else {
+          hi = mid;
+        }
       }
-      fontSize = math.max(min, size);
     }
+    _shown = shown;
+    _fontSize = lo;
+    _centred = centred;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _ensureMeasured(context);
+    final dp = widget.dp;
+    final inner = 64 * dp;
     return Container(
       width: 80 * dp,
       height: 80 * dp,
-      color: scheme.secondary,
+      color: widget.scheme.secondary,
       padding: EdgeInsets.all(8 * dp),
-      alignment: centred ? Alignment.center : AlignmentDirectional.centerStart,
+      alignment: _centred ? Alignment.center : AlignmentDirectional.centerStart,
       child: Text(
-        shown,
-        textAlign: centred ? TextAlign.center : TextAlign.start,
+        _shown,
+        textAlign: _centred ? TextAlign.center : TextAlign.start,
         overflow: TextOverflow.ellipsis,
-        maxLines: centred ? 1 : math.max(1, (inner / (fontSize * 1.2)).floor()),
+        maxLines: _centred
+            ? 1
+            : math.max(1, (inner / (_fontSize * 1.2)).floor()),
         textScaler: TextScaler.noScaling,
-        style: style.copyWith(fontSize: fontSize),
+        style: TextStyle(
+          color: widget.scheme.onSecondary,
+          fontWeight: FontWeight.w500,
+          fontSize: _fontSize,
+        ),
       ),
     );
   }
@@ -931,10 +991,12 @@ class _ClipboardEditorLayerState extends ConsumerState<ClipboardEditorLayer> {
     _text.selection = const TextSelection.collapsed(offset: 0);
     _focus.requestFocus();
     try {
-      final apps = await ref
-          .read(desktopAppsRepositoryProvider)
-          .loadApplications();
       final id = entry.sourceAppId.toLowerCase();
+      if (id.isEmpty) return;
+      final cached = ref.read(homeGridControllerProvider).asData?.value.catalog;
+      final Iterable<DesktopApp> apps = cached != null && cached.isNotEmpty
+          ? cached.map((item) => item.app).whereType<DesktopApp>()
+          : await ref.read(desktopAppsRepositoryProvider).loadApplications();
       for (final app in apps) {
         if (app.id.toLowerCase().replaceFirst(RegExp(r'\.desktop$'), '') ==
                 id ||
