@@ -190,7 +190,7 @@ class ReferenceInputLayoutCoordinator {
       ] else ...[
         if (!statusEdge) ReferenceShellMetrics.statusRect(viewSize),
         if (!navigationEdge) ReferenceShellMetrics.gestureRect(viewSize),
-        ReferenceShellMetrics.edgePanelGestureRect(viewSize),
+        if (!navigationEdge) ReferenceShellMetrics.edgePanelGestureRect(viewSize),
       ],
       // Child regions are in scene coordinates.
       for (final region in interactions.childRegions)
@@ -201,18 +201,28 @@ class ReferenceInputLayoutCoordinator {
     // Back swipes and pulls from hidden bars start over the app and are handed
     // to the shell's strips once they move inward. Elsewhere the shell owns
     // the whole canvas.
+    final immersiveEdgeThickness =
+        24.0 *
+        math.max(1.0, viewSize.shortestSide / (1216 * 160 / 468));
     final edgeSwipeRegions = shellRegions.contains(canvas)
         ? const <InputEdgeSwipeRegion>[]
         : <InputEdgeSwipeRegion>[
             ..._backGestureRegions(viewSize, inputBottom, gestures),
             if (statusEdge)
               InputEdgeSwipeRegion(
-                rect: ReferenceShellMetrics.statusRect(viewSize),
+                rect: state.statusBarHidden
+                    ? Rect.fromLTWH(0, 0, viewSize.width, immersiveEdgeThickness)
+                    : ReferenceShellMetrics.statusRect(viewSize),
                 edge: InputEdge.top,
               ),
             if (navigationEdge && !edgePanelActive)
               InputEdgeSwipeRegion(
-                rect: ReferenceShellMetrics.gestureRect(viewSize),
+                rect: Rect.fromLTWH(
+                  0,
+                  math.max(0.0, viewSize.height - immersiveEdgeThickness),
+                  viewSize.width,
+                  immersiveEdgeThickness,
+                ),
                 edge: InputEdge.bottom,
               ),
           ];

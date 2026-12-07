@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' show Icons;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:motor/motor.dart' as motor;
 
 import 'package:denial_flutter_sdk/effects.dart';
@@ -15,6 +16,7 @@ import 'package:denial_flutter_sdk/models.dart';
 import 'package:denial_flutter_sdk/motion.dart';
 import 'package:denial_flutter_sdk/rendering.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
+import 'package:denial_flutter_sdk/state.dart' show displayLayoutProvider;
 
 import '../../core/motion/android_motion.dart';
 import '../scene/mobile_popup_surfaces.dart';
@@ -145,9 +147,7 @@ class _AppDeckLayerState extends State<AppDeckLayer>
       // Android rounds a recents task with the display's corner radius
       // (QuickStepContract.getWindowCornerRadius): 82 px on the Pixel
       // emulator at this size, 28 dp.
-      windowRadius: size.width > size.height
-          ? theme.windowRadius
-          : 28 * overviewDpFor(size),
+      windowRadius: 28 * overviewDpFor(size),
       switchRadius: theme.scaledRadius(18),
       ltr: Directionality.of(context) == TextDirection.ltr,
     );
@@ -247,7 +247,7 @@ class _AppDeckLayerState extends State<AppDeckLayer>
 
   void _startRowDrag(DragStartDetails details) {
     final deck = widget.deck;
-    if (!widget.recents || deck.geometry.landscape || deck.length == 0) {
+    if (!widget.recents || deck.length == 0) {
       return;
     }
     if (!deck.row.held) deck.row.grab();
@@ -401,7 +401,7 @@ class _AppDeckLayerState extends State<AppDeckLayer>
                         pose: pose,
                         dp: overviewDpFor(geometry.size),
                         ltr: geometry.ltr,
-                        labelOpacity: geometry.landscape ? null : _labelOpacity,
+                        labelOpacity: _labelOpacity,
                         onOpen: widget.onOpenWindow,
                         onDismissed: widget.onDismissWindow,
                         onMoveToDesk: widget.onMoveWindowToDesk,
@@ -411,9 +411,7 @@ class _AppDeckLayerState extends State<AppDeckLayer>
                             widget.dialogsOf?.call(window) ??
                             const <DenialWindow>[],
                       ),
-                  if (!geometry.landscape &&
-                      deck.length > 0 &&
-                      widget.onScreenshot != null)
+                  if (deck.length > 0 && widget.onScreenshot != null)
                     Positioned.fromRect(
                       rect: overviewActionsRectFor(
                         geometry.size,
@@ -691,6 +689,51 @@ class _DeckCardState extends State<_DeckCard> with TickerProviderStateMixin {
     });
   }
 
+  Widget _surface(BuildContext context) {
+    final viewSize = MediaQuery.sizeOf(context);
+    final viewLandscape = viewSize.width > viewSize.height;
+    final window = widget.window;
+    // Match WindowTextureRect's own dimensions (width/height) so rotation
+    // always agrees with the texture's buffer aspect ratio.
+    final w = window.width > 0
+        ? window.width.toDouble()
+        : window.surfaceWidth;
+    final h = window.height > 0
+        ? window.height.toDouble()
+        : window.surfaceHeight;
+    final mismatched = w > 0 && h > 0 && ((w > h) != viewLandscape);
+    final contentSize = mismatched
+        ? Size(viewSize.height, viewSize.width)
+        : viewSize;
+    final child = _withDialogs(
+      context,
+      WindowSurface(
+        window: window,
+        contentPadding: ReferenceShellMetrics.appInsets(contentSize),
+      ),
+    );
+    // Keep a stable tree (quarterTurns 0 when matched) so rotating the display
+    // while opening a card never unmounts WindowSurface / _WindowPlaneLayer.
+    return Consumer(
+      builder: (context, ref, _) {
+        final transform = ref.watch(
+          displayLayoutProvider.select(
+            (layout) => layout?.mainOutput?.transform,
+          ),
+        );
+        final int quarterTurns;
+        if (!mismatched) {
+          quarterTurns = 0;
+        } else if (viewLandscape) {
+          quarterTurns = transform == DenialOutputTransform.rotate270 ? 3 : 1;
+        } else {
+          quarterTurns = 3;
+        }
+        return RotatedBox(quarterTurns: quarterTurns, child: child);
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final labelOpacity = widget.labelOpacity;
@@ -700,18 +743,7 @@ class _DeckCardState extends State<_DeckCard> with TickerProviderStateMixin {
         IgnorePointer(
           child: WindowBackdropMotion(
             motion: _pose,
-            child: PosedWindow(
-              pose: _pose,
-              child: _withDialogs(
-                context,
-                WindowSurface(
-                  window: widget.window,
-                  contentPadding: ReferenceShellMetrics.appInsets(
-                    MediaQuery.sizeOf(context),
-                  ),
-                ),
-              ),
-            ),
+            child: PosedWindow(pose: _pose, child: _surface(context)),
           ),
         ),
         _PoseHitRegion(

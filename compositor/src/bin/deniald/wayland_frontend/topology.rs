@@ -482,8 +482,12 @@ impl WaylandFrontend {
             if (target.size != record.geometry.size || record.fullscreen || record.maximized)
                 && let Some(toplevel) = record.window.toplevel()
             {
+                let configured_size = super::managed_window::orient_size_for_surface(
+                    toplevel.wl_surface(),
+                    target.size,
+                );
                 toplevel.with_pending_state(|pending| {
-                    pending.size = Some(target.size);
+                    pending.size = Some(configured_size);
                     if record.fullscreen {
                         pending.fullscreen_output = None;
                     }

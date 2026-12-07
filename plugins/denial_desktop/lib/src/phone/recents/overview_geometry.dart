@@ -32,17 +32,25 @@ double overviewPageSpacingFor(Size size) => 16 * overviewDpFor(size);
 /// screen's shape scaled to fit, at most 0.7, centred. Landscape keeps
 /// Denial's own card.
 Rect overviewCardRectFor(Size size, EdgeInsets padding) {
-  if (size.width > size.height || size.isEmpty) {
-    return centerPreviewRectFor(
-      size,
-      cardSizeFor(
-        constraints: BoxConstraints.tight(size),
-        padding: padding,
-        aspect: viewAspectFor(size),
-      ),
+  if (size.isEmpty) return Rect.zero;
+  final dp = overviewDpFor(size);
+  if (size.width > size.height) {
+    final available = Rect.fromLTRB(
+      66 * dp + padding.left,
+      56 * dp + padding.top,
+      size.width - 66 * dp - padding.right,
+      size.height - (14 + 44 + 14) * dp - padding.bottom,
+    );
+    final scale = math.min(
+      0.65,
+      math.min(available.width / size.width, available.height / size.height),
+    );
+    return Rect.fromCenter(
+      center: available.center,
+      width: size.width * scale,
+      height: size.height * scale,
     );
   }
-  final dp = overviewDpFor(size);
   final available = Rect.fromLTRB(
     66 * dp,
     27.7 * dp,
@@ -67,6 +75,9 @@ const double overviewAndroidMaxScale = 0.7;
 /// tall (overview_actions_top_margin, overview_actions_height).
 Rect overviewActionsRectFor(Size size, Rect card) {
   final dp = overviewDpFor(size);
+  if (size.width > size.height) {
+    return Rect.fromLTWH(0, card.bottom + 14 * dp, size.width, 44 * dp);
+  }
   return Rect.fromLTWH(0, card.bottom + 24 * dp, size.width, 48 * dp);
 }
 

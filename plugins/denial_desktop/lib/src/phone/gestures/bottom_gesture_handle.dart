@@ -210,8 +210,9 @@ class _BottomGestureHandleState extends ConsumerState<BottomGestureHandle>
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onPanStart: (_) {
-                // Over an app that hides the bar, the first swipe only shows
-                // the bars; the next one goes home or to recents.
+                // Over an app that hides the bar, the compositor's edge-swipe
+                // detector has already verified an inward upward swipe; show
+                // the transient bars immediately without adding a second lag.
                 _revealOnly = ref
                     .read(referenceShellProvider)
                     .navigationBarHidden;

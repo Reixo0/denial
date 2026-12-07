@@ -575,9 +575,7 @@ class DeckGeometry {
   /// recents [open] that far.
   double strideAt(double open) => lerpDouble(
     size.width + ReferenceShellMetrics.appSwitchGap,
-    landscape
-        ? size.width + ReferenceShellMetrics.appSwitchGap
-        : card.width + overviewPageSpacingFor(size),
+    card.width + overviewPageSpacingFor(size),
     open.clamp(0.0, 1.0),
   )!;
 
@@ -591,8 +589,7 @@ class DeckGeometry {
   /// How far a lift from an app can open the deck: Launcher3 lets the
   /// card keep shrinking under the finger past its recents size, to the top
   /// of the screen (SwipeUpAnimationLogic.mDragLengthFactor).
-  double get maxLift =>
-      landscape ? 1.0 : math.max(1.0, size.height / liftTravel(fromApp: true));
+  double get maxLift => math.max(1.0, size.height / liftTravel(fromApp: true));
 
   /// A horizontal finger travel [dx] as a change of the row, in apps.
   double rowDelta(double dx, double open) => -dx * _sign / strideAt(open);
@@ -623,34 +620,25 @@ class DeckGeometry {
     final h = homeward.clamp(0.0, 1.0);
     final along = slot - row;
     final offset = along * _sign;
-    final leave = landscape ? -1.0 : along.clamp(0.0, 1.0) * 2 - 1;
+    final leave = along.clamp(0.0, 1.0) * 2 - 1;
     final away = leave * h * size.width * _sign;
     final aside =
         (1 - attached.clamp(0.0, 1.0)) *
         along.clamp(-1.0, 1.0) *
         size.width *
         _sign;
-    final Rect app;
-    if (landscape) {
-      app = Rect.lerp(
-        screen,
-        _gridRect(slot, count),
-        p,
-      )!.shift(Offset(offset * strideAt(0) * (1 - p), 0));
+    // Past 1 (a lift beyond the recents card) the card keeps shrinking
+    // along the same line, its bottom under the finger.
+    final lift = open.clamp(0.0, maxLift);
+    final Rect rect;
+    var shrink = 1.0;
+    if (lift <= 1) {
+      rect = Rect.lerp(screen, card, lift)!;
     } else {
-      // Past 1 (a lift beyond the recents card) the card keeps shrinking
-      // along the same line, its bottom under the finger.
-      final lift = open.clamp(0.0, maxLift);
-      final Rect rect;
-      var shrink = 1.0;
-      if (lift <= 1) {
-        rect = Rect.lerp(screen, card, lift)!;
-      } else {
-        (rect, shrink) = _resisted(lift);
-      }
-      // The row shrinks with the card, so its neighbours stay beside it.
-      app = rect.shift(Offset(offset * strideAt(p) * shrink, 0));
+      (rect, shrink) = _resisted(lift);
     }
+    // The row shrinks with the card, so its neighbours stay beside it.
+    final app = rect.shift(Offset(offset * strideAt(p) * shrink, 0));
     // Sliding apps round their corners as soon as they leave the screen's
     // edges, and square them again as they come to rest.
     final apart = ((row - row.roundToDouble()).abs() * 8).clamp(0.0, 1.0);
@@ -660,7 +648,7 @@ class DeckGeometry {
     );
     // Leaving recents for home, Android fades the cards where they are
     // (Launcher3's OVERVIEW to NORMAL); coming in from home they slide.
-    if (fadeHome && !landscape) {
+    if (fadeHome) {
       return WindowPose(
         app.shift(Offset(aside, 0)),
         appRadius,
@@ -706,25 +694,6 @@ class DeckGeometry {
     );
     final rise = scaled(0.5).top * r;
     return (scaled(scale).shift(Offset(0, -rise)), scale);
-  }
-
-  /// Landscape recents is a grid, newest app first.
-  Rect _gridRect(double slot, int count) {
-    if (count <= 0) return card;
-    final layout = landscapeOverviewLayoutFor(
-      viewSize: size,
-      padding: padding,
-      itemCount: count,
-      aspect: viewAspectFor(size),
-    );
-    final cell = (count - 1 - slot).clamp(0.0, count - 1.0);
-    final before = cell.floor();
-    final after = cell.ceil();
-    return Rect.lerp(
-      layout.previewRectAt(before),
-      layout.previewRectAt(after),
-      cell - before,
-    )!;
   }
 
   @override

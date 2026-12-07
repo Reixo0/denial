@@ -9,7 +9,7 @@
 use smithay::desktop::Window;
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel;
 use smithay::reexports::wayland_server::Resource;
-use smithay::reexports::wayland_server::protocol::wl_output;
+use smithay::reexports::wayland_server::protocol::{wl_output, wl_surface::WlSurface};
 use smithay::utils::{Logical, Rectangle, Serial, Size};
 use smithay::wayland::compositor::with_states;
 use smithay::wayland::shell::xdg::{
@@ -50,9 +50,13 @@ fn resize_configure_intent(
     }
     let mut sent_with_pending_size = sent.clone();
     sent_with_pending_size.size = pending.size;
-    // Match niri: throttle only size-only changes. Activation, constraints and
-    // the start/end of interactive resizing must remain immediately deliverable.
-    if *pending == sent_with_pending_size
+    // Throttle only interactive drag-resize size-only changes (niri pacing).
+    // Non-interactive size changes (e.g. display rotation back to landscape
+    // after a background app received an uncommitted portrait configure) must
+    // be delivered immediately so the app does not wake up stuck at the stale
+    // orientation size.
+    if pending.states.contains(xdg_toplevel::State::Resizing)
+        && *pending == sent_with_pending_size
         && committed.is_some_and(|committed| committed.size != sent.size)
     {
         ResizeConfigureIntent::Throttled
@@ -100,6 +104,30 @@ impl ResizeConfigureSnapshot {
             self.committed_serial
                 .is_none_or(|committed| committed < sent)
         })
+    }
+}
+
+/// Keeps a fixed-orientation window (e.g. a forced-landscape Android game) in
+/// its requested orientation even if the compositor temporarily targets the
+/// opposite display orientation while switching apps.
+pub(super) fn orient_size_for_surface(
+    surface: &WlSurface,
+    size: Size<i32, Logical>,
+) -> Size<i32, Logical> {
+    if size.w <= 0 || size.h <= 0 || size.w == size.h {
+        return size;
+    }
+    match super::orientation::requested(surface) {
+        super::orientation::RequestedOrientation::Landscape
+        | super::orientation::RequestedOrientation::SensorLandscape
+            if size.w < size.h =>
+        {
+            Size::from((size.h, size.w))
+        }
+        super::orientation::RequestedOrientation::Portrait if size.w > size.h => {
+            Size::from((size.h, size.w))
+        }
+        _ => size,
     }
 }
 
@@ -491,9 +519,10 @@ impl<'a> ManagedWindow<'a> {
     pub(super) fn prepare_shell_geometry(&self, target: Rectangle<i32, Logical>) {
         match self.protocol {
             ManagedWindowProtocol::Xdg(toplevel) => {
+                let size = orient_size_for_surface(toplevel.wl_surface(), target.size);
                 toplevel.with_pending_state(|pending| {
                     pending.states.unset(xdg_toplevel::State::Resizing);
-                    pending.size = Some(target.size);
+                    pending.size = Some(size);
                 });
                 send_paced_resize_configure(toplevel, false);
             }
@@ -511,6 +540,7 @@ impl<'a> ManagedWindow<'a> {
     ) {
         match self.protocol {
             ManagedWindowProtocol::Xdg(toplevel) => {
+                let size = orient_size_for_surface(toplevel.wl_surface(), target.size);
                 let client_maximized = toplevel_has_state(toplevel, xdg_toplevel::State::Maximized);
                 let state_changed = toplevel.with_pending_state(|pending| {
                     pending.states.unset(xdg_toplevel::State::Resizing);
@@ -519,7 +549,7 @@ impl<'a> ManagedWindow<'a> {
                     } else {
                         pending.states.unset(xdg_toplevel::State::Maximized)
                     };
-                    pending.size = Some(target.size);
+                    pending.size = Some(size);
                     changed
                 });
                 if toplevel.is_initial_configure_sent()
@@ -542,6 +572,7 @@ impl<'a> ManagedWindow<'a> {
     pub(super) fn prepare_restore_size(&self, size: Size<i32, Logical>, force: bool) {
         match self.protocol {
             ManagedWindowProtocol::Xdg(toplevel) => {
+                let size = orient_size_for_surface(toplevel.wl_surface(), size);
                 toplevel.with_pending_state(|pending| pending.size = Some(size));
                 if toplevel.is_initial_configure_sent() {
                     send_paced_resize_configure(toplevel, force);

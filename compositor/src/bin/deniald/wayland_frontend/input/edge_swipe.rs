@@ -10,8 +10,12 @@ use smithay::utils::{Logical, Point};
 
 use super::super::super::wire::{EdgeSwipeRegion, InputEdge};
 
-/// Inward travel, in logical pixels, at which the shell claims the contact.
+/// Inward travel, in logical pixels, at which the shell claims a side back swipe.
 const CLAIM_DISTANCE: f64 = 12.0;
+/// Inward travel for top/bottom immersive bar & shade swipes (~7 dp on a
+/// 1216 px screen) so taps with slight thumb roll stay with the fullscreen app
+/// while deliberate edge swipes stay responsive.
+const TOP_BOTTOM_CLAIM_DISTANCE: f64 = 20.0;
 /// Travel along the edge or outward, in logical pixels, after which the
 /// contact stays with the client for good.
 const RELEASE_DISTANCE: f64 = 16.0;
@@ -61,7 +65,11 @@ impl EdgeSwipeCandidate {
             InputEdge::Top => (delta.y, delta.x.abs()),
             InputEdge::Bottom => (-delta.y, delta.x.abs()),
         };
-        if inward >= CLAIM_DISTANCE && along <= inward * ALONG_PER_INWARD {
+        let claim_distance = match self.edge {
+            InputEdge::Left | InputEdge::Right => CLAIM_DISTANCE,
+            InputEdge::Top | InputEdge::Bottom => TOP_BOTTOM_CLAIM_DISTANCE,
+        };
+        if inward >= claim_distance && along <= inward * ALONG_PER_INWARD {
             EdgeSwipeDecision::Claim
         } else if -inward >= RELEASE_DISTANCE
             || (along >= RELEASE_DISTANCE && along > inward.max(0.0) * ALONG_PER_INWARD)
@@ -168,8 +176,8 @@ mod tests {
             origin: Point::from((200.0, 10.0)),
             origin_time_usec: 7,
         };
-        assert_eq!(moved(top, 2.0, 6.0), EdgeSwipeDecision::Pending);
-        assert_eq!(moved(top, 4.0, 12.0), EdgeSwipeDecision::Claim);
+        assert_eq!(moved(top, 2.0, 12.0), EdgeSwipeDecision::Pending);
+        assert_eq!(moved(top, 8.0, 20.0), EdgeSwipeDecision::Claim);
         assert_eq!(moved(top, 16.0, 3.0), EdgeSwipeDecision::Release);
         assert_eq!(moved(top, 0.0, -16.0), EdgeSwipeDecision::Release);
     }
