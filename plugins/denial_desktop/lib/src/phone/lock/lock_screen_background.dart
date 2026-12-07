@@ -1,13 +1,19 @@
 part of 'lock_screen_layer.dart';
 
 class _LockBackdrop extends ConsumerStatefulWidget {
-  const _LockBackdrop({this.output, this.onPainted});
+  const _LockBackdrop({
+    this.output,
+    this.onPainted,
+    this.ambient = kAlwaysDismissedAnimation,
+  });
 
   final DisplayOutput? output;
 
   /// Reports the whole backdrop, blur and dim included, after it or the
   /// wallpaper inside it repaints.
   final ValueChanged<RenderRepaintBoundary>? onPainted;
+
+  final Animation<double> ambient;
 
   @override
   ConsumerState<_LockBackdrop> createState() => _LockBackdropState();
@@ -70,7 +76,121 @@ class _LockBackdropState extends ConsumerState<_LockBackdrop> {
               ),
             ),
           ),
+          if (output == null && settings.mediaArt)
+            _LockMediaArtBackdrop(
+              settings: settings,
+              ambient: widget.ambient,
+            ),
         ],
+      ),
+    );
+  }
+}
+
+/// EvolutionX's Media cover art on the lock screen (`ls_media_art_enabled`):
+/// cross-fades the playing track's album art over the lock wallpaper with
+/// configurable filter (none/blur/grayscale/grayscale+blur/tint), fade scrim,
+/// blur strength, and optional AOD display.
+class _LockMediaArtBackdrop extends ConsumerWidget {
+  const _LockMediaArtBackdrop({
+    required this.settings,
+    required this.ambient,
+  });
+
+  final ShellLockScreenSettings settings;
+  final Animation<double> ambient;
+
+  static const ColorFilter _grayscale = ColorFilter.matrix(<double>[
+    0.2126, 0.7152, 0.0722, 0, 0,
+    0.2126, 0.7152, 0.0722, 0, 0,
+    0.2126, 0.7152, 0.0722, 0, 0,
+    0, 0, 0, 1, 0,
+  ]);
+
+  static ImageProvider<Object>? _imageFor(String url) {
+    if (url.isEmpty) return null;
+    if (url.startsWith('file://')) {
+      final path = Uri.tryParse(url)?.toFilePath();
+      if (path != null && path.isNotEmpty) return FileImage(File(path));
+      return null;
+    }
+    if (url.startsWith('/')) return FileImage(File(url));
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      return NetworkImage(url);
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final card = ref.watch(mediaCardProvider);
+    final playing =
+        card != null && card.playback.status == MprisPlaybackStatus.playing;
+    final artUrl = playing ? card.playback.artUrl : '';
+    final provider = _imageFor(artUrl);
+    final scheme = phoneSchemeOf(context);
+    final filter = settings.mediaArtFilter;
+    final blurSigma = (filter == 1 || filter == 3)
+        ? (settings.mediaArtBlur / 200.0) * 25.0
+        : 0.0;
+    final grayscale = filter == 2 || filter == 3;
+    final tint = filter == 4;
+    final fadeAlpha = (settings.mediaArtFade / 100.0).clamp(0.0, 1.0);
+    final aodDim = (settings.mediaArtAodDim / 100.0).clamp(0.0, 1.0);
+
+    Widget art = provider == null
+        ? const SizedBox.shrink(key: ValueKey<String>('no-art'))
+        : Stack(
+            key: ValueKey<String>(artUrl),
+            fit: StackFit.expand,
+            children: [
+              Image(
+                image: provider,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+                filterQuality: FilterQuality.medium,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
+              if (tint)
+                ColoredBox(
+                  color: scheme.primary.withValues(alpha: 0.32),
+                ),
+              if (fadeAlpha > 0)
+                ColoredBox(
+                  color: const Color(0xFF000000).withValues(alpha: fadeAlpha),
+                ),
+            ],
+          );
+
+    if (provider != null && grayscale) {
+      art = ColorFiltered(colorFilter: _grayscale, child: art);
+    }
+    if (provider != null && blurSigma > 0.1) {
+      art = ClipRect(
+        child: ImageFiltered(
+          imageFilter: ImageFilter.blur(
+            sigmaX: blurSigma,
+            sigmaY: blurSigma,
+            tileMode: TileMode.clamp,
+          ),
+          child: art,
+        ),
+      );
+    }
+
+    return AnimatedBuilder(
+      animation: ambient,
+      builder: (context, child) {
+        final aodOpacity = settings.mediaArtAod ? aodDim : 0.0;
+        final opacity = ui.lerpDouble(1.0, aodOpacity, ambient.value) ?? 1.0;
+        if (opacity <= 0.001) return const SizedBox.shrink();
+        return Opacity(opacity: opacity, child: child);
+      },
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 350),
+        switchInCurve: AndroidInterpolators.fastOutSlowIn,
+        switchOutCurve: AndroidInterpolators.fastOutSlowIn,
+        child: art,
       ),
     );
   }
@@ -716,6 +836,13 @@ class _LockDepthForegroundState extends ConsumerState<_LockDepthForeground> {
     final settings = ref.watch(
       shellSettingsProvider.select((value) => value.lockScreen),
     );
+    if (!settings.depthWallpaper) {
+      if (_wallpaper != null) {
+        _wallpaper = null;
+        _forget();
+      }
+      return const SizedBox.shrink();
+    }
     final outputName = ref.watch(
       sceneDisplayLayoutProvider(ShellPart.of(context))
           .select((layout) => layout?.mainOutput?.name),
@@ -811,17 +938,40 @@ class _LockNotifications extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(desktopNotificationsProvider);
-    if (state.lockPreview == NotificationPreviewMode.hidden ||
-        state.groups.isEmpty) {
+    final hasNotifs =
+        state.lockPreview != NotificationPreviewMode.hidden &&
+        state.groups.isNotEmpty;
+    final hasMedia = ref.watch(mediaCardProvider.select((c) => c != null));
+    final nowPlayingShown =
+        ref.watch(shellSettingsProvider.select((s) => s.lockScreen.nowPlaying)) &&
+        ref.watch(
+          mediaCardProvider.select(
+            (c) =>
+                c != null &&
+                c.playback.status == MprisPlaybackStatus.playing &&
+                c.playback.title.trim().isNotEmpty,
+          ),
+        );
+    if (!hasNotifs && !hasMedia) {
       LockShadeHandover.lockTop = null;
       LockShadeHandover.kept = const <String>{};
       return const SizedBox.shrink();
     }
-    final groups = state.groups;
+    if (!hasNotifs) {
+      LockShadeHandover.lockTop = null;
+      LockShadeHandover.kept = const <String>{};
+    }
+    final groups = hasNotifs ? state.groups : const <DesktopNotificationGroup>[];
     return ValueListenableBuilder<bool>(
       valueListenable: LockShadeHandover.covering,
-      builder: (context, covering, _) =>
-          _build(context, groups, state.lockPreview, covering),
+      builder: (context, covering, _) => _build(
+        context,
+        groups,
+        state.lockPreview,
+        covering,
+        hasMedia: hasMedia,
+        nowPlayingShown: nowPlayingShown,
+      ),
     );
   }
 
@@ -832,8 +982,10 @@ class _LockNotifications extends ConsumerWidget {
     BuildContext context,
     List<DesktopNotificationGroup> groups,
     NotificationPreviewMode preview,
-    bool covering,
-  ) {
+    bool covering, {
+    required bool hasMedia,
+    required bool nowPlayingShown,
+  }) {
     var rows = _rows(groups);
     if (covering) {
       // The lock screen's stack is the shade's while it is open: it does
@@ -849,11 +1001,13 @@ class _LockNotifications extends ConsumerWidget {
     }
     final geometry = _KeyguardGeometry(MediaQuery.sizeOf(context));
     final dp = geometry.dp;
-    // The stack ends keyguard_lock_padding above the lock icon.
+    // The stack ends keyguard_lock_padding above the lock icon (and above
+    // Now Playing when shown).
     final bottom =
         (_KeyguardGeometry.lockIconFromBottom +
             _KeyguardGeometry.lockIconSize / 2 +
-            _KeyguardGeometry.lockPadding) *
+            _KeyguardGeometry.lockPadding +
+            (nowPlayingShown ? 44 : 0)) *
         dp;
     return Positioned(
       left: 0,
@@ -869,11 +1023,24 @@ class _LockNotifications extends ConsumerWidget {
             ? Duration.zero
             : const Duration(milliseconds: 200),
         child: PixelShadeViewport(
-          child: _LockNotificationStack(
-            groups: groups,
-            rows: rows,
-            preview: preview,
-            onOpen: onOpen,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (hasMedia)
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: PixelMediaCard(),
+                ),
+              if (groups.isNotEmpty)
+                Expanded(
+                  child: _LockNotificationStack(
+                    groups: groups,
+                    rows: rows,
+                    preview: preview,
+                    onOpen: onOpen,
+                  ),
+                ),
+            ],
           ),
         ),
       ),
@@ -1202,8 +1369,8 @@ class _LockNotificationPressState extends State<_LockNotificationPress>
   // The release overshoots a little past full size before settling.
   late final Animation<double> _scale = CurvedAnimation(
     parent: _press,
-    curve: Curves.easeOut,
-    reverseCurve: Curves.easeInBack,
+    curve: AndroidInterpolators.linearOutSlowIn,
+    reverseCurve: AndroidInterpolators.emphasizedAccelerate,
   ).drive(Tween<double>(begin: 1.0, end: _pressedScale));
 
   @override

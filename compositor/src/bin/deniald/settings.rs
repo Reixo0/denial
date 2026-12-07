@@ -872,6 +872,17 @@ impl SettingsManager {
             .unwrap_or(true)
     }
 
+    /// Always-on display (`lockScreen.alwaysOnDisplay`): off by default so the
+    /// owner can toggle it in Phone Settings instead of renaming files.
+    pub(super) fn always_on_display(&self) -> bool {
+        self.document
+            .get("lockScreen")
+            .and_then(Value::as_object)
+            .and_then(|lock| lock.get("alwaysOnDisplay"))
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+    }
+
     /// Whether the phone's home and lock screens turn with the phone; off
     /// keeps them upright while apps still follow the sensor.
     pub(super) fn home_rotates(&self) -> bool {

@@ -12,7 +12,9 @@ class _DesktopLockEntrance extends StatelessWidget {
       animation: animation,
       child: child,
       builder: (context, child) {
-        final progress = Curves.easeOutCubic.transform(animation.value);
+        final progress = AndroidInterpolators.standardDecelerate.transform(
+          animation.value,
+        );
         return Opacity(
           opacity: 0.35 + progress * 0.65,
           child: Transform.translate(
@@ -150,7 +152,11 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
   late final Animation<double> _pinStageReveal = CurvedAnimation(
     parent: _credentialReveal,
     curve: const Interval(0.18, 1.0, curve: Motion.standard),
-    reverseCurve: const Interval(0.0, 0.72, curve: Curves.easeInCubic),
+    reverseCurve: Interval(
+      0.0,
+      0.72,
+      curve: AndroidInterpolators.standardAccelerate,
+    ),
   );
   bool _credentialShown = false;
 
@@ -427,17 +433,16 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
       power: power,
     );
     if (!widget.desktop) {
-      // _LockNotifications shows them under the small clock.
-      _syncClockSize(
-        widget.authenticationEnabled &&
-            ref.watch(
-              desktopNotificationsProvider.select(
-                (state) =>
-                    state.lockPreview != NotificationPreviewMode.hidden &&
-                    state.groups.isNotEmpty,
-              ),
-            ),
+      // _LockNotifications shows notifications and media card under the small clock.
+      final hasNotifs = ref.watch(
+        desktopNotificationsProvider.select(
+          (state) =>
+              state.lockPreview != NotificationPreviewMode.hidden &&
+              state.groups.isNotEmpty,
+        ),
       );
+      final hasMedia = ref.watch(mediaCardProvider.select((c) => c != null));
+      _syncClockSize(widget.authenticationEnabled && (hasNotifs || hasMedia));
     }
 
     return LayoutBuilder(
@@ -563,6 +568,12 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                             _dragDistance(size.height) * _unlockThreshold,
                         hint: _swipeHint,
                       ),
+                    ),
+                    _KeyguardNowPlaying(
+                      face: _face,
+                      fadeDistance:
+                          _dragDistance(size.height) * _unlockThreshold,
+                      ambient: widget.ambient,
                     ),
                     _AmbientHidden(
                       opacity: _ambientHidden,

@@ -46,6 +46,8 @@ import 'package:denial_flutter_sdk/wallpaper.dart'
         wallpaperDepthDirectory,
         wallpaperDepthProvider;
 
+import '../../core/motion/android_motion.dart';
+import '../../core/state/flashlight.dart';
 import '../../core/state/notification_groups.dart';
 import '../keyboard/system_keyboard_layer.dart';
 import '../notifications/notification_banner.dart';
@@ -54,6 +56,8 @@ import '../notifications/notification_media.dart'
 import '../gestures/back_gesture_layer.dart' show MobileBackGestureLayer;
 import '../theme/phone_scheme.dart'
     show phoneSchemeOf, phoneShadePanel, phoneShadeScrim;
+import '../shade/pixel_media_card.dart'
+    show PixelMediaCard, mediaCardProvider;
 import '../shade/quick_settings_panel.dart' show PixelShadeViewport;
 import '../shade/notification_shade_list.dart' show LockShadeHandover;
 import '../notifications/notification_pull_expand.dart'
@@ -64,7 +68,6 @@ import '../shade/dynamic_bar_keyguard.dart'
 import '../shade/dynamic_bar_panel.dart' show DynamicBarKeyguardCard;
 import '../shade/shade_progress.dart'
     show shadeExpansionProvider, shadeProgressProvider;
-import '../shade/shade_expansion_motion.dart' show androidDuration;
 import '../shade/status_bar.dart' show KeyguardStatusBar;
 import '../state/unlock_then.dart';
 
@@ -211,10 +214,12 @@ class _LockScreenLayerState extends ConsumerState<LockScreenLayer>
     if (pulse != _pulse && mounted) setState(() => _pulse = pulse);
     final fade = widget.ambientOnly ? _reveal : _ambient;
     if (!active) {
-      fade.animateBack(0.0, curve: Curves.easeOutCubic);
+      fade.animateBack(0.0, curve: AndroidInterpolators.standardDecelerate);
       return;
     }
-    fade.animateTo(1.0, curve: Curves.easeInOutCubic).then((_) async {
+    fade.animateTo(1.0, curve: AndroidInterpolators.fastOutSlowIn).then((
+      _,
+    ) async {
       // The last fade frame is drawn at the end of this one and handed to
       // the display by the next.
       await SchedulerBinding.instance.endOfFrame;
@@ -297,6 +302,9 @@ class _LockScreenLayerState extends ConsumerState<LockScreenLayer>
               canvas.width >= 900 ||
               outputs.length > 1;
           late final Widget scene;
+          final lockScreenSettings = ref.watch(
+            shellSettingsProvider.select((s) => s.lockScreen),
+          );
           if (outputs.length <= 1) {
             scene = ValueListenableBuilder<FrostedBackdrop?>(
               valueListenable: _glass,
@@ -309,14 +317,22 @@ class _LockScreenLayerState extends ConsumerState<LockScreenLayer>
                 key: _glass.frame,
                 fit: StackFit.expand,
                 children: [
-                  _LockBackdrop(onPainted: desktop ? null : _glass.painted),
+                  _LockBackdrop(
+                    onPainted: desktop ? null : _glass.painted,
+                    ambient: desktop ? kAlwaysDismissedAnimation : _ambient,
+                  ),
                   if (!desktop)
-                    CustomPaint(painter: _AmbientVeilPainter(_ambient)),
+                    CustomPaint(
+                      painter: _AmbientVeilPainter(
+                        _ambient,
+                        ambientWallpaper: lockScreenSettings.ambientWallpaper,
+                      ),
+                    ),
                   // The scene comes back through the veil near the subject's
-                  // outline, so the cut meets light rather than black. It is
-                  // laid out while hidden, so its mask is ready when the veil
-                  // falls.
-                  if (!desktop)
+                  // outline, so the cut meets light rather than black.
+                  if (!desktop &&
+                      lockScreenSettings.depthWallpaper &&
+                      lockScreenSettings.ambientWallpaper)
                     Offstage(
                       offstage: !_ambientShown,
                       child: const _LockDepthForeground(
@@ -407,18 +423,20 @@ class _LockScreenLayerState extends ConsumerState<LockScreenLayer>
 const double _ambientHaloSpread = 56.0;
 
 /// Black over the lock wallpaper while the panel goes to the always-on
-/// picture: the scene stays faintly behind the brighter subject.
+/// picture: pure black when `ambientWallpaper` is off, dimmed wallpaper
+/// (72% veil) when `ambientWallpaper` is on.
 class _AmbientVeilPainter extends CustomPainter {
-  _AmbientVeilPainter(this.ambient) : super(repaint: ambient);
+  _AmbientVeilPainter(this.ambient, {required this.ambientWallpaper})
+    : super(repaint: ambient);
 
   final Animation<double> ambient;
+  final bool ambientWallpaper;
 
-  /// How much of the wallpaper's light the veil takes.
-  static const double _depth = 0.72;
+  static const double _wallpaperDepth = 0.72;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final alpha = ambient.value * _depth;
+    final alpha = ambient.value * (ambientWallpaper ? _wallpaperDepth : 1.0);
     if (alpha <= 0.0) {
       return;
     }
@@ -431,7 +449,8 @@ class _AmbientVeilPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _AmbientVeilPainter oldDelegate) =>
-      oldDelegate.ambient != ambient;
+      oldDelegate.ambient != ambient ||
+      oldDelegate.ambientWallpaper != ambientWallpaper;
 }
 
 /// Darkness rising from the bottom over the always-on picture: the subject

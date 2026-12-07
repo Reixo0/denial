@@ -660,8 +660,8 @@ class _KeyguardDynamicBarState extends ConsumerState<_KeyguardDynamicBar> {
           // The chip: in after 300 ms (fade + scale 0.9 over 200 ms), out
           // fast, while the card is open.
           Positioned(
-            left: _KeyguardGeometry.indicationPadding * dp,
-            right: _KeyguardGeometry.indicationPadding * dp,
+            left: _KeyguardGeometry.indicationPadding * dp + 56 * dp,
+            right: _KeyguardGeometry.indicationPadding * dp + 56 * dp,
             top:
                 size.height -
                 (_KeyguardGeometry.indicationFromBottom +
@@ -680,7 +680,287 @@ class _KeyguardDynamicBarState extends ConsumerState<_KeyguardDynamicBar> {
               child: Center(child: KeyguardDynamicBarChip(dp: dp)),
             ),
           ),
+          // Bottom-left and bottom-right quick affordance shortcuts
+          // (long-press to activate, matching Android 14+ KeyguardBottomArea).
+          _KeyguardBottomShortcuts(
+            dp: dp,
+            expanded: expanded,
+            hint: widget.hint,
+          ),
         ],
+      ),
+    );
+  }
+}
+
+/// EvolutionX's Now Playing on the lock screen & AOD (`nowplaying_enabled`):
+/// track title and artist near the bottom, above the charging pill.
+class _KeyguardNowPlaying extends ConsumerWidget {
+  const _KeyguardNowPlaying({
+    required this.face,
+    required this.fadeDistance,
+    required this.ambient,
+  });
+
+  final ValueListenable<Offset> face;
+  final double fadeDistance;
+  final Animation<double> ambient;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(
+      shellSettingsProvider.select((s) => s.lockScreen),
+    );
+    if (!settings.nowPlaying) return const SizedBox.shrink();
+    final card = ref.watch(mediaCardProvider);
+    if (card == null ||
+        card.playback.status != MprisPlaybackStatus.playing) {
+      return const SizedBox.shrink();
+    }
+    final title = card.playback.title.trim();
+    if (title.isEmpty) return const SizedBox.shrink();
+    final artist = card.playback.artists.join(', ').trim();
+    final size = MediaQuery.sizeOf(context);
+    final dp = PixelShadeViewport.scaleFor(size);
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: Listenable.merge([face, ambient]),
+        builder: (context, child) {
+          final swipeOpacity = fadeDistance <= 0
+              ? 1.0
+              : (1.0 - face.value.dy.abs() / fadeDistance).clamp(0.0, 1.0);
+          final aodFactor = settings.nowPlayingAod
+              ? 1.0
+              : (1.0 - ambient.value).clamp(0.0, 1.0);
+          final opacity = swipeOpacity * aodFactor;
+          if (opacity <= 0.001) return const SizedBox.shrink();
+          return Opacity(opacity: opacity, child: child);
+        },
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Positioned(
+              left: 32 * dp,
+              right: 32 * dp,
+              bottom:
+                  (_KeyguardGeometry.lockIconFromBottom +
+                      _KeyguardGeometry.lockIconSize / 2 +
+                      16) *
+                  dp,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 15 * dp,
+                      height: 20 / 15,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFFFFFFFF),
+                      shadows: const <Shadow>[
+                        Shadow(color: Color(0x66000000), blurRadius: 4),
+                      ],
+                    ),
+                  ),
+                  if (artist.isNotEmpty)
+                    Text(
+                      artist,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13 * dp,
+                        height: 18 / 13,
+                        fontWeight: FontWeight.w400,
+                        color: const Color(0xB8FFFFFF),
+                        shadows: const <Shadow>[
+                          Shadow(color: Color(0x66000000), blurRadius: 4),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Bottom-corner 48 dp quick-affordance shortcut buttons on the lock screen.
+class _KeyguardBottomShortcuts extends ConsumerWidget {
+  const _KeyguardBottomShortcuts({
+    required this.dp,
+    required this.expanded,
+    required this.hint,
+  });
+
+  final double dp;
+  final bool expanded;
+  final ValueListenable<bool> hint;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final left = ref.watch(
+      shellSettingsProvider.select((s) => s.lockScreen.leftShortcut),
+    );
+    final right = ref.watch(
+      shellSettingsProvider.select((s) => s.lockScreen.rightShortcut),
+    );
+    if (left == 'none' && right == 'none') return const SizedBox.shrink();
+    final size = MediaQuery.sizeOf(context);
+    final top =
+        size.height -
+        (_KeyguardGeometry.indicationFromBottom +
+                _KeyguardGeometry.indicationHeight / 2) *
+            dp;
+    final buttonSize = 48 * dp;
+    return ValueListenableBuilder<bool>(
+      valueListenable: hint,
+      builder: (context, hinting, _) {
+        final shown = !hinting && !expanded;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            if (left != 'none')
+              Positioned(
+                left: _KeyguardGeometry.indicationPadding * dp,
+                top: top,
+                width: buttonSize,
+                height: buttonSize,
+                child: IgnorePointer(
+                  ignoring: !shown,
+                  child: AnimatedOpacity(
+                    opacity: shown ? 1 : 0,
+                    duration: const Duration(milliseconds: 180),
+                    child: _KeyguardShortcutButton(
+                      action: left,
+                      size: buttonSize,
+                    ),
+                  ),
+                ),
+              ),
+            if (right != 'none')
+              Positioned(
+                right: _KeyguardGeometry.indicationPadding * dp,
+                top: top,
+                width: buttonSize,
+                height: buttonSize,
+                child: IgnorePointer(
+                  ignoring: !shown,
+                  child: AnimatedOpacity(
+                    opacity: shown ? 1 : 0,
+                    duration: const Duration(milliseconds: 180),
+                    child: _KeyguardShortcutButton(
+                      action: right,
+                      size: buttonSize,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _KeyguardShortcutButton extends ConsumerStatefulWidget {
+  const _KeyguardShortcutButton({required this.action, required this.size});
+
+  final String action;
+  final double size;
+
+  @override
+  ConsumerState<_KeyguardShortcutButton> createState() =>
+      _KeyguardShortcutButtonState();
+}
+
+class _KeyguardShortcutButtonState
+    extends ConsumerState<_KeyguardShortcutButton> {
+  bool _pressed = false;
+
+  void _trigger() {
+    Haptic.heavyClick.play();
+    switch (widget.action) {
+      case 'flashlight':
+        ref.read(flashlightProvider.notifier).toggle();
+      case 'dnd':
+        ref.read(desktopNotificationsProvider.notifier).toggleDoNotDisturb();
+      case 'mute':
+        final current = ref.read(shellSettingsProvider).sound.ringerMode;
+        ref
+            .read(shellSettingsProvider.notifier)
+            .setRingerMode(
+              current == PhoneRingerMode.silent
+                  ? PhoneRingerMode.normal
+                  : PhoneRingerMode.silent,
+            );
+      case 'camera':
+        ref
+            .read(unlockThenProvider.notifier)
+            .run(
+              () => ref.read(denialBridgeProvider).launchApplication(
+                const <String>['denial-camera'],
+              ),
+            );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = phoneSchemeOf(context);
+    final active = switch (widget.action) {
+      'flashlight' => ref.watch(flashlightProvider.select((s) => s.on)),
+      'dnd' => ref.watch(
+        desktopNotificationsProvider.select((s) => s.doNotDisturb),
+      ),
+      'mute' =>
+        ref.watch(
+          shellSettingsProvider.select((s) => s.sound.ringerMode),
+        ) ==
+            PhoneRingerMode.silent,
+      _ => false,
+    };
+    final icon = switch (widget.action) {
+      'flashlight' =>
+        active ? Icons.flashlight_on_rounded : Icons.flashlight_off_rounded,
+      'camera' => Icons.photo_camera_outlined,
+      'dnd' =>
+        active
+            ? Icons.do_not_disturb_on_rounded
+            : Icons.do_not_disturb_off_outlined,
+      'mute' =>
+        active ? Icons.notifications_off_rounded : Icons.notifications_outlined,
+      _ => Icons.circle_outlined,
+    };
+    final bg = active
+        ? scheme.primaryContainer
+        : const Color(0x8A1E1E1E);
+    final fg = active ? scheme.onPrimaryContainer : const Color(0xFFFFFFFF);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => setState(() => _pressed = true),
+      onTapUp: (_) => setState(() => _pressed = false),
+      onTapCancel: () => setState(() => _pressed = false),
+      onLongPress: () {
+        setState(() => _pressed = false);
+        _trigger();
+      },
+      child: AnimatedScale(
+        scale: _pressed ? 1.12 : 1.0,
+        duration: const Duration(milliseconds: 140),
+        curve: AndroidInterpolators.fastOutSlowIn,
+        child: DecoratedBox(
+          decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+          child: Center(
+            child: Icon(icon, size: widget.size * 0.46, color: fg),
+          ),
+        ),
       ),
     );
   }
@@ -718,14 +998,14 @@ class _KeyguardChipVisibilityState extends State<_KeyguardChipVisibility>
         _controller.animateTo(
           1,
           duration: const Duration(milliseconds: 200),
-          curve: Curves.fastOutSlowIn,
+          curve: AndroidInterpolators.fastOutSlowIn,
         );
       });
     } else {
       _controller.animateTo(
         0,
         duration: const Duration(milliseconds: 150),
-        curve: Curves.fastOutSlowIn,
+        curve: AndroidInterpolators.fastOutSlowIn,
       );
     }
   }

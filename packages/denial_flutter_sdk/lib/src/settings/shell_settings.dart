@@ -670,6 +670,19 @@ class ShellLockScreenSettings {
     this.callsApp = defaultCallsApp,
     this.chargingStats = true,
     this.powerMenuOnLockScreen = true,
+    this.alwaysOnDisplay = false,
+    this.ambientWallpaper = false,
+    this.depthWallpaper = false,
+    this.mediaArt = true,
+    this.mediaArtAod = false,
+    this.mediaArtAodDim = 35,
+    this.mediaArtFilter = 1,
+    this.mediaArtFade = 40,
+    this.mediaArtBlur = 90,
+    this.nowPlaying = true,
+    this.nowPlayingAod = true,
+    this.leftShortcut = 'flashlight',
+    this.rightShortcut = 'camera',
   });
 
   static const defaultCallsApp = 'org.denialwm.Calls';
@@ -696,6 +709,36 @@ class ShellLockScreenSettings {
   /// while the device is locked.
   final bool powerMenuOnLockScreen;
 
+  /// Always-on display enabled (read by deniald ambient_display.rs).
+  final bool alwaysOnDisplay;
+
+  /// EvolutionX's doze_always_on_wallpaper_enabled: show dimmed lock wallpaper
+  /// on AOD instead of pure black.
+  final bool ambientWallpaper;
+
+  /// Lock screen depth effect (wallpaper subject over the clock).
+  final bool depthWallpaper;
+
+  /// EvolutionX's ls_media_art_enabled: show album cover art behind the lock
+  /// screen while media is playing.
+  final bool mediaArt;
+  final bool mediaArtAod;
+  final int mediaArtAodDim;
+
+  /// 0 = None, 1 = Blur, 2 = Grayscale, 3 = Grayscale + blur, 4 = Tint.
+  final int mediaArtFilter;
+  final int mediaArtFade;
+  final int mediaArtBlur;
+
+  /// EvolutionX's nowplaying_enabled: show track title and artist near the
+  /// bottom of the lock screen and AOD.
+  final bool nowPlaying;
+  final bool nowPlayingAod;
+
+  /// Bottom corner quick affordances: none, flashlight, camera, dnd, mute.
+  final String leftShortcut;
+  final String rightShortcut;
+
   ShellLockScreenSettings copyWith({
     bool? useSystemWallpaper,
     double? dimAmount,
@@ -706,6 +749,19 @@ class ShellLockScreenSettings {
     String? callsApp,
     bool? chargingStats,
     bool? powerMenuOnLockScreen,
+    bool? alwaysOnDisplay,
+    bool? ambientWallpaper,
+    bool? depthWallpaper,
+    bool? mediaArt,
+    bool? mediaArtAod,
+    int? mediaArtAodDim,
+    int? mediaArtFilter,
+    int? mediaArtFade,
+    int? mediaArtBlur,
+    bool? nowPlaying,
+    bool? nowPlayingAod,
+    String? leftShortcut,
+    String? rightShortcut,
   }) {
     return ShellLockScreenSettings(
       useSystemWallpaper: useSystemWallpaper ?? this.useSystemWallpaper,
@@ -718,6 +774,19 @@ class ShellLockScreenSettings {
       chargingStats: chargingStats ?? this.chargingStats,
       powerMenuOnLockScreen:
           powerMenuOnLockScreen ?? this.powerMenuOnLockScreen,
+      alwaysOnDisplay: alwaysOnDisplay ?? this.alwaysOnDisplay,
+      ambientWallpaper: ambientWallpaper ?? this.ambientWallpaper,
+      depthWallpaper: depthWallpaper ?? this.depthWallpaper,
+      mediaArt: mediaArt ?? this.mediaArt,
+      mediaArtAod: mediaArtAod ?? this.mediaArtAod,
+      mediaArtAodDim: mediaArtAodDim ?? this.mediaArtAodDim,
+      mediaArtFilter: mediaArtFilter ?? this.mediaArtFilter,
+      mediaArtFade: mediaArtFade ?? this.mediaArtFade,
+      mediaArtBlur: mediaArtBlur ?? this.mediaArtBlur,
+      nowPlaying: nowPlaying ?? this.nowPlaying,
+      nowPlayingAod: nowPlayingAod ?? this.nowPlayingAod,
+      leftShortcut: leftShortcut ?? this.leftShortcut,
+      rightShortcut: rightShortcut ?? this.rightShortcut,
     );
   }
 
@@ -732,11 +801,24 @@ class ShellLockScreenSettings {
         other.fingerprintUnlock == fingerprintUnlock &&
         other.callsApp == callsApp &&
         other.chargingStats == chargingStats &&
-        other.powerMenuOnLockScreen == powerMenuOnLockScreen;
+        other.powerMenuOnLockScreen == powerMenuOnLockScreen &&
+        other.alwaysOnDisplay == alwaysOnDisplay &&
+        other.ambientWallpaper == ambientWallpaper &&
+        other.depthWallpaper == depthWallpaper &&
+        other.mediaArt == mediaArt &&
+        other.mediaArtAod == mediaArtAod &&
+        other.mediaArtAodDim == mediaArtAodDim &&
+        other.mediaArtFilter == mediaArtFilter &&
+        other.mediaArtFade == mediaArtFade &&
+        other.mediaArtBlur == mediaArtBlur &&
+        other.nowPlaying == nowPlaying &&
+        other.nowPlayingAod == nowPlayingAod &&
+        other.leftShortcut == leftShortcut &&
+        other.rightShortcut == rightShortcut;
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll(<Object?>[
     useSystemWallpaper,
     dimAmount,
     blurRadius,
@@ -746,7 +828,20 @@ class ShellLockScreenSettings {
     callsApp,
     chargingStats,
     powerMenuOnLockScreen,
-  );
+    alwaysOnDisplay,
+    ambientWallpaper,
+    depthWallpaper,
+    mediaArt,
+    mediaArtAod,
+    mediaArtAodDim,
+    mediaArtFilter,
+    mediaArtFade,
+    mediaArtBlur,
+    nowPlaying,
+    nowPlayingAod,
+    leftShortcut,
+    rightShortcut,
+  ]);
 }
 
 @immutable
@@ -1629,6 +1724,45 @@ class ShellSettings {
       if (lockScreen.powerMenuOnLockScreen != before.powerMenuOnLockScreen) {
         section['powerMenuOnLockScreen'] = lockScreen.powerMenuOnLockScreen;
       }
+      if (lockScreen.alwaysOnDisplay != before.alwaysOnDisplay) {
+        section['alwaysOnDisplay'] = lockScreen.alwaysOnDisplay;
+      }
+      if (lockScreen.ambientWallpaper != before.ambientWallpaper) {
+        section['ambientWallpaper'] = lockScreen.ambientWallpaper;
+      }
+      if (lockScreen.depthWallpaper != before.depthWallpaper) {
+        section['depthWallpaper'] = lockScreen.depthWallpaper;
+      }
+      if (lockScreen.mediaArt != before.mediaArt) {
+        section['mediaArt'] = lockScreen.mediaArt;
+      }
+      if (lockScreen.mediaArtAod != before.mediaArtAod) {
+        section['mediaArtAod'] = lockScreen.mediaArtAod;
+      }
+      if (lockScreen.mediaArtAodDim != before.mediaArtAodDim) {
+        section['mediaArtAodDim'] = lockScreen.mediaArtAodDim;
+      }
+      if (lockScreen.mediaArtFilter != before.mediaArtFilter) {
+        section['mediaArtFilter'] = lockScreen.mediaArtFilter;
+      }
+      if (lockScreen.mediaArtFade != before.mediaArtFade) {
+        section['mediaArtFade'] = lockScreen.mediaArtFade;
+      }
+      if (lockScreen.mediaArtBlur != before.mediaArtBlur) {
+        section['mediaArtBlur'] = lockScreen.mediaArtBlur;
+      }
+      if (lockScreen.nowPlaying != before.nowPlaying) {
+        section['nowPlaying'] = lockScreen.nowPlaying;
+      }
+      if (lockScreen.nowPlayingAod != before.nowPlayingAod) {
+        section['nowPlayingAod'] = lockScreen.nowPlayingAod;
+      }
+      if (lockScreen.leftShortcut != before.leftShortcut) {
+        section['leftShortcut'] = lockScreen.leftShortcut;
+      }
+      if (lockScreen.rightShortcut != before.rightShortcut) {
+        section['rightShortcut'] = lockScreen.rightShortcut;
+      }
       patch['lockScreen'] = section;
     }
 
@@ -1768,6 +1902,19 @@ class ShellSettings {
         'callsApp': lockScreen.callsApp,
         'chargingStats': lockScreen.chargingStats,
         'powerMenuOnLockScreen': lockScreen.powerMenuOnLockScreen,
+        'alwaysOnDisplay': lockScreen.alwaysOnDisplay,
+        'ambientWallpaper': lockScreen.ambientWallpaper,
+        'depthWallpaper': lockScreen.depthWallpaper,
+        'mediaArt': lockScreen.mediaArt,
+        'mediaArtAod': lockScreen.mediaArtAod,
+        'mediaArtAodDim': lockScreen.mediaArtAodDim,
+        'mediaArtFilter': lockScreen.mediaArtFilter,
+        'mediaArtFade': lockScreen.mediaArtFade,
+        'mediaArtBlur': lockScreen.mediaArtBlur,
+        'nowPlaying': lockScreen.nowPlaying,
+        'nowPlayingAod': lockScreen.nowPlayingAod,
+        'leftShortcut': lockScreen.leftShortcut,
+        'rightShortcut': lockScreen.rightShortcut,
       },
       'power': <String, Object>{
         'powerButtonAction': power.powerButtonAction.name,
@@ -2204,6 +2351,57 @@ class ShellSettings {
         powerMenuOnLockScreen: lockJson['powerMenuOnLockScreen'] is bool
             ? lockJson['powerMenuOnLockScreen'] as bool
             : defaults.lockScreen.powerMenuOnLockScreen,
+        alwaysOnDisplay: lockJson['alwaysOnDisplay'] is bool
+            ? lockJson['alwaysOnDisplay'] as bool
+            : defaults.lockScreen.alwaysOnDisplay,
+        ambientWallpaper: lockJson['ambientWallpaper'] is bool
+            ? lockJson['ambientWallpaper'] as bool
+            : defaults.lockScreen.ambientWallpaper,
+        depthWallpaper: lockJson['depthWallpaper'] is bool
+            ? lockJson['depthWallpaper'] as bool
+            : defaults.lockScreen.depthWallpaper,
+        mediaArt: lockJson['mediaArt'] is bool
+            ? lockJson['mediaArt'] as bool
+            : defaults.lockScreen.mediaArt,
+        mediaArtAod: lockJson['mediaArtAod'] is bool
+            ? lockJson['mediaArtAod'] as bool
+            : defaults.lockScreen.mediaArtAod,
+        mediaArtAodDim: _integer(
+          lockJson['mediaArtAodDim'],
+          defaults.lockScreen.mediaArtAodDim,
+          0,
+          100,
+        ),
+        mediaArtFilter: _integer(
+          lockJson['mediaArtFilter'],
+          defaults.lockScreen.mediaArtFilter,
+          0,
+          4,
+        ),
+        mediaArtFade: _integer(
+          lockJson['mediaArtFade'],
+          defaults.lockScreen.mediaArtFade,
+          0,
+          100,
+        ),
+        mediaArtBlur: _integer(
+          lockJson['mediaArtBlur'],
+          defaults.lockScreen.mediaArtBlur,
+          0,
+          200,
+        ),
+        nowPlaying: lockJson['nowPlaying'] is bool
+            ? lockJson['nowPlaying'] as bool
+            : defaults.lockScreen.nowPlaying,
+        nowPlayingAod: lockJson['nowPlayingAod'] is bool
+            ? lockJson['nowPlayingAod'] as bool
+            : defaults.lockScreen.nowPlayingAod,
+        leftShortcut: lockJson['leftShortcut'] is String
+            ? lockJson['leftShortcut'] as String
+            : defaults.lockScreen.leftShortcut,
+        rightShortcut: lockJson['rightShortcut'] is String
+            ? lockJson['rightShortcut'] as String
+            : defaults.lockScreen.rightShortcut,
       ),
       power: ShellPowerSettings(
         powerButtonAction: _enumValue(

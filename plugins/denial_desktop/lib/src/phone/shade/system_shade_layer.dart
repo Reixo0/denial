@@ -1,8 +1,11 @@
+import 'dart:async' show StreamSubscription;
+
 import 'package:denial_desktop/src/phone/shade/qs_tile_layout.dart';
 import 'package:denial_desktop/src/core/state/reference_shell_controller.dart';
 import 'package:denial_desktop/src/core/state/reference_shell_metrics.dart';
 import 'package:denial_desktop/src/phone/shade/shade_back.dart';
 
+import 'package:denial_flutter_sdk/state.dart' show denialBridgeProvider;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -60,9 +63,24 @@ class _SystemShadeLayerState extends ConsumerState<SystemShadeLayer>
     _sharedProgress = ref.read(shadeProgressProvider)..parent = _panel;
     ref.read(shadeExpansionProvider).current = _expansion;
     _back = ref.read(shadeBackProvider)..handler = _onBack;
+    // Collapse the shade when the screen turns off (Android
+    // NotificationPanelViewController.onFinishedGoingToSleep).
+    _lifecycle = AppLifecycleListener(onHide: _collapseOnScreenOff);
+    _ambient = ref.read(denialBridgeProvider).ambientDisplay.listen((dark) {
+      if (dark) _collapseOnScreenOff();
+    });
   }
 
   late final ShadeBack _back;
+  late final AppLifecycleListener _lifecycle;
+  StreamSubscription<bool>? _ambient;
+
+  void _collapseOnScreenOff() {
+    if (!mounted) return;
+    ref.read(qsEditingProvider.notifier).stop();
+    ref.read(referenceShellProvider.notifier).closeQuickSettings();
+    _expansion.collapseNow();
+  }
 
   /// A launch out of the shade keeps it on screen until the app covers it.
   late final ShadeLaunch _launch = ref.read(shadeLaunchProvider)
@@ -118,6 +136,8 @@ class _SystemShadeLayerState extends ConsumerState<SystemShadeLayer>
       _sharedProgress.parent = const AlwaysStoppedAnimation(0.0);
     }
     if (_back.handler == _onBack) _back.handler = null;
+    _lifecycle.dispose();
+    _ambient?.cancel();
     _launch.removeListener(_launchChanged);
     final handle = ref.read(shadeExpansionProvider);
     if (identical(handle.current, _expansion)) handle.current = null;

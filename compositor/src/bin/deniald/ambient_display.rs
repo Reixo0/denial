@@ -562,14 +562,13 @@ fn next_minute(now: Instant) -> Instant {
 /// whether a desk shares the session with it.
 fn power_off_to_hold(scanouts: &[Scanout], events: &mut RuntimeState) -> Option<(OutputId, bool)> {
     let frontend = events.wayland.as_ref()?;
-    if !frontend.mobile_shell() {
+    if !frontend.mobile_shell() || !frontend.settings.always_on_display() {
         return None;
     }
     let beside_desk = frontend.phone_with_desk();
     let name = events
         .ambient_display
-        .profile()
-        .filter(|profile| profile.always_on)?
+        .profile()?
         .output
         .clone();
     let scanout = scanouts
