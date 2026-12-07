@@ -10275,6 +10275,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Turn on'**
   String get quickSettingsTurnOn;
+
+  /// Button that saves the edited copied text (clipboard_edit_text_done).
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get clipboardEditDone;
+
+  /// Which app the copied text came from, in the clipboard editor (clipboard_edit_source).
+  ///
+  /// In en, this message translates to:
+  /// **'From {appName}'**
+  String clipboardEditSource(String appName);
+
+  /// Share chip of the clipboard overlay, read aloud (com.android.internal.R.string.share).
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get clipboardShare;
 }
 
 class _AppLocalizationsDelegate

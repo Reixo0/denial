@@ -26,6 +26,7 @@ import 'package:denial_flutter_sdk/wallpaper.dart';
 
 import 'output/input_layout_publisher.dart';
 import '../phone/screenshot/mobile_screenshot_flash.dart';
+import '../phone/clipboard/clipboard_overlay.dart';
 import '../phone/launch/screen_rotation_animation.dart';
 import 'session/power_session_surface.dart';
 import '../phone/volume/pixel_volume_dialog.dart';
@@ -371,6 +372,8 @@ class _ProfileScene extends StatelessWidget {
               const UnlockedAmbientDisplay(),
               // Volume shows over the lock screen too, as on any phone.
               const PixelVolumeDialog(),
+              // Android's clipboard overlay, in the screenshot window layer.
+              const ClipboardOverlay(),
               // Above everything, the lock screen included.
               const MobileScreenshotFlash(),
               const PowerMenuShortcut(),

@@ -196,6 +196,9 @@ mod minimized;
 #[cfg(feature = "flutter")]
 #[path = "wayland_frontend/orientation.rs"]
 pub(super) mod orientation;
+#[cfg(feature = "flutter")]
+#[path = "wayland_frontend/overlay.rs"]
+pub(super) mod overlay;
 #[path = "wayland_frontend/output_power.rs"]
 mod output_power;
 #[cfg(feature = "flutter")]

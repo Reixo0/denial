@@ -13,9 +13,10 @@ pub(super) struct ManagedWindowPresentation {
     pub(super) server_side_decorated: bool,
 }
 
+/// The xdg parent, else the window a denial-overlay-v1 sheet shows over.
 fn xdg_transient_parent_surface(window: &Window) -> Option<WlSurface> {
     let toplevel = window.toplevel()?;
-    with_states(toplevel.wl_surface(), |states| {
+    let parent = with_states(toplevel.wl_surface(), |states| {
         states
             .data_map
             .get::<XdgToplevelSurfaceData>()
@@ -26,7 +27,10 @@ fn xdg_transient_parent_surface(window: &Window) -> Option<WlSurface> {
                     .parent
                     .clone()
             })
-    })
+    });
+    #[cfg(feature = "flutter")]
+    let parent = parent.or_else(|| super::overlay::parent(toplevel.wl_surface()));
+    parent
 }
 
 impl WaylandFrontend {

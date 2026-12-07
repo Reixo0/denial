@@ -21,6 +21,7 @@ import '../../wallpaper/widgets/mobile_wallpaper_selector_layer.dart';
 import '../../phone/shade/connectivity/bluetooth_detail_surface.dart';
 import '../../phone/notifications/notification_banner.dart';
 import '../../phone/shade/dynamic_bar_panel.dart';
+import '../../phone/clipboard/clipboard_overlay.dart';
 import '../system_level_hud.dart';
 import '../../phone/scene/mobile_application_scene.dart';
 import '../../phone/scene/mobile_frame_timing_overlay.dart';
@@ -63,6 +64,7 @@ class DenialShellApp extends StatelessWidget {
           chrome: MobileShellChrome(),
           overLock: MobileShellShade(),
           overlays: <Widget>[
+            ClipboardEditorLayer(),
             NotificationBannerLayer(mobile: true),
             DynamicBarOverlay(),
             MobileWallpaperSelectorLayer(),

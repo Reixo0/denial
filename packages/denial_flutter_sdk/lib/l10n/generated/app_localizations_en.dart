@@ -5784,4 +5784,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get quickSettingsTurnOn => 'Turn on';
+
+  @override
+  String get clipboardEditDone => 'Done';
+
+  @override
+  String clipboardEditSource(String appName) {
+    return 'From $appName';
+  }
+
+  @override
+  String get clipboardShare => 'Share';
 }

@@ -5521,4 +5521,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get quickSettingsTurnOn => '开启';
+
+  @override
+  String get clipboardEditDone => '完成';
+
+  @override
+  String clipboardEditSource(String appName) {
+    return '来自$appName';
+  }
+
+  @override
+  String get clipboardShare => '分享';
 }

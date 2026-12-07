@@ -16,6 +16,7 @@ import 'package:denial_flutter_sdk/settings.dart' show shellSettingsProvider;
 import 'package:denial_flutter_sdk/system_services.dart';
 
 import '../theme/phone_scheme.dart';
+import 'overlay_back.dart';
 import 'predictive_back.dart';
 
 /// Android's edge Back gesture.
@@ -150,6 +151,7 @@ class _MobileBackGestureLayerState extends ConsumerState<MobileBackGestureLayer>
       ),
     );
     final homeBack = !shell.locked && ref.watch(homeBackProvider) != null;
+    final overlayBack = !shell.locked && ref.watch(overlayBackProvider) != null;
     final gestures = ref.watch(shellSettingsProvider.select((s) => s.gestures));
     final size = MediaQuery.sizeOf(context);
     _dp = math.max(1.0, size.shortestSide / (1216 * 160 / 468));
@@ -178,7 +180,11 @@ class _MobileBackGestureLayerState extends ConsumerState<MobileBackGestureLayer>
         // Disabling keeps a gesture in flight alive; its release then finds
         // nothing to go back from.
         IgnorePointer(
-          ignoring: !shell.enabled && !homeBack && widget.onBack == null,
+          ignoring:
+              !shell.enabled &&
+              !homeBack &&
+              !overlayBack &&
+              widget.onBack == null,
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -298,6 +304,7 @@ class _MobileBackGestureLayerState extends ConsumerState<MobileBackGestureLayer>
     final gestures = ref.read(shellSettingsProvider).gestures;
     _predictiveEligible =
         widget.onBack == null &&
+        ref.read(overlayBackProvider) == null &&
         gestures.predictiveBack &&
         !shell.locked &&
         !shell.lockLayerVisible &&
@@ -550,8 +557,15 @@ class _MobileBackGestureLayerState extends ConsumerState<MobileBackGestureLayer>
     _setState(commit ? _ArrowState.committed : _ArrowState.cancelled);
     if (commit) {
       final onBack = widget.onBack;
+      final overlayBack = ref.read(overlayBackProvider);
+      final shellNow = ref.read(referenceShellProvider);
       if (onBack != null) {
         onBack();
+      } else if (overlayBack != null &&
+          !shellNow.locked &&
+          !shellNow.lockLayerVisible) {
+        // A shell page over the app.
+        overlayBack();
       } else if (!ref.read(referenceShellProvider.notifier).navigateBack()) {
         // Nothing of the system's to go back from: home's own, if open
         // and not under the lock screen.

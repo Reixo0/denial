@@ -1710,5 +1710,8 @@
   "quickSettingsTurnOff": "关闭",
   "quickSettingsMobileDataOnTitle": "要开启移动数据网络吗？",
   "quickSettingsMobileDataOnMessage": "使用移动数据网络可能会根据您的移动服务套餐产生费用。",
-  "quickSettingsTurnOn": "开启"
+  "quickSettingsTurnOn": "开启",
+  "clipboardEditDone": "完成",
+  "clipboardEditSource": "来自{appName}",
+  "clipboardShare": "分享"
 }

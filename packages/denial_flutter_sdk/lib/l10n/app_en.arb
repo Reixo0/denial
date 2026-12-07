@@ -7507,5 +7507,11 @@
   "quickSettingsMobileDataOnMessage": "Using mobile data may incur charges based on your mobile service plan.",
   "@quickSettingsMobileDataOnMessage": {"description": "Confirmation message when turning mobile data on."},
   "quickSettingsTurnOn": "Turn on",
-  "@quickSettingsTurnOn": {"description": "Confirmation button."}
+  "@quickSettingsTurnOn": {"description": "Confirmation button."},
+  "clipboardEditDone": "Done",
+  "@clipboardEditDone": {"description": "Button that saves the edited copied text (clipboard_edit_text_done)."},
+  "clipboardEditSource": "From {appName}",
+  "@clipboardEditSource": {"description": "Which app the copied text came from, in the clipboard editor (clipboard_edit_source).", "placeholders": {"appName": {"type": "String"}}},
+  "clipboardShare": "Share",
+  "@clipboardShare": {"description": "Share chip of the clipboard overlay, read aloud (com.android.internal.R.string.share)."}
 }
