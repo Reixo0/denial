@@ -140,20 +140,31 @@ class _MobileNotificationBannerViewState
     return PixelShadeViewport(
       child: Builder(
         builder: (context) {
+          final size = MediaQuery.sizeOf(context);
           final padding = MediaQuery.viewPaddingOf(context);
-          _width = MediaQuery.sizeOf(context).width;
+          _width = size.width;
           _scale = PixelShadeViewport.scaleOf(context);
+          final landscape = size.width > size.height;
           final top =
               padding.top +
               ReferenceShellMetrics.statusBarHeight /
                   PixelShadeViewport.scaleOf(context) +
               _statusBarPadding;
+          final maxBannerWidth = landscape
+              ? ((size.width -
+                        padding.left -
+                        padding.right -
+                        2 * _sideMargin -
+                        16) /
+                    2)
+                    .clamp(280.0, 460.0)
+              : double.infinity;
           return Align(
-            alignment: Alignment.topCenter,
+            alignment: landscape ? Alignment.topRight : Alignment.topCenter,
             child: AnimatedSwitcher(
               duration: duration,
               layoutBuilder: (current, previous) => Stack(
-                alignment: Alignment.topCenter,
+                alignment: landscape ? Alignment.topRight : Alignment.topCenter,
                 clipBehavior: Clip.none,
                 children: [...previous, ?current],
               ),
@@ -207,9 +218,12 @@ class _MobileNotificationBannerViewState
                         // Room for the pinned elevation's shadow.
                         24,
                       ),
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: _card(notification),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: maxBannerWidth),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: _card(notification),
+                        ),
                       ),
                     ),
             ),

@@ -447,6 +447,9 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
   /// The full quick settings' tile pages; each pull starts on the first.
   final PageController _pages = PageController();
 
+  /// The landscape split-shade left column's vertical scroll (resets on close).
+  final ScrollController _leftScroll = ScrollController();
+
   /// Thresholds of the quick settings' fraction that change what the parts
   /// do (the list takes touches only on the quick tiles, the pages scroll
   /// only in the full quick settings): rebuilt only when crossed.
@@ -527,6 +530,14 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
         if (mounted) ref.read(flashlightProvider.notifier).refresh();
       });
     }
+    if (!_closedBefore && p <= 0.001) {
+      if (_leftScroll.hasClients && _leftScroll.offset != 0) {
+        _leftScroll.jumpTo(0);
+      }
+      if (_pages.hasClients && (_pages.page ?? 0) != 0) {
+        _pages.jumpToPage(0);
+      }
+    }
     _closedBefore = p <= 0.001;
   }
 
@@ -547,6 +558,9 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
       // Closed: every pull starts on the first tile page, out of editing.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_pages.hasClients && (_pages.page ?? 0) != 0) _pages.jumpToPage(0);
+        if (_leftScroll.hasClients && _leftScroll.offset != 0) {
+          _leftScroll.jumpTo(0);
+        }
         if (mounted && ref.read(qsEditingProvider)) {
           ref.read(qsEditingProvider.notifier).stop();
         }
@@ -561,6 +575,7 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
     widget.progress.removeListener(_trackOpen);
     _expansion.removeListener(_trackQs);
     _edit.dispose();
+    _leftScroll.dispose();
     _listScroll.dispose();
     _qsCollapsed.dispose();
     _qsFull.dispose();
@@ -1400,6 +1415,7 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
         child: ShadeStackLayout(
           panel: widget.progress,
           qs: _expansion,
+          splitShade: landscape,
           overshoot: widget.expansion.overshoot,
           overscroll: widget.expansion.overscroll,
           brightnessMirror: widget.expansion.brightnessMirror,
@@ -1438,87 +1454,201 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
                 part: part.slot,
                 child: RepaintBoundary(child: _PixelHeader(part: part)),
               ),
-            ShadeStackSlot(
-              part: ShadePart.slider,
-              child: sliderShown == QsBrightnessSliderShown.never
-                  ? const SizedBox.shrink()
-                  : Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: _BrightnessSlider(
-                        onDraggingChanged: widget.expansion.setBrightnessMirror,
-                      ),
-                    ),
-            ),
-            ShadeStackSlot(
-              part: ShadePart.grid,
-              child: RepaintBoundary(
-                child: SizedBox(
-                  height: gridHeight,
-                  // The pages scroll only in the full quick settings.
-                  child: ValueListenableBuilder<bool>(
-                    valueListenable: _qsFull,
-                    builder: (context, full, _) => PixelPagedTileGrid(
-                      tiles: tiles,
-                      controller: _pages,
-                      scrollable: full,
-                      columns: columns,
-                      maxRows: rowsPerPage,
-                      motion: quickRows == _tileMotion.sharedRows
-                          ? _tileMotion
-                          : QsTileMotion(
-                              sharedRows: quickRows,
-                              squish: _tileMotion.squish,
-                              contentAlpha: _tileMotion.contentAlpha,
-                              quickTilesAlpha: _tileMotion.quickTilesAlpha,
-                            ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            ShadeStackSlot(
-              part: ShadePart.gridFooter,
-              child: RepaintBoundary(
-                child: SizedBox(
-                  height: PixelPagedTileGrid.footerHeight,
-                  // AOSP FooterBar: the build number (EvolutionX: data
-                  // usage) at the start, the page dots centred, the edit
-                  // button at the end.
-                  child: Row(
+            if (landscape)
+              ShadeStackSlot(
+                part: ShadePart.grid,
+                child: SingleChildScrollView(
+                  controller: _leftScroll,
+                  physics: const ClampingScrollPhysics(),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      const Expanded(child: _DataUsageLine()),
-                      PixelPagerDots(controller: _pages, count: pages.length),
-                      Expanded(
-                        child: Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          // EvolutionX's qs_footer_show_edit.
-                          child:
-                              ref.watch(
-                                shellSettingsProvider.select(
-                                  (s) => s.quickSettings.showEdit,
+                      if (!sliderAtBottom &&
+                          sliderShown != QsBrightnessSliderShown.never)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: _BrightnessSlider(
+                            onDraggingChanged:
+                                widget.expansion.setBrightnessMirror,
+                          ),
+                        ),
+                      AnimatedBuilder(
+                        animation: widget.expansion.brightnessMirror,
+                        builder: (context, child) {
+                          final alpha =
+                              1 -
+                              widget.expansion.brightnessMirror.value.clamp(
+                                0.0,
+                                1.0,
+                              );
+                          return IgnorePointer(
+                            ignoring: alpha < 0.5,
+                            child: Opacity(opacity: alpha, child: child),
+                          );
+                        },
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            RepaintBoundary(
+                              child: SizedBox(
+                                height: gridHeight,
+                                child: PixelPagedTileGrid(
+                                  tiles: tiles,
+                                  controller: _pages,
+                                  scrollable: true,
+                                  columns: columns,
+                                  maxRows: rowsPerPage,
                                 ),
-                              )
-                              ? _EditButton(
-                                  onTap: () => _unlocked(
-                                    ref.read(qsEditingProvider.notifier).start,
-                                  ),
-                                )
-                              : const SizedBox.shrink(),
+                              ),
+                            ),
+                            RepaintBoundary(
+                              child: SizedBox(
+                                height: PixelPagedTileGrid.footerHeight,
+                                child: Row(
+                                  children: <Widget>[
+                                    const Expanded(child: _DataUsageLine()),
+                                    PixelPagerDots(
+                                      controller: _pages,
+                                      count: pages.length,
+                                    ),
+                                    Expanded(
+                                      child: Align(
+                                        alignment:
+                                            AlignmentDirectional.centerEnd,
+                                        child:
+                                            ref.watch(
+                                              shellSettingsProvider.select(
+                                                (s) => s.quickSettings.showEdit,
+                                              ),
+                                            )
+                                            ? _EditButton(
+                                                onTap: () => _unlocked(
+                                                  ref
+                                                      .read(
+                                                        qsEditingProvider
+                                                            .notifier,
+                                                      )
+                                                      .start,
+                                                ),
+                                              )
+                                            : const SizedBox.shrink(),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            if (mediaShown)
+                              const Padding(
+                                padding: EdgeInsets.only(
+                                  top: PixelMediaCard.gap,
+                                ),
+                                child: RepaintBoundary(child: PixelMediaCard()),
+                              ),
+                          ],
                         ),
                       ),
+                      if (sliderAtBottom &&
+                          sliderShown != QsBrightnessSliderShown.never)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: _BrightnessSlider(
+                            onDraggingChanged:
+                                widget.expansion.setBrightnessMirror,
+                          ),
+                        ),
                     ],
                   ),
                 ),
+              )
+            else ...<Widget>[
+              ShadeStackSlot(
+                part: ShadePart.slider,
+                child: sliderShown == QsBrightnessSliderShown.never
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: _BrightnessSlider(
+                          onDraggingChanged:
+                              widget.expansion.setBrightnessMirror,
+                        ),
+                      ),
               ),
-            ),
-            if (mediaShown)
-              const ShadeStackSlot(
-                part: ShadePart.media,
-                child: Padding(
-                  padding: EdgeInsets.only(top: PixelMediaCard.gap),
-                  child: RepaintBoundary(child: PixelMediaCard()),
+              ShadeStackSlot(
+                part: ShadePart.grid,
+                child: RepaintBoundary(
+                  child: SizedBox(
+                    height: gridHeight,
+                    // The pages scroll only in the full quick settings.
+                    child: ValueListenableBuilder<bool>(
+                      valueListenable: _qsFull,
+                      builder: (context, full, _) => PixelPagedTileGrid(
+                        tiles: tiles,
+                        controller: _pages,
+                        scrollable: full,
+                        columns: columns,
+                        maxRows: rowsPerPage,
+                        motion: quickRows == _tileMotion.sharedRows
+                            ? _tileMotion
+                            : QsTileMotion(
+                                sharedRows: quickRows,
+                                squish: _tileMotion.squish,
+                                contentAlpha: _tileMotion.contentAlpha,
+                                quickTilesAlpha: _tileMotion.quickTilesAlpha,
+                              ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
+              ShadeStackSlot(
+                part: ShadePart.gridFooter,
+                child: RepaintBoundary(
+                  child: SizedBox(
+                    height: PixelPagedTileGrid.footerHeight,
+                    // AOSP FooterBar: the build number (EvolutionX: data
+                    // usage) at the start, the page dots centred, the edit
+                    // button at the end.
+                    child: Row(
+                      children: <Widget>[
+                        const Expanded(child: _DataUsageLine()),
+                        PixelPagerDots(controller: _pages, count: pages.length),
+                        Expanded(
+                          child: Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            // EvolutionX's qs_footer_show_edit.
+                            child:
+                                ref.watch(
+                                  shellSettingsProvider.select(
+                                    (s) => s.quickSettings.showEdit,
+                                  ),
+                                )
+                                ? _EditButton(
+                                    onTap: () => _unlocked(
+                                      ref
+                                          .read(qsEditingProvider.notifier)
+                                          .start,
+                                    ),
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              if (mediaShown)
+                const ShadeStackSlot(
+                  part: ShadePart.media,
+                  child: Padding(
+                    padding: EdgeInsets.only(top: PixelMediaCard.gap),
+                    child: RepaintBoundary(child: PixelMediaCard()),
+                  ),
+                ),
+            ],
             // AOSP: the footer actions (settings, power) belong to the full
             // quick settings, under the tiles; they grow in with it.
             ShadeStackSlot(
@@ -1581,7 +1711,7 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
                   builder: (context, collapsed, _) => _Notifications(
                     progress: widget.progress,
                     closed: widget.closed,
-                    active: widget.active && collapsed,
+                    active: widget.active && (landscape || collapsed),
                     expansion: widget.expansion,
                     scroll: _listScroll,
                   ),

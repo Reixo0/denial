@@ -233,7 +233,7 @@ class ShadeExpansion {
   static final _catchUpDuration = androidDuration(150);
 
   void _pullBoth() {
-    if (pullsBoth.value) return;
+    if (splitShade || pullsBoth.value) return;
     qs.stop();
     _bothScale = 1;
     pullsBoth.value = true;
@@ -269,7 +269,9 @@ class ShadeExpansion {
   /// Android closes a shade with open quick settings with both
   /// (`collapse`: isExpandImmediate).
   void _closeBoth() {
-    if (pullsBoth.value || qs.value <= 0 || panel.value <= 0) return;
+    if (splitShade || pullsBoth.value || qs.value <= 0 || panel.value <= 0) {
+      return;
+    }
     qs.stop();
     final given = _bothQs;
     if (given <= 0) return;
@@ -299,6 +301,10 @@ class ShadeExpansion {
   final void Function(bool pulled)? onDragMove;
   final void Function(bool open, double velocity)? onDragEnd;
 
+  /// Landscape split shade: one pull opens full QS (left) and notifications
+  /// (right) together, with no two-stage QQS -> QS expansion.
+  bool splitShade = false;
+
   double screenTravel = 600;
 
   /// Where the notifications end on the screen while there are few; more
@@ -306,6 +312,7 @@ class ShadeExpansion {
   double? contentBottom;
 
   double get panelTravel {
+    if (splitShade) return screenTravel;
     final bottom = contentBottom;
     if (bottom == null || pullsBoth.value) return screenTravel;
     return bottom.clamp(screenTravel * 0.2, screenTravel);
@@ -477,6 +484,10 @@ class ShadeExpansion {
 
   _Moving? _choose(double dy) {
     if (_fromStatusBar || pullsBoth.value) return _Moving.panel;
+    if (splitShade) {
+      if (dy > 0) return panel.value < 1 ? _Moving.panel : null;
+      return _Moving.panel;
+    }
     if (dy > 0) {
       if (panel.value < 1) return _Moving.panel;
       return _qsAllowed && qs.value < 1 ? _Moving.quickSettings : null;
@@ -602,7 +613,9 @@ class ShadeExpansion {
   /// Back, or a close, of the full quick settings to the quick tiles
   /// (animateCloseQs); false when they are not open.
   bool collapseQs() {
-    if (qs.value <= 0 || pullsBoth.value || _dragging) return false;
+    if (splitShade || qs.value <= 0 || pullsBoth.value || _dragging) {
+      return false;
+    }
     if (!qs.isAnimating || _qsTarget > 0) flingQs(0);
     return true;
   }

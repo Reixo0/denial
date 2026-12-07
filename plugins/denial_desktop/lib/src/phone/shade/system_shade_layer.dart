@@ -169,10 +169,15 @@ class _SystemShadeLayerState extends ConsumerState<SystemShadeLayer>
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
+    final isLandscape = size.width > size.height;
     _expansion
+      ..splitShade = isLandscape
       ..screenTravel = ReferenceShellMetrics.quickSettingsPanelExtent(size)
       ..dp = PixelShadeViewport.scaleFor(size)
       ..reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (isLandscape && _expansion.qs.value > 0 && !_expansion.dragging) {
+      _expansion.qs.value = 0;
+    }
     final closed =
         ref.watch(
           referenceShellProvider.select(

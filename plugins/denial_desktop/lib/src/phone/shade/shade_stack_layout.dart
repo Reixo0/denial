@@ -134,6 +134,7 @@ class ShadeStackLayout extends MultiChildRenderObjectWidget {
     super.key,
     required this.panel,
     required this.qs,
+    this.splitShade = false,
     required this.overshoot,
     required this.overscroll,
     required this.brightnessMirror,
@@ -158,6 +159,7 @@ class ShadeStackLayout extends MultiChildRenderObjectWidget {
 
   final Animation<double> panel;
   final Animation<double> qs;
+  final bool splitShade;
 
   /// How far past its place a fling open has carried the notification
   /// stack (ShadeExpansion.overshoot).
@@ -216,6 +218,7 @@ class ShadeStackLayout extends MultiChildRenderObjectWidget {
   RenderShadeStack createRenderObject(BuildContext context) => RenderShadeStack(
     panel: panel,
     qs: qs,
+    splitShade: splitShade,
     overshoot: overshoot,
     overscroll: overscroll,
     brightnessMirror: brightnessMirror,
@@ -242,6 +245,7 @@ class ShadeStackLayout extends MultiChildRenderObjectWidget {
     renderObject
       ..panel = panel
       ..qs = qs
+      ..splitShade = splitShade
       ..overshoot = overshoot
       ..overscroll = overscroll
       ..brightnessMirror = brightnessMirror
@@ -386,6 +390,7 @@ class RenderShadeStack extends RenderBox
   RenderShadeStack({
     required this._panel,
     required this._qs,
+    required this._splitShade,
     required this._overshoot,
     required this._overscroll,
     required this._brightnessMirror,
@@ -438,6 +443,21 @@ class RenderShadeStack extends RenderBox
     if (attached) _qs.addListener(markNeedsPaint);
     markNeedsPaint();
   }
+
+  bool _splitShade;
+  bool get splitShade => _splitShade;
+  set splitShade(bool value) {
+    if (value == _splitShade) return;
+    _splitShade = value;
+    markNeedsLayout();
+  }
+
+  static const double _splitGutter = 16;
+  static const double _splitHeaderCentre = 22;
+  static const double _splitColTop = 46;
+  static const double _splitBottomMargin = 10;
+  static const double _splitListTopPad = 12;
+  double _splitListTop = _splitColTop;
 
   Animation<double> _overshoot;
   Animation<double> get overshoot => _overshoot;
@@ -693,6 +713,10 @@ class RenderShadeStack extends RenderBox
   @override
   void performLayout() {
     size = constraints.biggest;
+    if (_splitShade) {
+      _performSplitLayout();
+      return;
+    }
     final width = size.width;
     for (var child = firstChild; child != null; child = childAfter(child)) {
       final part = (child.parentData! as _ShadeStackParentData).part;
@@ -739,8 +763,68 @@ class RenderShadeStack extends RenderBox
     onTravel(size.height + _Places.stackPastBottom - _stackTop);
   }
 
+  void _performSplitLayout() {
+    final width = size.width;
+    final colWidth = math.max(0.0, (width - _splitGutter) / 2);
+    RenderBox? gridChild;
+    for (var child = firstChild; child != null; child = childAfter(child)) {
+      final part = (child.parentData! as _ShadeStackParentData).part;
+      switch (part) {
+        case ShadePart.clock ||
+            ShadePart.date ||
+            ShadePart.icons ||
+            ShadePart.carrier:
+          child.layout(
+            BoxConstraints.loose(Size(width, 64)),
+            parentUsesSize: true,
+          );
+        case ShadePart.grid:
+          gridChild = child;
+        case ShadePart.list:
+          break;
+        default:
+          child.layout(
+            BoxConstraints.tightFor(width: colWidth),
+            parentUsesSize: true,
+          );
+      }
+    }
+    final footerH = _height(ShadePart.footer);
+    final leftMaxH = math.max(
+      0.0,
+      size.height - _splitColTop - _splitBottomMargin - footerH - 4,
+    );
+    gridChild?.layout(
+      BoxConstraints(
+        minWidth: colWidth,
+        maxWidth: colWidth,
+        maxHeight: leftMaxH,
+      ),
+      parentUsesSize: true,
+    );
+    _splitListTop = _splitColTop;
+    final listAvail = math.max(
+      0.0,
+      size.height - _splitListTop - _splitBottomMargin,
+    );
+    _child(ShadePart.list)?.layout(
+      BoxConstraints(
+        minWidth: colWidth,
+        maxWidth: colWidth,
+        minHeight: math.max(0.0, listAvail - _splitListTopPad),
+        maxHeight: listAvail,
+      ),
+      parentUsesSize: true,
+    );
+    onTravel(size.height);
+  }
+
   /// Where each part is, how big and how visible at the current fractions.
   void _place() {
+    if (_splitShade) {
+      _placeSplit();
+      return;
+    }
     final e = qs.value.clamp(0.0, 1.0);
     final p = panel.value.clamp(0.0, 1.0);
     final width = size.width;
@@ -950,6 +1034,128 @@ class RenderShadeStack extends RenderBox
             hittable &&
             alpha > 0 &&
             (data.part == ShadePart.slider || mirrorFade >= 0.5);
+    }
+  }
+
+  void _placeSplit() {
+    final p = panel.value.clamp(0.0, 1.0);
+    final width = size.width;
+    final colWidth = math.max(0.0, (width - _splitGutter) / 2);
+    final rightX = colWidth + _splitGutter;
+    final past = (overshoot.value - overscroll.value) * p;
+    final slideY = -36 * (1 - p) + past;
+    final mirrorFade = 1 - _brightnessMirror.value.clamp(0.0, 1.0);
+    final headerAlpha = ShadeReveal.headerAlpha(p);
+    final sliderHeight = _height(ShadePart.slider);
+    final hasSlider = sliderHeight > 0;
+    final gridHeight = _height(ShadePart.grid);
+    final gridFooterHeight = _height(ShadePart.gridFooter);
+    final leftTop = _splitColTop + slideY;
+    final topSliderOffset =
+        !_sliderAtBottom && hasSlider ? sliderHeight + 4 : 0.0;
+    final gridTop = leftTop + topSliderOffset;
+    final panelTop = _splitListTop + slideY;
+    final panelBottom = math.max(
+      panelTop,
+      size.height - _splitBottomMargin + past,
+    );
+    _edge = RRect.fromRectAndRadius(
+      Rect.fromLTRB(rightX, panelTop, width, panelBottom),
+      const Radius.circular(_Places.panelRadius),
+    );
+    _panelAlpha = p * mirrorFade * _contentFade.value;
+    _quickTilesClear = true;
+
+    for (var child = firstChild; child != null; child = childAfter(child)) {
+      final data = child.parentData! as _ShadeStackParentData;
+      final h = child.size.height;
+      final w = child.size.width;
+      var x = 0.0;
+      var y = 0.0;
+      var alpha = p;
+      _ShadeClip clip = _ShadeClip.none;
+      var hittable = p >= 0.5;
+      switch (data.part) {
+        case ShadePart.clock:
+          x = 0;
+          y = _splitHeaderCentre - h / 2;
+          alpha = 1;
+          hittable = false;
+        case ShadePart.date:
+          x = _width(ShadePart.clock) + _Places.dateAfterClock;
+          y = _splitHeaderCentre - h / 2;
+          alpha = 1;
+          hittable = false;
+        case ShadePart.icons:
+          x = width - w;
+          y = _splitHeaderCentre - h / 2;
+          alpha = 1;
+          hittable = false;
+        case ShadePart.carrier:
+          x = width - _width(ShadePart.icons) - w - 10;
+          y = _splitHeaderCentre - h / 2;
+          alpha = x > _width(ShadePart.clock) + _width(ShadePart.date) + 24
+              ? 1
+              : 0;
+          hittable = false;
+        case ShadePart.slider:
+          if (!hasSlider) {
+            alpha = 0;
+            hittable = false;
+          } else if (_sliderAtBottom) {
+            x = 0;
+            y = gridTop + gridHeight + gridFooterHeight + 4;
+          } else {
+            x = 0;
+            y = leftTop;
+          }
+        case ShadePart.grid:
+          x = 0;
+          y = leftTop;
+        case ShadePart.gridFooter:
+          x = 0;
+          y = gridTop + gridHeight;
+        case ShadePart.media:
+          x = 0;
+          y = gridTop + gridHeight + gridFooterHeight;
+        case ShadePart.footer:
+          x = 0;
+          y = size.height - _splitBottomMargin - h + slideY * 0.5;
+          hittable = p >= 0.9;
+        case ShadePart.list:
+          x = rightX;
+          y = panelTop;
+          alpha = LockShadeHandover.active ? 1 : AndroidStackExpansion.alpha(p);
+          clip = _ShadeClip.inPanel;
+        case null:
+          alpha = 0;
+          hittable = false;
+      }
+      if (data.part
+          case ShadePart.clock ||
+              ShadePart.date ||
+              ShadePart.icons ||
+              ShadePart.carrier) {
+        alpha *= headerAlpha * _headerFade.value;
+      } else {
+        alpha *= _contentFade.value;
+      }
+      // In split shade the slider lives inside ShadePart.grid, which fades its
+      // own non-slider children during brightnessMirror.
+      if (data.part != ShadePart.slider && data.part != ShadePart.grid) {
+        alpha *= mirrorFade;
+      }
+      data
+        ..place = Offset(x, y)
+        ..scale = 1.0
+        ..clip = clip
+        ..alpha = alpha
+        ..hittable =
+            hittable &&
+            alpha > 0 &&
+            (data.part == ShadePart.slider ||
+                data.part == ShadePart.grid ||
+                mirrorFade >= 0.5);
     }
   }
 
@@ -1205,7 +1411,12 @@ class RenderShadeStack extends RenderBox
       if (data.clip == _ShadeClip.abovePanel && position.dy >= _edge.top) {
         continue;
       }
-      if (data.clip == _ShadeClip.inPanel && position.dy < _edge.top) continue;
+      if (data.clip == _ShadeClip.inPanel &&
+          (_splitShade
+              ? !_edge.outerRect.contains(position)
+              : position.dy < _edge.top)) {
+        continue;
+      }
       final hit = result.addWithPaintOffset(
         offset: data.place,
         position: position,
