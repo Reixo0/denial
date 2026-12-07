@@ -160,6 +160,11 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
   );
   bool _credentialShown = false;
 
+  /// True while the user's finger is directly driving `_credentialReveal`
+  /// (pulling the bouncer up from the lock face or dragging it back down).
+  bool _bouncerDragging = false;
+  double _dismissDragOffset = 0.0;
+
   /// Which credential the reveal last showed, so a keypad keeps fading out
   /// after it is dismissed and the password panel never borrows it.
   _LockCredential _revealed = _LockCredential.password;
@@ -284,6 +289,9 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
         _lockContent.value = hideFace ? 0.0 : 1.0;
         _motion.stop();
         _face.value = Offset.zero;
+        return;
+      }
+      if (_bouncerDragging) {
         return;
       }
       if (shown) {
@@ -666,7 +674,10 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                         ? _authenticationVisible ||
                               authentication.busy ||
                               authentication.resultMessage != null
-                        : credentialShown && !pinMode))
+                        : !pinMode &&
+                              (credentialShown ||
+                                  _bouncerDragging ||
+                                  _credentialReveal.value > 0)))
                   _LockAuthenticationPanel(
                     desktop: widget.desktop,
                     // Peeking under the finger: shown as already asking,
@@ -685,6 +696,19 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                         ? () => _switchCredential(password: pinMode)
                         : null,
                     usingPin: pinMode,
+                    reveal: widget.desktop
+                        ? kAlwaysCompleteAnimation
+                        : _pinStageReveal,
+                    interactive: widget.desktop ? true : credentialShown,
+                    onDismissDragStart: widget.desktop
+                        ? null
+                        : _beginDismissDrag,
+                    onDismissDragUpdate: widget.desktop
+                        ? null
+                        : (dy) => _updateDismissDrag(dy, size.height),
+                    onDismissDragEnd: widget.desktop
+                        ? null
+                        : (v) => _endDismissDrag(size.height, v),
                   ),
                 // Back over the password panel: the keyboard first, then the
                 // panel (the shell's own strips stand down while locked).
@@ -804,13 +828,16 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
     }
 
     _swipeOffset += delta.dy;
-    if (!_peeked &&
-        !_authenticationVisible &&
-        -_swipeOffset >= _bouncerPeekFraction * height) {
+    if (!_authenticationVisible && -_swipeOffset > 0) {
+      final t = (-_swipeOffset / _dragDistance(height)).clamp(0.0, 1.0);
+      final wasDragging = _bouncerDragging;
+      _bouncerDragging = true;
       _peeked = true;
-      // Shown only: deniald's prompt starts once the release opens it, so
-      // the password field gets the keyboard as on any other open.
-      setState(() => _authenticationVisible = true);
+      _credentialReveal.value = t;
+      _lockContent.value = (1.0 - t * 1.4).clamp(0.0, 1.0);
+      if (!wasDragging) {
+        setState(() {});
+      }
     }
   }
 
@@ -845,14 +872,70 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
     } else {
       opens = travel > _bouncerOpenFraction * height;
     }
-    final peeked = _peeked;
+    final wasDragging = _bouncerDragging;
+    _bouncerDragging = false;
     _peeked = false;
-    // The bouncer no longer takes the face's swipe.
-    if (peeked) setState(() {});
     if (opens) {
+      _credentialReveal.forward();
+      _lockContent.animateTo(
+        0,
+        duration: androidDuration(100),
+        curve: Curves.linear,
+      );
       _showAuthentication();
-    } else if (peeked) {
+    } else if (wasDragging) {
+      _credentialReveal.reverse();
+      _lockContent.animateTo(
+        1,
+        duration: androidDuration(200),
+        curve: const Cubic(0, 0, 0.2, 1),
+      );
+      setState(() {});
+    }
+  }
+
+  void _beginDismissDrag() {
+    if (widget.unlockProgress.value > 0.0) return;
+    _bouncerDragging = true;
+    _dismissDragOffset = 0.0;
+    _credentialReveal.stop();
+    _lockContent.stop();
+  }
+
+  void _updateDismissDrag(double dy, double height) {
+    if (!_bouncerDragging || widget.unlockProgress.value > 0.0) return;
+    _dismissDragOffset = math.max(0.0, _dismissDragOffset + dy);
+    final t = (1.0 - _dismissDragOffset / _dragDistance(height)).clamp(
+      0.0,
+      1.0,
+    );
+    _credentialReveal.value = t;
+    _lockContent.value = (1.0 - t * 1.4).clamp(0.0, 1.0);
+  }
+
+  void _endDismissDrag(double height, double velocity) {
+    if (!_bouncerDragging) return;
+    _bouncerDragging = false;
+    final dp = _KeyguardGeometry(MediaQuery.sizeOf(context)).dp;
+    final dismisses =
+        velocity >= _bouncerFlingVelocity * dp ||
+        _dismissDragOffset > _dragDistance(height) * 0.28;
+    _dismissDragOffset = 0.0;
+    if (dismisses) {
+      _credentialReveal.reverse();
+      _lockContent.animateTo(
+        1,
+        duration: androidDuration(200),
+        curve: const Cubic(0, 0, 0.2, 1),
+      );
       _cancelAuthentication();
+    } else {
+      _credentialReveal.forward();
+      _lockContent.animateTo(
+        0,
+        duration: androidDuration(120),
+        curve: Curves.linear,
+      );
     }
   }
 

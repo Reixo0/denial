@@ -683,6 +683,23 @@ class ShellLockScreenSettings {
     this.nowPlayingAod = true,
     this.leftShortcut = 'flashlight',
     this.rightShortcut = 'camera',
+    this.chargingAnimation = true,
+    this.chargingAnimationStyle = 3,
+    this.chargingRippleOpacity = 60,
+    this.chargingGlowIntensity = 80,
+    this.chargingArcCount = 3,
+    this.chargingColorMode = 0,
+    this.chargingShowOnLockscreen = true,
+    this.chargingShowOnAod = true,
+    this.edgeLight = false,
+    this.edgeLightPulseCount = 3,
+    this.edgeLightStrokeWidth = 8,
+    this.edgeLightSpread = 0,
+    this.edgeLightIntensity = 0,
+    this.edgeLightColorMode = 'accent',
+    this.edgeLightStyle = 'default',
+    this.edgeLightAnimation = 'none',
+    this.edgeLightCustomColor = '#FFFFFF',
   });
 
   static const defaultCallsApp = 'org.denialwm.Calls';
@@ -739,6 +756,27 @@ class ShellLockScreenSettings {
   final String leftShortcut;
   final String rightShortcut;
 
+  /// EvolutionX's charging_animation_enabled and options.
+  final bool chargingAnimation;
+  final int chargingAnimationStyle;
+  final int chargingRippleOpacity;
+  final int chargingGlowIntensity;
+  final int chargingArcCount;
+  final int chargingColorMode;
+  final bool chargingShowOnLockscreen;
+  final bool chargingShowOnAod;
+
+  /// EvolutionX's edge_light_enabled and options.
+  final bool edgeLight;
+  final int edgeLightPulseCount;
+  final int edgeLightStrokeWidth;
+  final int edgeLightSpread;
+  final int edgeLightIntensity;
+  final String edgeLightColorMode;
+  final String edgeLightStyle;
+  final String edgeLightAnimation;
+  final String edgeLightCustomColor;
+
   ShellLockScreenSettings copyWith({
     bool? useSystemWallpaper,
     double? dimAmount,
@@ -762,6 +800,23 @@ class ShellLockScreenSettings {
     bool? nowPlayingAod,
     String? leftShortcut,
     String? rightShortcut,
+    bool? chargingAnimation,
+    int? chargingAnimationStyle,
+    int? chargingRippleOpacity,
+    int? chargingGlowIntensity,
+    int? chargingArcCount,
+    int? chargingColorMode,
+    bool? chargingShowOnLockscreen,
+    bool? chargingShowOnAod,
+    bool? edgeLight,
+    int? edgeLightPulseCount,
+    int? edgeLightStrokeWidth,
+    int? edgeLightSpread,
+    int? edgeLightIntensity,
+    String? edgeLightColorMode,
+    String? edgeLightStyle,
+    String? edgeLightAnimation,
+    String? edgeLightCustomColor,
   }) {
     return ShellLockScreenSettings(
       useSystemWallpaper: useSystemWallpaper ?? this.useSystemWallpaper,
@@ -787,6 +842,27 @@ class ShellLockScreenSettings {
       nowPlayingAod: nowPlayingAod ?? this.nowPlayingAod,
       leftShortcut: leftShortcut ?? this.leftShortcut,
       rightShortcut: rightShortcut ?? this.rightShortcut,
+      chargingAnimation: chargingAnimation ?? this.chargingAnimation,
+      chargingAnimationStyle:
+          chargingAnimationStyle ?? this.chargingAnimationStyle,
+      chargingRippleOpacity:
+          chargingRippleOpacity ?? this.chargingRippleOpacity,
+      chargingGlowIntensity:
+          chargingGlowIntensity ?? this.chargingGlowIntensity,
+      chargingArcCount: chargingArcCount ?? this.chargingArcCount,
+      chargingColorMode: chargingColorMode ?? this.chargingColorMode,
+      chargingShowOnLockscreen:
+          chargingShowOnLockscreen ?? this.chargingShowOnLockscreen,
+      chargingShowOnAod: chargingShowOnAod ?? this.chargingShowOnAod,
+      edgeLight: edgeLight ?? this.edgeLight,
+      edgeLightPulseCount: edgeLightPulseCount ?? this.edgeLightPulseCount,
+      edgeLightStrokeWidth: edgeLightStrokeWidth ?? this.edgeLightStrokeWidth,
+      edgeLightSpread: edgeLightSpread ?? this.edgeLightSpread,
+      edgeLightIntensity: edgeLightIntensity ?? this.edgeLightIntensity,
+      edgeLightColorMode: edgeLightColorMode ?? this.edgeLightColorMode,
+      edgeLightStyle: edgeLightStyle ?? this.edgeLightStyle,
+      edgeLightAnimation: edgeLightAnimation ?? this.edgeLightAnimation,
+      edgeLightCustomColor: edgeLightCustomColor ?? this.edgeLightCustomColor,
     );
   }
 
@@ -814,7 +890,24 @@ class ShellLockScreenSettings {
         other.nowPlaying == nowPlaying &&
         other.nowPlayingAod == nowPlayingAod &&
         other.leftShortcut == leftShortcut &&
-        other.rightShortcut == rightShortcut;
+        other.rightShortcut == rightShortcut &&
+        other.chargingAnimation == chargingAnimation &&
+        other.chargingAnimationStyle == chargingAnimationStyle &&
+        other.chargingRippleOpacity == chargingRippleOpacity &&
+        other.chargingGlowIntensity == chargingGlowIntensity &&
+        other.chargingArcCount == chargingArcCount &&
+        other.chargingColorMode == chargingColorMode &&
+        other.chargingShowOnLockscreen == chargingShowOnLockscreen &&
+        other.chargingShowOnAod == chargingShowOnAod &&
+        other.edgeLight == edgeLight &&
+        other.edgeLightPulseCount == edgeLightPulseCount &&
+        other.edgeLightStrokeWidth == edgeLightStrokeWidth &&
+        other.edgeLightSpread == edgeLightSpread &&
+        other.edgeLightIntensity == edgeLightIntensity &&
+        other.edgeLightColorMode == edgeLightColorMode &&
+        other.edgeLightStyle == edgeLightStyle &&
+        other.edgeLightAnimation == edgeLightAnimation &&
+        other.edgeLightCustomColor == edgeLightCustomColor;
   }
 
   @override
@@ -841,6 +934,23 @@ class ShellLockScreenSettings {
     nowPlayingAod,
     leftShortcut,
     rightShortcut,
+    chargingAnimation,
+    chargingAnimationStyle,
+    chargingRippleOpacity,
+    chargingGlowIntensity,
+    chargingArcCount,
+    chargingColorMode,
+    chargingShowOnLockscreen,
+    chargingShowOnAod,
+    edgeLight,
+    edgeLightPulseCount,
+    edgeLightStrokeWidth,
+    edgeLightSpread,
+    edgeLightIntensity,
+    edgeLightColorMode,
+    edgeLightStyle,
+    edgeLightAnimation,
+    edgeLightCustomColor,
   ]);
 }
 
@@ -1763,6 +1873,59 @@ class ShellSettings {
       if (lockScreen.rightShortcut != before.rightShortcut) {
         section['rightShortcut'] = lockScreen.rightShortcut;
       }
+      if (lockScreen.chargingAnimation != before.chargingAnimation) {
+        section['chargingAnimation'] = lockScreen.chargingAnimation;
+      }
+      if (lockScreen.chargingAnimationStyle != before.chargingAnimationStyle) {
+        section['chargingAnimationStyle'] = lockScreen.chargingAnimationStyle;
+      }
+      if (lockScreen.chargingRippleOpacity != before.chargingRippleOpacity) {
+        section['chargingRippleOpacity'] = lockScreen.chargingRippleOpacity;
+      }
+      if (lockScreen.chargingGlowIntensity != before.chargingGlowIntensity) {
+        section['chargingGlowIntensity'] = lockScreen.chargingGlowIntensity;
+      }
+      if (lockScreen.chargingArcCount != before.chargingArcCount) {
+        section['chargingArcCount'] = lockScreen.chargingArcCount;
+      }
+      if (lockScreen.chargingColorMode != before.chargingColorMode) {
+        section['chargingColorMode'] = lockScreen.chargingColorMode;
+      }
+      if (lockScreen.chargingShowOnLockscreen !=
+          before.chargingShowOnLockscreen) {
+        section['chargingShowOnLockscreen'] =
+            lockScreen.chargingShowOnLockscreen;
+      }
+      if (lockScreen.chargingShowOnAod != before.chargingShowOnAod) {
+        section['chargingShowOnAod'] = lockScreen.chargingShowOnAod;
+      }
+      if (lockScreen.edgeLight != before.edgeLight) {
+        section['edgeLight'] = lockScreen.edgeLight;
+      }
+      if (lockScreen.edgeLightPulseCount != before.edgeLightPulseCount) {
+        section['edgeLightPulseCount'] = lockScreen.edgeLightPulseCount;
+      }
+      if (lockScreen.edgeLightStrokeWidth != before.edgeLightStrokeWidth) {
+        section['edgeLightStrokeWidth'] = lockScreen.edgeLightStrokeWidth;
+      }
+      if (lockScreen.edgeLightSpread != before.edgeLightSpread) {
+        section['edgeLightSpread'] = lockScreen.edgeLightSpread;
+      }
+      if (lockScreen.edgeLightIntensity != before.edgeLightIntensity) {
+        section['edgeLightIntensity'] = lockScreen.edgeLightIntensity;
+      }
+      if (lockScreen.edgeLightColorMode != before.edgeLightColorMode) {
+        section['edgeLightColorMode'] = lockScreen.edgeLightColorMode;
+      }
+      if (lockScreen.edgeLightStyle != before.edgeLightStyle) {
+        section['edgeLightStyle'] = lockScreen.edgeLightStyle;
+      }
+      if (lockScreen.edgeLightAnimation != before.edgeLightAnimation) {
+        section['edgeLightAnimation'] = lockScreen.edgeLightAnimation;
+      }
+      if (lockScreen.edgeLightCustomColor != before.edgeLightCustomColor) {
+        section['edgeLightCustomColor'] = lockScreen.edgeLightCustomColor;
+      }
       patch['lockScreen'] = section;
     }
 
@@ -1915,6 +2078,23 @@ class ShellSettings {
         'nowPlayingAod': lockScreen.nowPlayingAod,
         'leftShortcut': lockScreen.leftShortcut,
         'rightShortcut': lockScreen.rightShortcut,
+        'chargingAnimation': lockScreen.chargingAnimation,
+        'chargingAnimationStyle': lockScreen.chargingAnimationStyle,
+        'chargingRippleOpacity': lockScreen.chargingRippleOpacity,
+        'chargingGlowIntensity': lockScreen.chargingGlowIntensity,
+        'chargingArcCount': lockScreen.chargingArcCount,
+        'chargingColorMode': lockScreen.chargingColorMode,
+        'chargingShowOnLockscreen': lockScreen.chargingShowOnLockscreen,
+        'chargingShowOnAod': lockScreen.chargingShowOnAod,
+        'edgeLight': lockScreen.edgeLight,
+        'edgeLightPulseCount': lockScreen.edgeLightPulseCount,
+        'edgeLightStrokeWidth': lockScreen.edgeLightStrokeWidth,
+        'edgeLightSpread': lockScreen.edgeLightSpread,
+        'edgeLightIntensity': lockScreen.edgeLightIntensity,
+        'edgeLightColorMode': lockScreen.edgeLightColorMode,
+        'edgeLightStyle': lockScreen.edgeLightStyle,
+        'edgeLightAnimation': lockScreen.edgeLightAnimation,
+        'edgeLightCustomColor': lockScreen.edgeLightCustomColor,
       },
       'power': <String, Object>{
         'powerButtonAction': power.powerButtonAction.name,
@@ -2402,6 +2582,84 @@ class ShellSettings {
         rightShortcut: lockJson['rightShortcut'] is String
             ? lockJson['rightShortcut'] as String
             : defaults.lockScreen.rightShortcut,
+        chargingAnimation: lockJson['chargingAnimation'] is bool
+            ? lockJson['chargingAnimation'] as bool
+            : defaults.lockScreen.chargingAnimation,
+        chargingAnimationStyle: _integer(
+          lockJson['chargingAnimationStyle'],
+          defaults.lockScreen.chargingAnimationStyle,
+          0,
+          7,
+        ),
+        chargingRippleOpacity: _integer(
+          lockJson['chargingRippleOpacity'],
+          defaults.lockScreen.chargingRippleOpacity,
+          0,
+          100,
+        ),
+        chargingGlowIntensity: _integer(
+          lockJson['chargingGlowIntensity'],
+          defaults.lockScreen.chargingGlowIntensity,
+          0,
+          100,
+        ),
+        chargingArcCount: _integer(
+          lockJson['chargingArcCount'],
+          defaults.lockScreen.chargingArcCount,
+          1,
+          6,
+        ),
+        chargingColorMode: _integer(
+          lockJson['chargingColorMode'],
+          defaults.lockScreen.chargingColorMode,
+          0,
+          2,
+        ),
+        chargingShowOnLockscreen: lockJson['chargingShowOnLockscreen'] is bool
+            ? lockJson['chargingShowOnLockscreen'] as bool
+            : defaults.lockScreen.chargingShowOnLockscreen,
+        chargingShowOnAod: lockJson['chargingShowOnAod'] is bool
+            ? lockJson['chargingShowOnAod'] as bool
+            : defaults.lockScreen.chargingShowOnAod,
+        edgeLight: lockJson['edgeLight'] is bool
+            ? lockJson['edgeLight'] as bool
+            : defaults.lockScreen.edgeLight,
+        edgeLightPulseCount: _integer(
+          lockJson['edgeLightPulseCount'],
+          defaults.lockScreen.edgeLightPulseCount,
+          1,
+          5,
+        ),
+        edgeLightStrokeWidth: _integer(
+          lockJson['edgeLightStrokeWidth'],
+          defaults.lockScreen.edgeLightStrokeWidth,
+          2,
+          32,
+        ),
+        edgeLightSpread: _integer(
+          lockJson['edgeLightSpread'],
+          defaults.lockScreen.edgeLightSpread,
+          0,
+          60,
+        ),
+        edgeLightIntensity: _integer(
+          lockJson['edgeLightIntensity'],
+          defaults.lockScreen.edgeLightIntensity,
+          0,
+          100,
+        ),
+        edgeLightColorMode: lockJson['edgeLightColorMode'] is String
+            ? lockJson['edgeLightColorMode'] as String
+            : defaults.lockScreen.edgeLightColorMode,
+        edgeLightStyle: lockJson['edgeLightStyle'] is String
+            ? lockJson['edgeLightStyle'] as String
+            : defaults.lockScreen.edgeLightStyle,
+        edgeLightAnimation: lockJson['edgeLightAnimation'] is String
+            ? lockJson['edgeLightAnimation'] as String
+            : defaults.lockScreen.edgeLightAnimation,
+        edgeLightCustomColor: lockJson['edgeLightCustomColor'] is String
+            ? lockJson['edgeLightCustomColor'] as String
+            : defaults.lockScreen.edgeLightCustomColor,
       ),
       power: ShellPowerSettings(
         powerButtonAction: _enumValue(

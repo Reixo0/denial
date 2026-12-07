@@ -12,6 +12,7 @@ import '../phone/lock/sim_pin_lock.dart';
 
 import 'package:denial_flutter_sdk/motion.dart';
 
+import 'motion/android_motion.dart';
 import '../phone/lock/lock_screen_layer.dart';
 
 import 'package:denial_flutter_sdk/rendering.dart';
@@ -48,7 +49,11 @@ class ShellSecureStage extends ConsumerWidget {
         : false;
     final fingerprint = ref.watch(fingerprintSceneProvider);
     final overLockWindow = ref.watch(overLockWindowProvider);
+    final mobile =
+        ref.watch(referenceShellProfileProvider) ==
+        ReferenceShellProfile.mobile;
     final stage = UnlockTransitionHost(
+      mobile: mobile,
       fingerprintBlack: fingerprint.black || fingerprint.reveal,
       lockFrameToken: ref.watch(lockFrameRequestProvider),
       onLockFrameLaidOut: ref.read(lockFrameRequestProvider.notifier).laidOut,
@@ -68,10 +73,7 @@ class ShellSecureStage extends ConsumerWidget {
               active: true,
             ),
     );
-    return ref.watch(referenceShellProfileProvider) ==
-            ReferenceShellProfile.mobile
-        ? MobileSimLockGuard(child: stage)
-        : stage;
+    return mobile ? MobileSimLockGuard(child: stage) : stage;
   }
 }
 
@@ -95,6 +97,7 @@ class UnlockTransitionHost extends StatefulWidget {
     this.lockFrameToken = 0,
     this.onLockFrameLaidOut,
     this.overLock,
+    this.mobile = false,
   });
 
   final bool locked;
@@ -111,6 +114,7 @@ class UnlockTransitionHost extends StatefulWidget {
 
   /// The calls app's window during a call, drawn above the lock screen.
   final Widget? overLock;
+  final bool mobile;
 
   @override
   State<UnlockTransitionHost> createState() => _UnlockTransitionHostState();
@@ -127,7 +131,9 @@ class _UnlockTransitionHostState extends State<UnlockTransitionHost>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: Motion.unlock,
+      duration: widget.mobile
+          ? const Duration(milliseconds: 300)
+          : Motion.unlock,
       value: widget.lockLayerVisible ? 0.0 : 1.0,
       animationBehavior: AnimationBehavior.preserve,
     )..addStatusListener(_handleStatus);
@@ -192,6 +198,7 @@ class _UnlockTransitionHostState extends State<UnlockTransitionHost>
         final rawProgress = _controller.value;
         final progress = widget.lockLayerVisible ? rawProgress : 1.0;
         return _UnlockVerticalStack(
+          mobile: widget.mobile,
           progress: progress,
           backdrop: widget.backdrop,
           scene: widget.scene,
@@ -290,6 +297,7 @@ class _UnlockTransitionHostState extends State<UnlockTransitionHost>
 
 class _UnlockVerticalStack extends StatelessWidget {
   const _UnlockVerticalStack({
+    required this.mobile,
     required this.progress,
     required this.backdrop,
     required this.scene,
@@ -298,6 +306,7 @@ class _UnlockVerticalStack extends StatelessWidget {
     required this.overLock,
   });
 
+  final bool mobile;
   final double progress;
   final Widget backdrop;
   final Widget scene;
@@ -309,8 +318,59 @@ class _UnlockVerticalStack extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final slide = Motion.sessionTransitionCurve.transform(unit(progress));
+        final raw = unit(progress);
         final currentLockLayer = lockLayer;
+        if (mobile) {
+          // Android KeyguardUnlockAnimationController: surface behind rises
+          // from 0.95 scale and 5% height offset (pivot 0.66 down) while the
+          // lock screen fades out cleanly in place.
+          final behindT = AndroidInterpolators.emphasizedDecelerate.transform(
+            raw,
+          );
+          final scale = 0.95 + 0.05 * behindT;
+          final dy = constraints.biggest.height * 0.05 * (1.0 - behindT);
+          final lockOpacity = currentLockLayer == null
+              ? 0.0
+              : (1.0 - (raw / 0.6).clamp(0.0, 1.0));
+          return ClipRect(
+            child: Stack(
+              fit: StackFit.expand,
+              clipBehavior: Clip.none,
+              children: [
+                IgnorePointer(
+                  ignoring: currentLockLayer != null,
+                  child: Offstage(
+                    offstage: currentLockLayer != null && raw <= 0,
+                    child: Transform.translate(
+                      key: const ValueKey<String>('unlock-desktop-stage'),
+                      offset: Offset(0, dy),
+                      child: Transform.scale(
+                        scale: scale,
+                        alignment: const Alignment(0.0, 0.32),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            if (currentLockLayer != null) backdrop,
+                            scene,
+                            chrome,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                if (currentLockLayer != null)
+                  Opacity(
+                    key: const ValueKey<String>('unlock-lock-stage'),
+                    opacity: lockOpacity,
+                    child: currentLockLayer,
+                  ),
+                if (currentLockLayer != null && overLock != null) overLock!,
+              ],
+            ),
+          );
+        }
+        final slide = Motion.sessionTransitionCurve.transform(raw);
         return ClipRect(
           child: Stack(
             fit: StackFit.expand,

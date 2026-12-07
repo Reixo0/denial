@@ -80,6 +80,8 @@ import '../../core/state/reference_shell_controller.dart';
 
 part 'keyguard_clock.dart';
 part 'lock_authentication_panels.dart';
+part 'lock_charging_animation.dart';
+part 'lock_edge_light.dart';
 part 'lock_pin_stage.dart';
 part 'lock_screen_background.dart';
 part 'lock_screen_pane.dart';
@@ -339,6 +341,10 @@ class _LockScreenLayerState extends ConsumerState<LockScreenLayer>
                         spread: _ambientHaloSpread,
                       ),
                     ),
+                  if (!desktop)
+                    _LockChargingAnimation(
+                      ambient: _ambientShown || ambientOnly,
+                    ),
                   _LockScreenPane(
                     unlockProgress: widget.unlockProgress,
                     authenticationEnabled: !ambientOnly,
@@ -347,6 +353,11 @@ class _LockScreenLayerState extends ConsumerState<LockScreenLayer>
                     ambient: desktop ? kAlwaysDismissedAnimation : _ambient,
                     pulse: _pulse && !desktop,
                   ),
+                  if (!desktop)
+                    _LockEdgeLight(
+                      ambient: _ambientShown || ambientOnly,
+                      pulse: _pulse,
+                    ),
                 ],
               ),
             );
