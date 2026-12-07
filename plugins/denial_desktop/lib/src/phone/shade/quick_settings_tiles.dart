@@ -103,9 +103,20 @@ class QuickTile extends StatefulWidget {
   State<QuickTile> createState() => _QuickTileState();
 }
 
-class _QuickTileState extends State<QuickTile> {
+class _QuickTileState extends State<QuickTile>
+    with SingleTickerProviderStateMixin {
   static final Duration _morph = androidDuration(220);
   bool _pressed = false;
+  late final AnimationController _tapAnim = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 360),
+  );
+
+  @override
+  void dispose() {
+    _tapAnim.dispose();
+    super.dispose();
+  }
 
   void _press(bool pressed) {
     if (_pressed != pressed) setState(() => _pressed = pressed);
@@ -113,9 +124,14 @@ class _QuickTileState extends State<QuickTile> {
 
   void _toggle() {
     if (!widget.enabled) return;
+    final qs = _quickSettingsOf(context);
     // TileHapticsViewModel: SWITCH_ON / SWITCH_OFF; EvolutionX's
     // qs_tile_haptic turns it off.
-    if (_quickSettingsOf(context).tileHaptic) Haptic.switchToggle.play();
+    if (qs.tileHaptic) Haptic.switchToggle.play();
+    if (qs.tileAnimation != QsTileAnimation.standard &&
+        !MediaQuery.disableAnimationsOf(context)) {
+      _tapAnim.forward(from: 0);
+    }
     final withOrigin = widget.onTapWithOrigin;
     if (withOrigin != null) {
       withOrigin(_onScreen());
@@ -147,12 +163,21 @@ class _QuickTileState extends State<QuickTile> {
     final bounceContainer =
         widget.enabled && (!widget.wide || widget.onDetails == null);
     final onDetails = widget.onDetails;
+    final qs = _quickSettingsOf(context);
     final VoidCallback? details = onDetails == null
         ? null
         : () => onDetails(_onScreen());
-    final tile = widget.wide
-        ? _wide(scheme, dim, details, bounce)
-        : _small(scheme, dim, bounce);
+    final rawTile = widget.wide && !qs.hideLabel
+        ? _wide(scheme, dim, details, bounce, qs)
+        : _small(scheme, dim, bounce, qs);
+    final tile = qs.tileAnimation == QsTileAnimation.standard
+        ? rawTile
+        : AnimatedBuilder(
+            animation: _tapAnim,
+            builder: (context, child) =>
+                _applyTapAnimation(qs.tileAnimation, _tapAnim.value, child!),
+            child: rawTile,
+          );
     return Semantics(
       button: true,
       enabled: widget.enabled,
@@ -229,12 +254,86 @@ class _QuickTileState extends State<QuickTile> {
     );
   }
 
+  static double _tileRadius(QsTileShape shape, bool active) => switch (shape) {
+    QsTileShape.dynamicShape => active ? 24 : PixelQs.tileHeight / 2,
+    QsTileShape.smoothRoundedSquare => 22,
+    QsTileShape.roundedSquare => 16,
+    QsTileShape.square => 6,
+    QsTileShape.circle => PixelQs.tileHeight / 2,
+  };
+
+  static double _wellRadius(QsTileIconShape shape, bool active) =>
+      switch (shape) {
+        QsTileIconShape.standard => active ? 16 : PixelQs.well / 2,
+        QsTileIconShape.circle => PixelQs.well / 2,
+        QsTileIconShape.roundedSquare => 14,
+        QsTileIconShape.square => 6,
+        QsTileIconShape.squircle => 20,
+      };
+
+  static Widget _applyTapAnimation(
+    QsTileAnimation anim,
+    double t,
+    Widget child,
+  ) {
+    if (t <= 0 || t >= 1) return child;
+    final sinPi = math.sin(t * math.pi);
+    return switch (anim) {
+      QsTileAnimation.standard => child,
+      QsTileAnimation.bounce => Transform.scale(
+        scale: 1 - 0.1 * sinPi + 0.04 * math.sin(t * 2 * math.pi),
+        child: child,
+      ),
+      QsTileAnimation.ripple || QsTileAnimation.pulse => Transform.scale(
+        scale: 1 + 0.07 * sinPi,
+        child: child,
+      ),
+      QsTileAnimation.flip => Transform(
+        alignment: Alignment.center,
+        transform: Matrix4.identity()
+          ..setEntry(3, 2, 0.002)
+          ..rotateY(t * 2 * math.pi),
+        child: child,
+      ),
+      QsTileAnimation.fade => Opacity(
+        opacity: (1 - 0.5 * sinPi).clamp(0.0, 1.0),
+        child: child,
+      ),
+      QsTileAnimation.shake => Transform.translate(
+        offset: Offset(math.sin(t * 4 * math.pi) * (1 - t) * 8, 0),
+        child: child,
+      ),
+      QsTileAnimation.wobble => Transform.rotate(
+        angle: math.sin(t * 3 * math.pi) * (1 - t) * 0.14,
+        child: child,
+      ),
+      QsTileAnimation.spin => Transform.rotate(
+        angle: t * 2 * math.pi,
+        child: child,
+      ),
+      QsTileAnimation.squish => Transform.scale(
+        scaleX: 1 + 0.08 * sinPi,
+        scaleY: 1 - 0.12 * sinPi,
+        child: child,
+      ),
+      QsTileAnimation.tilt => Transform(
+        alignment: Alignment.center,
+        transform: Matrix4.identity()
+          ..setEntry(3, 2, 0.002)
+          ..rotateX(0.28 * sinPi),
+        child: child,
+      ),
+    };
+  }
+
   Widget _small(
     ColorScheme scheme,
     double dim,
     QsBounceableController? bounce,
+    ShellQuickSettingsSettings qs,
   ) {
     final active = widget.active;
+    final classic = qs.panelStyle == QsPanelStyle.classic;
     final icon = _icon(active ? scheme.onPrimary : scheme.onSurface);
     return AnimatedContainer(
       duration: _morph,
@@ -244,12 +343,14 @@ class _QuickTileState extends State<QuickTile> {
         // AOSP Tile.kt: active primary, inactive surfaceEffect1; corners
         // 24 dp active, round inactive (common_tile_default_*).
         color: _pressedOver(
-          active ? scheme.primary : scheme.surfaceEffect1,
+          active
+              ? scheme.primary
+              : classic
+              ? scheme.surfaceContainerHigh
+              : scheme.surfaceEffect1,
           scheme,
         ),
-        borderRadius: BorderRadius.circular(
-          active ? 24 : PixelQs.tileHeight / 2,
-        ),
+        borderRadius: BorderRadius.circular(_tileRadius(qs.tileShape, active)),
       ),
       alignment: Alignment.center,
       child: Opacity(
@@ -287,9 +388,13 @@ class _QuickTileState extends State<QuickTile> {
     double dim,
     VoidCallback? details,
     QsBounceableController? bounce,
+    ShellQuickSettingsSettings qs,
   ) {
     final active = widget.active;
+    final classic = qs.panelStyle == QsPanelStyle.classic;
     final subtitle = widget.subtitle;
+    final wellRadius = _wellRadius(qs.tileIconShape, active);
+    final labelColor = classic && active ? scheme.onPrimary : scheme.onSurface;
     // With details, the well toggles and the text opens them (Android's
     // Internet and Bluetooth tiles).
     final well = AnimatedContainer(
@@ -299,12 +404,14 @@ class _QuickTileState extends State<QuickTile> {
       height: PixelQs.well,
       decoration: BoxDecoration(
         // Dual-target tiles show surfaceEffect2 in an inactive well.
-        color: active
+        color: classic && active
+            ? const Color(0x00000000)
+            : active
             ? scheme.primary
             : details != null
             ? scheme.surfaceEffect2
             : const Color(0x00000000),
-        borderRadius: BorderRadius.circular(active ? 16 : PixelQs.well / 2),
+        borderRadius: BorderRadius.circular(wellRadius),
       ),
       alignment: Alignment.center,
       child: Opacity(
@@ -319,7 +426,7 @@ class _QuickTileState extends State<QuickTile> {
     final Widget squishedWell = squish == null
         ? well
         : _SquishedWell(
-            radius: active ? 16 : PixelQs.well / 2,
+            radius: wellRadius,
             squish: squish,
             child: well,
           );
@@ -334,7 +441,7 @@ class _QuickTileState extends State<QuickTile> {
           // titleSmallEmphasized and labelMedium, both onSurface
           // (AOSP CommonTile.kt).
           style: TextStyle(
-            color: scheme.onSurface,
+            color: labelColor,
             fontSize: 14,
             height: 1.43,
             fontWeight: FontWeight.w600,
@@ -346,7 +453,7 @@ class _QuickTileState extends State<QuickTile> {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: scheme.onSurface,
+              color: labelColor.withValues(alpha: classic && active ? 0.85 : 1),
               fontSize: 12,
               height: 1.33,
               fontWeight: FontWeight.w500,
@@ -367,10 +474,13 @@ class _QuickTileState extends State<QuickTile> {
       ),
       alignment: AlignmentDirectional.centerStart,
       decoration: BoxDecoration(
-        color: _pressedOver(scheme.surfaceEffect1, scheme),
-        borderRadius: BorderRadius.circular(
-          active ? 24 : PixelQs.tileHeight / 2,
+        color: _pressedOver(
+          classic
+              ? (active ? scheme.primary : scheme.surfaceContainerHigh)
+              : scheme.surfaceEffect1,
+          scheme,
         ),
+        borderRadius: BorderRadius.circular(_tileRadius(qs.tileShape, active)),
       ),
       child: Opacity(
         opacity: dim,
@@ -432,9 +542,15 @@ class QsTileMotion {
 }
 
 class PixelTileGrid extends StatelessWidget {
-  const PixelTileGrid({super.key, required this.tiles, this.motion});
+  const PixelTileGrid({
+    super.key,
+    required this.tiles,
+    this.columns = PixelQs.columns,
+    this.motion,
+  });
 
   final List<Widget> tiles;
+  final int columns;
   final QsTileMotion? motion;
 
   static bool _wide(Widget tile) => switch (tile) {
@@ -446,12 +562,13 @@ class PixelTileGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final motion = this.motion;
+    final cols = columns.clamp(2, 6);
     final rows = <({List<({Widget child, int span})> tiles, int used})>[];
     var current = <({Widget child, int span})>[];
     var used = 0;
     for (final tile in tiles) {
-      final span = _wide(tile) ? 2 : 1;
-      if (used + span > PixelQs.columns) {
+      final span = _wide(tile) ? math.min(2, cols) : 1;
+      if (used + span > cols) {
         rows.add((tiles: current, used: used));
         current = <({Widget child, int span})>[];
         used = 0;
@@ -467,8 +584,8 @@ class PixelTileGrid extends StatelessWidget {
       final row = rows[index];
       final bounced = QsBounceRow(
         tiles: row.tiles,
-        bounceEnd: row.used < PixelQs.columns,
-        columns: PixelQs.columns,
+        bounceEnd: row.used < cols,
+        columns: cols,
         gap: PixelQs.gap,
         tileHeight: PixelQs.tileHeight,
       );
@@ -1145,10 +1262,15 @@ class PixelPagedTileGrid extends StatelessWidget {
     required this.tiles,
     required this.controller,
     required this.scrollable,
+    this.columns = PixelQs.columns,
+    this.maxRows = rowsPerPage,
     this.motion,
   });
 
   static const int rowsPerPage = 4;
+
+  final int columns;
+  final int maxRows;
 
   /// How the first page moves with the quick settings ([QsTileMotion]).
   final QsTileMotion? motion;
@@ -1163,20 +1285,27 @@ class PixelPagedTileGrid extends StatelessWidget {
   /// Only the full quick settings page; the first pull shows page one.
   final bool scrollable;
 
-  static int _span(Widget tile) => PixelTileGrid._wide(tile) ? 2 : 1;
+  static int _span(Widget tile, int columns) =>
+      PixelTileGrid._wide(tile) ? math.min(2, columns) : 1;
 
-  /// [tiles] split into pages of at most [rowsPerPage] rows.
-  static List<List<Widget>> pagesOf(List<Widget> tiles) {
+  /// [tiles] split into pages of at most [maxRows] rows.
+  static List<List<Widget>> pagesOf(
+    List<Widget> tiles, {
+    int columns = PixelQs.columns,
+    int maxRows = rowsPerPage,
+  }) {
+    final cols = columns.clamp(2, 6);
+    final limit = maxRows.clamp(1, 5);
     final pages = <List<Widget>>[];
     var page = <Widget>[];
     var rows = 0;
-    var used = PixelQs.columns;
+    var used = cols;
     for (final tile in tiles) {
-      final span = _span(tile);
-      if (used + span > PixelQs.columns) {
+      final span = _span(tile, cols);
+      if (used + span > cols) {
         rows++;
         used = 0;
-        if (rows > rowsPerPage) {
+        if (rows > limit) {
           pages.add(page);
           page = <Widget>[];
           rows = 1;
@@ -1190,12 +1319,13 @@ class PixelPagedTileGrid extends StatelessWidget {
   }
 
   /// Rows [tiles] take in one grid.
-  static int rowsOf(List<Widget> tiles) {
+  static int rowsOf(List<Widget> tiles, {int columns = PixelQs.columns}) {
+    final cols = columns.clamp(2, 6);
     var rows = 0;
-    var used = PixelQs.columns;
+    var used = cols;
     for (final tile in tiles) {
-      final span = _span(tile);
-      if (used + span > PixelQs.columns) {
+      final span = _span(tile, cols);
+      if (used + span > cols) {
         rows++;
         used = 0;
       }
@@ -1208,15 +1338,24 @@ class PixelPagedTileGrid extends StatelessWidget {
       rows <= 0 ? 0 : rows * PixelQs.tileHeight + (rows - 1) * PixelQs.gap;
 
   /// The tallest page's height.
-  static double heightOf(List<Widget> tiles) => gridHeight(
-    pagesOf(tiles).fold(0, (rows, page) => math.max(rows, rowsOf(page))),
+  static double heightOf(
+    List<Widget> tiles, {
+    int columns = PixelQs.columns,
+    int maxRows = rowsPerPage,
+  }) => gridHeight(
+    pagesOf(tiles, columns: columns, maxRows: maxRows).fold(
+      0,
+      (rows, page) => math.max(rows, rowsOf(page, columns: columns)),
+    ),
   );
 
   @override
   Widget build(BuildContext context) {
     final motion = this.motion;
-    final pages = pagesOf(tiles);
-    if (pages.length <= 1) return PixelTileGrid(tiles: tiles, motion: motion);
+    final pages = pagesOf(tiles, columns: columns, maxRows: maxRows);
+    if (pages.length <= 1) {
+      return PixelTileGrid(tiles: tiles, columns: columns, motion: motion);
+    }
     final pager = LayoutBuilder(
       builder: (context, constraints) => OverflowBox(
         minWidth: constraints.maxWidth + pageSpacing * 2,
@@ -1233,14 +1372,18 @@ class PixelPagedTileGrid extends StatelessWidget {
                 child: Align(
                   alignment: Alignment.topCenter,
                   child: index == 0
-                      ? PixelTileGrid(tiles: page, motion: motion)
+                      ? PixelTileGrid(
+                          tiles: page,
+                          columns: columns,
+                          motion: motion,
+                        )
                       // The other pages fade with the quick settings'
                       // content (QuickSettingsContent, from 0.43).
                       : motion == null
-                      ? PixelTileGrid(tiles: page)
+                      ? PixelTileGrid(tiles: page, columns: columns)
                       : FadeTransition(
                           opacity: motion.contentAlpha,
-                          child: PixelTileGrid(tiles: page),
+                          child: PixelTileGrid(tiles: page, columns: columns),
                         ),
                 ),
               ),
@@ -1263,6 +1406,7 @@ class PixelPagedTileGrid extends StatelessWidget {
                   opacity: motion.quickTilesAlpha,
                   child: PixelTileGrid(
                     tiles: pages.first,
+                    columns: columns,
                     motion: QsTileMotion(
                       sharedRows: motion.sharedRows,
                       squish: motion.squish,

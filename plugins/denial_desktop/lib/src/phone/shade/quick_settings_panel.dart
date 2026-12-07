@@ -1,9 +1,10 @@
 import 'package:denial_desktop/src/core/state/reference_shell_controller.dart';
 
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart' show Icons;
+import 'package:flutter/material.dart' show ColorScheme, Icons;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -1234,7 +1235,7 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
   }
 
   /// The placed tiles, in the saved order.
-  List<Widget> _tiles(List<QsTileSpec> catalog) {
+  List<Widget> _tiles(List<QsTileSpec> catalog, {required bool hideLabel}) {
     final byId = <String, QsTileSpec>{
       for (final spec in catalog) spec.id: spec,
     };
@@ -1243,8 +1244,8 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
         if (byId[slot.id] case final spec?)
           QsTileSize(
             key: ValueKey<String>(slot.id),
-            wide: slot.wide,
-            child: spec.build(slot.wide),
+            wide: !hideLabel && slot.wide,
+            child: spec.build(!hideLabel && slot.wide),
           ),
     ];
   }
@@ -1256,13 +1257,34 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
   @override
   Widget build(BuildContext context) {
     final padding = MediaQuery.paddingOf(context);
+    final size = MediaQuery.sizeOf(context);
+    final landscape = size.width > size.height;
+    final qs = ref.watch(
+      shellSettingsProvider.select((s) => s.quickSettings),
+    );
+    final columns = landscape ? qs.columnsLandscape : qs.columnsPortrait;
+    final rowsPerPage = landscape ? qs.rowsLandscape : qs.rowsPortrait;
+    final quickRows = landscape
+        ? math.min(2, rowsPerPage)
+        : math.min(qs.quickRowsPortrait, rowsPerPage);
     final catalog = _catalog(context);
-    final tiles = _tiles(catalog);
-    final pages = PixelPagedTileGrid.pagesOf(tiles);
-    final rows = PixelPagedTileGrid.rowsOf(pages.isEmpty ? tiles : pages.first);
-    final gridHeight = PixelPagedTileGrid.heightOf(tiles);
-    // The first pull shows the first two tile rows (Android's QQS).
-    final twoRows = PixelPagedTileGrid.gridHeight(math.min(2, rows));
+    final tiles = _tiles(catalog, hideLabel: qs.hideLabel);
+    final pages = PixelPagedTileGrid.pagesOf(
+      tiles,
+      columns: columns,
+      maxRows: rowsPerPage,
+    );
+    final rows = PixelPagedTileGrid.rowsOf(
+      pages.isEmpty ? tiles : pages.first,
+      columns: columns,
+    );
+    final gridHeight = PixelPagedTileGrid.heightOf(
+      tiles,
+      columns: columns,
+      maxRows: rowsPerPage,
+    );
+    // The first pull shows the configured quick QS rows.
+    final twoRows = PixelPagedTileGrid.gridHeight(math.min(quickRows, rows));
     // The media player under the tiles: in the quick tiles only while
     // active (AOSP showsOnlyActiveMedia), in the full quick settings always.
     final mediaShown = ref.watch(
@@ -1271,14 +1293,8 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
     final mediaActive = ref.watch(
       mediaCardProvider.select((card) => card?.active ?? false),
     );
-    final sliderShown = ref.watch(
-      shellSettingsProvider.select((s) => s.quickSettings.brightnessSlider),
-    );
-    final sliderAtBottom = ref.watch(
-      shellSettingsProvider.select(
-        (s) => s.quickSettings.sliderPosition == QsSliderPosition.bottom,
-      ),
-    );
+    final sliderShown = qs.brightnessSlider;
+    final sliderAtBottom = qs.sliderPosition == QsSliderPosition.bottom;
     final editing = ref.watch(qsEditingProvider);
     final home = ref.watch(
       referenceShellProvider.select(
@@ -1288,8 +1304,7 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
             state.homeTransitionActive,
       ),
     );
-    final size = MediaQuery.sizeOf(context);
-    final pushback = size.width > size.height
+    final pushback = landscape
         ? 0.0
         : home
         ? _FullScreenShade._pushbackHome
@@ -1387,7 +1402,16 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
                       tiles: tiles,
                       controller: _pages,
                       scrollable: full,
-                      motion: _tileMotion,
+                      columns: columns,
+                      maxRows: rowsPerPage,
+                      motion: quickRows == _tileMotion.sharedRows
+                          ? _tileMotion
+                          : QsTileMotion(
+                              sharedRows: quickRows,
+                              squish: _tileMotion.squish,
+                              contentAlpha: _tileMotion.contentAlpha,
+                              quickTilesAlpha: _tileMotion.quickTilesAlpha,
+                            ),
                     ),
                   ),
                 ),
@@ -1522,7 +1546,19 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
-        IgnorePointer(ignoring: editing, child: shade),
+        _QsHeaderImage(
+          enabled: qs.headerImage && qs.headerImagePath.isNotEmpty,
+          path: qs.headerImagePath,
+          height: qs.headerImageHeight.toDouble(),
+          shadow: qs.headerImageShadow / 255.0,
+          panel: widget.progress,
+          brightnessMirror: widget.expansion.brightnessMirror,
+        ),
+        IgnorePointer(
+          key: const ValueKey<String>('shade-body'),
+          ignoring: editing,
+          child: shade,
+        ),
         // It stays while it fades out.
         AnimatedBuilder(
           animation: _edit,
@@ -1572,13 +1608,15 @@ class _PixelHeader extends ConsumerWidget {
       fontWeight: FontWeight.w500,
       height: 1.2,
     );
+    final clockStyle = ref.watch(
+      shellSettingsProvider.select((s) => s.quickSettings.headerClockStyle),
+    );
     final Widget child = switch (part) {
-      _HeaderPart.clock => Text(
-        localizedTime(
-          context,
-          ref.watch(clockProvider).value ?? DateTime.now(),
-        ),
-        style: text,
+      _HeaderPart.clock => _HeaderClock(
+        now: ref.watch(clockProvider).value ?? DateTime.now(),
+        style: clockStyle,
+        baseText: text,
+        scheme: scheme,
       ),
       // Android's short date ("Sat, 21 Nov"), which always fits.
       _HeaderPart.date => Text(
@@ -1612,6 +1650,186 @@ class _PixelHeader extends ConsumerWidget {
         ),
       ),
       child: IgnorePointer(child: child),
+    );
+  }
+}
+
+class _HeaderClock extends StatelessWidget {
+  const _HeaderClock({
+    required this.now,
+    required this.style,
+    required this.baseText,
+    required this.scheme,
+  });
+
+  final DateTime now;
+  final QsHeaderClockStyle style;
+  final TextStyle baseText;
+  final ColorScheme scheme;
+
+  @override
+  Widget build(BuildContext context) {
+    final formatted = localizedTime(context, now);
+    return switch (style) {
+      QsHeaderClockStyle.standard => Text(formatted, style: baseText),
+      QsHeaderClockStyle.simple => Text(
+        formatted,
+        style: baseText.copyWith(fontWeight: FontWeight.w300),
+      ),
+      QsHeaderClockStyle.chip => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+        decoration: BoxDecoration(
+          color: scheme.primaryContainer,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Text(
+          formatted,
+          style: baseText.copyWith(
+            color: scheme.onPrimaryContainer,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      QsHeaderClockStyle.oxygen => RichText(
+        text: TextSpan(
+          style: baseText.copyWith(fontWeight: FontWeight.w600),
+          children: <InlineSpan>[
+            for (var i = 0; i < formatted.length; i++)
+              TextSpan(
+                text: formatted[i],
+                style: formatted[i] == '1' && i < 2
+                    ? const TextStyle(color: Color(0xFFE53935))
+                    : null,
+              ),
+          ],
+        ),
+      ),
+      QsHeaderClockStyle.analog => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          SizedBox(
+            width: 22,
+            height: 22,
+            child: CustomPaint(
+              painter: _AnalogClockPainter(now: now, color: scheme.onSurface),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(formatted, style: baseText),
+        ],
+      ),
+    };
+  }
+}
+
+class _AnalogClockPainter extends CustomPainter {
+  const _AnalogClockPainter({required this.now, required this.color});
+
+  final DateTime now;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final r = size.shortestSide / 2 - 1;
+    canvas.drawCircle(
+      center,
+      r,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6,
+    );
+    final minAngle = (now.minute / 60) * 2 * math.pi - math.pi / 2;
+    final hourAngle =
+        (((now.hour % 12) + now.minute / 60) / 12) * 2 * math.pi - math.pi / 2;
+    final hand = Paint()
+      ..color = color
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 1.6;
+    canvas.drawLine(
+      center,
+      center + Offset(math.cos(hourAngle), math.sin(hourAngle)) * (r * 0.52),
+      hand,
+    );
+    canvas.drawLine(
+      center,
+      center + Offset(math.cos(minAngle), math.sin(minAngle)) * (r * 0.78),
+      hand..strokeWidth = 1.2,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_AnalogClockPainter old) =>
+      old.now.minute != now.minute ||
+      old.now.hour != now.hour ||
+      old.color != color;
+}
+
+class _QsHeaderImage extends StatelessWidget {
+  const _QsHeaderImage({
+    required this.enabled,
+    required this.path,
+    required this.height,
+    required this.shadow,
+    required this.panel,
+    required this.brightnessMirror,
+  });
+
+  final bool enabled;
+  final String path;
+  final double height;
+  final double shadow;
+  final Animation<double> panel;
+  final Animation<double> brightnessMirror;
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      left: 0,
+      right: 0,
+      top: 0,
+      height: enabled ? height : 0,
+      child: !enabled
+          ? const SizedBox.shrink()
+          : RepaintBoundary(
+        child: IgnorePointer(
+          child: AnimatedBuilder(
+            animation: Listenable.merge(<Listenable>[panel, brightnessMirror]),
+            builder: (context, _) {
+              final opacity =
+                  (panel.value.clamp(0.0, 1.0) *
+                          (1 - brightnessMirror.value.clamp(0.0, 1.0)))
+                      .clamp(0.0, 1.0);
+              if (opacity <= 0.001) return const SizedBox.shrink();
+              // Modulate alpha directly on the Image instead of wrapping in
+              // Opacity/ShaderMask saveLayers, which disturb BackdropGroup.
+              return Stack(
+                fit: StackFit.expand,
+                children: <Widget>[
+                  Image.file(
+                    File(path),
+                    fit: BoxFit.cover,
+                    gaplessPlayback: true,
+                    color: Color.fromRGBO(255, 255, 255, opacity),
+                    colorBlendMode: BlendMode.modulate,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  ),
+                  if (shadow > 0.001)
+                    ColoredBox(
+                      color: Color.fromRGBO(
+                        0,
+                        0,
+                        0,
+                        (shadow * opacity).clamp(0.0, 0.85),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
     );
   }
 }
