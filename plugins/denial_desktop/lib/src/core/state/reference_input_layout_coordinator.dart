@@ -1,9 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 import 'package:denial_flutter_sdk/input.dart';
-
 import 'package:denial_flutter_sdk/models.dart';
 import 'package:denial_flutter_sdk/platform.dart';
+import 'package:denial_flutter_sdk/settings.dart' show ShellGesturesSettings;
 
 import '../../phone/scene/mobile_popup_surfaces.dart';
 import '../output/phone_desk_input.dart';
@@ -44,6 +46,7 @@ class ReferenceInputLayoutCoordinator {
     DenialWindow? overLockWindow,
     Offset sceneOrigin = Offset.zero,
     PhoneDeskInputComposer? composer,
+    ShellGesturesSettings gestures = const ShellGesturesSettings(),
   }) {
     if (viewSize.width <= 0 || viewSize.height <= 0) {
       return;
@@ -201,7 +204,7 @@ class ReferenceInputLayoutCoordinator {
     final edgeSwipeRegions = shellRegions.contains(canvas)
         ? const <InputEdgeSwipeRegion>[]
         : <InputEdgeSwipeRegion>[
-            ..._backGestureRegions(viewSize, inputBottom),
+            ..._backGestureRegions(viewSize, inputBottom, gestures),
             if (statusEdge)
               InputEdgeSwipeRegion(
                 rect: ReferenceShellMetrics.statusRect(viewSize),
@@ -286,10 +289,23 @@ class ReferenceInputLayoutCoordinator {
   static List<InputEdgeSwipeRegion> _backGestureRegions(
     Size viewSize,
     double bottom,
+    ShellGesturesSettings gestures,
   ) {
+    final dp = math.max(1.0, viewSize.shortestSide / (1216 * 160 / 468));
     final strips = ReferenceShellMetrics.backGestureRects(
       viewSize,
       bottom: bottom,
+      leftWidth: ReferenceShellMetrics.backEdgeWidthForSensitivity(
+        gestures.backSensitivityLeft,
+        dp,
+      ),
+      rightWidth: ReferenceShellMetrics.backEdgeWidthForSensitivity(
+        gestures.backSensitivityRight,
+        dp,
+      ),
+      heightFraction: ReferenceShellMetrics.backHeightFractionForLevel(
+        gestures.backGestureHeight,
+      ),
     );
     return <InputEdgeSwipeRegion>[
       if (!strips.left.isEmpty)

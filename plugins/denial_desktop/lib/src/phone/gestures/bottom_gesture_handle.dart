@@ -10,6 +10,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:denial_flutter_sdk/settings.dart' show shellSettingsProvider;
 import 'package:denial_flutter_sdk/system_services.dart'
     show hapticsServiceProvider;
 
@@ -179,6 +180,9 @@ class _BottomGestureHandleState extends ConsumerState<BottomGestureHandle>
       ),
     );
     _overviewVisible = shell.overviewVisible;
+    final showHint = ref.watch(
+      shellSettingsProvider.select((s) => s.gestures.navigationBarHint),
+    );
     final size = MediaQuery.sizeOf(context);
     _dp = math.max(1.0, size.shortestSide / (1216 * 160 / 468));
     _syncPill();
@@ -245,10 +249,11 @@ class _BottomGestureHandleState extends ConsumerState<BottomGestureHandle>
               child: const SizedBox.expand(),
             ),
           ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: AndroidHomeHandle.bottomDp * _dp,
+          if (showHint)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: AndroidHomeHandle.bottomDp * _dp,
             child: IgnorePointer(
               child: Center(
                 child: RepaintBoundary(

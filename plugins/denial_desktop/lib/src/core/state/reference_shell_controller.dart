@@ -9,6 +9,7 @@ import 'package:denial_flutter_sdk/lifecycle.dart';
 import 'package:denial_flutter_sdk/models.dart';
 import 'package:denial_flutter_sdk/motion.dart' show ShellSprings;
 import 'package:denial_flutter_sdk/platform.dart';
+import 'package:denial_flutter_sdk/settings.dart' show shellSettingsProvider;
 import 'package:denial_flutter_sdk/state.dart';
 
 import '../../phone/recents/app_deck.dart';
@@ -1593,6 +1594,7 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
       overLockWindow: ref.read(overLockWindowProvider),
       sceneOrigin: split?.phoneRect.topLeft ?? Offset.zero,
       composer: split == null ? null : ref.read(phoneDeskInputComposerProvider),
+      gestures: ref.read(shellSettingsProvider).gestures,
     );
   }
 }

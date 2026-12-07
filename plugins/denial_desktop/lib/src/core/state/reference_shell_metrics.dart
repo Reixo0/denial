@@ -154,23 +154,50 @@ class ReferenceShellMetrics {
 
   /// The left and right Back strips, between the status bar and [bottom]:
   /// the bottom gesture area, or the keyboard's top edge while it is open.
+  /// Maps EvolutionX's back sensitivity level (0..2) to an edge strip width
+  /// in logical pixels.
+  static double backEdgeWidthForSensitivity(int level, double dp) =>
+      switch (level) {
+        0 => 18.0 * dp,
+        2 => 36.0 * dp,
+        _ => 26.0 * dp,
+      };
+
+  /// Maps EvolutionX's back height level (0..3) to the fraction of usable edge
+  /// height (from the bottom up) that accepts edge back swipes.
+  static double backHeightFractionForLevel(int level) => switch (level) {
+    0 => 0.55,
+    1 => 0.70,
+    2 => 0.85,
+    _ => 1.0,
+  };
+
   static ({Rect left, Rect right}) backGestureRects(
     Size viewSize, {
     double? bottom,
+    double? leftWidth,
+    double? rightWidth,
+    double heightFraction = 1.0,
   }) {
-    final top = statusDragHeight.clamp(0.0, viewSize.height).toDouble();
+    final minTop = statusDragHeight.clamp(0.0, viewSize.height).toDouble();
     final limit = viewSize.height - backGestureBottomExclusion;
-    final strip = Rect.fromLTRB(
-      0,
-      top,
-      backGestureEdgeWidth.clamp(0.0, viewSize.width / 2).toDouble(),
-      (bottom == null || bottom > limit ? limit : bottom)
-          .clamp(top, viewSize.height)
-          .toDouble(),
-    );
+    final bottomEdge = (bottom == null || bottom > limit ? limit : bottom)
+        .clamp(minTop, viewSize.height)
+        .toDouble();
+    final usable = (bottomEdge - minTop).clamp(0.0, viewSize.height).toDouble();
+    final fraction = heightFraction.clamp(0.25, 1.0);
+    final top = (bottomEdge - usable * fraction)
+        .clamp(minTop, bottomEdge)
+        .toDouble();
+    final lw = (leftWidth ?? backGestureEdgeWidth)
+        .clamp(0.0, viewSize.width / 2)
+        .toDouble();
+    final rw = (rightWidth ?? backGestureEdgeWidth)
+        .clamp(0.0, viewSize.width / 2)
+        .toDouble();
     return (
-      left: strip,
-      right: strip.translate(viewSize.width - strip.width, 0),
+      left: Rect.fromLTRB(0, top, lw, bottomEdge),
+      right: Rect.fromLTRB(viewSize.width - rw, top, viewSize.width, bottomEdge),
     );
   }
 

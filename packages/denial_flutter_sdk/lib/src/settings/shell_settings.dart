@@ -955,6 +955,130 @@ class ShellLockScreenSettings {
 }
 
 @immutable
+class ShellGesturesSettings {
+  const ShellGesturesSettings({
+    this.navigationBarHint = true,
+    this.predictiveBack = true,
+    this.backGestureArrow = true,
+    this.backGestureHaptic = true,
+    this.backGestureHeight = 3,
+    this.backSensitivityLeft = 1,
+    this.backSensitivityRight = 1,
+  });
+
+  /// EvolutionX navigation_bar_hint: show the gesture pill at the bottom.
+  final bool navigationBarHint;
+
+  /// Android 14/16 predictive back: shrink active app and peek home on swipe.
+  final bool predictiveBack;
+
+  /// EvolutionX back_gesture_arrow: show animated arrow on edge back swipe.
+  final bool backGestureArrow;
+
+  /// EvolutionX back_gesture_haptic: vibrate on back threshold activation.
+  final bool backGestureHaptic;
+
+  /// EvolutionX gesture_back_height: 0 = Low (55%), 1 = Medium (70%),
+  /// 2 = High (85%), 3 = Full (100%).
+  final int backGestureHeight;
+
+  /// EvolutionX gesture_left/right_back_sensitivity: 0 = Low (18 dp),
+  /// 1 = Default (26 dp), 2 = High (36 dp).
+  final int backSensitivityLeft;
+  final int backSensitivityRight;
+
+  ShellGesturesSettings copyWith({
+    bool? navigationBarHint,
+    bool? predictiveBack,
+    bool? backGestureArrow,
+    bool? backGestureHaptic,
+    int? backGestureHeight,
+    int? backSensitivityLeft,
+    int? backSensitivityRight,
+  }) {
+    return ShellGesturesSettings(
+      navigationBarHint: navigationBarHint ?? this.navigationBarHint,
+      predictiveBack: predictiveBack ?? this.predictiveBack,
+      backGestureArrow: backGestureArrow ?? this.backGestureArrow,
+      backGestureHaptic: backGestureHaptic ?? this.backGestureHaptic,
+      backGestureHeight: backGestureHeight ?? this.backGestureHeight,
+      backSensitivityLeft: backSensitivityLeft ?? this.backSensitivityLeft,
+      backSensitivityRight: backSensitivityRight ?? this.backSensitivityRight,
+    );
+  }
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'navigationBarHint': navigationBarHint,
+    'predictiveBack': predictiveBack,
+    'backGestureArrow': backGestureArrow,
+    'backGestureHaptic': backGestureHaptic,
+    'backGestureHeight': backGestureHeight,
+    'backSensitivityLeft': backSensitivityLeft,
+    'backSensitivityRight': backSensitivityRight,
+  };
+
+  factory ShellGesturesSettings.fromJson(Object? raw) {
+    const defaults = ShellGesturesSettings();
+    final json = _map(raw);
+    return ShellGesturesSettings(
+      navigationBarHint: json['navigationBarHint'] is bool
+          ? json['navigationBarHint'] as bool
+          : defaults.navigationBarHint,
+      predictiveBack: json['predictiveBack'] is bool
+          ? json['predictiveBack'] as bool
+          : defaults.predictiveBack,
+      backGestureArrow: json['backGestureArrow'] is bool
+          ? json['backGestureArrow'] as bool
+          : defaults.backGestureArrow,
+      backGestureHaptic: json['backGestureHaptic'] is bool
+          ? json['backGestureHaptic'] as bool
+          : defaults.backGestureHaptic,
+      backGestureHeight: _integer(
+        json['backGestureHeight'],
+        defaults.backGestureHeight,
+        0,
+        3,
+      ),
+      backSensitivityLeft: _integer(
+        json['backSensitivityLeft'],
+        defaults.backSensitivityLeft,
+        0,
+        2,
+      ),
+      backSensitivityRight: _integer(
+        json['backSensitivityRight'],
+        defaults.backSensitivityRight,
+        0,
+        2,
+      ),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is ShellGesturesSettings &&
+        other.navigationBarHint == navigationBarHint &&
+        other.predictiveBack == predictiveBack &&
+        other.backGestureArrow == backGestureArrow &&
+        other.backGestureHaptic == backGestureHaptic &&
+        other.backGestureHeight == backGestureHeight &&
+        other.backSensitivityLeft == backSensitivityLeft &&
+        other.backSensitivityRight == backSensitivityRight;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    navigationBarHint,
+    predictiveBack,
+    backGestureArrow,
+    backGestureHaptic,
+    backGestureHeight,
+    backSensitivityLeft,
+    backSensitivityRight,
+  );
+}
+
+@immutable
 class ShellPowerSettings {
   const ShellPowerSettings({
     this.powerButtonAction = PowerButtonAction.powerOff,
@@ -1531,6 +1655,7 @@ class ShellSettings {
     this.statusBar = const ShellStatusBarSettings(),
     this.quickSettings = const ShellQuickSettingsSettings(),
     this.power = const ShellPowerSettings(),
+    this.gestures = const ShellGesturesSettings(),
     this.notifications = const ShellNotificationSettings(),
     this.sound = const ShellSoundSettings(),
     this.osk = const ShellOskSettings(),
@@ -1552,6 +1677,7 @@ class ShellSettings {
   final ShellStatusBarSettings statusBar;
   final ShellQuickSettingsSettings quickSettings;
   final ShellPowerSettings power;
+  final ShellGesturesSettings gestures;
   final ShellNotificationSettings notifications;
   final ShellSoundSettings sound;
   final ShellOskSettings osk;
@@ -1569,6 +1695,7 @@ class ShellSettings {
     ShellStatusBarSettings? statusBar,
     ShellQuickSettingsSettings? quickSettings,
     ShellPowerSettings? power,
+    ShellGesturesSettings? gestures,
     ShellNotificationSettings? notifications,
     ShellSoundSettings? sound,
     ShellOskSettings? osk,
@@ -1586,6 +1713,7 @@ class ShellSettings {
       statusBar: statusBar ?? this.statusBar,
       quickSettings: quickSettings ?? this.quickSettings,
       power: power ?? this.power,
+      gestures: gestures ?? this.gestures,
       notifications: notifications ?? this.notifications,
       sound: sound ?? this.sound,
       osk: osk ?? this.osk,
@@ -1929,6 +2057,10 @@ class ShellSettings {
       patch['lockScreen'] = section;
     }
 
+    if (gestures != previous.gestures) {
+      patch['gestures'] = gestures.toJson();
+    }
+
     if (power != previous.power) {
       final before = previous.power;
       final section = <String, Object?>{};
@@ -2112,6 +2244,7 @@ class ShellSettings {
       'notifications': notifications.toJson(),
       'sound': sound.toJson(),
       'osk': osk.toJson(),
+      'gestures': gestures.toJson(),
       'inputDeck': inputDeck.toJson(),
       'applicationEnvironment': applicationEnvironment.toJson(),
     };
@@ -2699,6 +2832,7 @@ class ShellSettings {
       ),
       statusBar: ShellStatusBarSettings.fromJson(json['statusBar']),
       quickSettings: ShellQuickSettingsSettings.fromJson(json['quickSettings']),
+      gestures: ShellGesturesSettings.fromJson(json['gestures']),
       notifications: ShellNotificationSettings.fromJson(json['notifications']),
       sound: ShellSoundSettings.fromJson(json['sound']),
       osk: ShellOskSettings.fromJson(json['osk']),
@@ -2723,6 +2857,7 @@ class ShellSettings {
         other.statusBar == statusBar &&
         other.quickSettings == quickSettings &&
         other.power == power &&
+        other.gestures == gestures &&
         other.notifications == notifications &&
         other.sound == sound &&
         other.osk == osk &&
@@ -2742,6 +2877,7 @@ class ShellSettings {
     statusBar,
     quickSettings,
     power,
+    gestures,
     notifications,
     sound,
     osk,

@@ -3,6 +3,7 @@ import 'package:denial_desktop/src/core/state/reference_shell_controller.dart';
 import 'package:denial_desktop/src/core/state/reference_shell_metrics.dart';
 import 'package:denial_desktop/src/core/state/reference_shell_state.dart';
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
@@ -11,9 +12,11 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:denial_flutter_sdk/input.dart' show InputEdge;
+import 'package:denial_flutter_sdk/settings.dart' show shellSettingsProvider;
 import 'package:denial_flutter_sdk/system_services.dart';
 
 import '../theme/phone_scheme.dart';
+import 'predictive_back.dart';
 
 /// Android's edge Back gesture.
 ///
@@ -62,6 +65,7 @@ class _MobileBackGestureLayerState extends ConsumerState<MobileBackGestureLayer>
   InputEdge? _edge;
   _ArrowState _state = _ArrowState.entry;
   Offset _origin = Offset.zero;
+  double _originArrowY = 0;
   double _dp = 1;
   double _previousTravel = 0;
   double _deltaActive = 0;
@@ -75,9 +79,59 @@ class _MobileBackGestureLayerState extends ConsumerState<MobileBackGestureLayer>
   _Dimens _rest = _Dimens.entry;
   _Dimens _springs = _Dimens.entry;
   Curve _inactiveWidth = _entryWidth;
+  bool _predictiveEligible = false;
+  double _predictiveTarget = 0.0;
+  double _predictiveCurrent = 0.0;
+  double _predictiveDeltaY = 0.0;
+  bool _previewLeftZone = false;
+  bool _previewRightZone = false;
+  Timer? _zonePreviewTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    ref.listenManual(shellSettingsProvider.select((s) => s.gestures), (
+      previous,
+      next,
+    ) {
+      if (previous == null) return;
+      final leftChanged =
+          previous.backSensitivityLeft != next.backSensitivityLeft;
+      final rightChanged =
+          previous.backSensitivityRight != next.backSensitivityRight;
+      final heightChanged =
+          previous.backGestureHeight != next.backGestureHeight;
+      if (!leftChanged && !rightChanged && !heightChanged) return;
+      _showZonePreview(
+        left: leftChanged || heightChanged,
+        right: rightChanged || heightChanged,
+      );
+    });
+  }
+
+  void _showZonePreview({required bool left, required bool right}) {
+    _zonePreviewTimer?.cancel();
+    if (mounted) {
+      setState(() {
+        _previewLeftZone = left;
+        _previewRightZone = right;
+      });
+    }
+    _zonePreviewTimer = Timer(const Duration(milliseconds: 1400), () {
+      if (!mounted) return;
+      setState(() {
+        _previewLeftZone = false;
+        _previewRightZone = false;
+      });
+    });
+  }
 
   @override
   void dispose() {
+    _zonePreviewTimer?.cancel();
+    if (_predictiveCurrent > 0.0 || _predictiveEligible) {
+      ref.read(predictiveBackProvider).value = PredictiveBackState.idle;
+    }
     _ticker.dispose();
     _arrow.dispose();
     super.dispose();
@@ -96,6 +150,7 @@ class _MobileBackGestureLayerState extends ConsumerState<MobileBackGestureLayer>
       ),
     );
     final homeBack = !shell.locked && ref.watch(homeBackProvider) != null;
+    final gestures = ref.watch(shellSettingsProvider.select((s) => s.gestures));
     final size = MediaQuery.sizeOf(context);
     _dp = math.max(1.0, size.shortestSide / (1216 * 160 / 468));
     final strips = ReferenceShellMetrics.backGestureRects(
@@ -103,6 +158,17 @@ class _MobileBackGestureLayerState extends ConsumerState<MobileBackGestureLayer>
       bottom: shell.keyboard
           ? size.height - ReferenceShellMetrics.edgePanelHeight(size)
           : null,
+      leftWidth: ReferenceShellMetrics.backEdgeWidthForSensitivity(
+        gestures.backSensitivityLeft,
+        _dp,
+      ),
+      rightWidth: ReferenceShellMetrics.backEdgeWidthForSensitivity(
+        gestures.backSensitivityRight,
+        _dp,
+      ),
+      heightFraction: ReferenceShellMetrics.backHeightFractionForLevel(
+        gestures.backGestureHeight,
+      ),
     );
     final scheme = phoneSchemeOf(context);
     final edge = _edge;
@@ -121,7 +187,21 @@ class _MobileBackGestureLayerState extends ConsumerState<MobileBackGestureLayer>
             ],
           ),
         ),
-        if (edge != null)
+        _zoneIndicator(
+          rect: strips.left,
+          visible: _previewLeftZone,
+          left: true,
+          color: scheme.primary,
+          dp: _dp,
+        ),
+        _zoneIndicator(
+          rect: strips.right,
+          visible: _previewRightZone,
+          left: false,
+          color: scheme.primary,
+          dp: _dp,
+        ),
+        if (edge != null && gestures.backGestureArrow)
           Positioned.fill(
             child: IgnorePointer(
               child: RepaintBoundary(
@@ -138,6 +218,39 @@ class _MobileBackGestureLayerState extends ConsumerState<MobileBackGestureLayer>
             ),
           ),
       ],
+    );
+  }
+
+  Widget _zoneIndicator({
+    required Rect rect,
+    required bool visible,
+    required bool left,
+    required Color color,
+    required double dp,
+  }) {
+    final radius = Radius.circular(18 * dp);
+    return AnimatedPositioned(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      left: rect.left,
+      top: rect.top,
+      width: rect.width,
+      height: rect.height,
+      child: IgnorePointer(
+        child: AnimatedOpacity(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          opacity: visible ? 1.0 : 0.0,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.42),
+              borderRadius: left
+                  ? BorderRadius.only(topRight: radius, bottomRight: radius)
+                  : BorderRadius.only(topLeft: radius, bottomLeft: radius),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -181,12 +294,24 @@ class _MobileBackGestureLayerState extends ConsumerState<MobileBackGestureLayer>
     _velocity = VelocityTracker.withKind(PointerDeviceKind.touch)
       ..addPosition(Duration.zero, details.globalPosition);
     final height = MediaQuery.sizeOf(context).height;
+    final shell = ref.read(referenceShellProvider);
+    final gestures = ref.read(shellSettingsProvider).gestures;
+    _predictiveEligible =
+        widget.onBack == null &&
+        gestures.predictiveBack &&
+        !shell.locked &&
+        !shell.lockLayerVisible &&
+        shell.backTarget == MobileBackTarget.app &&
+        !MediaQuery.disableAnimationsOf(context);
+    _predictiveTarget = 0.0;
+    _predictiveCurrent = 0.0;
+    _predictiveDeltaY = 0.0;
     // The arrow sits above the finger, where the finger does not hide it.
+    _originArrowY = (details.globalPosition.dy - _fingerOffset * _dp)
+        .clamp(_minY * _dp, math.max(_minY * _dp, height - _minY * _dp))
+        .toDouble();
     _arrow
-      ..y = (details.globalPosition.dy - _fingerOffset * _dp).clamp(
-        _minY * _dp,
-        math.max(_minY * _dp, height - _minY * _dp),
-      )
+      ..y.jump(_originArrowY)
       ..reset(_Dimens.entry);
     _setState(_ArrowState.entry);
     _stretch(0);
@@ -219,6 +344,23 @@ class _MobileBackGestureLayerState extends ConsumerState<MobileBackGestureLayer>
         _inactiveWidth = _entryWidthTowardsEdge;
       }
     }
+    final height = MediaQuery.sizeOf(context).height;
+    // AOSP BackPanelController: subtle rubber-banded vertical shift around
+    // the initial arrow position using EdgePanelParams.verticalTranslationInterpolator.
+    final deltaY = details.globalPosition.dy - _origin.dy;
+    final maxVerticalShift = 24.0 * _dp;
+    final verticalProgress = (deltaY.abs() / (maxVerticalShift * 15)).clamp(
+      0.0,
+      1.0,
+    );
+    final verticalShift =
+        deltaY.sign *
+        _verticalTranslation.transform(verticalProgress) *
+        maxVerticalShift;
+    final targetArrowY = (_originArrowY + verticalShift)
+        .clamp(_minY * _dp, math.max(_minY * _dp, height - _minY * _dp))
+        .toDouble();
+    _arrow.y.aim(targetArrowY, (500, 0.85));
     final vertical = (details.globalPosition.dy - _origin.dy).abs();
     final withinY = travel * 2 >= vertical;
     final pastStatic = travel > _staticThreshold * _dp;
@@ -230,14 +372,28 @@ class _MobileBackGestureLayerState extends ConsumerState<MobileBackGestureLayer>
             pastStatic && withinY && _deltaInactive >= _reactivation * _dp;
         if (_pastThreshold(again, () => 160)) _activate(travel);
       case _ArrowState.active:
-        final back = !withinY || _deltaActive <= _deactivation * _dp;
+        // Allow free vertical movement once clearly pulled inward; only cancel
+        // on vertical drift near the edge or an intentional return toward edge.
+        final back =
+            (!withinY && travel < 48 * _dp) ||
+            _deltaActive <= _deactivation * _dp;
         if (back && _clock.elapsedMilliseconds - _activeAt > 300) {
           _setState(_ArrowState.inactive);
           // GESTURE_THRESHOLD_DEACTIVATE: PRIMITIVE_TICK at 0.4.
-          Haptic.tick.play(scale: 0.4);
+          if (ref.read(shellSettingsProvider).gestures.backGestureHaptic) {
+            Haptic.tick.play(scale: 0.4);
+          }
         }
       case _ArrowState.committed || _ArrowState.cancelled:
         return;
+    }
+    if (_predictiveEligible) {
+      _predictiveDeltaY = details.globalPosition.dy - _origin.dy;
+      final raw = (travel / (_progressThreshold * _dp)).clamp(0.0, 1.0);
+      // Android BackProgressAnimator decelerate curve.
+      _predictiveTarget = _state == _ArrowState.inactive
+          ? 0.0
+          : 1.0 - (1.0 - raw) * (1.0 - raw);
     }
     _stretch(switch (_state) {
       _ArrowState.entry => (travel / (_staticThreshold * _dp)).clamp(0.0, 1.0),
@@ -289,7 +445,9 @@ class _MobileBackGestureLayerState extends ConsumerState<MobileBackGestureLayer>
     // popOffEdge: the arrow is kicked away from the edge as it activates.
     _arrow.pop(fromInactive ? 4.7 : 4.5, _dp);
     // BackPanelController: GESTURE_THRESHOLD_ACTIVATE (EFFECT_TICK).
-    Haptic.tick.play();
+    if (ref.read(shellSettingsProvider).gestures.backGestureHaptic) {
+      Haptic.tick.play();
+    }
   }
 
   /// A new state: where its parts rest and the springs that take them there
@@ -383,7 +541,12 @@ class _MobileBackGestureLayerState extends ConsumerState<MobileBackGestureLayer>
     }
     // A fling commits without the arrow having been active: the activation
     // tick then (BackPanelController, FLUNG).
-    if (commit && _state != _ArrowState.active) Haptic.tick.play();
+    if (commit &&
+        _state != _ArrowState.active &&
+        ref.read(shellSettingsProvider).gestures.backGestureHaptic) {
+      Haptic.tick.play();
+    }
+    _predictiveTarget = 0.0;
     _setState(commit ? _ArrowState.committed : _ArrowState.cancelled);
     if (commit) {
       final onBack = widget.onBack;
@@ -405,10 +568,41 @@ class _MobileBackGestureLayerState extends ConsumerState<MobileBackGestureLayer>
         ? 1 / 60
         : (elapsed - _lastTick).inMicroseconds / 1e6;
     _lastTick = elapsed;
-    final moving = _arrow.step(dt.clamp(0.0, 0.05));
+    final clampedDt = dt.clamp(0.0, 0.05);
+    final moving = _arrow.step(clampedDt);
+    var predictiveMoving = false;
+    if (_predictiveEligible || _predictiveCurrent > 0.0) {
+      final rate = _predictiveTarget > _predictiveCurrent ? 22.0 : 16.0;
+      final step = 1.0 - math.exp(-rate * clampedDt);
+      _predictiveCurrent += (_predictiveTarget - _predictiveCurrent) * step;
+      if ((_predictiveTarget - _predictiveCurrent).abs() < 0.002) {
+        _predictiveCurrent = _predictiveTarget;
+      } else {
+        predictiveMoving = true;
+      }
+      final edge = _edge;
+      final ended =
+          _state == _ArrowState.committed || _state == _ArrowState.cancelled;
+      if (_predictiveCurrent > 0.001 && edge != null) {
+        ref.read(predictiveBackProvider).value = PredictiveBackState(
+          active: true,
+          progress: _predictiveCurrent,
+          edge: edge,
+          deltaY: _predictiveDeltaY,
+        );
+      } else {
+        _predictiveCurrent = 0.0;
+        if (ended || edge == null) {
+          _predictiveEligible = false;
+        }
+        ref.read(predictiveBackProvider).value = PredictiveBackState.idle;
+      }
+    }
     final ended =
         _state == _ArrowState.committed || _state == _ArrowState.cancelled;
-    if (ended && (_arrow.backgroundAlpha.value < 0.01 || !moving)) {
+    if (ended &&
+        !predictiveMoving &&
+        (_arrow.backgroundAlpha.value < 0.01 || !moving)) {
       _ticker.stop();
       if (mounted) setState(() => _edge = null);
     }
@@ -421,6 +615,7 @@ class _MobileBackGestureLayerState extends ConsumerState<MobileBackGestureLayer>
   static const Curve _entryWidthTowardsEdge = Cubic(1, -3, 1, 1.2);
   static const Curve _activeWidth = Cubic(0.7, -0.24, 0.48, 1.21);
   static const Curve _horizontalTranslation = Cubic(0.2, 1, 1, 1);
+  static const Curve _verticalTranslation = Cubic(0.5, 1.15, 0.41, 0.94);
   static const Curve _farCorner = Cubic(0.03, 0.19, 0.14, 1.09);
   static const Curve _edgeCorner = Cubic(0, 1.11, 0.85, 0.84);
   static const Curve _height = Cubic(1, 0.05, 0.9, -0.29);
@@ -660,7 +855,7 @@ class _BackArrow extends ChangeNotifier {
   final backgroundAlpha = _Spring();
 
   /// The arrow's centre line, in logical pixels from the top.
-  double y = 0;
+  final y = _Spring();
 
   late final List<_Spring> _all = [
     margin,
@@ -673,6 +868,7 @@ class _BackArrow extends ChangeNotifier {
     edgeCorner,
     farCorner,
     backgroundAlpha,
+    y,
   ];
 
   void reset(_Dimens d) {
@@ -751,7 +947,7 @@ class _BackArrowPainter extends CustomPainter {
     final margin = arrow.margin.value * dp;
     final width = math.max(0.0, arrow.width.value * dp);
     final height = math.max(0.0, arrow.height.value * dp);
-    final centre = Offset(margin + width / 2, arrow.y);
+    final centre = Offset(margin + width / 2, arrow.y.value);
     canvas
       ..save()
       ..translate(centre.dx, centre.dy)

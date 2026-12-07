@@ -102,6 +102,7 @@ export 'src/settings/shell_settings.dart'
         ShellOverlaySettings,
         ShellPaletteStyle,
         ShellOverlaySurface,
+        ShellGesturesSettings,
         ShellPowerSettings,
         ShellSettings,
         WorkspaceSwitchingOrientation,

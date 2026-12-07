@@ -16,6 +16,7 @@ import 'package:denial_flutter_sdk/motion.dart';
 import 'package:denial_flutter_sdk/rendering.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 
+import '../../core/motion/android_motion.dart';
 import '../scene/mobile_popup_surfaces.dart';
 import '../theme/phone_scheme.dart';
 import 'overview_card_label.dart';
@@ -104,11 +105,11 @@ class _AppDeckLayerState extends State<AppDeckLayer>
   );
   late final Animation<double> _scrimOpacity = CurvedAnimation(
     parent: _chrome,
-    curve: Curves.easeOut,
+    curve: AndroidInterpolators.standardDecelerate,
   );
   late final Animation<double> _labelOpacity = CurvedAnimation(
     parent: _chrome,
-    curve: const Interval(0.5, 1, curve: Curves.easeOut),
+    curve: Interval(0.5, 1, curve: AndroidInterpolators.standardDecelerate),
   );
   var _windows = <int, DenialWindow>{};
 
