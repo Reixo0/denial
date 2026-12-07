@@ -964,6 +964,7 @@ class ShellGesturesSettings {
     this.backGestureHeight = 3,
     this.backSensitivityLeft = 1,
     this.backSensitivityRight = 1,
+    this.screenshotFlash = true,
   });
 
   /// EvolutionX navigation_bar_hint: show the gesture pill at the bottom.
@@ -987,6 +988,9 @@ class ShellGesturesSettings {
   final int backSensitivityLeft;
   final int backSensitivityRight;
 
+  /// EvolutionX screenshot_flash_enabled: briefly flash the screen on capture.
+  final bool screenshotFlash;
+
   ShellGesturesSettings copyWith({
     bool? navigationBarHint,
     bool? predictiveBack,
@@ -995,6 +999,7 @@ class ShellGesturesSettings {
     int? backGestureHeight,
     int? backSensitivityLeft,
     int? backSensitivityRight,
+    bool? screenshotFlash,
   }) {
     return ShellGesturesSettings(
       navigationBarHint: navigationBarHint ?? this.navigationBarHint,
@@ -1004,6 +1009,7 @@ class ShellGesturesSettings {
       backGestureHeight: backGestureHeight ?? this.backGestureHeight,
       backSensitivityLeft: backSensitivityLeft ?? this.backSensitivityLeft,
       backSensitivityRight: backSensitivityRight ?? this.backSensitivityRight,
+      screenshotFlash: screenshotFlash ?? this.screenshotFlash,
     );
   }
 
@@ -1015,6 +1021,7 @@ class ShellGesturesSettings {
     'backGestureHeight': backGestureHeight,
     'backSensitivityLeft': backSensitivityLeft,
     'backSensitivityRight': backSensitivityRight,
+    'screenshotFlash': screenshotFlash,
   };
 
   factory ShellGesturesSettings.fromJson(Object? raw) {
@@ -1051,6 +1058,9 @@ class ShellGesturesSettings {
         0,
         2,
       ),
+      screenshotFlash: json['screenshotFlash'] is bool
+          ? json['screenshotFlash'] as bool
+          : defaults.screenshotFlash,
     );
   }
 
@@ -1063,7 +1073,8 @@ class ShellGesturesSettings {
         other.backGestureHaptic == backGestureHaptic &&
         other.backGestureHeight == backGestureHeight &&
         other.backSensitivityLeft == backSensitivityLeft &&
-        other.backSensitivityRight == backSensitivityRight;
+        other.backSensitivityRight == backSensitivityRight &&
+        other.screenshotFlash == screenshotFlash;
   }
 
   @override
@@ -1075,6 +1086,7 @@ class ShellGesturesSettings {
     backGestureHeight,
     backSensitivityLeft,
     backSensitivityRight,
+    screenshotFlash,
   );
 }
 
