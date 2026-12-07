@@ -340,9 +340,6 @@ class ShadeExpansion {
   /// too (DragDownHelper's dragDownAmount).
   double _pulled = 0;
 
-  /// The shell is settling a lock screen pull it was just told about.
-  bool _settlingLockPull = false;
-
   bool get dragging => _dragging;
 
   /// A finger is down where a pull can start. The shade gets ready while it
@@ -501,7 +498,6 @@ class ShadeExpansion {
     _unwatchFingers();
     final moving = _moving;
     final started = _started;
-    final lockPull = _dragTravel != null;
     _moving = null;
     _started = false;
     _dragTravel = null;
@@ -516,12 +512,7 @@ class ShadeExpansion {
         final open = openPast != null
             ? _pulled >= openPast
             : _expands(panel.value, velocity, panelTravel);
-        _settlingLockPull = lockPull;
-        try {
-          if (started) onDragEnd?.call(open, velocity);
-        } finally {
-          _settlingLockPull = false;
-        }
+        if (started) onDragEnd?.call(open, velocity);
         opens = started && open;
       case null:
         break;
@@ -541,18 +532,6 @@ class ShadeExpansion {
   TickerFuture settlePanel(bool open, {double velocity = 0}) {
     final target = open ? 1.0 : 0.0;
     if (!open) _closeBoth();
-    if (_settlingLockPull) {
-      // Released on the lock screen: no fling. It goes to the locked shade
-      // (ANIMATION_DURATION_GO_TO_FULL_SHADE) or springs back
-      // (SPRING_BACK_ANIMATION_LENGTH_MS), both FAST_OUT_SLOW_IN.
-      return panel.animateTo(
-        target,
-        duration: reduceMotion
-            ? Duration.zero
-            : androidDuration(open ? 448 : 375),
-        curve: Curves.fastOutSlowIn,
-      );
-    }
     // A fling open aims past the end by its overshoot.
     final overshoots =
         open &&

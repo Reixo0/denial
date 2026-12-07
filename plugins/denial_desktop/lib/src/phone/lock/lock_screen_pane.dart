@@ -807,11 +807,7 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
           delta.dy > 0.0 &&
           _face.value.dy >= 0.0 &&
           shade != null &&
-          shade.beginDrag(
-            travel:
-                _KeyguardGeometry.fullTransitionDistance *
-                _KeyguardGeometry(MediaQuery.sizeOf(context)).dp,
-          );
+          shade.beginDrag(fromStatusBar: true);
       // Pulled from a card, that card grows with the finger.
       _pulled = 0;
       final card = LockShadeHandover.pressed;
@@ -852,12 +848,7 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
       final opens = ref
           .read(shadeExpansionProvider)
           .current
-          ?.endDrag(
-            velocity,
-            openPast:
-                _KeyguardGeometry.dragDownMinDistance *
-                _KeyguardGeometry(MediaQuery.sizeOf(context)).dp,
-          );
+          ?.endDrag(velocity);
       RemoteNotificationPull.instance.end(opens: opens ?? false);
       LockShadeHandover.held.value = false;
       return;
