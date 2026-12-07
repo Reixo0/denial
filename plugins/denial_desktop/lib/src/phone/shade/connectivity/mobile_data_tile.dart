@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:denial_flutter_sdk/localization.dart';
+import 'package:denial_flutter_sdk/settings.dart' show shellSettingsProvider;
 import 'package:denial_flutter_sdk/system_services.dart';
 
 import '../../state/unlock_then.dart';
@@ -70,9 +71,14 @@ class _MobileDataTileState extends ConsumerState<MobileDataTile> {
       onSettings: widget.onSettings,
       onDetails: widget.onDetails,
       onTap: () async {
-        // Android's Internet tile asks for the unlock first.
+        // Android's Internet tile asks for the unlock first when
+        // EvolutionX's qstile_requires_unlocking is enabled.
+        final requireUnlock = ref
+            .read(shellSettingsProvider)
+            .quickSettings
+            .secureTilesRequireUnlock;
         final gate = ref.read(unlockThenProvider.notifier);
-        if (gate.locked) {
+        if (requireUnlock && gate.locked) {
           gate.run();
           return;
         }

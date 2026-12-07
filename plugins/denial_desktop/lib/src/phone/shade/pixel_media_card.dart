@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:denial_flutter_sdk/rendering.dart' show AppIconImage;
 import 'package:denial_flutter_sdk/localization.dart';
+import 'package:denial_flutter_sdk/settings.dart' show shellSettingsProvider;
 import 'package:denial_flutter_sdk/state.dart'
     show audioDevicesProvider, bluetoothProvider;
 import 'package:denial_flutter_sdk/system_services.dart';
@@ -238,6 +239,15 @@ class _PixelMediaCardState extends ConsumerState<PixelMediaCard>
     final card = ref.watch(mediaCardProvider);
     final live = card?.live ?? false;
     final playback = card?.playback ?? MprisPlaybackState.unavailable();
+    final mediaWaveform = ref.watch(
+      shellSettingsProvider.select((s) => s.quickSettings.mediaWaveform),
+    );
+    final mediaSquiggle = ref.watch(
+      shellSettingsProvider.select((s) => s.quickSettings.mediaSquiggle),
+    );
+    final compactMedia = ref.watch(
+      shellSettingsProvider.select((s) => s.quickSettings.compactMedia),
+    );
     _follow(playback);
     final service = ref.read(mediaPlayerServiceProvider);
     final colors = _colors ?? _MediaColors.defaults(phoneSchemeOf(context));
@@ -301,7 +311,7 @@ class _PixelMediaCardState extends ConsumerState<PixelMediaCard>
         borderRadius: BorderRadius.circular(28),
         child: SizedBox(
           key: _cardKey,
-          height: PixelMediaCard.height,
+          height: compactMedia ? 112 : PixelMediaCard.height,
           child: Stack(
             fit: StackFit.expand,
             children: <Widget>[
@@ -355,7 +365,7 @@ class _PixelMediaCardState extends ConsumerState<PixelMediaCard>
               Positioned(
                 left: 16,
                 right: 16 + 23 + 58,
-                top: 78,
+                top: compactMedia ? 52 : 78,
                 child: _SongText(
                   title: playback.title,
                   artist: playback.artistLabel,
@@ -363,7 +373,7 @@ class _PixelMediaCardState extends ConsumerState<PixelMediaCard>
               ),
               Positioned(
                 right: 23,
-                top: 75,
+                top: compactMedia ? 50 : 75,
                 width: 58,
                 height: 40,
                 child: Builder(
@@ -382,43 +392,49 @@ class _PixelMediaCardState extends ConsumerState<PixelMediaCard>
                   ),
                 ),
               ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: 48,
-                child: Row(
-                  children: <Widget>[
-                    previous,
-                    const SizedBox(width: 15),
-                    Expanded(
-                      child: WaveformSeekBar(
-                        fraction: fraction,
-                        enabled:
-                            live && playback.canSeek && length > Duration.zero,
-                        playing: live && playback.playing,
-                        color: colors.button,
-                        onChanged: (value) => setState(() => _seeking = value),
-                        onEnd: (value) {
-                          setState(() => _seeking = null);
-                          unawaited(
-                            service.seekTo(
-                              Duration(
-                                microseconds: (length.inMicroseconds * value)
-                                    .round(),
+              if (!compactMedia)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: 48,
+                  child: Row(
+                    children: <Widget>[
+                      previous,
+                      const SizedBox(width: 15),
+                      Expanded(
+                        child: WaveformSeekBar(
+                          fraction: fraction,
+                          enabled:
+                              live &&
+                              playback.canSeek &&
+                              length > Duration.zero,
+                          playing: live && playback.playing,
+                          waveform: mediaWaveform,
+                          squiggle: mediaSquiggle,
+                          color: colors.button,
+                          onChanged: (value) =>
+                              setState(() => _seeking = value),
+                          onEnd: (value) {
+                            setState(() => _seeking = null);
+                            unawaited(
+                              service.seekTo(
+                                Duration(
+                                  microseconds:
+                                      (length.inMicroseconds * value).round(),
+                                ),
                               ),
-                            ),
-                          );
-                        },
+                            );
+                          },
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 16),
-                    next,
-                    slot3,
-                    slot4,
-                  ],
+                      const SizedBox(width: 16),
+                      next,
+                      slot3,
+                      slot4,
+                    ],
+                  ),
                 ),
-              ),
             ],
           ),
         ),
@@ -1018,6 +1034,8 @@ class WaveformSeekBar extends StatefulWidget {
     required this.fraction,
     required this.enabled,
     required this.playing,
+    this.waveform = true,
+    this.squiggle = true,
     required this.color,
     this.thumbColor = const Color(0xFFFFFFFF),
     this.height = 48,
@@ -1028,6 +1046,8 @@ class WaveformSeekBar extends StatefulWidget {
   final double fraction;
   final bool enabled;
   final bool playing;
+  final bool waveform;
+  final bool squiggle;
 
   /// The wave and track colour (the track at 30 %).
   final Color color;
@@ -1059,19 +1079,22 @@ class _SeekBarState extends State<WaveformSeekBar>
   Duration _heightStart = Duration.zero;
   double _drag = 0;
 
+  bool get _animated => widget.playing && (widget.waveform || widget.squiggle);
+
   @override
   void initState() {
     super.initState();
-    _height = _heightFrom = _heightTo = widget.playing ? 1 : 0;
-    if (widget.playing) _ticker.start();
+    _height = _heightFrom = _heightTo = _animated ? 1 : 0;
+    if (_animated) _ticker.start();
   }
 
   @override
   void didUpdateWidget(WaveformSeekBar old) {
     super.didUpdateWidget(old);
-    if (old.playing == widget.playing) return;
+    final wasAnimated = old.playing && (old.waveform || old.squiggle);
+    if (wasAnimated == _animated) return;
     _heightFrom = _height;
-    _heightTo = widget.playing ? 1 : 0;
+    _heightTo = _animated ? 1 : 0;
     if (!_ticker.isActive) {
       _now = _last = Duration.zero;
       _ticker.start();
@@ -1082,14 +1105,14 @@ class _SeekBarState extends State<WaveformSeekBar>
   void _onTick(Duration elapsed) {
     final dt = (elapsed - _last).inMicroseconds / _turn.inMicroseconds;
     _last = _now = elapsed;
-    if (widget.playing) _phase = (_phase + dt * 2 * math.pi) % (2 * math.pi);
+    if (_animated) _phase = (_phase + dt * 2 * math.pi) % (2 * math.pi);
     final t = ((elapsed - _heightStart).inMicroseconds / _fade.inMicroseconds)
         .clamp(0.0, 1.0);
     // ValueAnimator's default interpolator: accelerate-decelerate.
     final eased = (math.cos((t + 1) * math.pi) / 2) + 0.5;
     _height = _heightFrom + (_heightTo - _heightFrom) * eased;
     setState(() {});
-    if (!widget.playing && t >= 1) _ticker.stop();
+    if (!_animated && t >= 1) _ticker.stop();
   }
 
   @override
@@ -1123,6 +1146,7 @@ class _SeekBarState extends State<WaveformSeekBar>
               color: widget.color,
               thumbColor: widget.thumbColor,
               thumb: enabled,
+              waveform: widget.waveform,
               phase: _phase,
               height: _height,
             ),
@@ -1143,6 +1167,7 @@ class _SeekPainter extends CustomPainter {
     required this.color,
     required this.thumb,
     this.thumbColor = const Color(0xFFFFFFFF),
+    this.waveform = true,
     required this.phase,
     required this.height,
   });
@@ -1151,6 +1176,7 @@ class _SeekPainter extends CustomPainter {
   final Color color;
   final bool thumb;
   final Color thumbColor;
+  final bool waveform;
   final double phase;
 
   /// The wave's height, 0 (flat, paused) to 1 (playing).
@@ -1197,7 +1223,32 @@ class _SeekPainter extends CustomPainter {
       Paint()..color = color.withAlpha(77),
     );
     final played = Paint()..color = color;
-    if (x > 0 && height > 0.01) {
+    if (x > 0 && height > 0.01 && !waveform) {
+      // Classic AOSP squiggle progress line when waveform is disabled.
+      const waveLen = 20.0;
+      const amp = 2.5;
+      final squiggle = Path();
+      final steps = math.max(1, (x / 2).ceil());
+      for (var i = 0; i <= steps; i++) {
+        final px = (i / steps) * x;
+        final fade = ((x - px) / 12).clamp(0.0, 1.0);
+        final py =
+            centre + math.sin(px / waveLen * 2 * math.pi + phase) * amp * height * fade;
+        if (i == 0) {
+          squiggle.moveTo(px, py);
+        } else {
+          squiggle.lineTo(px, py);
+        }
+      }
+      canvas.drawPath(
+        squiggle,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..strokeCap = StrokeCap.round,
+      );
+    } else if (x > 0 && height > 0.01) {
       // Short progress keeps a lower wave (0.3 to 1 over 0.8 of a wave).
       final amp =
           (math.sqrt((x / (_waveLength * 0.8)).clamp(0.0, 1.0)) * 0.7 + 0.3)
@@ -1275,6 +1326,7 @@ class _SeekPainter extends CustomPainter {
       old.color != color ||
       old.thumbColor != thumbColor ||
       old.thumb != thumb ||
+      old.waveform != waveform ||
       old.phase != phase ||
       old.height != height;
 }

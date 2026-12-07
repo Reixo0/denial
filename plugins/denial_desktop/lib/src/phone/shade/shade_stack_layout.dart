@@ -148,6 +148,8 @@ class ShadeStackLayout extends MultiChildRenderObjectWidget {
     required this.sideMargin,
     required this.quickTilesHeight,
     required this.mediaActive,
+    this.sliderAlways = false,
+    this.sliderAtBottom = false,
     required this.headerFade,
     required this.contentFade,
     required this.onTravel,
@@ -195,6 +197,12 @@ class ShadeStackLayout extends MultiChildRenderObjectWidget {
   /// showsOnlyActiveMedia): it moves between the two places, opaque.
   final bool mediaActive;
 
+  /// Slider shown in quick QS too (`qs_show_brightness_slider == always`).
+  final bool sliderAlways;
+
+  /// Slider placed under the tile grid (`qs_brightness_slider_position == bottom`).
+  final bool sliderAtBottom;
+
   /// How much of the header and of everything else shows: they leave for
   /// the tile editor.
   final Animation<double> headerFade;
@@ -222,6 +230,8 @@ class ShadeStackLayout extends MultiChildRenderObjectWidget {
     sideMargin: sideMargin,
     quickTilesHeight: quickTilesHeight,
     mediaActive: mediaActive,
+    sliderAlways: sliderAlways,
+    sliderAtBottom: sliderAtBottom,
     headerFade: headerFade,
     contentFade: contentFade,
     onTravel: onTravel,
@@ -246,6 +256,8 @@ class ShadeStackLayout extends MultiChildRenderObjectWidget {
       ..sideMargin = sideMargin
       ..quickTilesHeight = quickTilesHeight
       ..mediaActive = mediaActive
+      ..sliderAlways = sliderAlways
+      ..sliderAtBottom = sliderAtBottom
       ..headerFade = headerFade
       ..contentFade = contentFade
       ..onTravel = onTravel;
@@ -388,6 +400,8 @@ class RenderShadeStack extends RenderBox
     required this._sideMargin,
     required this._quickTilesHeight,
     required this._mediaActive,
+    required this._sliderAlways,
+    required this._sliderAtBottom,
     required this._headerFade,
     required this._contentFade,
     required this.onTravel,
@@ -582,6 +596,22 @@ class RenderShadeStack extends RenderBox
   double _stackTop = 0;
 
   /// The panel behind the notifications, for the current fractions.
+  bool _sliderAlways;
+  bool get sliderAlways => _sliderAlways;
+  set sliderAlways(bool value) {
+    if (value == _sliderAlways) return;
+    _sliderAlways = value;
+    markNeedsLayout();
+  }
+
+  bool _sliderAtBottom;
+  bool get sliderAtBottom => _sliderAtBottom;
+  set sliderAtBottom(bool value) {
+    if (value == _sliderAtBottom) return;
+    _sliderAtBottom = value;
+    markNeedsLayout();
+  }
+
   RRect _edge = RRect.zero;
   double _panelAlpha = 0;
   bool _quickTilesClear = false;
@@ -685,8 +715,13 @@ class RenderShadeStack extends RenderBox
           );
       }
     }
+    final sliderHeight = _height(ShadePart.slider);
+    final quickSliderExtra = _sliderAlways && sliderHeight > 0
+        ? sliderHeight + 8
+        : 0.0;
     _quickBottom =
         _Places.quickGridTop +
+        quickSliderExtra +
         quickTilesHeight +
         (mediaActive ? _height(ShadePart.media) : 0);
     _stackTop = _quickBottom + _Places.stackGap;
@@ -709,7 +744,18 @@ class RenderShadeStack extends RenderBox
     final e = qs.value.clamp(0.0, 1.0);
     final p = panel.value.clamp(0.0, 1.0);
     final width = size.width;
-    final anchor = lerpDouble(_Places.quickGridTop, _Places.fullGridTop, e)!;
+    final sliderHeight = _height(ShadePart.slider);
+    final hasSlider = sliderHeight > 0;
+    final topSliderSpan = hasSlider
+        ? math.max(_Places.sliderAboveGrid, sliderHeight + 12)
+        : 0.0;
+    final quickGridTop =
+        _Places.quickGridTop +
+        (_sliderAlways && !_sliderAtBottom && hasSlider ? sliderHeight + 8 : 0);
+    final fullGridTop = !_sliderAtBottom && hasSlider
+        ? _Places.fullGridTop + (topSliderSpan - _Places.sliderAboveGrid)
+        : _Places.fullGridTop - _Places.sliderAboveGrid;
+    final anchor = lerpDouble(quickGridTop, fullGridTop, e)!;
     final contentAlpha = ((e - 0.43) / 0.57).clamp(0.0, 1.0);
     final footerAlpha = ((e - 0.9) / 0.1).clamp(0.0, 1.0);
     // The stack rests at restTop; on the first pull its top comes down
@@ -753,13 +799,21 @@ class RenderShadeStack extends RenderBox
     _quickTilesClear = e <= 0 && edge >= _quickBottom;
     final headerAlpha = ShadeReveal.headerAlpha(p);
     final gridHeight = _height(ShadePart.grid);
+    final bottomSliderFullExtra =
+        _sliderAtBottom && hasSlider ? sliderHeight + 8 : 0.0;
+    final bottomSliderQuickExtra =
+        _sliderAtBottom && _sliderAlways && hasSlider ? sliderHeight + 8 : 0.0;
     final fullMediaTop =
-        _Places.fullGridTop +
+        fullGridTop +
         gridHeight +
         _height(ShadePart.gridFooter) +
+        bottomSliderFullExtra +
         _Places.mediaGap;
     final quickMediaTop =
-        _Places.quickGridTop + quickTilesHeight + _Places.mediaGap;
+        quickGridTop +
+        quickTilesHeight +
+        bottomSliderQuickExtra +
+        _Places.mediaGap;
 
     for (var child = firstChild; child != null; child = childAfter(child)) {
       final data = child.parentData! as _ShadeStackParentData;
@@ -818,9 +872,25 @@ class RenderShadeStack extends RenderBox
           clip = _ShadeClip.none;
           hittable = false;
         case ShadePart.slider:
-          y = anchor - _Places.sliderAboveGrid;
-          alpha = contentAlpha;
-          hittable = alpha > 0.5;
+          if (!hasSlider) {
+            alpha = 0;
+            hittable = false;
+          } else if (_sliderAtBottom) {
+            final fullY = fullGridTop + gridHeight + _height(ShadePart.gridFooter) + 8;
+            final quickY = quickGridTop + quickTilesHeight + 8;
+            y = _sliderAlways
+                ? lerpDouble(quickY, fullY, e)!
+                : anchor + gridHeight + _height(ShadePart.gridFooter) + 8;
+            alpha = _sliderAlways ? 1.0 : contentAlpha;
+            hittable = alpha > 0.5;
+          } else {
+            final fullY = fullGridTop - topSliderSpan;
+            y = _sliderAlways
+                ? lerpDouble(_Places.quickGridTop, fullY, e)!
+                : anchor - topSliderSpan;
+            alpha = _sliderAlways ? 1.0 : contentAlpha;
+            hittable = alpha > 0.5;
+          }
         case ShadePart.grid:
           // Its shared rows stay opaque; the others fade with the content
           // inside the grid (QsTileMotion).
@@ -834,7 +904,7 @@ class RenderShadeStack extends RenderBox
           if (mediaActive) {
             y = lerpDouble(quickMediaTop, fullMediaTop, e)! - _Places.mediaGap;
           } else {
-            y = fullMediaTop - _Places.fullGridTop + anchor - _Places.mediaGap;
+            y = fullMediaTop - fullGridTop + anchor - _Places.mediaGap;
             alpha = contentAlpha;
             hittable = alpha > 0.5;
           }

@@ -766,7 +766,9 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
     if (!_directionKnown) {
       _directionKnown = true;
       final shade = ref.read(shadeExpansionProvider).current;
+      final allowPull = ref.read(shellSettingsProvider).quickSettings.lockPull;
       _pullsShade =
+          allowPull &&
           delta.dy > 0.0 &&
           _face.value.dy >= 0.0 &&
           shade != null &&

@@ -526,12 +526,18 @@ class PixelBrightnessSlider extends StatefulWidget {
     required this.onChanged,
     this.onChangeEnd,
     this.onDraggingChanged,
+    this.shape = QsBrightnessSliderShape.standard,
+    this.iconOverride,
+    this.semanticLabel,
   });
 
   final double value;
   final ValueChanged<double> onChanged;
   final ValueChanged<double>? onChangeEnd;
   final ValueChanged<bool>? onDraggingChanged;
+  final QsBrightnessSliderShape shape;
+  final IconData? iconOverride;
+  final String? semanticLabel;
 
   @override
   State<PixelBrightnessSlider> createState() => _PixelBrightnessSliderState();
@@ -703,9 +709,17 @@ class _PixelBrightnessSliderState extends State<PixelBrightnessSlider>
     if (value != null) widget.onChangeEnd?.call(value);
   }
 
+  double get _outerRadius => switch (widget.shape) {
+    QsBrightnessSliderShape.standard => _outer,
+    QsBrightnessSliderShape.circle => _track / 2,
+    QsBrightnessSliderShape.roundedSquare => 8,
+    QsBrightnessSliderShape.square => 2,
+  };
+
   @override
   Widget build(BuildContext context) {
     final scheme = phoneSchemeOf(context);
+    final outer = _outerRadius;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final target = (_dragValue ?? widget.value).clamp(0.0, 1.0);
     if (target != _shownTarget) {
@@ -721,7 +735,7 @@ class _PixelBrightnessSliderState extends State<PixelBrightnessSlider>
     final value = _shownValue.clamp(0.0, 1.0);
     return Semantics(
       slider: true,
-      label: context.l10n.settingsBrightness,
+      label: widget.semanticLabel ?? context.l10n.settingsBrightness,
       value: '${(target * 100).round()}%',
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -748,7 +762,7 @@ class _PixelBrightnessSliderState extends State<PixelBrightnessSlider>
               );
             });
           }
-          final icon = _brightnessIcon(target);
+          final icon = widget.iconOverride ?? _brightnessIcon(target);
           final Animation<double> activeOpacity = _iconOnFill == null
               ? AlwaysStoppedAnimation<double>(iconOnFill ? 1.0 : 0.0)
               : _activeIcon;
@@ -819,9 +833,9 @@ class _PixelBrightnessSliderState extends State<PixelBrightnessSlider>
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           color: scheme.primary,
-                          borderRadius: const BorderRadius.horizontal(
-                            left: Radius.circular(_outer),
-                            right: Radius.circular(_inner),
+                          borderRadius: BorderRadius.horizontal(
+                            left: Radius.circular(outer),
+                            right: const Radius.circular(_inner),
                           ),
                         ),
                       ),
@@ -835,9 +849,9 @@ class _PixelBrightnessSliderState extends State<PixelBrightnessSlider>
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           color: scheme.surfaceEffect1,
-                          borderRadius: const BorderRadius.horizontal(
-                            left: Radius.circular(_inner),
-                            right: Radius.circular(_outer),
+                          borderRadius: BorderRadius.horizontal(
+                            left: const Radius.circular(_inner),
+                            right: Radius.circular(outer),
                           ),
                         ),
                       ),
@@ -863,9 +877,9 @@ class _PixelBrightnessSliderState extends State<PixelBrightnessSlider>
                       child: trackIcon(
                         opacity: inactiveOpacity,
                         color: scheme.onSurface,
-                        radius: const BorderRadius.horizontal(
-                          left: Radius.circular(_inner),
-                          right: Radius.circular(_outer),
+                        radius: BorderRadius.horizontal(
+                          left: const Radius.circular(_inner),
+                          right: Radius.circular(outer),
                         ),
                       ),
                     ),
@@ -878,9 +892,9 @@ class _PixelBrightnessSliderState extends State<PixelBrightnessSlider>
                       child: trackIcon(
                         opacity: activeOpacity,
                         color: scheme.onPrimary,
-                        radius: const BorderRadius.horizontal(
-                          left: Radius.circular(_outer),
-                          right: Radius.circular(_inner),
+                        radius: BorderRadius.horizontal(
+                          left: Radius.circular(outer),
+                          right: const Radius.circular(_inner),
                         ),
                       ),
                     ),

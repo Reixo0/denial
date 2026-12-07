@@ -576,8 +576,22 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
   /// lock protects (Android's postQSRunnableDismissingKeyguard). Simple
   /// toggles (Bluetooth, flashlight, rotation, Do Not Disturb, the power
   /// profile) work over the lock screen, as on Android.
+  /// Runs [action] after unlocking (for opening Settings, apps, editor).
   void _unlocked(VoidCallback action) =>
       ref.read(unlockThenProvider.notifier).run(action);
+
+  /// Runs a secure QS tile action: requires unlock on the lock screen when
+  /// EvolutionX's `qstile_requires_unlocking` is enabled.
+  void _secureTile(VoidCallback action) {
+    if (!ref
+        .read(shellSettingsProvider)
+        .quickSettings
+        .secureTilesRequireUnlock) {
+      action();
+      return;
+    }
+    ref.read(unlockThenProvider.notifier).run(action);
+  }
 
   /// VpnTile.showConnectDialogOrDisconnect: disconnects a running VPN;
   /// otherwise connects the only one, or lists them in "Connect to VPN"
@@ -618,6 +632,9 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
 
   /// A dialog over a locked phone asks for the unlock instead.
   bool _askUnlock() {
+    if (!ref.read(shellSettingsProvider).quickSettings.secureTilesRequireUnlock) {
+      return false;
+    }
     final gate = ref.read(unlockThenProvider.notifier);
     if (!gate.locked) return false;
     gate.run();
@@ -739,7 +756,7 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
           busy: network.radioChanging,
           wide: wide,
           // Android's Internet tile asks for the unlock.
-          onTap: () => _unlocked(networkController.toggleWireless),
+          onTap: () => _secureTile(networkController.toggleWireless),
           onDetails: (origin) => _askUnlock()
               ? null
               : showQuickSettingsDialog(
@@ -794,7 +811,7 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
               !bluetooth.powerChanging,
           busy: bluetooth.powerChanging,
           wide: wide,
-          onTap: bluetoothController.togglePower,
+          onTap: () => _secureTile(bluetoothController.togglePower),
           onDetails: (origin) => _askUnlock()
               ? null
               : showQuickSettingsDialog(
@@ -832,7 +849,8 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
           enabled: airplane.available && !airplane.changing,
           busy: airplane.changing,
           wide: wide,
-          onTap: ref.read(airplaneModeProvider.notifier).toggle,
+          onTap: () =>
+              _secureTile(ref.read(airplaneModeProvider.notifier).toggle),
         ),
       ),
       QsTileSpec(
@@ -872,7 +890,9 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
             enabled: !rotationLock.busy,
             busy: rotationLock.busy,
             wide: wide,
-            onTap: () => ref.read(rotationLockProvider.notifier).toggle(),
+            onTap: () => _secureTile(
+              () => ref.read(rotationLockProvider.notifier).toggle(),
+            ),
           ),
         ),
       QsTileSpec(
@@ -886,7 +906,8 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
           title: profileLabel(profile, l10n),
           active: profile != PowerProfile.balanced,
           wide: wide,
-          onTap: ref.read(quickSettingsProvider.notifier).cycleProfile,
+          onTap: () =>
+              _secureTile(ref.read(quickSettingsProvider.notifier).cycleProfile),
         ),
       ),
       if (flashlight.available)
@@ -1139,7 +1160,7 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
           active: snapshot.hotspotActive,
           enabled: snapshot.serviceAvailable && snapshot.wifiDeviceAvailable,
           wide: wide,
-          onTap: () => _unlocked(() async {
+          onTap: () => _secureTile(() async {
             if (!await networkController.toggleHotspot()) {
               _openSettingsPage('hotspot');
             }
@@ -1165,7 +1186,7 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
               snapshot.serviceAvailable &&
               (ref.watch(_vpnProfilesProvider).value?.isNotEmpty ?? true),
           wide: wide,
-          onTap: () => _unlocked(_vpnTap),
+          onTap: () => _secureTile(_vpnTap),
         ),
       ),
       if (nfc >= 0)
@@ -1250,6 +1271,14 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
     final mediaActive = ref.watch(
       mediaCardProvider.select((card) => card?.active ?? false),
     );
+    final sliderShown = ref.watch(
+      shellSettingsProvider.select((s) => s.quickSettings.brightnessSlider),
+    );
+    final sliderAtBottom = ref.watch(
+      shellSettingsProvider.select(
+        (s) => s.quickSettings.sliderPosition == QsSliderPosition.bottom,
+      ),
+    );
     final editing = ref.watch(qsEditingProvider);
     final home = ref.watch(
       referenceShellProvider.select(
@@ -1313,6 +1342,8 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
           sideMargin: PixelQs.margin,
           quickTilesHeight: twoRows,
           mediaActive: mediaActive,
+          sliderAlways: sliderShown == QsBrightnessSliderShown.always,
+          sliderAtBottom: sliderAtBottom,
           headerFade: _headerFade,
           contentFade: _contentFade,
           onTravel: (travel) {
@@ -1335,12 +1366,14 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
               ),
             ShadeStackSlot(
               part: ShadePart.slider,
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: _BrightnessSlider(
-                  onDraggingChanged: widget.expansion.setBrightnessMirror,
-                ),
-              ),
+              child: sliderShown == QsBrightnessSliderShown.never
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: _BrightnessSlider(
+                        onDraggingChanged: widget.expansion.setBrightnessMirror,
+                      ),
+                    ),
             ),
             ShadeStackSlot(
               part: ShadePart.grid,
@@ -1599,38 +1632,154 @@ class _BrightnessSlider extends ConsumerWidget {
         (state) => state.levels[output?.monitorId] ?? 0.72,
       ),
     );
+    final qs = ref.watch(
+      shellSettingsProvider.select((s) => s.quickSettings),
+    );
     final controller = ref.read(displayBrightnessProvider.notifier);
     final adaptive = ref.watch(adaptiveBrightnessProvider);
     final adaptiveController = ref.read(adaptiveBrightnessProvider.notifier);
-    final slider = PixelBrightnessSlider(
-      value: brightness,
-      onDraggingChanged: (dragging) {
-        adaptiveController.setDragging(dragging);
-        onDraggingChanged(dragging);
-      },
-      onChanged: (value) {
-        if (output != null) controller.setLevel(output, value);
-      },
-      onChangeEnd: (value) {
-        if (output != null) controller.commitLevel(output, value);
-        adaptiveController.userSet(value);
-      },
-    );
-    // EvolutionX's qs_show_auto_brightness (on by default): the button
-    // 10 dp after the slider, as tall as its thumb.
-    final button = ref.watch(
-      shellSettingsProvider.select((s) => s.quickSettings.autoBrightnessButton),
-    );
-    if (!adaptive.available || !button) return slider;
-    return Row(
-      children: [
-        Expanded(child: slider),
-        const SizedBox(width: 10),
-        _AutoBrightnessButton(
-          on: adaptive.enabled,
-          onTap: adaptiveController.toggle,
+    final shape = qs.brightnessSliderShape;
+
+    Widget buildBrightness({bool compact = false}) {
+      final slider = PixelBrightnessSlider(
+        value: brightness,
+        shape: shape,
+        onDraggingChanged: (dragging) {
+          adaptiveController.setDragging(dragging);
+          onDraggingChanged(dragging);
+        },
+        onChanged: (value) {
+          if (output != null) controller.setLevel(output, value);
+        },
+        onChangeEnd: (value) {
+          if (output != null) controller.commitLevel(output, value);
+          adaptiveController.userSet(value);
+        },
+      );
+      if (compact || !adaptive.available || !qs.autoBrightnessButton) {
+        return slider;
+      }
+      return Row(
+        children: [
+          Expanded(child: slider),
+          const SizedBox(width: 10),
+          _AutoBrightnessButton(
+            on: adaptive.enabled,
+            onTap: adaptiveController.toggle,
+          ),
+        ],
+      );
+    }
+
+    Widget buildVolume({bool compact = false}) {
+      final volume = ref.watch(
+        quickSettingsProvider.select((s) => s.volume.clamp(0.0, 1.0)),
+      );
+      final ringer = ref.watch(
+        shellSettingsProvider.select((s) => s.sound.ringerMode),
+      );
+      final qsNotifier = ref.read(quickSettingsProvider.notifier);
+      final icon = volume <= 0.001
+          ? Icons.volume_off_rounded
+          : volume < 0.5
+          ? Icons.volume_down_rounded
+          : Icons.volume_up_rounded;
+      final slider = PixelBrightnessSlider(
+        value: volume,
+        shape: shape,
+        iconOverride: icon,
+        semanticLabel: 'Volume',
+        onDraggingChanged: (dragging) {
+          if (dragging) qsNotifier.beginVolumeInteraction();
+        },
+        onChanged: qsNotifier.setDashboardVolume,
+        onChangeEnd: qsNotifier.commitDashboardVolume,
+      );
+      if (compact || !qs.showRingerMode) return slider;
+      return Row(
+        children: [
+          Expanded(child: slider),
+          const SizedBox(width: 10),
+          _RingerModeButton(
+            mode: ringer,
+            onTap: () {
+              final next = switch (ringer) {
+                PhoneRingerMode.normal => PhoneRingerMode.vibrate,
+                PhoneRingerMode.vibrate => PhoneRingerMode.silent,
+                PhoneRingerMode.silent => PhoneRingerMode.normal,
+              };
+              ref.read(shellSettingsProvider.notifier).setRingerMode(next);
+            },
+          ),
+        ],
+      );
+    }
+
+    return switch (qs.sliderMode) {
+      QsSliderMode.brightnessOnly => buildBrightness(),
+      QsSliderMode.volumeOnly => buildVolume(),
+      QsSliderMode.sideBySide => Row(
+        children: [
+          Expanded(child: buildBrightness(compact: true)),
+          const SizedBox(width: 10),
+          Expanded(child: buildVolume(compact: true)),
+        ],
+      ),
+      QsSliderMode.volumeBelow => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          buildBrightness(),
+          const SizedBox(height: 8),
+          buildVolume(),
+        ],
+      ),
+    };
+  }
+}
+
+class _RingerModeButton extends StatelessWidget {
+  const _RingerModeButton({required this.mode, required this.onTap});
+
+  final PhoneRingerMode mode;
+  final VoidCallback onTap;
+
+  static const double _size = 52;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = phoneSchemeOf(context);
+    final active = mode != PhoneRingerMode.silent;
+    final icon = switch (mode) {
+      PhoneRingerMode.normal => Icons.notifications_active_rounded,
+      PhoneRingerMode.vibrate => Icons.vibration_rounded,
+      PhoneRingerMode.silent => Icons.notifications_off_rounded,
+    };
+    return Semantics(
+      button: true,
+      label: 'Ringer mode',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          Haptic.switchToggle.play();
+          onTap();
+        },
+        child: AnimatedContainer(
+          duration: androidDuration(250),
+          curve: Curves.easeOut,
+          width: _size,
+          height: _size,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: active ? scheme.primary : scheme.surfaceEffect1,
+            borderRadius: BorderRadius.circular(active ? 12 : _size / 2),
+          ),
+          child: Icon(
+            icon,
+            size: 24,
+            color: active ? scheme.onPrimary : scheme.onSurface,
+          ),
         ),
-      ],
+      ),
     );
   }
 }

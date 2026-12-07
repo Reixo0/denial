@@ -510,6 +510,13 @@ class _ShadeStatusBarState extends ConsumerState<ShadeStatusBar> {
                 _owns = false;
                 return;
               }
+              // EvolutionX enable_lockscreen_quick_settings: block pulling
+              // quick settings from the status bar while locked.
+              if ((shell.locked || shell.lockLayerVisible) &&
+                  !ref.read(shellSettingsProvider).quickSettings.lockPull) {
+                _owns = false;
+                return;
+              }
               _owns = expansion.beginDrag(
                 fromStatusBar: true,
                 fingers: _pointers,
