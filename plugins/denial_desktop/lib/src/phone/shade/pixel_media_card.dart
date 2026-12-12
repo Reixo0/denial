@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -25,11 +26,13 @@ import 'media_output_dialog.dart';
 import '../notifications/notification_media.dart';
 import '../notifications/notification_open.dart';
 
-/// What the shade's media player shows: the current player, or the last
-/// one after it went away (AOSP keeps it as a resumable player in the full
-/// quick settings), and whether the quick tiles show it (AOSP
-/// `showsOnlyActiveMedia`: while it plays and for ten minutes after a
-/// pause).
+/// What the shade's media player shows: the current player, or Android's
+/// resume player after a resumable app's player went away (AOSP
+/// MediaDataProcessor.convertToResumePlayer: only a play button, kept in the
+/// full quick settings for [MediaCardNotifier.resumeFor], remembered across
+/// restarts as MediaResumeListener does), and whether the quick tiles and
+/// the lock screen show it (AOSP `active`: while it plays and for ten
+/// minutes after a pause; never a resume player).
 @immutable
 class MediaCardState {
   const MediaCardState({
@@ -40,7 +43,7 @@ class MediaCardState {
 
   final MprisPlaybackState playback;
 
-  /// The player still exists; false for the kept last player.
+  /// The player still exists; false for a resume player.
   final bool live;
   final bool active;
 }
@@ -50,19 +53,32 @@ final mediaCardProvider = NotifierProvider<MediaCardNotifier, MediaCardState?>(
 );
 
 class MediaCardNotifier extends Notifier<MediaCardState?> {
+  /// AOSP PAUSED_MEDIA_TIMEOUT.
   static const Duration inactiveAfter = Duration(minutes: 10);
 
+  /// AOSP RESUME_MEDIA_TIMEOUT.
+  static const Duration resumeFor = Duration(days: 2);
+
   Timer? _timer;
+  Timer? _expiry;
+
+  /// What the saved resume player last held, so it is written only when
+  /// the song changes.
+  String _saved = '';
 
   @override
   MediaCardState? build() {
-    ref.onDispose(() => _timer?.cancel());
+    ref.onDispose(() {
+      _timer?.cancel();
+      _expiry?.cancel();
+    });
     ref.listen<AsyncValue<MprisPlaybackState>>(
       mediaPlaybackProvider,
       (_, next) => _update(next.value),
     );
     final playback = ref.read(mediaPlaybackProvider).value;
-    if (playback == null || !playback.available) return null;
+    if (playback == null || !playback.available) return _loadResume();
+    _remember(playback);
     return MediaCardState(
       playback: playback,
       live: true,
@@ -75,17 +91,20 @@ class MediaCardNotifier extends Notifier<MediaCardState?> {
     if (playback == null || !playback.available) {
       _timer?.cancel();
       _timer = null;
-      if (previous != null) {
-        state = MediaCardState(
-          playback: previous.playback.copyWith(
-            status: MprisPlaybackStatus.paused,
-          ),
-          live: false,
-          active: false,
-        );
+      if (previous == null || !previous.live) return;
+      // AOSP handlePossibleRemoval: a resumable app's player becomes a
+      // resume player; any other is removed.
+      if (previous.playback.resumable &&
+          previous.playback.androidPackage.isNotEmpty) {
+        state = _resumeCard(previous.playback);
+        _expireAt(DateTime.now().add(resumeFor));
+      } else {
+        state = null;
       }
       return;
     }
+    _expiry?.cancel();
+    _expiry = null;
     var active = previous?.live == true && previous!.active;
     if (playback.playing) {
       _timer?.cancel();
@@ -103,12 +122,173 @@ class MediaCardNotifier extends Notifier<MediaCardState?> {
         );
       });
     }
+    _remember(playback);
     state = MediaCardState(playback: playback, live: true, active: active);
   }
 
-  /// AOSP's long press → Hide on a player that is gone.
-  void dismiss() {
+  MediaCardState _resumeCard(MprisPlaybackState playback) => MediaCardState(
+    playback: playback.copyWith(
+      status: MprisPlaybackStatus.paused,
+      position: Duration.zero,
+      actions: const <MprisCustomAction>[],
+    ),
+    live: false,
+    active: false,
+  );
+
+  void _expireAt(DateTime at) {
+    _expiry?.cancel();
+    final left = at.difference(DateTime.now());
+    if (left <= Duration.zero) {
+      _forget();
+      return;
+    }
+    _expiry = Timer(left, _forget);
+  }
+
+  void _forget() {
+    _expiry?.cancel();
+    _expiry = null;
     if (state?.live == false) state = null;
+    _saved = '';
+    try {
+      final file = _resumeFile();
+      if (file != null && file.existsSync()) file.deleteSync();
+    } on Object {
+      // Nothing to forget.
+    }
+  }
+
+  /// AOSP's long press → Hide on a resume player.
+  void dismiss() {
+    if (state?.live == false) _forget();
+  }
+
+  /// Plays a resume player's app again; a player that is not Android's
+  /// opens its app instead.
+  void resume() {
+    final playback = state?.playback;
+    if (playback == null || state!.live) return;
+    unawaited(
+      ref.read(mediaPlayerServiceProvider).resume(playback.androidPackage),
+    );
+  }
+
+  // ---- The resume player across restarts (MediaResumeListener). ----
+
+  static Directory? _stateDir() {
+    final env = Platform.environment;
+    final home = env['HOME'];
+    final base =
+        env['XDG_STATE_HOME'] ?? (home == null ? null : '$home/.local/state');
+    return base == null ? null : Directory('$base/denial/media-resume');
+  }
+
+  static File? _resumeFile() {
+    final dir = _stateDir();
+    return dir == null ? null : File('${dir.path}/player.json');
+  }
+
+  /// Saves a resumable player so it comes back as a resume player after a
+  /// restart; its artwork is copied, since the player deletes its own.
+  void _remember(MprisPlaybackState playback) {
+    if (!playback.resumable || playback.androidPackage.isEmpty) return;
+    final key = [
+      playback.androidPackage,
+      playback.title,
+      playback.artistLabel,
+      playback.artUrl,
+    ].join('\n');
+    if (key == _saved) return;
+    _saved = key;
+    unawaited(_write(playback));
+  }
+
+  Future<void> _write(MprisPlaybackState playback) async {
+    try {
+      final dir = _stateDir();
+      if (dir == null) return;
+      await dir.create(recursive: true);
+      var art = '';
+      final source = Uri.tryParse(playback.artUrl);
+      if (source != null && source.scheme == 'file') {
+        final from = File(source.toFilePath());
+        if (await from.exists()) {
+          // A new name per song: image caches never show an old one.
+          final name = 'art-${DateTime.now().millisecondsSinceEpoch}.jpg';
+          await from.copy('${dir.path}/$name');
+          art = Uri.file('${dir.path}/$name').toString();
+          await for (final old in dir.list()) {
+            if (old is File &&
+                old.path.contains('/art-') &&
+                !old.path.endsWith(name)) {
+              await old.delete();
+            }
+          }
+        }
+      }
+      final json = jsonEncode(<String, Object>{
+        'package': playback.androidPackage,
+        'identity': playback.identity,
+        'desktopEntry': playback.desktopEntry,
+        'title': playback.title,
+        'artists': playback.artists,
+        'album': playback.album,
+        'artUrl': art,
+        'appIcon': base64Encode(playback.appIcon),
+        'savedAt': DateTime.now().millisecondsSinceEpoch,
+      });
+      final file = File('${dir.path}/player.json.partial');
+      await file.writeAsString(json, flush: true);
+      await file.rename('${dir.path}/player.json');
+    } on Object {
+      // The resume player is a convenience; playing goes on without it.
+    }
+  }
+
+  MediaCardState? _loadResume() {
+    try {
+      final file = _resumeFile();
+      if (file == null || !file.existsSync()) return null;
+      final json = jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
+      final saved = DateTime.fromMillisecondsSinceEpoch(
+        (json['savedAt'] as num?)?.toInt() ?? 0,
+      );
+      final until = saved.add(resumeFor);
+      if (!until.isAfter(DateTime.now())) {
+        file.deleteSync();
+        return null;
+      }
+      final package = json['package'] as String? ?? '';
+      if (package.isEmpty) return null;
+      final playback = MprisPlaybackState(
+        serviceName: 'org.mpris.MediaPlayer2.droidloom_resume',
+        identity: json['identity'] as String? ?? '',
+        title: json['title'] as String? ?? '',
+        artists: [
+          for (final artist in json['artists'] as List? ?? const <Object>[])
+            if (artist is String) artist,
+        ],
+        album: json['album'] as String? ?? '',
+        artUrl: json['artUrl'] as String? ?? '',
+        length: Duration.zero,
+        position: Duration.zero,
+        observedAt: DateTime.now(),
+        status: MprisPlaybackStatus.paused,
+        canGoNext: false,
+        canGoPrevious: false,
+        canPlay: true,
+        canPause: false,
+        desktopEntry: json['desktopEntry'] as String? ?? '',
+        appIcon: base64Decode(json['appIcon'] as String? ?? ''),
+        androidPackage: package,
+        resumable: true,
+      );
+      _expiry = Timer(until.difference(DateTime.now()), _forget);
+      return MediaCardState(playback: playback, live: false, active: false);
+    } on Object {
+      return null;
+    }
   }
 }
 
@@ -253,11 +433,16 @@ class _PixelMediaCardState extends ConsumerState<PixelMediaCard>
     final colors = _colors ?? _MediaColors.defaults(phoneSchemeOf(context));
     final length = playback.length;
     final position = playback.positionAt(DateTime.now());
-    final fraction =
-        _seeking ??
-        (length > Duration.zero
-            ? (position.inMicroseconds / length.inMicroseconds).clamp(0.0, 1.0)
-            : 0.0);
+    // A resume player's seek bar is empty (SeekBarViewModel.clearController).
+    final fraction = !live
+        ? 0.0
+        : _seeking ??
+              (length > Duration.zero
+                  ? (position.inMicroseconds / length.inMicroseconds).clamp(
+                      0.0,
+                      1.0,
+                    )
+                  : 0.0);
 
     // AOSP fills a missing previous or next with the app's own buttons,
     // then the two custom slots.
@@ -360,7 +545,14 @@ class _PixelMediaCardState extends ConsumerState<PixelMediaCard>
                 right: 16,
                 top: 15,
                 height: 23,
-                child: _OutputChip(colors: colors, playback: playback),
+                // AOSP disables the output switcher of a resume player.
+                child: IgnorePointer(
+                  ignoring: !live,
+                  child: Opacity(
+                    opacity: live ? 1 : 0.38,
+                    child: _OutputChip(colors: colors, playback: playback),
+                  ),
+                ),
               ),
               Positioned(
                 left: 16,
@@ -380,11 +572,17 @@ class _PixelMediaCardState extends ConsumerState<PixelMediaCard>
                   builder: (pill) => _PlayPill(
                     playing: playback.playing,
                     colors: colors,
-                    // A player that is gone resumes in its app.
+                    // A resume player plays its app again (AOSP's resume
+                    // action); without an Android app behind it, it opens.
                     onTap: live
                         ? () {
                             _rippleFrom(pill);
                             unawaited(service.playPause());
+                          }
+                        : playback.androidPackage.isNotEmpty
+                        ? () {
+                            _rippleFrom(pill);
+                            ref.read(mediaCardProvider.notifier).resume();
                           }
                         : playback.desktopEntry.isEmpty
                         ? () {}
@@ -402,32 +600,36 @@ class _PixelMediaCardState extends ConsumerState<PixelMediaCard>
                     children: <Widget>[
                       previous,
                       const SizedBox(width: 15),
-                      Expanded(
-                        child: WaveformSeekBar(
-                          fraction: fraction,
-                          enabled:
-                              live &&
-                              playback.canSeek &&
-                              length > Duration.zero,
-                          playing: live && playback.playing,
-                          waveform: mediaWaveform,
-                          squiggle: mediaSquiggle,
-                          color: colors.button,
-                          onChanged: (value) =>
-                              setState(() => _seeking = value),
-                          onEnd: (value) {
-                            setState(() => _seeking = null);
-                            unawaited(
-                              service.seekTo(
-                                Duration(
-                                  microseconds:
-                                      (length.inMicroseconds * value).round(),
+                      // A resume player has no seek bar.
+                      if (!live)
+                        const Spacer()
+                      else
+                        Expanded(
+                          child: WaveformSeekBar(
+                            fraction: fraction,
+                            enabled:
+                                live &&
+                                playback.canSeek &&
+                                length > Duration.zero,
+                            playing: live && playback.playing,
+                            waveform: mediaWaveform,
+                            squiggle: mediaSquiggle,
+                            color: colors.button,
+                            onChanged: (value) =>
+                                setState(() => _seeking = value),
+                            onEnd: (value) {
+                              setState(() => _seeking = null);
+                              unawaited(
+                                service.seekTo(
+                                  Duration(
+                                    microseconds:
+                                        (length.inMicroseconds * value).round(),
+                                  ),
                                 ),
-                              ),
-                            );
-                          },
+                              );
+                            },
+                          ),
                         ),
-                      ),
                       const SizedBox(width: 16),
                       next,
                       slot3,
@@ -1233,7 +1435,8 @@ class _SeekPainter extends CustomPainter {
         final px = (i / steps) * x;
         final fade = ((x - px) / 12).clamp(0.0, 1.0);
         final py =
-            centre + math.sin(px / waveLen * 2 * math.pi + phase) * amp * height * fade;
+            centre +
+            math.sin(px / waveLen * 2 * math.pi + phase) * amp * height * fade;
         if (i == 0) {
           squiggle.moveTo(px, py);
         } else {

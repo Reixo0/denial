@@ -77,10 +77,7 @@ class _LockBackdropState extends ConsumerState<_LockBackdrop> {
             ),
           ),
           if (output == null && settings.mediaArt)
-            _LockMediaArtBackdrop(
-              settings: settings,
-              ambient: widget.ambient,
-            ),
+            _LockMediaArtBackdrop(settings: settings, ambient: widget.ambient),
         ],
       ),
     );
@@ -92,19 +89,32 @@ class _LockBackdropState extends ConsumerState<_LockBackdrop> {
 /// configurable filter (none/blur/grayscale/grayscale+blur/tint), fade scrim,
 /// blur strength, and optional AOD display.
 class _LockMediaArtBackdrop extends ConsumerWidget {
-  const _LockMediaArtBackdrop({
-    required this.settings,
-    required this.ambient,
-  });
+  const _LockMediaArtBackdrop({required this.settings, required this.ambient});
 
   final ShellLockScreenSettings settings;
   final Animation<double> ambient;
 
   static const ColorFilter _grayscale = ColorFilter.matrix(<double>[
-    0.2126, 0.7152, 0.0722, 0, 0,
-    0.2126, 0.7152, 0.0722, 0, 0,
-    0.2126, 0.7152, 0.0722, 0, 0,
-    0, 0, 0, 1, 0,
+    0.2126,
+    0.7152,
+    0.0722,
+    0,
+    0,
+    0.2126,
+    0.7152,
+    0.0722,
+    0,
+    0,
+    0.2126,
+    0.7152,
+    0.0722,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
   ]);
 
   static ImageProvider<Object>? _imageFor(String url) {
@@ -152,9 +162,7 @@ class _LockMediaArtBackdrop extends ConsumerWidget {
                 errorBuilder: (_, _, _) => const SizedBox.shrink(),
               ),
               if (tint)
-                ColoredBox(
-                  color: scheme.primary.withValues(alpha: 0.32),
-                ),
+                ColoredBox(color: scheme.primary.withValues(alpha: 0.32)),
               if (fadeAlpha > 0)
                 ColoredBox(
                   color: const Color(0xFF000000).withValues(alpha: fadeAlpha),
@@ -941,9 +949,14 @@ class _LockNotifications extends ConsumerWidget {
     final hasNotifs =
         state.lockPreview != NotificationPreviewMode.hidden &&
         state.groups.isNotEmpty;
-    final hasMedia = ref.watch(mediaCardProvider.select((c) => c != null));
+    // Android's lock screen shows only active media, never a resume player.
+    final hasMedia = ref.watch(
+      mediaCardProvider.select((c) => c?.active ?? false),
+    );
     final nowPlayingShown =
-        ref.watch(shellSettingsProvider.select((s) => s.lockScreen.nowPlaying)) &&
+        ref.watch(
+          shellSettingsProvider.select((s) => s.lockScreen.nowPlaying),
+        ) &&
         ref.watch(
           mediaCardProvider.select(
             (c) =>
@@ -961,7 +974,9 @@ class _LockNotifications extends ConsumerWidget {
       LockShadeHandover.lockTop = null;
       LockShadeHandover.kept = const <String>{};
     }
-    final groups = hasNotifs ? state.groups : const <DesktopNotificationGroup>[];
+    final groups = hasNotifs
+        ? state.groups
+        : const <DesktopNotificationGroup>[];
     return ValueListenableBuilder<bool>(
       valueListenable: LockShadeHandover.covering,
       builder: (context, covering, _) => _build(

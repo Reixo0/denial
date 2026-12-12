@@ -182,6 +182,24 @@ class MediaPlayerService {
     }
   }
 
+  /// Plays a gone Android app's media again (Android's resume player).
+  Future<void> resume(String androidPackage) async {
+    if (_disposed || androidPackage.isEmpty) return;
+    try {
+      await DBusRemoteObject(
+            _client,
+            name: 'org.droidloom.MediaResume',
+            path: DBusObjectPath('/org/droidloom/MediaResume'),
+          )
+          .callMethod('org.droidloom.MediaResume', 'Resume', <DBusValue>[
+            DBusString(androidPackage),
+          ], replySignature: DBusSignature(''))
+          .timeout(_methodTimeout);
+    } on Object {
+      // Droidloom is not running.
+    }
+  }
+
   Future<void> previous() => _invoke('Previous', _current.canGoPrevious);
 
   Future<void> next() => _invoke('Next', _current.canGoNext);
@@ -241,9 +259,21 @@ class MediaPlayerService {
               (properties) => (
                 actions: parseMprisCustomActions(properties['Actions']),
                 icon: parseMprisAppIcon(properties['Icon']),
+                package: switch (properties['Package']) {
+                  final DBusString value => value.value,
+                  _ => '',
+                },
+                resumable: switch (properties['Resumable']) {
+                  final DBusBoolean value => value.value,
+                  _ => false,
+                },
               ),
-              onError: (Object _) =>
-                  (actions: const <MprisCustomAction>[], icon: const <int>[]),
+              onError: (Object _) => (
+                actions: const <MprisCustomAction>[],
+                icon: const <int>[],
+                package: '',
+                resumable: false,
+              ),
             ),
       ).wait;
       if (_disposed) return null;
@@ -253,6 +283,8 @@ class MediaPlayerService {
         root: root,
         actions: actions.actions,
         icon: actions.icon,
+        androidPackage: actions.package,
+        resumable: actions.resumable,
         observedAt: player.observedAt,
         changes: changes,
       );
@@ -415,6 +447,8 @@ class const _MprisRead({
   required final Map<String, DBusValue> root,
   required final List<MprisCustomAction> actions,
   required final List<int> icon,
+  required final String androidPackage,
+  required final bool resumable,
   required final DateTime observedAt,
   required final MprisReadReconciliation? changes,
 }) {
@@ -424,8 +458,15 @@ class const _MprisRead({
       final state = reconciliation == null
           ? parseMprisPlaybackState(object.name, player, root, observedAt)
           : reconciliation.resolve(object.name, player, root, observedAt);
-      if (actions.isEmpty && icon.isEmpty) return state;
-      return state?.copyWith(actions: actions, appIcon: icon);
+      if (actions.isEmpty && icon.isEmpty && androidPackage.isEmpty) {
+        return state;
+      }
+      return state?.copyWith(
+        actions: actions,
+        appIcon: icon,
+        androidPackage: androidPackage,
+        resumable: resumable,
+      );
     } on Object {
       // One malformed player must not discard the other candidates.
       return null;

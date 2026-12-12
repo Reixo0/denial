@@ -57,6 +57,8 @@ class MprisPlaybackState {
     this.canSeek = false,
     this.actions = const <MprisCustomAction>[],
     this.appIcon = const <int>[],
+    this.androidPackage = '',
+    this.resumable = false,
   });
 
   MprisPlaybackState.unavailable()
@@ -78,7 +80,9 @@ class MprisPlaybackState {
       trackId = '',
       canSeek = false,
       actions = const <MprisCustomAction>[],
-      appIcon = const <int>[];
+      appIcon = const <int>[],
+      androidPackage = '',
+      resumable = false;
 
   final String serviceName;
   final String identity;
@@ -108,6 +112,13 @@ class MprisPlaybackState {
   /// players), or empty: Android's media player shows it tinted.
   final List<int> appIcon;
 
+  /// The Android package behind a Droidloom player, or empty.
+  final String androidPackage;
+
+  /// The player's app can play again after it is gone (Android's resume
+  /// player: it has a media browser).
+  final bool resumable;
+
   MprisPlaybackState copyWith({
     String? title,
     List<String>? artists,
@@ -126,6 +137,8 @@ class MprisPlaybackState {
     bool? canSeek,
     List<MprisCustomAction>? actions,
     List<int>? appIcon,
+    String? androidPackage,
+    bool? resumable,
   }) => MprisPlaybackState(
     serviceName: serviceName,
     identity: identity,
@@ -146,6 +159,8 @@ class MprisPlaybackState {
     canSeek: canSeek ?? this.canSeek,
     actions: actions ?? this.actions,
     appIcon: appIcon ?? this.appIcon,
+    androidPackage: androidPackage ?? this.androidPackage,
+    resumable: resumable ?? this.resumable,
   );
 
   bool get available =>

@@ -486,6 +486,33 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
     ),
   );
 
+  /// The media player's place, held while the shade moves: a player that
+  /// starts, stops or goes away mid-pull would move the stack under the
+  /// finger, so the change waits until the shade is at rest.
+  ({bool shown, bool active})? _media;
+  ShadeExpansion? _settleSource;
+
+  bool get _shadeMoving =>
+      widget.expansion.dragging ||
+      widget.expansion.panel.isAnimating ||
+      widget.expansion.qs.isAnimating;
+
+  void _settled(AnimationStatus status) {
+    if (status.isAnimating || !mounted) return;
+    // A held media change shows now that the shade stopped.
+    setState(() {});
+  }
+
+  void _listenSettle() {
+    final source = widget.expansion;
+    if (identical(source, _settleSource)) return;
+    _settleSource?.panel.removeStatusListener(_settled);
+    _settleSource?.qs.removeStatusListener(_settled);
+    source.panel.addStatusListener(_settled);
+    source.qs.addStatusListener(_settled);
+    _settleSource = source;
+  }
+
   void _trackQs() {
     final e = _expansion.value;
     final collapsed = e < 0.01;
@@ -520,6 +547,7 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
     _trackOpen();
     _expansion.addListener(_trackQs);
     _trackQs();
+    _listenSettle();
   }
 
   void _trackOpen() {
@@ -544,6 +572,7 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
   @override
   void didUpdateWidget(covariant _PixelShade oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _listenSettle();
     if (oldWidget.expansion.qs != widget.expansion.qs) {
       oldWidget.expansion.qs.removeListener(_trackQs);
       widget.expansion.qs.addListener(_trackQs);
@@ -574,6 +603,8 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
   void dispose() {
     widget.progress.removeListener(_trackOpen);
     _expansion.removeListener(_trackQs);
+    _settleSource?.panel.removeStatusListener(_settled);
+    _settleSource?.qs.removeStatusListener(_settled);
     _edit.dispose();
     _leftScroll.dispose();
     _listScroll.dispose();
@@ -648,7 +679,10 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
 
   /// A dialog over a locked phone asks for the unlock instead.
   bool _askUnlock() {
-    if (!ref.read(shellSettingsProvider).quickSettings.secureTilesRequireUnlock) {
+    if (!ref
+        .read(shellSettingsProvider)
+        .quickSettings
+        .secureTilesRequireUnlock) {
       return false;
     }
     final gate = ref.read(unlockThenProvider.notifier);
@@ -753,8 +787,9 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
         build: (wide) => Consumer(
           builder: (context, ref, _) {
             final network = ref.watch(networkConnectivityProvider);
-            final networkController =
-                ref.read(networkConnectivityProvider.notifier);
+            final networkController = ref.read(
+              networkConnectivityProvider.notifier,
+            );
             final snapshot = network.snapshot;
             return QuickTile(
               icon: Icons.wifi_rounded,
@@ -938,8 +973,9 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
           title: profileLabel(profile, l10n),
           active: profile != PowerProfile.balanced,
           wide: wide,
-          onTap: () =>
-              _secureTile(ref.read(quickSettingsProvider.notifier).cycleProfile),
+          onTap: () => _secureTile(
+            ref.read(quickSettingsProvider.notifier).cycleProfile,
+          ),
         ),
       ),
       if (flashlightAvailable)
@@ -1207,8 +1243,9 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
             final snapshot = ref.watch(
               networkConnectivityProvider.select((s) => s.snapshot),
             );
-            final networkController =
-                ref.read(networkConnectivityProvider.notifier);
+            final networkController = ref.read(
+              networkConnectivityProvider.notifier,
+            );
             return QuickTile(
               icon: Icons.wifi_tethering_rounded,
               iconSvg: snapshot.hotspotActive
@@ -1333,9 +1370,7 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
     final padding = MediaQuery.paddingOf(context);
     final size = MediaQuery.sizeOf(context);
     final landscape = size.width > size.height;
-    final qs = ref.watch(
-      shellSettingsProvider.select((s) => s.quickSettings),
-    );
+    final qs = ref.watch(shellSettingsProvider.select((s) => s.quickSettings));
     final columns = landscape ? qs.columnsLandscape : qs.columnsPortrait;
     final rowsPerPage = landscape ? qs.rowsLandscape : qs.rowsPortrait;
     final quickRows = landscape
@@ -1361,12 +1396,15 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
     final twoRows = PixelPagedTileGrid.gridHeight(math.min(quickRows, rows));
     // The media player under the tiles: in the quick tiles only while
     // active (AOSP showsOnlyActiveMedia), in the full quick settings always.
-    final mediaShown = ref.watch(
-      mediaCardProvider.select((card) => card != null),
+    final media = (
+      shown: ref.watch(mediaCardProvider.select((card) => card != null)),
+      active: ref.watch(
+        mediaCardProvider.select((card) => card?.active ?? false),
+      ),
     );
-    final mediaActive = ref.watch(
-      mediaCardProvider.select((card) => card?.active ?? false),
-    );
+    if (_media == null || !_shadeMoving) _media = media;
+    final mediaShown = _media!.shown;
+    final mediaActive = _media!.active;
     final sliderShown = qs.brightnessSlider;
     final sliderAtBottom = qs.sliderPosition == QsSliderPosition.bottom;
     final editing = ref.watch(qsEditingProvider);
@@ -1984,43 +2022,46 @@ class _QsHeaderImage extends StatelessWidget {
       child: !enabled
           ? const SizedBox.shrink()
           : RepaintBoundary(
-        child: IgnorePointer(
-          child: AnimatedBuilder(
-            animation: Listenable.merge(<Listenable>[panel, brightnessMirror]),
-            builder: (context, _) {
-              final opacity =
-                  (panel.value.clamp(0.0, 1.0) *
-                          (1 - brightnessMirror.value.clamp(0.0, 1.0)))
-                      .clamp(0.0, 1.0);
-              if (opacity <= 0.001) return const SizedBox.shrink();
-              // Modulate alpha directly on the Image instead of wrapping in
-              // Opacity/ShaderMask saveLayers, which disturb BackdropGroup.
-              return Stack(
-                fit: StackFit.expand,
-                children: <Widget>[
-                  Image.file(
-                    File(path),
-                    fit: BoxFit.cover,
-                    gaplessPlayback: true,
-                    color: Color.fromRGBO(255, 255, 255, opacity),
-                    colorBlendMode: BlendMode.modulate,
-                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                  ),
-                  if (shadow > 0.001)
-                    ColoredBox(
-                      color: Color.fromRGBO(
-                        0,
-                        0,
-                        0,
-                        (shadow * opacity).clamp(0.0, 0.85),
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
-        ),
-      ),
+              child: IgnorePointer(
+                child: AnimatedBuilder(
+                  animation: Listenable.merge(<Listenable>[
+                    panel,
+                    brightnessMirror,
+                  ]),
+                  builder: (context, _) {
+                    final opacity =
+                        (panel.value.clamp(0.0, 1.0) *
+                                (1 - brightnessMirror.value.clamp(0.0, 1.0)))
+                            .clamp(0.0, 1.0);
+                    if (opacity <= 0.001) return const SizedBox.shrink();
+                    // Modulate alpha directly on the Image instead of wrapping in
+                    // Opacity/ShaderMask saveLayers, which disturb BackdropGroup.
+                    return Stack(
+                      fit: StackFit.expand,
+                      children: <Widget>[
+                        Image.file(
+                          File(path),
+                          fit: BoxFit.cover,
+                          gaplessPlayback: true,
+                          color: Color.fromRGBO(255, 255, 255, opacity),
+                          colorBlendMode: BlendMode.modulate,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                        ),
+                        if (shadow > 0.001)
+                          ColoredBox(
+                            color: Color.fromRGBO(
+                              0,
+                              0,
+                              0,
+                              (shadow * opacity).clamp(0.0, 0.85),
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
     );
   }
 }
@@ -2041,9 +2082,7 @@ class _BrightnessSlider extends ConsumerWidget {
         (state) => state.levels[output?.monitorId] ?? 0.72,
       ),
     );
-    final qs = ref.watch(
-      shellSettingsProvider.select((s) => s.quickSettings),
-    );
+    final qs = ref.watch(shellSettingsProvider.select((s) => s.quickSettings));
     final controller = ref.read(displayBrightnessProvider.notifier);
     final adaptive = ref.watch(adaptiveBrightnessProvider);
     final adaptiveController = ref.read(adaptiveBrightnessProvider.notifier);
@@ -2136,11 +2175,7 @@ class _BrightnessSlider extends ConsumerWidget {
       ),
       QsSliderMode.volumeBelow => Column(
         mainAxisSize: MainAxisSize.min,
-        children: [
-          buildBrightness(),
-          const SizedBox(height: 8),
-          buildVolume(),
-        ],
+        children: [buildBrightness(), const SizedBox(height: 8), buildVolume()],
       ),
     };
   }

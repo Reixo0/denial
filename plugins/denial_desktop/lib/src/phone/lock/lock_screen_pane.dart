@@ -449,7 +449,10 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
               state.groups.isNotEmpty,
         ),
       );
-      final hasMedia = ref.watch(mediaCardProvider.select((c) => c != null));
+      // Only active media shows on the lock screen (never a resume player).
+      final hasMedia = ref.watch(
+        mediaCardProvider.select((c) => c?.active ?? false),
+      );
       _syncClockSize(widget.authenticationEnabled && (hasNotifs || hasMedia));
     }
 
@@ -845,10 +848,7 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
     _dragging = false;
     if (_pullsShade) {
       _pullsShade = false;
-      final opens = ref
-          .read(shadeExpansionProvider)
-          .current
-          ?.endDrag(velocity);
+      final opens = ref.read(shadeExpansionProvider).current?.endDrag(velocity);
       RemoteNotificationPull.instance.end(opens: opens ?? false);
       LockShadeHandover.held.value = false;
       return;
