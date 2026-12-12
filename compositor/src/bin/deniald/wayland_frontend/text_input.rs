@@ -1094,6 +1094,12 @@ impl TextInputManager {
         true
     }
 
+    /// The client whose editor the keyboard is for.
+    pub(super) fn active_editor_client(&self) -> Option<ClientId> {
+        let id = self.sessions.active.as_ref()?;
+        self.resource(id)?.client().map(|client| client.id())
+    }
+
     fn resource(&self, id: &ObjectId) -> Option<&ZwpTextInputV3> {
         self.resources
             .iter()
@@ -1238,6 +1244,9 @@ impl Dispatch<ZwpTextInputV3, TextInputUserData> for RuntimeState {
         });
         if input_method_changed {
             state.scene_sync.mark_dirty();
+        }
+        if commit_effect.is_some() {
+            frontend.refresh_keyboard_insets();
         }
     }
 

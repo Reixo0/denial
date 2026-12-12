@@ -203,9 +203,6 @@ fn set_hidden_bars(surface: &WlSurface, bars: u32) {
 pub(super) struct KeyboardInsets {
     objects: Vec<KeyboardInset>,
     height: u32,
-    /// The app that last had keyboard focus: the keyboard is over its
-    /// windows only. Another app on screen must not keep room for it.
-    owner: Option<smithay::reexports::wayland_server::backend::ClientId>,
 }
 
 #[derive(Debug)]
@@ -341,8 +338,11 @@ impl WaylandFrontend {
     /// mobile presentation reports the keyboard over them, and only to
     /// windows on the phone: the keyboard never shows on a desk.
     fn keyboard_inset_height(&self, surface: &WlSurface) -> u32 {
-        let owns_keyboard = self.keyboard_insets.owner.as_ref().is_some_and(|owner| {
-            surface.client().is_some_and(|client| &client.id() == owner)
+        // The keyboard is over the app whose editor is active, and only
+        // that app's windows make room for it: an app brought to the front
+        // while the keyboard stays remembered for another must not.
+        let owns_keyboard = self.text_input.active_editor_client().is_some_and(|owner| {
+            surface.client().is_some_and(|client| client.id() == owner)
         });
         if owns_keyboard && self.mobile_shell && self.surface_on_phone(surface) {
             self.keyboard_insets.height
@@ -359,17 +359,9 @@ impl WaylandFrontend {
             .is_none_or(|root| self.root_on_phone(&root.id()))
     }
 
-    /// An app surface got keyboard focus: from now on the keyboard is over
-    /// that app's windows, not the previous app's. Focus held by the shell
-    /// itself (no surface) keeps the last app.
-    pub(super) fn keyboard_focus_changed(&mut self, surface: Option<&WlSurface>) {
-        let Some(client) = surface.and_then(|surface| surface.client()) else {
-            return;
-        };
-        if self.keyboard_insets.owner.as_ref() == Some(&client.id()) {
-            return;
-        }
-        self.keyboard_insets.owner = Some(client.id());
+    /// Keyboard focus or the active editor changed: the keyboard may be
+    /// over another app now.
+    pub(super) fn refresh_keyboard_insets(&mut self) {
         self.send_keyboard_insets(0);
     }
 
