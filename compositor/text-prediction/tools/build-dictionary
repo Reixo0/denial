@@ -47,8 +47,12 @@ import sys
 import unicodedata
 
 FREQUENCY_FLOOR = 1
-ACCENTED = "àáâäãåèéêëìíîïòóôöõùúûüçñ"
-LETTERS = "A-Za-z'" + ACCENTED + ACCENTED.upper()
+# Every letter src/lexicon.rs key_char folds onto a plain key.
+ACCENTED = (
+    "àáâäãåāăąèéêëēėęěìíîïīįıòóôöõøōőùúûüūůűų"
+    "çćčñńňņďđğģķłľĺļřŕßśšşșťţțýÿźżž"
+)
+LETTERS = "A-Za-z'" + ACCENTED + ACCENTED.upper().replace("SS", "")
 TYPEABLE = re.compile(f"^[{LETTERS}]+$")
 TYPEABLE_TEXT = re.compile(f"^[{LETTERS} ]+$")
 # How much more frequent (on LatinIME's 0-255 scale) an accented spelling

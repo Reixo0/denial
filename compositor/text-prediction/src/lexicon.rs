@@ -61,13 +61,23 @@ pub fn key_char(character: char) -> Option<u8> {
     let lower = character.to_lowercase().next()?;
     let byte = match lower {
         'a'..='z' | '\'' => lower as u8,
-        'à' | 'á' | 'â' | 'ä' | 'ã' | 'å' => b'a',
-        'è' | 'é' | 'ê' | 'ë' => b'e',
-        'ì' | 'í' | 'î' | 'ï' => b'i',
-        'ò' | 'ó' | 'ô' | 'ö' | 'õ' => b'o',
-        'ù' | 'ú' | 'û' | 'ü' => b'u',
-        'ç' => b'c',
-        'ñ' => b'n',
+        'à' | 'á' | 'â' | 'ä' | 'ã' | 'å' | 'ā' | 'ă' | 'ą' => b'a',
+        'è' | 'é' | 'ê' | 'ë' | 'ē' | 'ė' | 'ę' | 'ě' => b'e',
+        'ì' | 'í' | 'î' | 'ï' | 'ī' | 'į' | 'ı' => b'i',
+        'ò' | 'ó' | 'ô' | 'ö' | 'õ' | 'ø' | 'ō' | 'ő' => b'o',
+        'ù' | 'ú' | 'û' | 'ü' | 'ū' | 'ů' | 'ű' | 'ų' => b'u',
+        'ç' | 'ć' | 'č' => b'c',
+        'ñ' | 'ń' | 'ň' | 'ņ' => b'n',
+        'ď' | 'đ' => b'd',
+        'ğ' | 'ģ' => b'g',
+        'ķ' => b'k',
+        'ł' | 'ľ' | 'ĺ' | 'ļ' => b'l',
+        'ř' | 'ŕ' => b'r',
+        // German ß keys as one s: "strasse" is one letter from "straße".
+        'ß' | 'ś' | 'š' | 'ş' | 'ș' => b's',
+        'ť' | 'ţ' | 'ț' => b't',
+        'ý' | 'ÿ' => b'y',
+        'ź' | 'ż' | 'ž' => b'z',
         _ => return None,
     };
     Some(byte)
@@ -95,6 +105,15 @@ pub fn decode(bytes: &[u8]) -> Result<String, LoadError> {
     }
 }
 
+/// An English list with [crate::ENGLISH_CHAT_WORDS] added.
+pub fn with_chat_words(mut english: String) -> String {
+    if !english.ends_with('\n') {
+        english.push('\n');
+    }
+    english.push_str(crate::ENGLISH_CHAT_WORDS);
+    english
+}
+
 impl Lexicon {
     /// Reads a word list written by tools/build-dictionary, gzipped or plain.
     pub fn load(path: &Path) -> Result<Self, LoadError> {
@@ -106,9 +125,16 @@ impl Lexicon {
     pub fn load_all<P: AsRef<Path>>(paths: &[P]) -> Result<Self, LoadError> {
         let mut texts = Vec::with_capacity(paths.len());
         for path in paths {
-            texts.push(decode(
-                &std::fs::read(path.as_ref()).map_err(LoadError::Io)?,
-            )?);
+            let mut text = decode(&std::fs::read(path.as_ref()).map_err(LoadError::Io)?)?;
+            let english = path
+                .as_ref()
+                .file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name.starts_with("en."));
+            if english {
+                text = with_chat_words(text);
+            }
+            texts.push(text);
         }
         Self::parse_all(&texts)
     }
@@ -129,9 +155,13 @@ impl Lexicon {
         }
         let mut entries: Vec<(Vec<u8>, Box<str>, u8, bool, Languages)> = Vec::new();
         let mut shortcuts: HashMap<Box<str>, (Box<str>, Languages)> = HashMap::new();
+        let mut dropped: Vec<Box<str>> = Vec::new();
         for (language, text) in texts.iter().enumerate() {
             let bit: Languages = 1 << language;
-            Self::parse_into(text.as_ref(), bit, &mut entries, &mut shortcuts)?;
+            Self::parse_into(text.as_ref(), bit, &mut entries, &mut shortcuts, &mut dropped)?;
+        }
+        for key in &dropped {
+            shortcuts.remove(key);
         }
         // One entry per written form.
         entries.sort_by(|a, b| a.1.cmp(&b.1).then(b.2.cmp(&a.2)));
@@ -153,6 +183,7 @@ impl Lexicon {
         language: Languages,
         entries: &mut Vec<(Vec<u8>, Box<str>, u8, bool, Languages)>,
         shortcuts: &mut HashMap<Box<str>, (Box<str>, Languages)>,
+        dropped: &mut Vec<Box<str>>,
     ) -> Result<(), LoadError> {
         for (index, line) in text.lines().enumerate() {
             let line_number = index + 1;
@@ -161,6 +192,12 @@ impl Lexicon {
                 reason,
             };
             if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            // "<typed": no shortcut for this key, from any list.
+            if let Some(typed) = line.strip_prefix('<') {
+                let key = key_of(typed).ok_or(bad("dropped shortcut is not a word"))?;
+                dropped.push(String::from_utf8(key).expect("ASCII key").into_boxed_str());
                 continue;
             }
             if let Some(rest) = line.strip_prefix('>') {
@@ -387,7 +424,8 @@ mod tests {
         assert_eq!(forms, ["e", "è"]);
         assert_eq!(key_of("PERCHÉ").as_deref(), Some(&b"perche"[..]));
         assert!(lexicon.contains_key(b"citta"));
-        assert_eq!(key_of("straße"), None);
+        assert_eq!(key_of("straße").as_deref(), Some(&b"strase"[..]));
+        assert_eq!(key_of("Здравствуйте"), None);
     }
 
     #[test]

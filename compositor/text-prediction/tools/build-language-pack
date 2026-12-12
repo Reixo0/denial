@@ -1,0 +1,258 @@
+#!/usr/bin/env python3
+"""Build a keyboard language pack (src/pack.rs) from its sources.
+
+    tools/build-language-pack SPEC WORDS OUT_DIR [--corpus LEIPZIG ...]
+        [--version YYYYMMDD] [--next-words N] [--next-per-word N]
+    tools/build-language-pack packs/de.spec $W/de.words.gz out/ \\
+        --corpus $S/deu-de_web_2021_1M.tar.gz
+
+SPEC is the pack's header without `id` and `version` (packs/<id>.spec: the
+id is the file name), followed by a `[credits]` section: the text that
+ships with the pack. `{sources}` in it becomes one line per source file
+with its SHA-256.
+
+WORDS is the language's word list, built by tools/build-dictionary.
+
+A corpus is a Leipzig Corpora Collection archive (`*.tar.gz`) or its
+`*-sentences.txt` (CC BY 4.0, wortschatz.uni-leipzig.de). Its sentences
+are split into words; each word that follows another word of the list, or
+starts a sentence, counts once for that pair. The next-word section keeps,
+for the --next-words previous words seen most often, the --next-per-word
+likeliest next words, each written as the corpus mostly writes it inside a
+sentence (German nouns keep their capital). Pairs seen fewer than MIN_PAIR times, words the
+list marks offensive and words outside the list are left out.
+
+The pack lands in OUT_DIR as `<id>.dkl`; OUT_DIR/index.json gets its entry
+(id, names, version, file, size, sha256), replacing an older one.
+"""
+
+import argparse
+import collections
+import datetime
+import gzip
+import hashlib
+import io
+import json
+import os
+import re
+import sys
+import tarfile
+
+MAGIC = "denial-keyboard-language\t1"
+MIN_PAIR = 3
+SENTENCE_START = "."
+# A word in a sentence: letters, apostrophes inside and hyphens inside.
+WORD = re.compile(r"[^\W\d_]+(?:['’-][^\W\d_]+)*")
+# What ends a sentence inside a Leipzig sentence line (they hold one each,
+# but quotes and lists hide more).
+BREAK = re.compile(r"[.!?;:]+\s")
+
+
+def sha256(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as stream:
+        for block in iter(lambda: stream.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def read_spec(path):
+    header, credits = [], []
+    section = None
+    with open(path, encoding="utf-8") as stream:
+        for line in stream:
+            line = line.rstrip("\n")
+            if line == "[credits]":
+                section = credits
+                continue
+            if section is None:
+                if line and not line.startswith("#"):
+                    key = line.split("\t", 1)[0]
+                    if key in ("id", "version"):
+                        sys.exit(f"{path}: {key} comes from the file name and --version")
+                    header.append(line)
+            else:
+                section.append(line)
+    return header, "\n".join(credits).strip("\n")
+
+
+def read_words(path):
+    """The word list's text, and lowercase word -> (written form, offensive)
+    for its most frequent spelling."""
+    with gzip.open(path, "rt", encoding="utf-8") as stream:
+        text = stream.read()
+    forms = {}
+    for line in text.splitlines():
+        if not line or line[0] in "#><":
+            continue
+        fields = line.split("\t")
+        word = fields[0]
+        offensive = len(fields) > 2 and fields[2] == "o"
+        key = word.lower()
+        # The list is most frequent first: the first spelling wins.
+        if key not in forms:
+            forms[key] = (word, offensive)
+    return text, forms
+
+
+def sentences(path):
+    """Each sentence of a Leipzig archive or sentences file."""
+    if path.endswith((".tar.gz", ".tgz", ".tar")):
+        with tarfile.open(path) as archive:
+            member = next(
+                (m for m in archive.getmembers() if m.isfile() and m.name.endswith("-sentences.txt")),
+                None,
+            )
+            if member is None:
+                sys.exit(f"{path}: no *-sentences.txt inside")
+            stream = io.TextIOWrapper(archive.extractfile(member), encoding="utf-8", errors="replace")
+            for line in stream:
+                yield line.partition("\t")[2]
+    else:
+        with open(path, encoding="utf-8", errors="replace") as stream:
+            for line in stream:
+                yield line.partition("\t")[2]
+
+
+def count_pairs(paths, forms):
+    """Pair counts, and how the corpus writes each word mid-sentence."""
+    pairs = collections.defaultdict(collections.Counter)
+    casings = collections.defaultdict(collections.Counter)
+    seen = 0
+    for path in paths:
+        for line in sentences(path):
+            seen += 1
+            for part in BREAK.split(line):
+                previous = SENTENCE_START
+                for match in WORD.finditer(part):
+                    word = match.group().replace("’", "'")
+                    key = word.lower()
+                    if key not in forms:
+                        previous = None
+                        continue
+                    if previous is not None:
+                        pairs[previous][key] += 1
+                    if previous != SENTENCE_START:
+                        casings[key][word] += 1
+                    previous = key
+    print(f"{seen} sentences, {len(pairs)} previous words", file=sys.stderr)
+    return pairs, casings
+
+
+def written(key, forms, casings):
+    """A next word as the corpus mostly writes it inside a sentence (German
+    nouns keep their capital), else as the word list does. All-caps spellings
+    are left to the list."""
+    for form, _ in casings[key].most_common(2):
+        if not (len(form) > 1 and form.isupper()):
+            return form
+    return forms[key][0]
+
+
+def next_section(pairs, casings, forms, keep_words, per_word):
+    ranked = sorted(pairs.items(), key=lambda item: -sum(item[1].values()))
+    lines = []
+    for previous, following in ranked:
+        if len(lines) >= keep_words:
+            break
+        if previous != SENTENCE_START and forms[previous][1]:
+            continue
+        best = [
+            written(word, forms, casings)
+            for word, count in following.most_common()
+            if count >= MIN_PAIR and not forms[word][1]
+        ][:per_word]
+        if best:
+            lines.append("\t".join([previous, *best]))
+    return "\n".join(lines)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("spec")
+    parser.add_argument("words")
+    parser.add_argument("out_dir")
+    parser.add_argument("--corpus", action="append", default=[])
+    parser.add_argument("--version", default=datetime.date.today().strftime("%Y%m%d"))
+    parser.add_argument("--next-words", type=int, default=20000)
+    parser.add_argument("--next-per-word", type=int, default=6)
+    parser.add_argument(
+        "--next-only",
+        action="store_true",
+        help="write only the next words, OUT_DIR/<id>.next.gz (English's built-in seed)",
+    )
+    args = parser.parse_args()
+
+    language = os.path.basename(args.spec).removesuffix(".spec")
+    if not re.fullmatch(r"[a-z0-9_-]{2,16}", language):
+        sys.exit(f"{language!r} is not a language id")
+    header, credits = read_spec(args.spec)
+    words_text, forms = read_words(args.words)
+    next_text = ""
+    if args.corpus:
+        pairs, casings = count_pairs(args.corpus, forms)
+        next_text = next_section(pairs, casings, forms, args.next_words, args.next_per_word)
+    if args.next_only:
+        os.makedirs(args.out_dir, exist_ok=True)
+        target = os.path.join(args.out_dir, f"{language}.next.gz")
+        with open(target, "wb") as raw:
+            with gzip.GzipFile(filename="", mode="wb", fileobj=raw, compresslevel=9, mtime=0) as stream:
+                stream.write((next_text + "\n").encode("utf-8"))
+        print(f"{target}: {next_text.count(chr(10)) + 1} previous words, SHA-256 {sha256(target)}")
+        return
+    sources = [args.words, *args.corpus]
+    listed = "\n".join(f"- {os.path.basename(p)}: SHA-256 {sha256(p)}" for p in sources)
+    credits = credits.replace("{sources}", listed)
+
+    text = "\n".join(
+        [
+            MAGIC,
+            f"id\t{language}",
+            f"version\t{args.version}",
+            *header,
+            "[words]",
+            words_text.rstrip("\n"),
+            "[next]",
+            next_text,
+            "[credits]",
+            credits,
+            "",
+        ]
+    )
+    os.makedirs(args.out_dir, exist_ok=True)
+    target = os.path.join(args.out_dir, f"{language}.dkl")
+    # A fixed mtime and no name keep the pack byte for byte reproducible.
+    with open(target, "wb") as raw:
+        with gzip.GzipFile(filename="", mode="wb", fileobj=raw, compresslevel=9, mtime=0) as stream:
+            stream.write(text.encode("utf-8"))
+
+    fields = dict(line.split("\t", 1) for line in header if "\t" in line)
+    entry = {
+        "id": language,
+        "name": fields.get("name", language),
+        "english": fields.get("english", language),
+        "version": args.version,
+        "license": fields.get("license", ""),
+        # The letter rows, so Settings can show the layout before download.
+        "rows": [row for row in fields.get("rows", "").split("\t") if row],
+        "file": f"{language}.dkl",
+        "size": os.path.getsize(target),
+        "sha256": sha256(target),
+    }
+    index_path = os.path.join(args.out_dir, "index.json")
+    index = {"format": 1, "languages": []}
+    if os.path.exists(index_path):
+        with open(index_path, encoding="utf-8") as stream:
+            index = json.load(stream)
+    index["languages"] = sorted(
+        [e for e in index["languages"] if e["id"] != language] + [entry],
+        key=lambda e: e["english"],
+    )
+    with open(index_path, "w", encoding="utf-8") as stream:
+        json.dump(index, stream, ensure_ascii=False, indent=1)
+        stream.write("\n")
+    print(json.dumps(entry, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

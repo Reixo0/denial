@@ -7,7 +7,9 @@
 //!   denial-predict [GLOBAL] tuning
 //!
 //! GLOBAL: --lang en[,it...] (bundled lists, default en) or --dict PATH
-//!         (repeatable), --set NAME=VALUE (repeatable), --width PX,
+//!         (repeatable), --pack PATH (a language pack, repeatable: its
+//!         words first, the first one's rows and tuning),
+//!         --set NAME=VALUE (repeatable), --width PX,
 //!         --row-height PX
 //! BENCH:  --words N, --seed N, --noise SIGMA[,SIGMA...], --bias-y F,
 //!         --omit P, --double P, --transpose P, --threads N,
@@ -21,7 +23,8 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use denial_text_prediction::bench::{self, Options, Sample, Typist};
-use denial_text_prediction::{KeyboardLayout, Lexicon, Predictor, Tuning, Typed};
+use denial_text_prediction::lexicon::{decode, with_chat_words};
+use denial_text_prediction::{KeyboardLayout, Lexicon, Pack, Predictor, Tuning, Typed};
 
 struct Args {
     rest: Vec<String>,
@@ -101,10 +104,20 @@ fn run() -> Result<(), String> {
                 .map(denial_text_prediction::bundled_dictionary),
         );
     }
-    if dictionaries.is_empty() {
+    let mut packs = Vec::new();
+    for path in args.take_all("--pack")? {
+        let bytes = std::fs::read(&path).map_err(|error| format!("{path}: {error}"))?;
+        packs.push(Pack::parse_bytes(&bytes).map_err(|error| format!("{path}: {error}"))?);
+    }
+    if dictionaries.is_empty() && packs.is_empty() {
         dictionaries.push(denial_text_prediction::default_dictionary());
     }
     let mut tuning = Tuning::default();
+    if let Some(pack) = packs.first() {
+        for (name, value) in &pack.header.tuning {
+            tuning.set(name, *value)?;
+        }
+    }
     for assignment in args.take_all("--set")? {
         tuning.apply(&assignment)?;
     }
@@ -123,15 +136,28 @@ fn run() -> Result<(), String> {
     }
 
     let started = Instant::now();
-    let lexicon =
-        Lexicon::load_all(&dictionaries).map_err(|error| format!("{dictionaries:?}: {error}"))?;
+    let mut texts: Vec<String> = packs.iter().map(|pack| pack.words.clone()).collect();
+    for path in &dictionaries {
+        let bytes = std::fs::read(path).map_err(|error| format!("{}: {error}", path.display()))?;
+        let text = decode(&bytes).map_err(|error| format!("{}: {error}", path.display()))?;
+        let english = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.starts_with("en."));
+        texts.push(if english { with_chat_words(text) } else { text });
+    }
+    let lexicon = Lexicon::parse_all(&texts).map_err(|error| format!("word lists: {error}"))?;
     eprintln!(
         "{} words from {} list(s) in {} ms",
         lexicon.len(),
-        dictionaries.len(),
+        texts.len(),
         started.elapsed().as_millis()
     );
-    let mut predictor = Predictor::new(lexicon, KeyboardLayout::phone(width, row_height), tuning);
+    let layout = match packs.first() {
+        Some(pack) => KeyboardLayout::phone_rows(width, row_height, &pack.header.letter_rows()),
+        None => KeyboardLayout::phone(width, row_height),
+    };
+    let mut predictor = Predictor::new(lexicon, layout, tuning);
 
     match command.as_str() {
         "suggest" => {

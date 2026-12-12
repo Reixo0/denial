@@ -37,12 +37,14 @@ final class BridgeInputClient {
     _context.sendWire(_context.codec.encodeKeyboardText(text));
   }
 
-  void sendKeyboardReplace(String replaced, String text) {
+  void sendKeyboardReplace(String replaced, String text, {String after = ''}) {
     if (replaced.isEmpty || text.isEmpty) {
       return;
     }
 
-    _context.sendWire(_context.codec.encodeKeyboardReplace(replaced, text));
+    _context.sendWire(
+      _context.codec.encodeKeyboardReplace(replaced, text, after: after),
+    );
   }
 
   void requestTextPrediction({
@@ -51,6 +53,8 @@ final class BridgeInputClient {
     required List<double> touchX,
     required List<double> touchY,
     bool manualCapital = false,
+    String previous = '',
+    String languages = '',
   }) {
     _context.sendWire(
       _context.codec.encodeTextPredictionRequest(
@@ -59,6 +63,8 @@ final class BridgeInputClient {
         touchX: touchX,
         touchY: touchY,
         manualCapital: manualCapital,
+        previous: previous,
+        languages: languages,
       ),
     );
   }

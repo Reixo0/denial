@@ -102,6 +102,9 @@ const MAX_KEYBOARD_PANEL_HEIGHT: u32 = 16_384;
 const MAX_KEYBOARD_PANEL_DURATION_MS: u32 = 10_000;
 /// Longest word the keyboard asks suggestions for, in characters.
 const MAX_PREDICTION_WORD_CHARS: usize = 64;
+const MAX_PREDICTION_PREVIOUS_CHARS: usize = 256;
+/// Eight language ids of up to 16 bytes and their commas.
+const MAX_PREDICTION_LANGUAGES_BYTES: usize = 8 * 17;
 const MAX_PREDICTION_SUGGESTIONS: usize = 16;
 
 pub const INPUT_LAYOUT_KEYBOARD_CAPTURE: u32 = 1 << 0;
@@ -232,10 +235,12 @@ pub enum KeyboardCommand {
         shift: bool,
         phase: KeyboardKeyPhase,
     },
-    /// Replaces `replaced`, the text just before the cursor, with `text`.
+    /// Replaces `replaced`, the text just before the cursor, and `after`,
+    /// the text just after it, with `text`.
     Replace {
         replaced: String,
         text: String,
+        after: String,
     },
 }
 
@@ -257,6 +262,12 @@ pub struct TextPredictionRequest {
     /// pitches from the key's center.
     pub touches: Vec<Option<(f32, f32)>>,
     pub manual_capital: bool,
+    /// The words before this one, oldest first, space separated; "." marks
+    /// a sentence start.
+    pub previous: String,
+    /// The keyboard languages on, the one typed first; empty for English
+    /// and every installed word list.
+    pub languages: Vec<String>,
 }
 
 /// Suggestions for the newest [`TextPredictionRequest`].

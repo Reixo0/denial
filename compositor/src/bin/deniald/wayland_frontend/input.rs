@@ -544,14 +544,18 @@ pub(crate) fn dispatch_shell_keyboard(
         {
             // The keymap types ASCII only; an editor takes any text.
             let frontend = state.frontend_mut();
-            match frontend.commit_shell_keyboard_text(None, text) {
+            match frontend.commit_shell_keyboard_text(None, text, "") {
                 Some(delivered) => delivered,
                 None => type_shell_text(state, &keyboard, text, time),
             }
         }
-        super::super::wire::KeyboardCommand::Replace { replaced, text } => {
+        super::super::wire::KeyboardCommand::Replace {
+            replaced,
+            text,
+            after,
+        } => {
             let frontend = state.frontend_mut();
-            match frontend.commit_shell_keyboard_text(Some(replaced), text) {
+            match frontend.commit_shell_keyboard_text(Some(replaced), text, after) {
                 Some(true) => true,
                 Some(false) => {
                     tracing::debug!("kept the typed word: the cursor left it");
@@ -562,6 +566,17 @@ pub(crate) fn dispatch_shell_keyboard(
                     let Some(backspace) = shell_named_key_stroke("BackSpace") else {
                         return false;
                     };
+                    if let Some(delete) = shell_named_key_stroke("Delete") {
+                        for _ in after.chars() {
+                            inject_shell_key_stroke(
+                                state,
+                                &keyboard,
+                                delete,
+                                ShellKeyModifiers::default(),
+                                time,
+                            );
+                        }
+                    }
                     for _ in replaced.chars() {
                         inject_shell_key_stroke(
                             state,

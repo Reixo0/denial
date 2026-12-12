@@ -7,14 +7,64 @@ a device.
 
 ## Languages
 
-English is built into deniald. Another language is on when its list is
-installed as `denial/dictionaries/<language>.words.gz` in a data directory
-(`$XDG_DATA_HOME`, then `$XDG_DATA_DIRS`, then `share/` beside deniald). An
-installed `en.words.gz` replaces the built-in one. Every installed language
-is on at once: a word from any list is a word, and a shortcut from one
-language never rewrites a word of another (`il` stays `il` with Italian on).
-The keyboard learns the languages from each answer and offers their accents
-on a long press.
+The keyboard names the languages to suggest from with every question, the
+one typed first (`TextPredictionRequest.languages`, from the shell's
+`osk.languages`, `osk.layout` and `osk.multilingual`, the other languages
+each one suggests from). deniald loads each from the first data
+directory that has it (`$XDG_DATA_HOME`, then `$XDG_DATA_DIRS`, then
+`share/` beside deniald):
+
+- a language pack, `denial/keyboard/languages/<id>.dkl` (below);
+- else a bare word list, `denial/dictionaries/<id>.words.gz`, with the
+  shell's built-in layout for it (Spanish and English only);
+- English is built in when neither is there.
+
+A question naming no language (an older shell) gets English and every
+installed language. The first language gives the touch layout, its tuning
+and its fallback next words; each adds its words and next-word seed. A
+word from any list is a word, and a shortcut from one language never
+rewrites a word of another (`il` stays `il` with Italian on).
+
+### Language packs
+
+One gzipped text file per language, header first so the shell and Settings
+read it without unpacking the lists (`src/pack.rs` has the format):
+
+| part | what |
+| --- | --- |
+| header | `id`, `name` (its own), `english`, `version`, `license`; `rows` (three letter rows, one character per key, the bottom one between Shift and Backspace); `accents` (long-press choices per key); `tuning` (weights for `src/tuning.rs` while it is typed); `fallback` (next words when nothing is known) |
+| `[words]` | a word list as `tools/build-dictionary` writes it |
+| `[next]` | next-word seed: `previous<TAB>next...`, best first; `.` is a sentence start |
+| `[credits]` | sources, licences and attribution; Settings shows it |
+
+`tools/build-language-pack packs/<id>.spec WORDS OUT --corpus LEIPZIG`
+builds `OUT/<id>.dkl` and its entry in `OUT/index.json` (id, names,
+version, licence, file, size, SHA-256). The spec holds the header and the
+credits. Words come from AOSP LatinIME's `<id>_wordlist.combined.gz`
+(Apache-2.0) through `tools/build-dictionary`; next words are counted from
+a Leipzig Corpora Collection corpus (downloads are CC BY 4.0,
+wortschatz.uni-leipzig.de/en/usage): each word of the list that follows
+another one, or starts a sentence, counts for that pair; the 20 000
+previous words seen most often keep their six likeliest next words (pairs
+seen fewer than 3 times, offensive words and words outside the list are
+left out). Only pairs ship, not the corpus.
+
+Spanish ships with Denial: `data/es.dkl`, installed as
+`/usr/share/denial/keyboard/languages/es.dkl`. Other packs are published as
+assets of the `keyboard-languages` release of
+[Reixo0/denial-keyboard-languages](https://github.com/Reixo0/denial-keyboard-languages)
+(`index.json` plus `<id>.dkl` beside it; each index entry also gives the
+pack's letter rows, so Settings can show the layout before downloading).
+Phone Settings' Add keyboard screen fetches the index when it opens, downloads a
+pack, checks its size, SHA-256 and id, and installs it into the user's
+`~/.local/share/denial/keyboard/languages/`; then it adds the language to
+`osk.languages`. Removing a downloaded language deletes its pack. A line in `~/.config/denial/keyboard-languages-url`
+points it at another index, to try packs before they are published.
+
+Keys fold every Latin letter with a diacritic onto its plain letter (`ß`
+onto `s`), so the letters layer reaches them without accented keys.
+Scripts other than Latin, and letters that fold onto two (`œ`, `æ`), need
+a wider key alphabet first.
 
 ## How it decides
 
@@ -50,7 +100,9 @@ target/release/denial-predict --lang en,it suggest perche piu il
 target/release/denial-predict tuning                # current weights
 ```
 
-`--lang` picks lists from `data/`; `--dict PATH` (repeatable) takes any list.
+`--lang` picks lists from `data/`; `--dict PATH` (repeatable) takes any
+list; `--pack PATH` (repeatable) takes a language pack's words, and the
+first pack's rows and tuning.
 
 Rebuilding the lists, with the sources in `$S`:
 

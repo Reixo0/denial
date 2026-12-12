@@ -1742,6 +1742,7 @@ impl SeatHandler for RuntimeState {
                 focused_surface.clone(),
                 focus_kind,
             );
+            frontend.keyboard_focus_changed(focused_surface.as_ref());
             frontend.synchronize_input_method()
         };
         if input_method_changed {

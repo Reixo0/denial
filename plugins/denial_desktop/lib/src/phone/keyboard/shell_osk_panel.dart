@@ -16,6 +16,10 @@ import 'package:denial_desktop/src/phone/shade/quick_settings_panel.dart'
     show PixelShadeViewport;
 import 'package:denial_desktop/src/phone/theme/phone_scheme.dart';
 
+import 'keyboard_languages.dart';
+
+part 'shell_osk_tools.dart';
+
 enum ShellOskKeyAction { text, key, space, backspace, enter, replace }
 
 class ShellOskKeyIntent {
@@ -27,6 +31,7 @@ class ShellOskKeyIntent {
     this.alt = false,
     this.shift = false,
     this.replaced,
+    this.after,
   });
 
   const ShellOskKeyIntent.text(String value)
@@ -59,9 +64,15 @@ class ShellOskKeyIntent {
   const ShellOskKeyIntent.enter({bool ctrl = false})
     : this._(action: ShellOskKeyAction.enter, key: 'Return', ctrl: ctrl);
 
-  /// Replaces [replaced], the text just before the cursor, with [text].
-  const ShellOskKeyIntent.replace(String replaced, String text)
-    : this._(action: ShellOskKeyAction.replace, text: text, replaced: replaced);
+  /// Replaces [replaced], the text just before the cursor, and [after], the
+  /// text just after it, with [text].
+  const ShellOskKeyIntent.replace(String replaced, String text, {String? after})
+    : this._(
+        action: ShellOskKeyAction.replace,
+        text: text,
+        replaced: replaced,
+        after: after,
+      );
 
   final ShellOskKeyAction action;
   final String? text;
@@ -70,6 +81,7 @@ class ShellOskKeyIntent {
   final bool alt;
   final bool shift;
   final String? replaced;
+  final String? after;
 }
 
 /// The word being typed, for suggestions.
@@ -80,10 +92,17 @@ class ShellOskWordRequest {
     required this.touchX,
     required this.touchY,
     required this.manualCapital,
+    this.previous = '',
   });
 
   final int serial;
+
+  /// Empty asks for the next word.
   final String word;
+
+  /// The words before [word], oldest first and space separated; "." marks a
+  /// sentence start. Empty when the keyboard does not know them.
+  final String previous;
 
   /// Where each letter's key was touched, in key pitches from its center;
   /// NaN when unknown. One per character, or both empty.
@@ -113,6 +132,8 @@ class ShellOskPanel extends StatefulWidget {
     this.predictions,
     this.onPredict,
     this.layout = 'en',
+    this.languages = const [],
+    this.onLanguageChanged,
     this.pcKeys = false,
     this.onPcKeysChanged,
     this.autocorrect = true,
@@ -123,13 +144,32 @@ class ShellOskPanel extends StatefulWidget {
     this.onEditClipboardEntry,
     this.onDeleteClipboardEntry,
     this.onDismiss,
+    this.toolbarTools = const ['clipboard', 'emoji', 'textEditing'],
+    this.menuTools = const ['pcKeys', 'oneHanded'],
+    this.onToolsChanged,
   });
 
   final ValueChanged<ShellOskKeyIntent>? onKey;
 
-  /// The letters: 'en' (US QWERTY) or 'es' (QWERTY with Ñ and Spanish
-  /// accents).
+  /// The tools on the toolbar, between the menu button and the hide arrow,
+  /// and the rest in menu order, by id (see [ShellOskSettings.tools]).
+  final List<String> toolbarTools;
+  final List<String> menuTools;
+
+  /// The user rearranged the tools.
+  final void Function(List<String> toolbar, List<String> menu)? onToolsChanged;
+
+  /// The language typed: its letters and long-press accents. 'en' (US
+  /// QWERTY), 'es' (QWERTY with Ñ and Spanish accents) or an installed
+  /// language pack's id (see [KeyboardLanguage]).
   final String layout;
+
+  /// The languages on, in the user's order; with more than one a language
+  /// key sits beside the space bar and steps through them in that order.
+  final List<String> languages;
+
+  /// The language key picked the next language.
+  final ValueChanged<String>? onLanguageChanged;
 
   /// Whether the row of PC keys shows above the keys.
   final bool pcKeys;
@@ -181,9 +221,18 @@ enum _Shift { off, once, locked }
 
 enum _AutoCapitals { none, sentences, words }
 
-enum _OskDrawer { none, tools, clipboard, emoji }
+enum _OskDrawer { none, tools, clipboard, emoji, textEditing }
 
-enum _OskTool { clipboard, emoji, pcKeys, oneHanded, collapse }
+enum _OskTool { clipboard, emoji, textEditing, pcKeys, oneHanded }
+
+/// At most this many tools sit between the menu button and the hide arrow.
+const _maxToolbarTools = 5;
+
+List<_OskTool> _toolsFrom(List<String> ids) => [
+  for (final id in ids)
+    for (final tool in _OskTool.values)
+      if (tool.name == id) tool,
+];
 
 enum _OneHandedSide { none, right, left }
 
@@ -235,6 +284,22 @@ class _Touch {
 }
 
 /// A correction the next Backspace takes back.
+/// The suggestion strip, left to right.
+class _Strip {
+  const _Strip(this.left, this.center, this.right, {this.committing = false});
+
+  static const none = _Strip(null, null, null);
+
+  final String? left;
+  final String? center;
+  final String? right;
+
+  /// Space commits the middle word instead of the typed one.
+  final bool committing;
+
+  bool get shown => left != null || center != null || right != null;
+}
+
 class _Autocorrection {
   const _Autocorrection(this.typed, this.correction, this.separator);
 
@@ -251,20 +316,6 @@ const _accents = <String, Map<String, List<String>>>{
     'i': ['ì'],
     'o': ['ò'],
     'u': ['ù'],
-  },
-};
-
-/// What a long press offers on each layout, letters and marks alike.
-const _layoutAccents = <String, Map<String, List<String>>>{
-  'es': {
-    'a': ['á'],
-    'e': ['é'],
-    'i': ['í'],
-    'o': ['ó'],
-    'u': ['ú', 'ü'],
-    'n': ['ñ'],
-    '?': ['¿'],
-    '!': ['¡'],
   },
 };
 
@@ -290,11 +341,13 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
   _OskDrawer _drawer = _OskDrawer.none;
   int _emojiCategory = 0;
   _OneHandedSide _oneHanded = _OneHandedSide.none;
-  final List<_OskTool> _pinnedTools = [
-    _OskTool.clipboard,
-    _OskTool.pcKeys,
-    _OskTool.collapse,
-  ];
+  late List<_OskTool> _toolbar = _toolsFrom(widget.toolbarTools);
+  late List<_OskTool> _menu = _toolsFrom(widget.menuTools);
+
+  /// The menu shows its customize page.
+
+  /// Text editing's Select: arrows extend the selection.
+  bool _selecting = false;
   _Shift _shift = _Shift.off;
 
   /// Shift was set by automatic capitals, which may also clear it.
@@ -313,12 +366,22 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
   String _typed = '';
   bool _typedFromStart = false;
 
+  /// The rest of the word after the cursor, when the cursor is inside one.
+  String _after = '';
+
+  /// Time since the panel last changed the text: the editor's reports of
+  /// its text may lag behind that long.
+  final _sinceEdit = Stopwatch();
+  Timer? _resync;
+
   StreamSubscription<DenialTextPrediction>? _predictionSubscription;
-  final _strip = ValueNotifier<List<String>>(const []);
+  final _strip = ValueNotifier<_Strip>(_Strip.none);
   int _predictionSerial = 0;
 
-  /// The word last asked about, and its answer once it came.
+  /// The word last asked about, the words before it, and the answer once
+  /// it came.
   String? _requestedWord;
+  String? _requestedPrevious;
   DenialTextPrediction? _prediction;
 
   /// Where each letter of the current word was touched; see
@@ -328,11 +391,40 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
   Set<String> _languages = const {};
   _Autocorrection? _undo;
 
+  /// The language typed, and its letter rows.
+  KeyboardLanguage _language = KeyboardLanguage.english;
+  List<_OskRowData> _letterRows = _letterRowsFor(
+    KeyboardLanguage.english,
+    languageKey: false,
+  );
+
   @override
   void initState() {
     super.initState();
     _inputSubscription = widget.textInputStates?.listen(_handleInput);
     _listenPredictions();
+    _loadLanguage();
+  }
+
+  /// Takes [ShellOskPanel.layout]'s letters: a built-in language at once,
+  /// a pack once its header is read (English letters meanwhile).
+  void _loadLanguage() {
+    final id = widget.layout;
+    final languageKey = widget.languages.length > 1;
+    final builtIn = KeyboardLanguage.builtIn(id);
+    void take(KeyboardLanguage language) {
+      _language = language;
+      _letterRows = _letterRowsFor(language, languageKey: languageKey);
+    }
+
+    take(builtIn ?? KeyboardLanguage.english);
+    if (builtIn != null) return;
+    unawaited(
+      KeyboardLanguage.load(id).then((language) {
+        if (!mounted || widget.layout != id || language == null) return;
+        setState(() => take(language));
+      }),
+    );
   }
 
   @override
@@ -342,15 +434,40 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
       unawaited(_inputSubscription?.cancel());
       _inputSubscription = widget.textInputStates?.listen(_handleInput);
     }
+    if (!_sameIds(oldWidget.toolbarTools, widget.toolbarTools) ||
+        !_sameIds(oldWidget.menuTools, widget.menuTools)) {
+      _toolbar = _toolsFrom(widget.toolbarTools);
+      _menu = _toolsFrom(widget.menuTools);
+    }
     if (oldWidget.predictions != widget.predictions) {
       unawaited(_predictionSubscription?.cancel());
       _listenPredictions();
+    } else if (oldWidget.layout != widget.layout ||
+        !_sameIds(oldWidget.languages, widget.languages)) {
+      // deniald loads the languages on the first question naming them.
+      _askNextWords();
     }
+    if (oldWidget.layout != widget.layout ||
+        (oldWidget.languages.length > 1) != (widget.languages.length > 1)) {
+      _loadLanguage();
+    }
+  }
+
+  static bool _sameIds(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 
   void _listenPredictions() {
     _predictionSubscription = widget.predictions?.listen(_handlePrediction);
-    // An empty word tells which languages are installed.
+    _askNextWords();
+  }
+
+  void _askNextWords() {
+    // An empty word tells which languages are on.
     widget.onPredict?.call(
       ShellOskWordRequest(
         serial: ++_predictionSerial,
@@ -371,11 +488,13 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     // The mobile sheet is retained while hidden: each showing starts fresh.
     _releaseAll();
     if (_drawer != _OskDrawer.none) _drawer = _OskDrawer.none;
+    _selecting = false;
     _beginEditor();
   }
 
   @override
   void dispose() {
+    _resync?.cancel();
     unawaited(_inputSubscription?.cancel());
     unawaited(_predictionSubscription?.cancel());
     _releaseAll();
@@ -396,21 +515,80 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
             previous.activationSerial != input.activationSerial ||
             previous.contentPurpose != input.contentPurpose ||
             previous.contentHint != input.contentHint);
-    if (begins) setState(_beginEditor);
+    if (begins) {
+      setState(_beginEditor);
+    } else if (input.active && input.textBefore != null) {
+      _followCursor();
+    }
+  }
+
+  /// Reports of the editor's text lag the panel's own edits by this much.
+  static const _echoDelay = Duration(milliseconds: 350);
+
+  static final _wordAhead = RegExp(r"^[\p{L}\p{M}'’]+", unicode: true);
+
+  /// The editor reported its text: when the cursor is not where the
+  /// panel's own typing left it, the user moved it, and the word there is
+  /// the one to suggest for, as on Gboard.
+  void _followCursor() {
+    final input = _input;
+    final before = input?.textBefore;
+    if (input == null || before == null) return;
+    if (input.selection) {
+      if (_typed.isNotEmpty || _after.isNotEmpty || _strip.value.shown) {
+        _update(() {
+          _forgetTyped();
+          _typedFromStart = false;
+        });
+      }
+      return;
+    }
+    final ahead = _wordAheadOf(before, input.textAfter);
+    final matches = _typedFromStart
+        ? input.textStart && before == _typed
+        : _typed.isNotEmpty && before.endsWith(_typed);
+    if (matches && ahead == _after) return;
+    if (_sinceEdit.isRunning && _sinceEdit.elapsed < _echoDelay) {
+      // Maybe an echo of text the panel already sent: look again once the
+      // editor has caught up.
+      _resync?.cancel();
+      _resync = Timer(_echoDelay - _sinceEdit.elapsed, _followCursor);
+      return;
+    }
+    _update(() {
+      _typed = before.length > 64
+          ? before.substring(before.length - 64)
+          : before;
+      _typedFromStart = input.textStart && before.length <= 64;
+      _after = ahead;
+      _undo = null;
+      _wordTouches.clear();
+      _wordManualCapital = false;
+      _requestedWord = null;
+    });
+    _sinceEdit.stop();
   }
 
   void _beginEditor() {
     final input = _input;
     final active = input != null && input.active;
-    _typed = '';
-    _typedFromStart = true;
+    final before = active ? input.textBefore : null;
+    _typed = before == null
+        ? ''
+        : before.length > 64
+        ? before.substring(before.length - 64)
+        : before;
+    _typedFromStart =
+        before == null || (input!.textStart && before.length <= 64);
+    _after = before == null ? '' : _wordAheadOf(before, input!.textAfter);
     _ctrlArmed = false;
     _undo = null;
     _wordTouches.clear();
     _wordManualCapital = false;
     _requestedWord = null;
+    _requestedPrevious = null;
     _prediction = null;
-    _strip.value = const [];
+    _strip.value = _Strip.none;
     _layer =
         active && _ContentType.numericPurposes.contains(input.contentPurpose)
         ? _OskLayer.numpad
@@ -420,6 +598,21 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
         ? _Shift.locked
         : _Shift.off;
     _updateAutoShift();
+    // A tap into text starts a new editor session: suggest for the word
+    // the cursor landed in, as on Gboard.
+    if (before != null) {
+      scheduleMicrotask(() {
+        if (mounted) _wordChanged();
+      });
+    }
+  }
+
+  /// The rest of the word after the cursor, when the cursor is inside one.
+  static String _wordAheadOf(String before, String? after) {
+    final inWord =
+        before.isNotEmpty && _isWordCharacter(before[before.length - 1]);
+    if (!inWord) return '';
+    return _wordAhead.firstMatch(after ?? '')?.group(0) ?? '';
   }
 
   _AutoCapitals get _autoCapitals {
@@ -487,6 +680,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
   void _forgetTyped() {
     _typed = '';
     _typedFromStart = false;
+    _after = '';
   }
 
   void _replaceTyped(String replaced, String text) {
@@ -550,8 +744,9 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
   /// Keeps the word's touches in step with [_typed] and asks about a
   /// changed word.
   void _wordChanged() {
-    final word = _word;
-    final length = word.runes.length;
+    final before = _word;
+    final word = before + _after;
+    final length = before.runes.length;
     if (_wordTouches.length > length) {
       _wordTouches.removeRange(length, _wordTouches.length);
     }
@@ -560,40 +755,93 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
       _wordTouches.insert(0, _unknownTouch);
     }
     if (length == 0) _wordManualCapital = false;
-    if (word == _requestedWord) return;
+    final previous = _previousWords(before);
+    if (word == _requestedWord && previous == _requestedPrevious) return;
     _requestedWord = word;
+    _requestedPrevious = previous;
     _prediction = null;
-    if (word.isEmpty || !_predicts) {
-      _strip.value = const [];
+    // Next words only after a space or a new line, as on Gboard; an empty
+    // editor shows the toolbar.
+    final next =
+        word.isEmpty &&
+        _typed.isNotEmpty &&
+        (_typed.endsWith(' ') || _typed.endsWith('\n'));
+    if (!_predicts || (word.isEmpty && !next)) {
+      _strip.value = _Strip.none;
       return;
     }
     widget.onPredict?.call(
       ShellOskWordRequest(
         serial: ++_predictionSerial,
         word: word,
-        touchX: [for (final touch in _wordTouches) touch.dx],
-        touchY: [for (final touch in _wordTouches) touch.dy],
+        touchX: [
+          for (final touch in _wordTouches) touch.dx,
+          for (final _ in _after.runes) double.nan,
+        ],
+        touchY: [
+          for (final touch in _wordTouches) touch.dy,
+          for (final _ in _after.runes) double.nan,
+        ],
         manualCapital: _wordManualCapital,
+        previous: previous,
       ),
     );
+  }
+
+  /// Up to three words before the current one, "." where a sentence ended;
+  /// empty when nothing before it is known.
+  String _previousWords(String word) {
+    final before = _typed.substring(0, _typed.length - word.length);
+    final tokens = <String>[];
+    final pattern = RegExp(r"[\p{L}\p{M}'’-]+|[.!?\n]", unicode: true);
+    for (final match in pattern.allMatches(before)) {
+      final token = match.group(0)!;
+      final end = '.!?\n'.contains(token);
+      if (end) {
+        if (tokens.isNotEmpty && tokens.last != '.') tokens.add('.');
+      } else {
+        tokens.add(token.replaceAll('’', "'"));
+      }
+    }
+    // The editor's start is a sentence start.
+    if (_typedFromStart && (tokens.isEmpty || tokens.first != '.')) {
+      tokens.insert(0, '.');
+    }
+    final last = tokens.length > 3 ? tokens.sublist(tokens.length - 3) : tokens;
+    return last.join(' ');
   }
 
   void _handlePrediction(DenialTextPrediction prediction) {
     _languages = prediction.languages.toSet();
     final word = prediction.word;
-    if (prediction.serial != _predictionSerial ||
-        word.isEmpty ||
-        word != _requestedWord) {
+    if (prediction.serial != _predictionSerial || word != _requestedWord) {
+      return;
+    }
+    final others = prediction.suggestions;
+    String? at(List<String> words, int index) =>
+        index < words.length ? words[index] : null;
+    if (word.isEmpty) {
+      // Next words: the likeliest in the middle, as on Gboard.
+      _strip.value = others.isEmpty
+          ? _Strip.none
+          : _Strip(at(others, 1), others[0], at(others, 2));
       return;
     }
     _prediction = prediction;
     final correction = prediction.correction;
-    final committed = _autocorrects ? correction : null;
-    _strip.value = [
-      committed ?? word,
-      if (committed != null) word else ?correction,
-      ...prediction.suggestions,
-    ].take(3).toList(growable: false);
+    final committed = _autocorrects && _after.isEmpty ? correction : null;
+    // Gboard: the word as typed on the left, then the best other word (what
+    // Space commits, when it corrects) and the next one.
+    final rest = <String>[];
+    for (final candidate in [?(committed ?? correction), ...others]) {
+      if (candidate != word && !rest.contains(candidate)) rest.add(candidate);
+    }
+    _strip.value = _Strip(
+      word,
+      at(rest, 0),
+      at(rest, 1),
+      committing: committed != null,
+    );
   }
 
   /// A space or punctuation mark that replaces a mistyped word with its
@@ -603,7 +851,9 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
   _Autocorrection? _correctWord(String separator) {
     final word = _word;
     final correction = _prediction?.correction;
-    if (!_autocorrects ||
+    // Inside a word a space splits it; only a tapped suggestion replaces it.
+    if (_after.isNotEmpty ||
+        !_autocorrects ||
         separator == '\n' ||
         correction == null ||
         word.isEmpty ||
@@ -617,8 +867,31 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
 
   void _pickSuggestion(String choice) {
     final word = _word;
-    if (word.isEmpty) return;
     widget.onKeyDown?.call();
+    if (_after.isNotEmpty) {
+      // The whole word around the cursor goes, as on Gboard.
+      final after = _after;
+      _update(() {
+        widget.onKey?.call(
+          ShellOskKeyIntent.replace(word, choice, after: after),
+        );
+        _after = '';
+        if (word.isEmpty) {
+          _remember(choice);
+        } else {
+          _replaceTyped(word, choice);
+        }
+      });
+      return;
+    }
+    if (word.isEmpty) {
+      // A next word, and the space after it.
+      _update(() {
+        widget.onKey?.call(ShellOskKeyIntent.text('$choice '));
+        _remember('$choice ');
+      });
+      return;
+    }
     _update(() {
       if (choice == word) {
         widget.onKey?.call(const ShellOskKeyIntent.space());
@@ -643,7 +916,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
         _ => const [],
       };
     }
-    final layout = _layoutAccents[widget.layout]?[spec.value];
+    final layout = _language.accents[spec.value];
     if (!spec.isLetter) {
       return [?hint, ...?layout];
     }
@@ -904,15 +1177,15 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     });
   }
 
-  void _togglePinnedTool(_OskTool tool) {
-    widget.onKeyDown?.call();
+  void _arrangeTools(List<_OskTool> toolbar, List<_OskTool> menu) {
     setState(() {
-      if (_pinnedTools.contains(tool)) {
-        _pinnedTools.remove(tool);
-      } else if (_pinnedTools.length < 4) {
-        _pinnedTools.add(tool);
-      }
+      _toolbar = toolbar;
+      _menu = menu;
     });
+    widget.onToolsChanged?.call(
+      [for (final tool in toolbar) tool.name],
+      [for (final tool in menu) tool.name],
+    );
   }
 
   void _activateTool(_OskTool tool) {
@@ -923,12 +1196,11 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
         _toggleDrawer(_OskDrawer.emoji);
       case _OskTool.pcKeys:
         _togglePcKeys();
+      case _OskTool.textEditing:
+        _toggleDrawer(_OskDrawer.textEditing);
       case _OskTool.oneHanded:
         setState(() => _drawer = _OskDrawer.none);
         _toggleOneHanded();
-      case _OskTool.collapse:
-        setState(() => _drawer = _OskDrawer.none);
-        widget.onDismiss?.call();
     }
   }
 
@@ -974,6 +1246,9 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     final before = (_layer, _shift, _ctrlArmed, _altArmed);
     final undo = _undo;
     change();
+    _sinceEdit
+      ..reset()
+      ..start();
     if (identical(_undo, undo)) _undo = null;
     _updateAutoShift();
     _wordChanged();
@@ -1074,6 +1349,13 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
         _setLayer(_OskLayer.numpad);
       case _OskControl.letters:
         _setLayer(_OskLayer.letters);
+      case _OskControl.language:
+        final on = widget.languages;
+        if (on.length > 1) {
+          final next = on[(on.indexOf(widget.layout) + 1) % on.length];
+          _forgetTyped();
+          widget.onLanguageChanged?.call(next);
+        }
       case _OskControl.space:
         _sendTyped(const ShellOskKeyIntent.space(), ' ');
       case _OskControl.backspace:
@@ -1193,8 +1475,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
 
   List<_OskRowData> get _rows {
     final rows = switch (_layer) {
-      _OskLayer.letters =>
-        widget.layout == 'es' ? _spanishLetterRows : _letterRows,
+      _OskLayer.letters => _letterRows,
       _OskLayer.numbers => _numberRows,
       _OskLayer.symbols => _extraSymbolRows,
       _OskLayer.numpad => _numpadRows,
@@ -1206,7 +1487,22 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     widget.onKeyDown?.call();
     setState(() {
       _drawer = _drawer == target ? _OskDrawer.none : target;
+      _selecting = false;
     });
+  }
+
+  /// A Text editing key: an arrow, Home or End, with Shift while Select is
+  /// on.
+  void _sendEditingKey(String name) {
+    widget.onKeyDown?.call();
+    _sendCursorKey(ShellOskKeyIntent.key(name, shift: _selecting));
+  }
+
+  void _sendEditingEdit(_OskEdit edit) {
+    _sendEdit(edit);
+    if (edit != _OskEdit.selectAll && _selecting) {
+      setState(() => _selecting = false);
+    }
   }
 
   void _togglePcKeys() {
@@ -1341,22 +1637,24 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
               onClose: () => _toggleDrawer(_OskDrawer.none),
             ),
           );
-        } else if (_drawer == _OskDrawer.tools) {
+        } else if (_drawer == _OskDrawer.textEditing) {
           body = SizedBox.fromSize(
             size: size,
-            child: _ToolsDrawer(
+            child: _TextEditingDrawer(
               dp: dp,
               terminal: widget.terminal,
-              pcKeys: _pcKeys,
-              oneHanded: _oneHanded != _OneHandedSide.none,
-              pinnedTools: _pinnedTools,
+              selecting: _selecting,
               bottomPadding: padding.bottom,
-              onEdit: (edit) {
-                _sendEdit(edit);
-                setState(() => _drawer = _OskDrawer.none);
+              onKey: _sendEditingKey,
+              onEdit: _sendEditingEdit,
+              onBackspace: () {
+                widget.onKeyDown?.call();
+                _backspace();
               },
-              onActivateTool: _activateTool,
-              onTogglePin: _togglePinnedTool,
+              onToggleSelect: () {
+                widget.onKeyDown?.call();
+                setState(() => _selecting = !_selecting);
+              },
             ),
           );
         } else {
@@ -1412,13 +1710,26 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
           );
         }
 
-        Widget buildToolbar(List<String> words) {
+        Widget toolbar({required bool menuOpen}) => _GboardToolbar(
+          key: const ValueKey('gboard-toolbar'),
+          dp: dp,
+          pcKeys: _pcKeys,
+          oneHanded: _oneHanded != _OneHandedSide.none,
+          tools: _toolbar,
+          menuOpen: menuOpen,
+          onTools: () => _toggleDrawer(_OskDrawer.tools),
+          onActivateTool: _activateTool,
+          onDismiss: widget.onDismiss,
+        );
+
+        Widget buildToolbar(_Strip strip) {
+          if (_drawer == _OskDrawer.tools) return toolbar(menuOpen: true);
           if (_drawer != _OskDrawer.none) {
             final title = switch (_drawer) {
               _OskDrawer.clipboard => 'Clipboard',
               _OskDrawer.emoji => 'Emoji',
-              _OskDrawer.tools => 'Tools',
-              _OskDrawer.none => '',
+              _OskDrawer.textEditing => 'Text editing',
+              _OskDrawer.tools || _OskDrawer.none => '',
             };
             return _DrawerHeaderStrip(
               key: ValueKey(('drawer', _drawer)),
@@ -1428,50 +1739,64 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
               onDismiss: widget.onDismiss,
             );
           }
-          if (words.isNotEmpty) {
+          if (strip.shown) {
             return _SuggestionStrip(
               key: const ValueKey('words'),
               dp: dp,
-              words: words,
+              strip: strip,
               onSelected: _pickSuggestion,
               onTools: () => _toggleDrawer(_OskDrawer.tools),
+              onDismiss: widget.onDismiss,
             );
           }
-          return _GboardToolbar(
-            key: const ValueKey('gboard-toolbar'),
-            dp: dp,
-            pcKeys: _pcKeys,
-            oneHanded: _oneHanded != _OneHandedSide.none,
-            pinnedTools: _pinnedTools,
-            onTools: () => _toggleDrawer(_OskDrawer.tools),
-            onActivateTool: _activateTool,
-          );
+          return toolbar(menuOpen: false);
         }
 
-        final mainPanel = SizedBox(
-          width: panelWidth,
-          child: Column(
-            children: [
-              SizedBox(
-                height: stripHeight,
-                child: suggestions == null
-                    ? buildToolbar(const [])
-                    : ValueListenableBuilder<List<String>>(
-                        valueListenable: suggestions,
-                        builder: (context, words, _) => AnimatedSwitcher(
-                          duration: androidDuration(140),
-                          switchInCurve:
-                              AndroidInterpolators.standardDecelerate,
-                          switchOutCurve:
-                              AndroidInterpolators.standardAccelerate,
-                          child: buildToolbar(words),
-                        ),
-                      ),
-              ),
-              body,
-            ],
-          ),
-        );
+        // Gboard's menu takes the toolbar too: its tools are dragged in
+        // place, between the back arrow and the hide arrow.
+        final mainPanel = _drawer == _OskDrawer.tools
+            ? SizedBox(
+                width: panelWidth,
+                height: stripHeight + size.height,
+                child: _ToolsMenu(
+                  dp: dp,
+                  stripHeight: stripHeight,
+                  toolbar: _toolbar,
+                  menu: _menu,
+                  pcKeys: _pcKeys,
+                  oneHanded: _oneHanded != _OneHandedSide.none,
+                  bottomPadding: padding.bottom,
+                  onActivateTool: _activateTool,
+                  onPickUp: () => widget.onKeyDown?.call(),
+                  onChanged: _arrangeTools,
+                  onClose: () => _toggleDrawer(_OskDrawer.none),
+                  onDismiss: widget.onDismiss,
+                ),
+              )
+            : SizedBox(
+                width: panelWidth,
+                child: Column(
+                  children: [
+                    SizedBox(
+                      height: stripHeight,
+                      child: suggestions == null
+                          ? buildToolbar(_Strip.none)
+                          : ValueListenableBuilder<_Strip>(
+                              valueListenable: suggestions,
+                              builder: (context, words, _) => AnimatedSwitcher(
+                                duration: androidDuration(140),
+                                switchInCurve:
+                                    AndroidInterpolators.standardDecelerate,
+                                switchOutCurve:
+                                    AndroidInterpolators.standardAccelerate,
+                                child: buildToolbar(words),
+                              ),
+                            ),
+                    ),
+                    body,
+                  ],
+                ),
+              );
 
         if (!oneHanded) return mainPanel;
 
@@ -2311,151 +2636,6 @@ enum _OskEdit {
   };
 }
 
-/// Three suggestions, with the 4-square tools icon on the left (matching Gboard).
-class _SuggestionStrip extends StatelessWidget {
-  const _SuggestionStrip({
-    super.key,
-    required this.dp,
-    required this.words,
-    required this.onSelected,
-    required this.onTools,
-  });
-
-  final double dp;
-  final List<String> words;
-  final ValueChanged<String>? onSelected;
-  final VoidCallback onTools;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = phoneSchemeOf(context);
-    String? at(int index) => index < words.length ? words[index] : null;
-    final slots = [at(1), at(0), at(2)];
-    final divider = SizedBox(
-      width: 1,
-      height: 18 * dp,
-      child: ColoredBox(color: scheme.outlineVariant.withValues(alpha: 0.7)),
-    );
-    return Row(
-      children: [
-        _ToolbarIconButton(
-          dp: dp,
-          icon: Icons.grid_view_rounded,
-          semanticLabel: 'Tools',
-          color: scheme.onSurfaceVariant,
-          onTap: onTools,
-        ),
-        for (var index = 0; index < slots.length; index++) ...[
-          if (index > 0) divider,
-          Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: slots[index] == null || onSelected == null
-                  ? null
-                  : () => onSelected!(slots[index]!),
-              child: Center(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 8 * dp),
-                  child: Text(
-                    slots[index] ?? '',
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: TextOverflow.ellipsis,
-                    style: ShellText.cardTitle.copyWith(
-                      color: index == 1
-                          ? scheme.onSurface
-                          : scheme.onSurfaceVariant,
-                      fontSize: 17.0 * dp,
-                      fontWeight: index == 1
-                          ? FontWeight.w600
-                          : FontWeight.w400,
-                      height: 1,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-IconData _toolIcon(_OskTool tool) => switch (tool) {
-  _OskTool.clipboard => Icons.assignment_outlined,
-  _OskTool.emoji => Icons.emoji_emotions_outlined,
-  _OskTool.pcKeys => Icons.keyboard_outlined,
-  _OskTool.oneHanded => Icons.smartphone_rounded,
-  _OskTool.collapse => Icons.keyboard_arrow_down_rounded,
-};
-
-String _toolLabel(_OskTool tool) => switch (tool) {
-  _OskTool.clipboard => 'Clipboard',
-  _OskTool.emoji => 'Emoji',
-  _OskTool.pcKeys => 'PC keys',
-  _OskTool.oneHanded => 'One-handed',
-  _OskTool.collapse => 'Hide',
-};
-
-/// Gboard-style top icon toolbar shown when no word is being suggested.
-class _GboardToolbar extends StatelessWidget {
-  const _GboardToolbar({
-    super.key,
-    required this.dp,
-    required this.pcKeys,
-    required this.oneHanded,
-    required this.pinnedTools,
-    required this.onTools,
-    required this.onActivateTool,
-  });
-
-  final double dp;
-  final bool pcKeys;
-  final bool oneHanded;
-  final List<_OskTool> pinnedTools;
-  final VoidCallback onTools;
-  final ValueChanged<_OskTool> onActivateTool;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = phoneSchemeOf(context);
-    final iconColor = scheme.onSurfaceVariant;
-    return Row(
-      children: [
-        Expanded(
-          child: _ToolbarIconButton(
-            dp: dp,
-            icon: Icons.grid_view_rounded,
-            semanticLabel: 'Tools',
-            color: iconColor,
-            onTap: onTools,
-          ),
-        ),
-        for (final tool in pinnedTools)
-          Expanded(
-            child: _ToolbarIconButton(
-              dp: dp,
-              icon: _toolIcon(tool),
-              semanticLabel: _toolLabel(tool),
-              color:
-                  (tool == _OskTool.pcKeys && pcKeys) ||
-                      (tool == _OskTool.oneHanded && oneHanded)
-                  ? scheme.onPrimaryContainer
-                  : iconColor,
-              fill:
-                  (tool == _OskTool.pcKeys && pcKeys) ||
-                      (tool == _OskTool.oneHanded && oneHanded)
-                  ? scheme.primaryContainer
-                  : null,
-              onTap: () => onActivateTool(tool),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
 class _DrawerHeaderStrip extends StatelessWidget {
   const _DrawerHeaderStrip({
     super.key,
@@ -2896,208 +3076,6 @@ class _ClipboardActionPill extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Gboard 4-square tools menu: quick edit actions + pinnable toolbar tools.
-class _ToolsDrawer extends StatelessWidget {
-  const _ToolsDrawer({
-    required this.dp,
-    required this.terminal,
-    required this.pcKeys,
-    required this.oneHanded,
-    required this.pinnedTools,
-    required this.bottomPadding,
-    required this.onEdit,
-    required this.onActivateTool,
-    required this.onTogglePin,
-  });
-
-  final double dp;
-  final bool terminal;
-  final bool pcKeys;
-  final bool oneHanded;
-  final List<_OskTool> pinnedTools;
-  final double bottomPadding;
-  final ValueChanged<_OskEdit> onEdit;
-  final ValueChanged<_OskTool> onActivateTool;
-  final ValueChanged<_OskTool> onTogglePin;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = phoneSchemeOf(context);
-    final isDark = scheme.brightness == Brightness.dark;
-    final edits = terminal
-        ? const [_OskEdit.copy, _OskEdit.paste]
-        : _OskEdit.values;
-    final cardBg = isDark
-        ? scheme.surfaceContainerHigh
-        : scheme.surfaceContainerLowest;
-
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(10 * dp, 4 * dp, 10 * dp, bottomPadding),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              for (var i = 0; i < edits.length; i++) ...[
-                if (i > 0) SizedBox(width: 6 * dp),
-                Expanded(
-                  child: GestureDetector(
-                    onTap: () => onEdit(edits[i]),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: scheme.secondaryContainer,
-                        borderRadius: BorderRadius.circular(12 * dp),
-                      ),
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 6 * dp,
-                          vertical: 10 * dp,
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              edits[i].icon,
-                              size: 18 * dp,
-                              color: scheme.onSecondaryContainer,
-                            ),
-                            SizedBox(width: 5 * dp),
-                            Flexible(
-                              child: Text(
-                                edits[i].label,
-                                maxLines: 1,
-                                softWrap: false,
-                                overflow: TextOverflow.ellipsis,
-                                style: ShellText.cardTitle.copyWith(
-                                  color: scheme.onSecondaryContainer,
-                                  fontSize: 13.5 * dp,
-                                  fontWeight: FontWeight.w500,
-                                  height: 1,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-          SizedBox(height: 10 * dp),
-          Wrap(
-            spacing: 8 * dp,
-            runSpacing: 8 * dp,
-            children: [
-              for (final tool in _OskTool.values)
-                _ToolCard(
-                  dp: dp,
-                  tool: tool,
-                  active:
-                      (tool == _OskTool.pcKeys && pcKeys) ||
-                      (tool == _OskTool.oneHanded && oneHanded),
-                  pinned: pinnedTools.contains(tool),
-                  cardBg: cardBg,
-                  onTap: () => onActivateTool(tool),
-                  onTogglePin: () => onTogglePin(tool),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ToolCard extends StatelessWidget {
-  const _ToolCard({
-    required this.dp,
-    required this.tool,
-    required this.active,
-    required this.pinned,
-    required this.cardBg,
-    required this.onTap,
-    required this.onTogglePin,
-  });
-
-  final double dp;
-  final _OskTool tool;
-  final bool active;
-  final bool pinned;
-  final Color cardBg;
-  final VoidCallback onTap;
-  final VoidCallback onTogglePin;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = phoneSchemeOf(context);
-    return GestureDetector(
-      onTap: onTap,
-      child: SizedBox(
-        width: 118 * dp,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: active ? scheme.primaryContainer : cardBg,
-            borderRadius: BorderRadius.circular(14 * dp),
-          ),
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(10 * dp, 8 * dp, 6 * dp, 10 * dp),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      _toolIcon(tool),
-                      size: 22 * dp,
-                      color: active
-                          ? scheme.onPrimaryContainer
-                          : scheme.onSurface,
-                    ),
-                    const Spacer(),
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: onTogglePin,
-                      child: Padding(
-                        padding: EdgeInsets.all(4 * dp),
-                        child: Icon(
-                          pinned
-                              ? Icons.push_pin_rounded
-                              : Icons.push_pin_outlined,
-                          size: 16 * dp,
-                          color: pinned
-                              ? scheme.primary
-                              : scheme.onSurfaceVariant.withValues(alpha: 0.6),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 6 * dp),
-                Text(
-                  _toolLabel(tool),
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.ellipsis,
-                  style: ShellText.cardTitle.copyWith(
-                    color: active
-                        ? scheme.onPrimaryContainer
-                        : scheme.onSurface,
-                    fontSize: 13.5 * dp,
-                    fontWeight: FontWeight.w500,
-                    height: 1,
-                  ),
-                ),
-              ],
-            ),
-          ),
         ),
       ),
     );
@@ -3551,6 +3529,9 @@ enum _OskControl {
 
   /// A named key from the PC row.
   pcKey,
+
+  /// Steps to the next keyboard language.
+  language,
 }
 
 class _OskRowData {
@@ -3671,6 +3652,7 @@ class _OskKeySpec {
       _OskControl.arrowUp => l10n.oskArrowUp,
       _OskControl.arrowDown => l10n.oskArrowDown,
       _OskControl.pcKeys => 'PC keys',
+      _OskControl.language => 'Next language',
       _OskControl.ctrl || _OskControl.alt || _OskControl.pcKey => value ?? '',
       null => labelText(
         capital: shift != _Shift.off,
@@ -3729,63 +3711,43 @@ class _OskKeySpec {
   }
 }
 
-const _qwertyTopRow = _OskRowData([
-  _OskKeySpec.text('q', hint: '1'),
-  _OskKeySpec.text('w', hint: '2'),
-  _OskKeySpec.text('e', hint: '3'),
-  _OskKeySpec.text('r', hint: '4'),
-  _OskKeySpec.text('t', hint: '5'),
-  _OskKeySpec.text('y', hint: '6'),
-  _OskKeySpec.text('u', hint: '7'),
-  _OskKeySpec.text('i', hint: '8'),
-  _OskKeySpec.text('o', hint: '9'),
-  _OskKeySpec.text('p', hint: '0'),
-]);
-
-const _qwertyHomeRow = _OskRowData([
-  _OskKeySpec.text('a'),
-  _OskKeySpec.text('s'),
-  _OskKeySpec.text('d'),
-  _OskKeySpec.text('f'),
-  _OskKeySpec.text('g'),
-  _OskKeySpec.text('h'),
-  _OskKeySpec.text('j'),
-  _OskKeySpec.text('k'),
-  _OskKeySpec.text('l'),
-], sideInset: 28);
-
-const _spanishHomeRow = _OskRowData([
-  _OskKeySpec.text('a'),
-  _OskKeySpec.text('s'),
-  _OskKeySpec.text('d'),
-  _OskKeySpec.text('f'),
-  _OskKeySpec.text('g'),
-  _OskKeySpec.text('h'),
-  _OskKeySpec.text('j'),
-  _OskKeySpec.text('k'),
-  _OskKeySpec.text('l'),
-  _OskKeySpec.text('ñ'),
-]);
-
-const _qwertyBottomRow = _OskRowData([
-  _OskKeySpec.control(
-    _OskControl.shift,
-    icon: Icons.arrow_upward_rounded,
-    flex: 15,
-  ),
-  _OskKeySpec.text('z'),
-  _OskKeySpec.text('x'),
-  _OskKeySpec.text('c'),
-  _OskKeySpec.text('v'),
-  _OskKeySpec.text('b'),
-  _OskKeySpec.text('n'),
-  _OskKeySpec.text('m'),
-  _OskKeySpec.control(
-    _OskControl.backspace,
-    icon: Icons.backspace_outlined,
-    flex: 15,
-  ),
-]);
+/// The letters layer of [language]: its three rows, digits hinted on the
+/// top one, a row shorter than the top one inset from both sides, the
+/// bottom one between Shift and Backspace, then the space row.
+List<_OskRowData> _letterRowsFor(
+  KeyboardLanguage language, {
+  required bool languageKey,
+}) {
+  final rows = language.keys;
+  const digits = '1234567890';
+  final top = rows[0].length;
+  return [
+    _OskRowData([
+      for (final (index, key) in rows[0].indexed)
+        _OskKeySpec.text(
+          key,
+          hint: index < digits.length ? digits[index] : null,
+        ),
+    ]),
+    _OskRowData([
+      for (final key in rows[1]) _OskKeySpec.text(key),
+    ], sideInset: rows[1].length < top ? 28.0 * (top - rows[1].length) : 0),
+    _OskRowData([
+      const _OskKeySpec.control(
+        _OskControl.shift,
+        icon: Icons.arrow_upward_rounded,
+        flex: 15,
+      ),
+      for (final key in rows[2]) _OskKeySpec.text(key),
+      const _OskKeySpec.control(
+        _OskControl.backspace,
+        icon: Icons.backspace_outlined,
+        flex: 15,
+      ),
+    ]),
+    languageKey ? _letterSpaceRowWithLanguage : _letterSpaceRow,
+  ];
+}
 
 const _letterSpaceRow = _OskRowData([
   _OskKeySpec.control(_OskControl.symbols, flex: 15, pill: true),
@@ -3800,20 +3762,21 @@ const _letterSpaceRow = _OskRowData([
   ),
 ]);
 
-const _letterRows = [
-  _qwertyTopRow,
-  _qwertyHomeRow,
-  _qwertyBottomRow,
-  _letterSpaceRow,
-];
-
-/// QWERTY with Ñ, as Spanish keyboards have it.
-const _spanishLetterRows = [
-  _qwertyTopRow,
-  _spanishHomeRow,
-  _qwertyBottomRow,
-  _letterSpaceRow,
-];
+/// With more than one language on, the language key takes a key's width
+/// from the space bar, between the comma and it, as on Gboard.
+const _letterSpaceRowWithLanguage = _OskRowData([
+  _OskKeySpec.control(_OskControl.symbols, flex: 15, pill: true),
+  _OskKeySpec.text(',', flex: 10),
+  _OskKeySpec.control(_OskControl.language, icon: Icons.language, flex: 10),
+  _OskKeySpec.control(_OskControl.space, flex: 38),
+  _OskKeySpec.text('.', flex: 10),
+  _OskKeySpec.control(
+    _OskControl.enter,
+    icon: Icons.keyboard_return_rounded,
+    flex: 17,
+    pill: true,
+  ),
+]);
 
 /// Compact 8-key PC row for terminals and editors: full-size arrows with
 /// subtle corner hints and long-press popups for Home / PgDn / PgUp / End.

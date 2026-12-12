@@ -656,6 +656,14 @@ table TextInputState {
   content_hint:uint;
   content_purpose:uint;
   activation_serial:ulong;
+  // The focused editor's text around the cursor, when it tells: a little
+  // before the cursor and after it (or the selection's ends). text_start
+  // means text_before reaches the start of the text.
+  text_before:string;
+  text_after:string;
+  surrounding:bool;
+  selection:bool;
+  text_start:bool;
 }
 
 // KeyboardCommand.flags: bit 0 means Ctrl is held; bit 1 is key press; bit 2
@@ -674,6 +682,9 @@ table KeyboardCommand {
   panel_duration_ms:uint;
   // Replace only: the text that `text` replaces.
   replaced:string;
+  // Replace only: text right after the cursor that goes too (the rest of a
+  // word the cursor is inside).
+  replaced_after:string;
 }
 
 // The word the software keyboard is typing, for suggestions. touch_x and
@@ -688,6 +699,13 @@ table TextPredictionRequest {
   // The user typed the first capital, not the keyboard's sentence start: a
   // name, which only a name may replace.
   manual_capital:bool;
+  // The words before this one in the editor, oldest first and space
+  // separated, for predicting what comes next.
+  previous:string;
+  // The keyboard languages that are on, comma separated, the one typed
+  // first: its layout, tuning and next words lead. Empty means English and
+  // every installed word list.
+  languages:string;
 }
 
 // Suggestions for the newest TextPredictionRequest.

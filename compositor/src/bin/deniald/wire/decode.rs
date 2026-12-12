@@ -566,12 +566,17 @@ fn decode_keyboard_command(command: fb::KeyboardCommand<'_>) -> Result<KeyboardC
             }
             validate_required_string(command.text())?;
             validate_required_string(command.replaced())?;
+            let after = command.replaced_after().unwrap_or_default();
+            if after.chars().count() > MAX_PREDICTION_WORD_CHARS {
+                return Err(WireError::String);
+            }
             Ok(KeyboardCommand::Replace {
                 replaced: command
                     .replaced()
                     .expect("validated replaced text")
                     .to_owned(),
                 text: command.text().expect("validated replacement").to_owned(),
+                after: after.to_owned(),
             })
         }
         fb::KeyboardCommandKind::Key => {
@@ -623,11 +628,26 @@ fn decode_text_prediction_request(
         .zip(ys)
         .map(|(x, y)| (x.is_finite() && y.is_finite()).then_some((x, y)))
         .collect();
+    let previous = request.previous().unwrap_or_default();
+    if previous.chars().count() > MAX_PREDICTION_PREVIOUS_CHARS {
+        return Err(WireError::String);
+    }
+    let languages = request.languages().unwrap_or_default();
+    if languages.len() > MAX_PREDICTION_LANGUAGES_BYTES {
+        return Err(WireError::String);
+    }
     Ok(TextPredictionRequest {
         serial: request.serial(),
         word: word.to_owned(),
         touches,
         manual_capital: request.manual_capital(),
+        previous: previous.to_owned(),
+        languages: languages
+            .split(',')
+            .map(str::trim)
+            .filter(|language| !language.is_empty())
+            .map(str::to_owned)
+            .collect(),
     })
 }
 

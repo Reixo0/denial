@@ -100,6 +100,10 @@ class DenialTextInputState {
     required this.contentHint,
     required this.contentPurpose,
     this.activationSerial = 0,
+    this.textBefore,
+    this.textAfter,
+    this.selection = false,
+    this.textStart = false,
   });
 
   final bool active;
@@ -108,6 +112,17 @@ class DenialTextInputState {
   final int contentHint;
   final int contentPurpose;
   final int activationSerial;
+
+  /// The editor's text just before the cursor (or the selection), and just
+  /// after it; null when the editor does not tell.
+  final String? textBefore;
+  final String? textAfter;
+
+  /// Text is selected.
+  final bool selection;
+
+  /// [textBefore] reaches the start of the text.
+  final bool textStart;
 }
 
 /// Suggestions for the word the software keyboard is typing.

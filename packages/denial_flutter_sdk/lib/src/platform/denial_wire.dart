@@ -392,13 +392,18 @@ class DenialWireCodec {
     );
   }
 
-  Uint8List encodeKeyboardReplace(String replaced, String text) {
+  Uint8List encodeKeyboardReplace(
+    String replaced,
+    String text, {
+    String after = '',
+  }) {
     return _encodeEnvelope(
       generated.PayloadTypeId.KeyboardCommand,
       generated.KeyboardCommandObjectBuilder(
         kind: generated.KeyboardCommandKind.Replace,
         replaced: replaced,
         text: text,
+        replacedAfter: after.isEmpty ? null : after,
       ),
     );
   }
@@ -411,6 +416,8 @@ class DenialWireCodec {
     required List<double> touchX,
     required List<double> touchY,
     required bool manualCapital,
+    String previous = '',
+    String languages = '',
   }) {
     return _encodeEnvelope(
       generated.PayloadTypeId.TextPredictionRequest,
@@ -420,6 +427,8 @@ class DenialWireCodec {
         touchX: touchX,
         touchY: touchY,
         manualCapital: manualCapital,
+        previous: previous,
+        languages: languages.isEmpty ? null : languages,
       ),
     );
   }

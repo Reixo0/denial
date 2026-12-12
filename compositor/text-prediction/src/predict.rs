@@ -417,6 +417,16 @@ impl Predictor {
         out
     }
 
+    /// The word list holds `word` as written (a capital typed for a
+    /// lowercase word counts).
+    pub fn knows(&self, word: &str) -> bool {
+        key_of(word).is_some_and(|key| {
+            self.lexicon
+                .entries(&key)
+                .any(|entry| spells(word, self.lexicon.word(entry)))
+        })
+    }
+
     pub fn predict(&self, typed: Typed<'_>) -> Prediction {
         let mut prediction = Prediction {
             typed: typed.text.to_owned(),
@@ -483,6 +493,25 @@ impl Predictor {
                 .find(|candidate| !name_typed || capitals(self.lexicon.word(candidate.entry)))
                 .filter(|candidate| candidate.cost <= limit && candidate.score >= t.auto_min_score)
                 .map(|candidate| display(candidate.entry));
+        }
+        if prediction.correction.is_none()
+            && !prediction.typed_is_word
+            && !name_typed
+            && key.len() as f32 >= t.auto_complete_min_length
+        {
+            let mut ranked = candidates
+                .iter()
+                .filter(|candidate| !self.lexicon.is_offensive(candidate.entry));
+            if let Some(best) = ranked.next().filter(|best| {
+                best.completion && best.cost == 0.0 && best.score >= t.auto_complete_min_score
+            }) {
+                let lead = ranked
+                    .next()
+                    .map_or(f32::INFINITY, |second| best.score - second.score);
+                if lead >= t.auto_complete_margin {
+                    prediction.correction = Some(display(best.entry));
+                }
+            }
         }
         if prediction.correction.as_deref() == Some(typed.text) {
             prediction.correction = None;

@@ -1171,7 +1171,14 @@ fn encode_text_input_state(
         content_hint,
         content_purpose,
         activation_serial,
+        surrounding,
     } = state;
+    let text_before = surrounding
+        .as_ref()
+        .map(|surrounding| builder.create_string(&surrounding.before));
+    let text_after = surrounding
+        .as_ref()
+        .map(|surrounding| builder.create_string(&surrounding.after));
     let state = fb::TextInputState::create(
         builder,
         &fb::TextInputStateArgs {
@@ -1181,6 +1188,11 @@ fn encode_text_input_state(
             content_hint,
             content_purpose,
             activation_serial,
+            text_before,
+            text_after,
+            surrounding: surrounding.is_some(),
+            selection: surrounding.as_ref().is_some_and(|surrounding| surrounding.selection),
+            text_start: surrounding.as_ref().is_some_and(|surrounding| surrounding.start),
         },
     );
     let envelope = fb::Envelope::create(

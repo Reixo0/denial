@@ -80,6 +80,12 @@ tuning! {
     auto_cost_mid = 0.95;
     auto_cost_long = 0.9;
     auto_min_score = 12.0;
+    /// Autocompletion, as Gboard: a typed prefix that is no word becomes
+    /// its clear favourite completion. Shortest prefix, the score the
+    /// completion needs and its lead over the next candidate.
+    auto_complete_min_length = 4.0;
+    auto_complete_min_score = 95.0;
+    auto_complete_margin = 25.0;
 }
 
 impl Tuning {

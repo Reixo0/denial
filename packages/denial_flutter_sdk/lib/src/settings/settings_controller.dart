@@ -542,6 +542,22 @@ class ShellSettingsController extends Notifier<ShellSettings> {
     _update(state.copyWith(osk: state.osk.copyWith(pcKeys: value)));
   }
 
+  /// The keyboard language typed now, one of those on.
+  void setKeyboardLayout(String id) {
+    if (!ShellOskSettings.validLanguage(id) || id == state.osk.layout) return;
+    _update(state.copyWith(osk: state.osk.copyWith(layout: id)));
+  }
+
+  /// The keyboard's toolbar and menu, in order.
+  void setKeyboardTools(List<String> toolbar, List<String> menu) {
+    final (bar, rest) = ShellOskSettings.arrangeTools(toolbar, menu);
+    _update(
+      state.copyWith(
+        osk: state.osk.copyWith(toolbarTools: bar, menuTools: rest),
+      ),
+    );
+  }
+
   void setRingerMode(PhoneRingerMode mode) {
     _update(state.copyWith(sound: state.sound.copyWith(ringerMode: mode)));
   }

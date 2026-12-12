@@ -3932,10 +3932,15 @@ class TextInputState {
   int get contentHint => const fb.Uint32Reader().vTableGet(_bc, _bcOffset, 10, 0);
   int get contentPurpose => const fb.Uint32Reader().vTableGet(_bc, _bcOffset, 12, 0);
   int get activationSerial => const fb.Uint64Reader().vTableGet(_bc, _bcOffset, 14, 0);
+  String? get textBefore => const fb.StringReader().vTableGetNullable(_bc, _bcOffset, 16);
+  String? get textAfter => const fb.StringReader().vTableGetNullable(_bc, _bcOffset, 18);
+  bool get surrounding => const fb.BoolReader().vTableGet(_bc, _bcOffset, 20, false);
+  bool get selection => const fb.BoolReader().vTableGet(_bc, _bcOffset, 22, false);
+  bool get textStart => const fb.BoolReader().vTableGet(_bc, _bcOffset, 24, false);
 
   @override
   String toString() {
-    return 'TextInputState{active: ${active}, inputPanelVisible: ${inputPanelVisible}, legacy: ${legacy}, contentHint: ${contentHint}, contentPurpose: ${contentPurpose}, activationSerial: ${activationSerial}}';
+    return 'TextInputState{active: ${active}, inputPanelVisible: ${inputPanelVisible}, legacy: ${legacy}, contentHint: ${contentHint}, contentPurpose: ${contentPurpose}, activationSerial: ${activationSerial}, textBefore: ${textBefore}, textAfter: ${textAfter}, surrounding: ${surrounding}, selection: ${selection}, textStart: ${textStart}}';
   }
 }
 
@@ -3953,7 +3958,7 @@ class TextInputStateBuilder {
   final fb.Builder fbBuilder;
 
   void begin() {
-    fbBuilder.startTable(6);
+    fbBuilder.startTable(11);
   }
 
   int addActive(bool? active) {
@@ -3980,6 +3985,26 @@ class TextInputStateBuilder {
     fbBuilder.addUint64(5, activationSerial);
     return fbBuilder.offset;
   }
+  int addTextBeforeOffset(int? offset) {
+    fbBuilder.addOffset(6, offset);
+    return fbBuilder.offset;
+  }
+  int addTextAfterOffset(int? offset) {
+    fbBuilder.addOffset(7, offset);
+    return fbBuilder.offset;
+  }
+  int addSurrounding(bool? surrounding) {
+    fbBuilder.addBool(8, surrounding);
+    return fbBuilder.offset;
+  }
+  int addSelection(bool? selection) {
+    fbBuilder.addBool(9, selection);
+    return fbBuilder.offset;
+  }
+  int addTextStart(bool? textStart) {
+    fbBuilder.addBool(10, textStart);
+    return fbBuilder.offset;
+  }
 
   int finish() {
     return fbBuilder.endTable();
@@ -3993,6 +4018,11 @@ class TextInputStateObjectBuilder extends fb.ObjectBuilder {
   final int? _contentHint;
   final int? _contentPurpose;
   final int? _activationSerial;
+  final String? _textBefore;
+  final String? _textAfter;
+  final bool? _surrounding;
+  final bool? _selection;
+  final bool? _textStart;
 
   TextInputStateObjectBuilder({
     bool? active,
@@ -4001,24 +4031,43 @@ class TextInputStateObjectBuilder extends fb.ObjectBuilder {
     int? contentHint,
     int? contentPurpose,
     int? activationSerial,
+    String? textBefore,
+    String? textAfter,
+    bool? surrounding,
+    bool? selection,
+    bool? textStart,
   })
       : _active = active,
         _inputPanelVisible = inputPanelVisible,
         _legacy = legacy,
         _contentHint = contentHint,
         _contentPurpose = contentPurpose,
-        _activationSerial = activationSerial;
+        _activationSerial = activationSerial,
+        _textBefore = textBefore,
+        _textAfter = textAfter,
+        _surrounding = surrounding,
+        _selection = selection,
+        _textStart = textStart;
 
   /// Finish building, and store into the [fbBuilder].
   @override
   int finish(fb.Builder fbBuilder) {
-    fbBuilder.startTable(6);
+    final int? textBeforeOffset = _textBefore == null ? null
+        : fbBuilder.writeString(_textBefore!);
+    final int? textAfterOffset = _textAfter == null ? null
+        : fbBuilder.writeString(_textAfter!);
+    fbBuilder.startTable(11);
     fbBuilder.addBool(0, _active);
     fbBuilder.addBool(1, _inputPanelVisible);
     fbBuilder.addBool(2, _legacy);
     fbBuilder.addUint32(3, _contentHint);
     fbBuilder.addUint32(4, _contentPurpose);
     fbBuilder.addUint64(5, _activationSerial);
+    fbBuilder.addOffset(6, textBeforeOffset);
+    fbBuilder.addOffset(7, textAfterOffset);
+    fbBuilder.addBool(8, _surrounding);
+    fbBuilder.addBool(9, _selection);
+    fbBuilder.addBool(10, _textStart);
     return fbBuilder.endTable();
   }
 
@@ -4050,10 +4099,11 @@ class KeyboardCommand {
   int get panelHeight => const fb.Uint32Reader().vTableGet(_bc, _bcOffset, 14, 0);
   int get panelDurationMs => const fb.Uint32Reader().vTableGet(_bc, _bcOffset, 16, 0);
   String? get replaced => const fb.StringReader().vTableGetNullable(_bc, _bcOffset, 18);
+  String? get replacedAfter => const fb.StringReader().vTableGetNullable(_bc, _bcOffset, 20);
 
   @override
   String toString() {
-    return 'KeyboardCommand{kind: ${kind}, text: ${text}, key: ${key}, flags: ${flags}, activationSerial: ${activationSerial}, panelHeight: ${panelHeight}, panelDurationMs: ${panelDurationMs}, replaced: ${replaced}}';
+    return 'KeyboardCommand{kind: ${kind}, text: ${text}, key: ${key}, flags: ${flags}, activationSerial: ${activationSerial}, panelHeight: ${panelHeight}, panelDurationMs: ${panelDurationMs}, replaced: ${replaced}, replacedAfter: ${replacedAfter}}';
   }
 }
 
@@ -4071,7 +4121,7 @@ class KeyboardCommandBuilder {
   final fb.Builder fbBuilder;
 
   void begin() {
-    fbBuilder.startTable(8);
+    fbBuilder.startTable(9);
   }
 
   int addKind(KeyboardCommandKind? kind) {
@@ -4106,6 +4156,10 @@ class KeyboardCommandBuilder {
     fbBuilder.addOffset(7, offset);
     return fbBuilder.offset;
   }
+  int addReplacedAfterOffset(int? offset) {
+    fbBuilder.addOffset(8, offset);
+    return fbBuilder.offset;
+  }
 
   int finish() {
     return fbBuilder.endTable();
@@ -4121,6 +4175,7 @@ class KeyboardCommandObjectBuilder extends fb.ObjectBuilder {
   final int? _panelHeight;
   final int? _panelDurationMs;
   final String? _replaced;
+  final String? _replacedAfter;
 
   KeyboardCommandObjectBuilder({
     KeyboardCommandKind? kind,
@@ -4131,6 +4186,7 @@ class KeyboardCommandObjectBuilder extends fb.ObjectBuilder {
     int? panelHeight,
     int? panelDurationMs,
     String? replaced,
+    String? replacedAfter,
   })
       : _kind = kind,
         _text = text,
@@ -4139,7 +4195,8 @@ class KeyboardCommandObjectBuilder extends fb.ObjectBuilder {
         _activationSerial = activationSerial,
         _panelHeight = panelHeight,
         _panelDurationMs = panelDurationMs,
-        _replaced = replaced;
+        _replaced = replaced,
+        _replacedAfter = replacedAfter;
 
   /// Finish building, and store into the [fbBuilder].
   @override
@@ -4150,7 +4207,9 @@ class KeyboardCommandObjectBuilder extends fb.ObjectBuilder {
         : fbBuilder.writeString(_key!);
     final int? replacedOffset = _replaced == null ? null
         : fbBuilder.writeString(_replaced!);
-    fbBuilder.startTable(8);
+    final int? replacedAfterOffset = _replacedAfter == null ? null
+        : fbBuilder.writeString(_replacedAfter!);
+    fbBuilder.startTable(9);
     fbBuilder.addUint8(0, _kind?.value);
     fbBuilder.addOffset(1, textOffset);
     fbBuilder.addOffset(2, keyOffset);
@@ -4159,6 +4218,7 @@ class KeyboardCommandObjectBuilder extends fb.ObjectBuilder {
     fbBuilder.addUint32(5, _panelHeight);
     fbBuilder.addUint32(6, _panelDurationMs);
     fbBuilder.addOffset(7, replacedOffset);
+    fbBuilder.addOffset(8, replacedAfterOffset);
     return fbBuilder.endTable();
   }
 
@@ -4187,10 +4247,12 @@ class TextPredictionRequest {
   List<double>? get touchX => const fb.ListReader<double>(fb.Float32Reader()).vTableGetNullable(_bc, _bcOffset, 8);
   List<double>? get touchY => const fb.ListReader<double>(fb.Float32Reader()).vTableGetNullable(_bc, _bcOffset, 10);
   bool get manualCapital => const fb.BoolReader().vTableGet(_bc, _bcOffset, 12, false);
+  String? get previous => const fb.StringReader().vTableGetNullable(_bc, _bcOffset, 14);
+  String? get languages => const fb.StringReader().vTableGetNullable(_bc, _bcOffset, 16);
 
   @override
   String toString() {
-    return 'TextPredictionRequest{serial: ${serial}, word: ${word}, touchX: ${touchX}, touchY: ${touchY}, manualCapital: ${manualCapital}}';
+    return 'TextPredictionRequest{serial: ${serial}, word: ${word}, touchX: ${touchX}, touchY: ${touchY}, manualCapital: ${manualCapital}, previous: ${previous}, languages: ${languages}}';
   }
 }
 
@@ -4208,7 +4270,7 @@ class TextPredictionRequestBuilder {
   final fb.Builder fbBuilder;
 
   void begin() {
-    fbBuilder.startTable(5);
+    fbBuilder.startTable(7);
   }
 
   int addSerial(int? serial) {
@@ -4231,6 +4293,14 @@ class TextPredictionRequestBuilder {
     fbBuilder.addBool(4, manualCapital);
     return fbBuilder.offset;
   }
+  int addPreviousOffset(int? offset) {
+    fbBuilder.addOffset(5, offset);
+    return fbBuilder.offset;
+  }
+  int addLanguagesOffset(int? offset) {
+    fbBuilder.addOffset(6, offset);
+    return fbBuilder.offset;
+  }
 
   int finish() {
     return fbBuilder.endTable();
@@ -4243,6 +4313,8 @@ class TextPredictionRequestObjectBuilder extends fb.ObjectBuilder {
   final List<double>? _touchX;
   final List<double>? _touchY;
   final bool? _manualCapital;
+  final String? _previous;
+  final String? _languages;
 
   TextPredictionRequestObjectBuilder({
     int? serial,
@@ -4250,12 +4322,16 @@ class TextPredictionRequestObjectBuilder extends fb.ObjectBuilder {
     List<double>? touchX,
     List<double>? touchY,
     bool? manualCapital,
+    String? previous,
+    String? languages,
   })
       : _serial = serial,
         _word = word,
         _touchX = touchX,
         _touchY = touchY,
-        _manualCapital = manualCapital;
+        _manualCapital = manualCapital,
+        _previous = previous,
+        _languages = languages;
 
   /// Finish building, and store into the [fbBuilder].
   @override
@@ -4266,12 +4342,18 @@ class TextPredictionRequestObjectBuilder extends fb.ObjectBuilder {
         : fbBuilder.writeListFloat32(_touchX!);
     final int? touchYOffset = _touchY == null ? null
         : fbBuilder.writeListFloat32(_touchY!);
-    fbBuilder.startTable(5);
+    final int? previousOffset = _previous == null ? null
+        : fbBuilder.writeString(_previous!);
+    final int? languagesOffset = _languages == null ? null
+        : fbBuilder.writeString(_languages!);
+    fbBuilder.startTable(7);
     fbBuilder.addUint64(0, _serial);
     fbBuilder.addOffset(1, wordOffset);
     fbBuilder.addOffset(2, touchXOffset);
     fbBuilder.addOffset(3, touchYOffset);
     fbBuilder.addBool(4, _manualCapital);
+    fbBuilder.addOffset(5, previousOffset);
+    fbBuilder.addOffset(6, languagesOffset);
     return fbBuilder.endTable();
   }
 

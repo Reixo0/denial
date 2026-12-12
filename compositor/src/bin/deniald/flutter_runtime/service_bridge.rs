@@ -400,7 +400,7 @@ impl FlutterRuntime {
         &mut self,
         state: crate::wayland_frontend::SoftwareKeyboardState,
     ) -> Result<(), Box<dyn Error>> {
-        if self.published_text_input_state == Some(state) {
+        if self.published_text_input_state.as_ref() == Some(&state) {
             return Ok(());
         }
         let engine = self
@@ -408,7 +408,7 @@ impl FlutterRuntime {
             .as_ref()
             .expect("Flutter runtime is shutting down")
             .engine();
-        let update = self.wire.encode_text_input_state(state)?;
+        let update = self.wire.encode_text_input_state(state.clone())?;
         engine.send_platform_message(wire::TO_FLUTTER_CHANNEL, update)?;
         self.published_text_input_state = Some(state);
         Ok(())

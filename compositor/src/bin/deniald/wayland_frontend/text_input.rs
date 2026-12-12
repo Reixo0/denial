@@ -624,7 +624,7 @@ impl TextSessionBroker {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) struct SoftwareKeyboardState {
     pub active: bool,
     pub input_panel_visible: bool,
@@ -632,6 +632,42 @@ pub(crate) struct SoftwareKeyboardState {
     pub content_hint: u32,
     pub content_purpose: u32,
     pub activation_serial: u64,
+    /// The editor's text around the cursor, when it tells.
+    pub surrounding: Option<KeyboardSurrounding>,
+}
+
+/// What the software keyboard sees of the text around the cursor: enough
+/// for the word there and the words before it.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(crate) struct KeyboardSurrounding {
+    pub before: String,
+    pub after: String,
+    /// Text is selected: `before` ends at its start, `after` begins at its
+    /// end.
+    pub selection: bool,
+    /// `before` reaches the start of the text.
+    pub start: bool,
+}
+
+const KEYBOARD_TEXT_BEFORE_CHARS: usize = 160;
+const KEYBOARD_TEXT_AFTER_CHARS: usize = 48;
+
+impl KeyboardSurrounding {
+    fn of(text: &str, cursor: u32, anchor: u32) -> Option<Self> {
+        let (start, end) = (cursor.min(anchor) as usize, cursor.max(anchor) as usize);
+        let before = text.get(..start)?;
+        let after = text.get(end..)?;
+        let skip = before
+            .chars()
+            .count()
+            .saturating_sub(KEYBOARD_TEXT_BEFORE_CHARS);
+        Some(Self {
+            before: before.chars().skip(skip).collect(),
+            after: after.chars().take(KEYBOARD_TEXT_AFTER_CHARS).collect(),
+            selection: start != end,
+            start: skip == 0,
+        })
+    }
 }
 
 #[derive(Debug)]
@@ -910,6 +946,9 @@ impl TextInputManager {
             content_hint,
             content_purpose,
             activation_serial: self.keyboard_activation_serial(),
+            surrounding: instance.current.surrounding.as_ref().and_then(|surrounding| {
+                KeyboardSurrounding::of(&surrounding.text, surrounding.cursor, surrounding.anchor)
+            }),
         }
     }
 
@@ -937,6 +976,10 @@ impl TextInputManager {
             content_hint: editor.content_hint,
             content_purpose: editor.content_purpose,
             activation_serial: self.keyboard_activation_serial(),
+            surrounding: editor
+                .surrounding_text
+                .as_ref()
+                .and_then(|(text, cursor, anchor)| KeyboardSurrounding::of(text, *cursor, *anchor)),
         }
     }
 
@@ -1293,18 +1336,23 @@ impl WaylandFrontend {
         &mut self,
         replaced: Option<&str>,
         text: &str,
+        after: &str,
     ) -> Option<bool> {
         let editor = self.text_input.input_method_snapshot()?;
         if let Some(replaced) = replaced
             && let Some((surrounding, cursor, anchor)) = &editor.surrounding_text
-            && !replacement_fits(surrounding, *cursor, *anchor, replaced)
+            && (!replacement_fits(surrounding, *cursor, *anchor, replaced)
+                || !surrounding
+                    .get(*cursor as usize..)
+                    .is_some_and(|rest| rest.starts_with(after)))
         {
             return Some(false);
         }
         let transaction = InputMethodTransaction {
             commit_string: Some(text.to_owned()),
             preedit_string: None,
-            delete_surrounding: replaced.map(|replaced| (replaced.len() as u32, 0)),
+            delete_surrounding: replaced
+                .map(|replaced| (replaced.len() as u32, after.len() as u32)),
         };
         Some(match editor.endpoint {
             EditorEndpoint::Wayland {
@@ -1430,24 +1478,24 @@ mod tests {
             activation_serial: 7,
             ..SoftwareKeyboardState::default()
         };
-        assert!(!broker.take_panel_dismissal(current, 6));
+        assert!(!broker.take_panel_dismissal(current.clone(), 6));
         // A shell drag revokes automatic showing before it finishes dismissing.
-        assert!(broker.take_panel_dismissal(current, 7));
-        assert!(!broker.take_panel_dismissal(current, 7));
+        assert!(broker.take_panel_dismissal(current.clone(), 7));
+        assert!(!broker.take_panel_dismissal(current.clone(), 7));
         let next = SoftwareKeyboardState {
             activation_serial: 8,
             ..current
         };
-        assert!(!broker.take_panel_dismissal(next, 7));
+        assert!(!broker.take_panel_dismissal(next.clone(), 7));
         assert!(!broker.take_panel_dismissal(
             SoftwareKeyboardState {
                 active: false,
-                ..next
+                ..next.clone()
             },
             8
         ));
         broker.shell_capture = true;
-        assert!(!broker.take_panel_dismissal(next, 8));
+        assert!(!broker.take_panel_dismissal(next.clone(), 8));
         broker.shell_capture = false;
         assert!(broker.take_panel_dismissal(next, 8));
     }

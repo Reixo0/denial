@@ -601,8 +601,14 @@ class _EdgePanelContent extends ConsumerWidget {
                 touchX: word.touchX,
                 touchY: word.touchY,
                 manualCapital: word.manualCapital,
+                previous: word.previous,
+                languages: osk.suggestionLanguages.join(','),
               ),
               layout: osk.layout,
+              languages: osk.languages ?? const [],
+              onLanguageChanged: (id) => ref
+                  .read(shellSettingsProvider.notifier)
+                  .setKeyboardLayout(id),
               pcKeys: osk.pcKeys,
               autocorrect: osk.autocorrect,
               terminal: terminal,
@@ -627,6 +633,11 @@ class _EdgePanelContent extends ConsumerWidget {
               onPcKeysChanged: (value) => ref
                   .read(shellSettingsProvider.notifier)
                   .setKeyboardPcKeys(value),
+              toolbarTools: osk.toolbarTools,
+              menuTools: osk.menuTools,
+              onToolsChanged: (toolbar, menu) => ref
+                  .read(shellSettingsProvider.notifier)
+                  .setKeyboardTools(toolbar, menu),
             ),
           ),
         ),
@@ -656,7 +667,11 @@ class _EdgePanelContent extends ConsumerWidget {
       case ShellOskKeyAction.enter:
         bridge.sendKeyboardKey(intent.key ?? 'Return', ctrl: intent.ctrl);
       case ShellOskKeyAction.replace:
-        bridge.sendKeyboardReplace(intent.replaced ?? '', intent.text ?? '');
+        bridge.sendKeyboardReplace(
+          intent.replaced ?? '',
+          intent.text ?? '',
+          after: intent.after ?? '',
+        );
     }
   }
 }

@@ -1,0 +1,90 @@
+# Seed next-word pairs for the software keyboard, written for Denial:
+# the previous word (lowercase; "." is a sentence start), then the
+# likeliest next words, best first. What the user types adds to these.
+.	I	The	I'm	Thanks	Yes	No	Hi	What	It's	Ok
+i	think	have	was	am	don't	can	will	just	know	love
+i'm	not	going	so	sure	just	in	at	on	good	sorry
+i've	been	got	never	seen	had
+i'll	be	do	send	check	let	try	see
+i'd	like	love	say	be
+you	can	know	are	have	want	guys	should	too	need	for
+you're	welcome	right	not	so	going
+are	you	we	they	there	the	in	going
+is	it	the	a	that	not	this	there	going
+it	is	was	to	will	was	would	works	looks
+it's	a	not	the	ok	fine	so	just	going	been	good
+the	same	best	first	game	way	other	new	only	last	end
+a	lot	bit	good	few	new	little	great	couple	long
+to	be	the	do	get	go	see	make	have	me	you
+and	I	the	then	it	you	we	a	that	they
+but	I	it	the	you	that	if	not
+so	I	much	it	we	you	that	good	far	many
+that	I	is	was	it's	you	the	would	makes
+this	is	one	time	was	game	week	weekend	morning
+what	is	are	do	about	you	time	the	happened	I
+how	are	is	do	about	was	much	many	long	it's
+do	you	it	that	not	I	we	the	this
+don't	know	have	think	want	worry	need	like	forget
+can	you	I	we	be	do	get	see	help
+can't	wait	believe	find	do	be	go	see
+will	be	you	do	have	send	let	not	try
+would	be	you	have	like	love	say
+thank	you	god
+thanks	for	a	so	again	man	bro
+for	the	a	me	you	that	sure	now	real	it
+of	the	course	it	my	them	a	this	that
+in	the	a	my	this	that	about	time	case
+on	the	my	it	a	your	this	that	my	time
+at	the	home	least	all	work	school	this
+with	the	you	me	a	my	it	that	them
+have	a	to	you	been	the	fun	any	no	it	some
+had	a	to	been	the	no	fun
+was	a	the	going	just	so	it	really	not	thinking
+we	can	are	have	should	will	need	were	could
+they	are	were	have	will	don't	can	said
+he	is	was	said	has	will	doesn't
+she	is	was	said	has	will	doesn't
+my	friend	phone	mom	dad	god	bad	life	brother	sister
+me	and	to	know	too	a	the	if	when
+just	a	got	saw	wanted	finished	like	need	in	the
+going	to	on	out	home	back
+want	to	a	it	the	me	you
+need	to	a	it	the	help	you
+see	you	it	the	what	if	that
+let	me	us	you	it	the	know
+let's	go	see	do	play	get	try
+lets	go	see	do	play
+good	morning	night	luck	job	idea	one	time
+yes	I	it	please	sir
+no	I	problem	worries	one	way	it
+ok	I	so	thanks	cool	see
+okay	I	so	thanks	cool
+hi	how	there	guys	everyone
+hey	how	guys	there	man	bro	what
+see	you	ya
+talk	to	later	soon
+get	the	a	it	to	back	home	ready
+got	it	a	the	to	home	back
+go	to	home	back	out	for	ahead
+come	on	back	home	over
+right	now	there	back
+not	sure	really	a	the	that	even	yet
+really	good	nice	cool	want	need
+what's	up	the	your	going	wrong
+lol	I	that	yeah
+yeah	I	it	but	that	and	we	no
+sure	I	thing	why	thanks
+very	much	good	well	nice	happy
+much	better	more	as	for
+also	I	the	a	you	it
+when	I	you	is	are	we	the	it's	will
+where	are	is	do	you	the
+why	are	is	do	not	would	did	you
+who	is	are	the	was
+all	the	of	right	good	day	my	that
+one	of	more	day	thing	time
+know	what	that	how	it	I	the	if	you
+think	so	it	you	I	that	about	the
+love	you	it	that	the	this
+like	a	the	it	that	this	to	you
+please	let	send	don't	help

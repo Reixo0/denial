@@ -429,23 +429,32 @@ class DenialBridge {
   }) => _input.sendKeyboardKey(key, ctrl: ctrl, alt: alt, shift: shift);
 
   /// Replaces [replaced], the text just before the cursor, with [text].
-  void sendKeyboardReplace(String replaced, String text) =>
-      _input.sendKeyboardReplace(replaced, text);
+  /// Replaces [replaced] before the cursor, and [after] after it, with
+  /// [text].
+  void sendKeyboardReplace(String replaced, String text, {String after = ''}) =>
+      _input.sendKeyboardReplace(replaced, text, after: after);
 
   /// Asks for suggestions for [word]; only the newest request is answered,
-  /// on [textPredictions].
+  /// on [textPredictions]. [previous] holds the words before it, oldest
+  /// first; with an empty [word] the answer predicts the next word.
+  /// [languages] are the keyboard languages on, comma separated, the one
+  /// typed first.
   void requestTextPrediction({
     required int serial,
     required String word,
     required List<double> touchX,
     required List<double> touchY,
     bool manualCapital = false,
+    String previous = '',
+    String languages = '',
   }) => _input.requestTextPrediction(
     serial: serial,
     word: word,
     touchX: touchX,
     touchY: touchY,
     manualCapital: manualCapital,
+    previous: previous,
+    languages: languages,
   );
 
   void dismissKeyboardPanel(int activationSerial) =>

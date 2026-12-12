@@ -1379,13 +1379,30 @@ class ShellSoundSettings {
 class ShellOskSettings {
   const ShellOskSettings({
     this.layout = 'en',
+    this.languages,
+    this.multilingual,
     this.pcKeys = false,
     this.autocorrect = true,
+    this.toolbarTools = defaultToolbarTools,
+    this.menuTools = defaultMenuTools,
   });
 
-  /// The on-screen keyboard's letters: 'en' (US QWERTY) or 'es' (QWERTY with
-  /// Ñ and Spanish accents).
+  /// The keyboard language typed now, which gives the letters: 'en' (US
+  /// QWERTY), 'es' (QWERTY with Ñ and Spanish accents) or an installed
+  /// language pack's id ('de').
   final String layout;
+
+  /// The keyboard languages that are on, in the order the language key
+  /// steps through them; [layout] is one of them. Null until the user picks
+  /// any (Settings' Languages page): then [layout] and every installed word
+  /// list are on, as before language packs.
+  final List<String>? languages;
+
+  /// Per language, which of the other languages on its word suggestions
+  /// also come from while it is typed (Gboard's multilingual typing): an
+  /// empty list for none. A language it does not name suggests from every
+  /// other language on.
+  final Map<String, List<String>>? multilingual;
 
   /// A row of PC keys (Esc, Tab, Ctrl, Alt, Home, End, Page Up and Down,
   /// arrows) above the keys.
@@ -1395,45 +1412,200 @@ class ShellOskSettings {
   /// first suggestion. Suggestions show either way.
   final bool autocorrect;
 
+  /// The tools on the keyboard's toolbar, between the menu button and the
+  /// hide arrow, in order; as on Gboard, at most [maxToolbarTools].
+  final List<String> toolbarTools;
+
+  /// The other tools, in the order the menu shows them.
+  final List<String> menuTools;
+
+  /// The languages built into the keyboard.
   static const layouts = ['en', 'es'];
 
-  ShellOskSettings copyWith({String? layout, bool? pcKeys, bool? autocorrect}) {
+  /// A language id, as packs and deniald have them.
+  static final _languageId = RegExp(r'^[a-z0-9_-]{2,16}$');
+
+  static bool validLanguage(Object? id) =>
+      id is String && _languageId.hasMatch(id);
+
+  /// The languages on, the one typed first; empty while [languages] is
+  /// null (English and every installed word list).
+  List<String> get activeLanguages {
+    final on = languages;
+    if (on == null) return const [];
+    return [layout, ...on.where((id) => id != layout)];
+  }
+
+  /// The languages words are suggested from while [layout] is typed: it,
+  /// then the others on that [multilingual] picks for it, in their order.
+  List<String> get suggestionLanguages {
+    final on = activeLanguages;
+    final picked = multilingual?[layout];
+    if (on.isEmpty || picked == null) return on;
+    return [layout, ...on.skip(1).where(picked.contains)];
+  }
+
+  /// Every keyboard tool, by id.
+  static const tools = [
+    'clipboard',
+    'emoji',
+    'textEditing',
+    'pcKeys',
+    'oneHanded',
+  ];
+  static const maxToolbarTools = 5;
+  static const defaultToolbarTools = ['clipboard', 'emoji', 'textEditing'];
+  static const defaultMenuTools = ['pcKeys', 'oneHanded'];
+
+  ShellOskSettings copyWith({
+    String? layout,
+    List<String>? languages,
+    Map<String, List<String>>? multilingual,
+    bool? pcKeys,
+    bool? autocorrect,
+    List<String>? toolbarTools,
+    List<String>? menuTools,
+  }) {
     return ShellOskSettings(
       layout: layout ?? this.layout,
+      languages: languages ?? this.languages,
+      multilingual: multilingual ?? this.multilingual,
       pcKeys: pcKeys ?? this.pcKeys,
       autocorrect: autocorrect ?? this.autocorrect,
+      toolbarTools: toolbarTools ?? this.toolbarTools,
+      menuTools: menuTools ?? this.menuTools,
     );
   }
 
   Map<String, Object?> toJson() => {
     'layout': layout,
+    if (languages != null) 'languages': languages,
+    if (multilingual != null) 'multilingual': multilingual,
     'pcKeys': pcKeys,
     'autocorrect': autocorrect,
+    'toolbarTools': toolbarTools,
+    'menuTools': menuTools,
   };
 
   factory ShellOskSettings.fromJson(Object? value) {
     final json = _map(value);
     const defaults = ShellOskSettings();
     final layout = json['layout'];
+    final (toolbar, menu) = arrangeTools(
+      _toolList(json['toolbarTools']) ?? defaults.toolbarTools,
+      _toolList(json['menuTools']) ?? defaults.menuTools,
+    );
+    final languages = json['languages'] is List
+        ? List<String>.unmodifiable(<String>{
+            for (final id in json['languages'] as List)
+              if (validLanguage(id)) id as String,
+          })
+        : null;
+    final multilingual = json['multilingual'] is Map
+        ? Map<String, List<String>>.unmodifiable({
+            for (final MapEntry(:key, :value)
+                in (json['multilingual'] as Map).entries)
+              if (validLanguage(key) && value is List)
+                key as String: List<String>.unmodifiable([
+                  for (final id in value)
+                    if (validLanguage(id)) id as String,
+                ]),
+          })
+        : null;
     return ShellOskSettings(
-      layout: layouts.contains(layout) ? layout as String : defaults.layout,
+      layout: validLanguage(layout) ? layout as String : defaults.layout,
+      languages: languages,
+      multilingual: multilingual,
       pcKeys: json['pcKeys'] is bool ? json['pcKeys'] as bool : defaults.pcKeys,
       autocorrect: json['autocorrect'] is bool
           ? json['autocorrect'] as bool
           : defaults.autocorrect,
+      toolbarTools: toolbar,
+      menuTools: menu,
     );
+  }
+
+  static List<String>? _toolList(Object? value) => value is List
+      ? [
+          for (final id in value)
+            if (id is String) id,
+        ]
+      : null;
+
+  /// Known tools only, each once, the toolbar no longer than allowed; a tool
+  /// in neither list (a new one) joins the end of the menu.
+  static (List<String>, List<String>) arrangeTools(
+    List<String> toolbar,
+    List<String> menu,
+  ) {
+    final seen = <String>{};
+    final bar = [
+      for (final id in toolbar)
+        if (tools.contains(id) && seen.add(id)) id,
+    ];
+    final overflow = bar.length > maxToolbarTools
+        ? bar.sublist(maxToolbarTools)
+        : const <String>[];
+    if (overflow.isNotEmpty) bar.removeRange(maxToolbarTools, bar.length);
+    final rest = [
+      ...overflow,
+      for (final id in menu)
+        if (tools.contains(id) && seen.add(id)) id,
+      for (final id in tools)
+        if (seen.add(id)) id,
+    ];
+    return (List.unmodifiable(bar), List.unmodifiable(rest));
   }
 
   @override
   bool operator ==(Object other) {
     return other is ShellOskSettings &&
         other.layout == layout &&
+        _sameList(other.languages ?? const ['-'], languages ?? const ['-']) &&
+        _sameMultilingual(other.multilingual, multilingual) &&
         other.pcKeys == pcKeys &&
-        other.autocorrect == autocorrect;
+        other.autocorrect == autocorrect &&
+        _sameList(other.toolbarTools, toolbarTools) &&
+        _sameList(other.menuTools, menuTools);
+  }
+
+  static bool _sameMultilingual(
+    Map<String, List<String>>? a,
+    Map<String, List<String>>? b,
+  ) {
+    if (a == null || b == null) return a == b;
+    if (a.length != b.length) return false;
+    for (final MapEntry(:key, :value) in a.entries) {
+      final other = b[key];
+      if (other == null || !_sameList(value, other)) return false;
+    }
+    return true;
+  }
+
+  static bool _sameList(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 
   @override
-  int get hashCode => Object.hash(layout, pcKeys, autocorrect);
+  int get hashCode => Object.hash(
+    layout,
+    languages == null ? null : Object.hashAll(languages!),
+    multilingual == null
+        ? null
+        : Object.hashAllUnordered(
+            multilingual!.entries.map(
+              (entry) => Object.hash(entry.key, Object.hashAll(entry.value)),
+            ),
+          ),
+    pcKeys,
+    autocorrect,
+    Object.hashAll(toolbarTools),
+    Object.hashAll(menuTools),
+  );
 }
 
 @immutable

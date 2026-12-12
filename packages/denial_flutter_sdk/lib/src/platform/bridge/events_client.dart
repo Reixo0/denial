@@ -182,6 +182,10 @@ final class BridgeEventsClient {
               contentHint: payload.contentHint,
               contentPurpose: payload.contentPurpose,
               activationSerial: payload.activationSerial,
+              textBefore: payload.surrounding ? payload.textBefore ?? '' : null,
+              textAfter: payload.surrounding ? payload.textAfter ?? '' : null,
+              selection: payload.selection,
+              textStart: payload.textStart,
             ),
           );
         }

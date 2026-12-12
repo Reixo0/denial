@@ -1770,7 +1770,8 @@ fn keyboard_replace_needs_both_texts() {
         bridge.pending_keyboard_commands.pop_front().unwrap(),
         KeyboardCommand::Replace {
             replaced: "perche".into(),
-            text: "perché".into()
+            text: "perché".into(),
+            after: String::new(),
         }
     );
     assert!(bridge.handle(&keyboard_replace("", "a")).is_err());
@@ -1791,6 +1792,7 @@ fn prediction_request(serial: u64, word: &str, xs: &[f32], ys: &[f32], request_i
             touch_x: Some(xs),
             touch_y: Some(ys),
             manual_capital: true,
+            ..Default::default()
         },
     );
     let envelope = fb::Envelope::create(
@@ -1835,6 +1837,8 @@ fn text_prediction_keeps_only_the_newest_request() {
                 Some((0.0, -0.3))
             ],
             manual_capital: true,
+            previous: String::new(),
+            languages: Vec::new(),
         })
     );
     assert_eq!(bridge.take_text_prediction_request(), None);

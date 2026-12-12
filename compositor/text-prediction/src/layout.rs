@@ -8,6 +8,8 @@
 //! every point of a row band belongs to the key whose box is nearest, gaps and
 //! side insets included.
 
+use crate::lexicon::key_char;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Point {
     pub x: f32,
@@ -90,18 +92,44 @@ impl KeyboardLayout {
     /// The mobile shell's letters layer on a `width` x `row_height` keyboard
     /// (logical pixels), with its padding, gaps and second-row inset.
     pub fn phone(width: f32, row_height: f32) -> Self {
+        Self::phone_rows(width, row_height, &crate::pack::QWERTY)
+    }
+
+    /// The letters layer with these three rows, one character per key, as
+    /// the shell lays them out: a row shorter than the top one is inset
+    /// from both sides, the bottom one sits between Shift and Backspace. A
+    /// letter whose plain key is elsewhere on the layout (Spanish ñ, German
+    /// ü) takes its place but types no key of its own.
+    pub fn phone_rows(width: f32, row_height: f32, letters: &[&str]) -> Self {
         let compact = width < 560.0;
         let padding = if compact { 8.0 } else { 12.0 };
         let gap = if compact { 5.0 } else { 6.0 };
         let row_gap = if compact { 6.0 } else { 7.0 };
         let inner = width - 2.0 * padding;
-        let rows: [(&[(Option<u8>, f32)], f32); 3] = [
-            (&row_keys(b"qwertyuiop"), 0.0),
-            (&row_keys(b"asdfghjkl"), 28.0f32.min(inner * 0.08)),
-            (&with_ends(b"zxcvbnm"), 0.0),
-        ];
+        let plain: Vec<u8> = letters
+            .iter()
+            .flat_map(|row| row.chars())
+            .filter(|c| c.is_ascii_lowercase() || *c == '\'')
+            .map(|c| c as u8)
+            .collect();
+        let byte_of = |c: char| -> Option<u8> {
+            if c.is_ascii_lowercase() || c == '\'' {
+                return Some(c as u8);
+            }
+            key_char(c).filter(|byte| !plain.contains(byte))
+        };
+        let top = letters.first().map_or(0, |row| row.chars().count());
+        let count = letters.len();
         let mut out = Vec::new();
-        for (index, (keys, inset)) in rows.into_iter().enumerate() {
+        for (index, row) in letters.iter().enumerate() {
+            let mut keys: Vec<(Option<u8>, f32)> = row.chars().map(|c| (byte_of(c), 10.0)).collect();
+            let mut inset = 0.0;
+            if index + 1 == count && count > 1 {
+                keys.insert(0, (None, 15.0));
+                keys.push((None, 15.0));
+            } else if index > 0 && keys.len() < top {
+                inset = (top - keys.len()) as f32 * 28.0f32.min(inner * 0.08);
+            }
             let top = index as f32 * (row_height + row_gap);
             let left = padding + inset;
             let span = inner - 2.0 * inset;
@@ -109,7 +137,7 @@ impl KeyboardLayout {
             let unit = (span - gap * (keys.len() - 1) as f32) / flex;
             let mut x = left;
             let mut row = Vec::new();
-            for &(byte, flex) in keys {
+            for &(byte, flex) in &keys {
                 let right = x + unit * flex;
                 row.push(Key {
                     byte,
@@ -186,18 +214,6 @@ impl KeyboardLayout {
     }
 }
 
-fn row_keys<const N: usize>(letters: &[u8; N]) -> [(Option<u8>, f32); N] {
-    letters.map(|byte| (Some(byte), 10.0))
-}
-
-fn with_ends(letters: &[u8; 7]) -> [(Option<u8>, f32); 9] {
-    let mut keys = [(None, 15.0); 9];
-    for (index, &byte) in letters.iter().enumerate() {
-        keys[index + 1] = (Some(byte), 10.0);
-    }
-    keys
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -224,5 +240,17 @@ mod tests {
         let z = layout.center(b'z').unwrap();
         assert_eq!(layout.key_at(Point::new(5.0, z.y)), Some(None));
         assert!((layout.pitch() - (w.x - q.x)).abs() < 0.01);
+    }
+
+    #[test]
+    fn qwertz_moves_z_and_umlauts_type_no_key() {
+        let layout = KeyboardLayout::phone_rows(632.0, 70.0, &["qwertzuiopü", "asdfghjklöä", "yxcvbnm"]);
+        let t = layout.center(b't').unwrap();
+        let z = layout.center(b'z').unwrap();
+        assert!((z.y - t.y).abs() < 0.01 && z.x > t.x);
+        assert!(layout.center(b'y').unwrap().y > layout.center(b'a').unwrap().y);
+        // ü stands right of p but its plain u is a key of its own.
+        let p = layout.center(b'p').unwrap();
+        assert_eq!(layout.key_at(Point::new(p.x + layout.pitch(), p.y)), Some(None));
     }
 }

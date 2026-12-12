@@ -7474,6 +7474,11 @@ impl<'a> TextInputState<'a> {
   pub const VT_CONTENT_HINT: flatbuffers::VOffsetT = 10;
   pub const VT_CONTENT_PURPOSE: flatbuffers::VOffsetT = 12;
   pub const VT_ACTIVATION_SERIAL: flatbuffers::VOffsetT = 14;
+  pub const VT_TEXT_BEFORE: flatbuffers::VOffsetT = 16;
+  pub const VT_TEXT_AFTER: flatbuffers::VOffsetT = 18;
+  pub const VT_SURROUNDING: flatbuffers::VOffsetT = 20;
+  pub const VT_SELECTION: flatbuffers::VOffsetT = 22;
+  pub const VT_TEXT_START: flatbuffers::VOffsetT = 24;
 
   #[inline]
   pub unsafe fn init_from_table(table: flatbuffers::Table<'a>) -> Self {
@@ -7482,12 +7487,17 @@ impl<'a> TextInputState<'a> {
   #[allow(unused_mut)]
   pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: flatbuffers::Allocator + 'bldr>(
     _fbb: &'mut_bldr mut flatbuffers::FlatBufferBuilder<'bldr, A>,
-    args: &'args TextInputStateArgs
+    args: &'args TextInputStateArgs<'args>
   ) -> flatbuffers::WIPOffset<TextInputState<'bldr>> {
     let mut builder = TextInputStateBuilder::new(_fbb);
     builder.add_activation_serial(args.activation_serial);
+    if let Some(x) = args.text_after { builder.add_text_after(x); }
+    if let Some(x) = args.text_before { builder.add_text_before(x); }
     builder.add_content_purpose(args.content_purpose);
     builder.add_content_hint(args.content_hint);
+    builder.add_text_start(args.text_start);
+    builder.add_selection(args.selection);
+    builder.add_surrounding(args.surrounding);
     builder.add_legacy(args.legacy);
     builder.add_input_panel_visible(args.input_panel_visible);
     builder.add_active(args.active);
@@ -7537,6 +7547,41 @@ impl<'a> TextInputState<'a> {
     // which contains a valid value in this slot
     unsafe { self._tab.get::<u64>(TextInputState::VT_ACTIVATION_SERIAL, Some(0)).unwrap()}
   }
+  #[inline]
+  pub fn text_before(&self) -> Option<&'a str> {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<&str>>(TextInputState::VT_TEXT_BEFORE, None)}
+  }
+  #[inline]
+  pub fn text_after(&self) -> Option<&'a str> {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<&str>>(TextInputState::VT_TEXT_AFTER, None)}
+  }
+  #[inline]
+  pub fn surrounding(&self) -> bool {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<bool>(TextInputState::VT_SURROUNDING, Some(false)).unwrap()}
+  }
+  #[inline]
+  pub fn selection(&self) -> bool {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<bool>(TextInputState::VT_SELECTION, Some(false)).unwrap()}
+  }
+  #[inline]
+  pub fn text_start(&self) -> bool {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<bool>(TextInputState::VT_TEXT_START, Some(false)).unwrap()}
+  }
 }
 
 impl flatbuffers::Verifiable for TextInputState<'_> {
@@ -7552,19 +7597,29 @@ impl flatbuffers::Verifiable for TextInputState<'_> {
      .visit_field::<u32>("content_hint", Self::VT_CONTENT_HINT, false)?
      .visit_field::<u32>("content_purpose", Self::VT_CONTENT_PURPOSE, false)?
      .visit_field::<u64>("activation_serial", Self::VT_ACTIVATION_SERIAL, false)?
+     .visit_field::<flatbuffers::ForwardsUOffset<&str>>("text_before", Self::VT_TEXT_BEFORE, false)?
+     .visit_field::<flatbuffers::ForwardsUOffset<&str>>("text_after", Self::VT_TEXT_AFTER, false)?
+     .visit_field::<bool>("surrounding", Self::VT_SURROUNDING, false)?
+     .visit_field::<bool>("selection", Self::VT_SELECTION, false)?
+     .visit_field::<bool>("text_start", Self::VT_TEXT_START, false)?
      .finish();
     Ok(())
   }
 }
-pub struct TextInputStateArgs {
+pub struct TextInputStateArgs<'a> {
     pub active: bool,
     pub input_panel_visible: bool,
     pub legacy: bool,
     pub content_hint: u32,
     pub content_purpose: u32,
     pub activation_serial: u64,
+    pub text_before: Option<flatbuffers::WIPOffset<&'a str>>,
+    pub text_after: Option<flatbuffers::WIPOffset<&'a str>>,
+    pub surrounding: bool,
+    pub selection: bool,
+    pub text_start: bool,
 }
-impl<'a> Default for TextInputStateArgs {
+impl<'a> Default for TextInputStateArgs<'a> {
   #[inline]
   fn default() -> Self {
     TextInputStateArgs {
@@ -7574,6 +7629,11 @@ impl<'a> Default for TextInputStateArgs {
       content_hint: 0,
       content_purpose: 0,
       activation_serial: 0,
+      text_before: None,
+      text_after: None,
+      surrounding: false,
+      selection: false,
+      text_start: false,
     }
   }
 }
@@ -7608,6 +7668,26 @@ impl<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> TextInputStateBuilder<'a, 'b, A
     self.fbb_.push_slot::<u64>(TextInputState::VT_ACTIVATION_SERIAL, activation_serial, 0);
   }
   #[inline]
+  pub fn add_text_before(&mut self, text_before: flatbuffers::WIPOffset<&'b  str>) {
+    self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(TextInputState::VT_TEXT_BEFORE, text_before);
+  }
+  #[inline]
+  pub fn add_text_after(&mut self, text_after: flatbuffers::WIPOffset<&'b  str>) {
+    self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(TextInputState::VT_TEXT_AFTER, text_after);
+  }
+  #[inline]
+  pub fn add_surrounding(&mut self, surrounding: bool) {
+    self.fbb_.push_slot::<bool>(TextInputState::VT_SURROUNDING, surrounding, false);
+  }
+  #[inline]
+  pub fn add_selection(&mut self, selection: bool) {
+    self.fbb_.push_slot::<bool>(TextInputState::VT_SELECTION, selection, false);
+  }
+  #[inline]
+  pub fn add_text_start(&mut self, text_start: bool) {
+    self.fbb_.push_slot::<bool>(TextInputState::VT_TEXT_START, text_start, false);
+  }
+  #[inline]
   pub fn new(_fbb: &'b mut flatbuffers::FlatBufferBuilder<'a, A>) -> TextInputStateBuilder<'a, 'b, A> {
     let start = _fbb.start_table();
     TextInputStateBuilder {
@@ -7631,6 +7711,11 @@ impl core::fmt::Debug for TextInputState<'_> {
       ds.field("content_hint", &self.content_hint());
       ds.field("content_purpose", &self.content_purpose());
       ds.field("activation_serial", &self.activation_serial());
+      ds.field("text_before", &self.text_before());
+      ds.field("text_after", &self.text_after());
+      ds.field("surrounding", &self.surrounding());
+      ds.field("selection", &self.selection());
+      ds.field("text_start", &self.text_start());
       ds.finish()
   }
 }
@@ -7658,6 +7743,7 @@ impl<'a> KeyboardCommand<'a> {
   pub const VT_PANEL_HEIGHT: flatbuffers::VOffsetT = 14;
   pub const VT_PANEL_DURATION_MS: flatbuffers::VOffsetT = 16;
   pub const VT_REPLACED: flatbuffers::VOffsetT = 18;
+  pub const VT_REPLACED_AFTER: flatbuffers::VOffsetT = 20;
 
   #[inline]
   pub unsafe fn init_from_table(table: flatbuffers::Table<'a>) -> Self {
@@ -7670,6 +7756,7 @@ impl<'a> KeyboardCommand<'a> {
   ) -> flatbuffers::WIPOffset<KeyboardCommand<'bldr>> {
     let mut builder = KeyboardCommandBuilder::new(_fbb);
     builder.add_activation_serial(args.activation_serial);
+    if let Some(x) = args.replaced_after { builder.add_replaced_after(x); }
     if let Some(x) = args.replaced { builder.add_replaced(x); }
     builder.add_panel_duration_ms(args.panel_duration_ms);
     builder.add_panel_height(args.panel_height);
@@ -7737,6 +7824,13 @@ impl<'a> KeyboardCommand<'a> {
     // which contains a valid value in this slot
     unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<&str>>(KeyboardCommand::VT_REPLACED, None)}
   }
+  #[inline]
+  pub fn replaced_after(&self) -> Option<&'a str> {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<&str>>(KeyboardCommand::VT_REPLACED_AFTER, None)}
+  }
 }
 
 impl flatbuffers::Verifiable for KeyboardCommand<'_> {
@@ -7754,6 +7848,7 @@ impl flatbuffers::Verifiable for KeyboardCommand<'_> {
      .visit_field::<u32>("panel_height", Self::VT_PANEL_HEIGHT, false)?
      .visit_field::<u32>("panel_duration_ms", Self::VT_PANEL_DURATION_MS, false)?
      .visit_field::<flatbuffers::ForwardsUOffset<&str>>("replaced", Self::VT_REPLACED, false)?
+     .visit_field::<flatbuffers::ForwardsUOffset<&str>>("replaced_after", Self::VT_REPLACED_AFTER, false)?
      .finish();
     Ok(())
   }
@@ -7767,6 +7862,7 @@ pub struct KeyboardCommandArgs<'a> {
     pub panel_height: u32,
     pub panel_duration_ms: u32,
     pub replaced: Option<flatbuffers::WIPOffset<&'a str>>,
+    pub replaced_after: Option<flatbuffers::WIPOffset<&'a str>>,
 }
 impl<'a> Default for KeyboardCommandArgs<'a> {
   #[inline]
@@ -7780,6 +7876,7 @@ impl<'a> Default for KeyboardCommandArgs<'a> {
       panel_height: 0,
       panel_duration_ms: 0,
       replaced: None,
+      replaced_after: None,
     }
   }
 }
@@ -7822,6 +7919,10 @@ impl<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> KeyboardCommandBuilder<'a, 'b, 
     self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(KeyboardCommand::VT_REPLACED, replaced);
   }
   #[inline]
+  pub fn add_replaced_after(&mut self, replaced_after: flatbuffers::WIPOffset<&'b  str>) {
+    self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(KeyboardCommand::VT_REPLACED_AFTER, replaced_after);
+  }
+  #[inline]
   pub fn new(_fbb: &'b mut flatbuffers::FlatBufferBuilder<'a, A>) -> KeyboardCommandBuilder<'a, 'b, A> {
     let start = _fbb.start_table();
     KeyboardCommandBuilder {
@@ -7847,6 +7948,7 @@ impl core::fmt::Debug for KeyboardCommand<'_> {
       ds.field("panel_height", &self.panel_height());
       ds.field("panel_duration_ms", &self.panel_duration_ms());
       ds.field("replaced", &self.replaced());
+      ds.field("replaced_after", &self.replaced_after());
       ds.finish()
   }
 }
@@ -7871,6 +7973,8 @@ impl<'a> TextPredictionRequest<'a> {
   pub const VT_TOUCH_X: flatbuffers::VOffsetT = 8;
   pub const VT_TOUCH_Y: flatbuffers::VOffsetT = 10;
   pub const VT_MANUAL_CAPITAL: flatbuffers::VOffsetT = 12;
+  pub const VT_PREVIOUS: flatbuffers::VOffsetT = 14;
+  pub const VT_LANGUAGES: flatbuffers::VOffsetT = 16;
 
   #[inline]
   pub unsafe fn init_from_table(table: flatbuffers::Table<'a>) -> Self {
@@ -7883,6 +7987,8 @@ impl<'a> TextPredictionRequest<'a> {
   ) -> flatbuffers::WIPOffset<TextPredictionRequest<'bldr>> {
     let mut builder = TextPredictionRequestBuilder::new(_fbb);
     builder.add_serial(args.serial);
+    if let Some(x) = args.languages { builder.add_languages(x); }
+    if let Some(x) = args.previous { builder.add_previous(x); }
     if let Some(x) = args.touch_y { builder.add_touch_y(x); }
     if let Some(x) = args.touch_x { builder.add_touch_x(x); }
     if let Some(x) = args.word { builder.add_word(x); }
@@ -7926,6 +8032,20 @@ impl<'a> TextPredictionRequest<'a> {
     // which contains a valid value in this slot
     unsafe { self._tab.get::<bool>(TextPredictionRequest::VT_MANUAL_CAPITAL, Some(false)).unwrap()}
   }
+  #[inline]
+  pub fn previous(&self) -> Option<&'a str> {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<&str>>(TextPredictionRequest::VT_PREVIOUS, None)}
+  }
+  #[inline]
+  pub fn languages(&self) -> Option<&'a str> {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<&str>>(TextPredictionRequest::VT_LANGUAGES, None)}
+  }
 }
 
 impl flatbuffers::Verifiable for TextPredictionRequest<'_> {
@@ -7940,6 +8060,8 @@ impl flatbuffers::Verifiable for TextPredictionRequest<'_> {
      .visit_field::<flatbuffers::ForwardsUOffset<flatbuffers::Vector<'_, f32>>>("touch_x", Self::VT_TOUCH_X, false)?
      .visit_field::<flatbuffers::ForwardsUOffset<flatbuffers::Vector<'_, f32>>>("touch_y", Self::VT_TOUCH_Y, false)?
      .visit_field::<bool>("manual_capital", Self::VT_MANUAL_CAPITAL, false)?
+     .visit_field::<flatbuffers::ForwardsUOffset<&str>>("previous", Self::VT_PREVIOUS, false)?
+     .visit_field::<flatbuffers::ForwardsUOffset<&str>>("languages", Self::VT_LANGUAGES, false)?
      .finish();
     Ok(())
   }
@@ -7950,6 +8072,8 @@ pub struct TextPredictionRequestArgs<'a> {
     pub touch_x: Option<flatbuffers::WIPOffset<flatbuffers::Vector<'a, f32>>>,
     pub touch_y: Option<flatbuffers::WIPOffset<flatbuffers::Vector<'a, f32>>>,
     pub manual_capital: bool,
+    pub previous: Option<flatbuffers::WIPOffset<&'a str>>,
+    pub languages: Option<flatbuffers::WIPOffset<&'a str>>,
 }
 impl<'a> Default for TextPredictionRequestArgs<'a> {
   #[inline]
@@ -7960,6 +8084,8 @@ impl<'a> Default for TextPredictionRequestArgs<'a> {
       touch_x: None,
       touch_y: None,
       manual_capital: false,
+      previous: None,
+      languages: None,
     }
   }
 }
@@ -7990,6 +8116,14 @@ impl<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> TextPredictionRequestBuilder<'a
     self.fbb_.push_slot::<bool>(TextPredictionRequest::VT_MANUAL_CAPITAL, manual_capital, false);
   }
   #[inline]
+  pub fn add_previous(&mut self, previous: flatbuffers::WIPOffset<&'b  str>) {
+    self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(TextPredictionRequest::VT_PREVIOUS, previous);
+  }
+  #[inline]
+  pub fn add_languages(&mut self, languages: flatbuffers::WIPOffset<&'b  str>) {
+    self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(TextPredictionRequest::VT_LANGUAGES, languages);
+  }
+  #[inline]
   pub fn new(_fbb: &'b mut flatbuffers::FlatBufferBuilder<'a, A>) -> TextPredictionRequestBuilder<'a, 'b, A> {
     let start = _fbb.start_table();
     TextPredictionRequestBuilder {
@@ -8012,6 +8146,8 @@ impl core::fmt::Debug for TextPredictionRequest<'_> {
       ds.field("touch_x", &self.touch_x());
       ds.field("touch_y", &self.touch_y());
       ds.field("manual_capital", &self.manual_capital());
+      ds.field("previous", &self.previous());
+      ds.field("languages", &self.languages());
       ds.finish()
   }
 }
