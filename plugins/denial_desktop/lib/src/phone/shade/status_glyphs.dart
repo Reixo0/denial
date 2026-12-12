@@ -107,8 +107,10 @@ Color _batteryFill(BatteryStatus status, Color foreground) {
   return foreground;
 }
 
+/// SystemUI's BatteryInteractor.isCritical: 20 % or less (CRITICAL_LEVEL),
+/// shown red unless charging.
 bool _batteryLow(BatteryStatus status) =>
-    !status.charging && status.capacity != null && status.capacity! <= 15;
+    !status.charging && status.capacity != null && status.capacity! <= 20;
 
 /// Battery percentage label beside a rounded level capsule.
 class BatteryMark extends StatelessWidget {
