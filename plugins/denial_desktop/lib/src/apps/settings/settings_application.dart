@@ -41,7 +41,11 @@ import 'widgets/settings_system_pages.dart';
 import 'widgets/settings_touchpad_page.dart';
 
 final settingsDesktopApplicationsProvider = FutureProvider<List<DesktopApp>>(
-  (ref) => ref.watch(desktopAppsRepositoryProvider).loadApplications(),
+  (ref) async => [
+    for (final app
+        in await ref.watch(desktopAppsRepositoryProvider).loadApplications())
+      if (app.listed) app,
+  ],
   isAutoDispose: true,
 );
 const denialSettingsApplicationId = 'dev.denial.settings';

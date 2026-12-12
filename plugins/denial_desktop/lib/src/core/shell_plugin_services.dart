@@ -194,7 +194,7 @@ final class DesktopShellServices implements ShellServices {
     ref.read(desktopVisibleProvider.notifier).restore();
     bool started = false;
     for (final item
-        in ref.read(homeGridControllerProvider).value?.apps ??
+        in ref.read(homeGridControllerProvider).value?.known ??
             const <HomeGridItem>[]) {
       final app = item.app;
       if (app == null || desktopApplicationRecentId(app.id) != id) continue;

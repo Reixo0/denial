@@ -15,6 +15,10 @@ class const DesktopApp({
 
   /// The Exec of the entry's `new-window` action, when it has one.
   final String? newWindowExec,
+
+  /// False for a NoDisplay entry: an app the launcher does not list, as
+  /// Markup, but whose name and icon its windows still wear.
+  final bool listed = true,
 }) {
   String get searchableText =>
       <String>[id, name, ...categories, ...keywords].join(' ').toLowerCase();

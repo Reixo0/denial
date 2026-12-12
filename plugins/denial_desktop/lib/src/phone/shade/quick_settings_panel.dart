@@ -724,7 +724,7 @@ class _PixelShadeState extends ConsumerState<_PixelShade>
 
   /// The Alarm tile opens the clock app, as AOSP's AlarmTile does.
   void _openClock() => _unlocked(() {
-    final apps = ref.read(homeGridControllerProvider).value?.apps;
+    final apps = ref.read(homeGridControllerProvider).value?.known;
     final app = apps
         ?.map((item) => item.app)
         .where((app) => _clockPackages.contains(app?.startupWmClass))

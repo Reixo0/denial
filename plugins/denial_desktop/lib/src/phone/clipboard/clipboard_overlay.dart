@@ -1000,7 +1000,7 @@ class _ClipboardEditorLayerState extends ConsumerState<ClipboardEditorLayer> {
     try {
       final id = entry.sourceAppId.toLowerCase();
       if (id.isEmpty) return;
-      final cached = ref.read(homeGridControllerProvider).asData?.value.catalog;
+      final cached = ref.read(homeGridControllerProvider).asData?.value.known;
       final Iterable<DesktopApp> apps = cached != null && cached.isNotEmpty
           ? cached.map((item) => item.app).whereType<DesktopApp>()
           : await ref.read(desktopAppsRepositoryProvider).loadApplications();

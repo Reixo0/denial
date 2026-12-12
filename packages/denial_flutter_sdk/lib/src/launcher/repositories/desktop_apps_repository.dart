@@ -179,7 +179,8 @@ class DesktopAppsRepository {
     if ((fields['Type'] ?? 'Application') != 'Application') {
       return null;
     }
-    if (_desktopBool(fields['Hidden']) || _desktopBool(fields['NoDisplay'])) {
+    // Hidden means deleted; NoDisplay only keeps it out of the launcher.
+    if (_desktopBool(fields['Hidden'])) {
       return null;
     }
     if (_desktopBool(fields['Terminal'])) {
@@ -226,6 +227,7 @@ class DesktopAppsRepository {
       newWindowExec: newWindowExec == null || newWindowExec.isEmpty
           ? null
           : newWindowExec,
+      listed: !_desktopBool(fields['NoDisplay']),
     );
   }
 

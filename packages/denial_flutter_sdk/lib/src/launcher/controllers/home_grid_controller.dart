@@ -49,17 +49,20 @@ class HomeGridState {
     List<HomeGridItem> dock = const [],
     Set<String> hidden = const {},
     List<HomeGridItem> catalog = const [],
+    List<HomeGridItem> unlisted = const [],
     this.page = 0,
   }) : slots = List.unmodifiable(slots),
        dock = List.unmodifiable(dock),
        hidden = Set.unmodifiable(hidden),
-       catalog = List.unmodifiable(catalog);
+       catalog = List.unmodifiable(catalog),
+       unlisted = List.unmodifiable(unlisted);
 
   HomeGridState._({
     required this.slots,
     required this.dock,
     required this.hidden,
     required this.catalog,
+    required this.unlisted,
     required this.page,
   });
 
@@ -73,7 +76,17 @@ class HomeGridState {
 
   /// Every installed app, on home or not.
   final List<HomeGridItem> catalog;
+
+  /// Installed apps the launcher does not list (NoDisplay), as Markup.
+  final List<HomeGridItem> unlisted;
   final int page;
+
+  /// Every installed app, listed or not: where a window, a notification or
+  /// an id finds its app's name and icon.
+  Iterable<HomeGridItem> get known sync* {
+    yield* catalog;
+    yield* unlisted;
+  }
 
   /// Every application on home, folder contents and the dock included.
   Iterable<HomeGridItem> get apps sync* {
@@ -86,6 +99,7 @@ class HomeGridState {
     List<HomeGridItem>? dock,
     Set<String>? hidden,
     List<HomeGridItem>? catalog,
+    List<HomeGridItem>? unlisted,
     int? page,
   }) {
     return HomeGridState._(
@@ -93,6 +107,7 @@ class HomeGridState {
       dock: dock == null ? this.dock : List.unmodifiable(dock),
       hidden: hidden == null ? this.hidden : Set.unmodifiable(hidden),
       catalog: catalog == null ? this.catalog : List.unmodifiable(catalog),
+      unlisted: unlisted == null ? this.unlisted : List.unmodifiable(unlisted),
       page: page ?? this.page,
     );
   }
@@ -156,7 +171,9 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
         .applications
         .toList(growable: false);
     try {
-      final apps = await _loadApplications(appsRepository, reason: 'initial');
+      final (apps, unlisted) = _split(
+        await _loadApplications(appsRepository, reason: 'initial'),
+      );
       final saved = await layoutRepository.readSavedLayouts();
       _gridColumns = saved.columns ?? 5;
       _gridRows = saved.rows ?? 6;
@@ -195,6 +212,7 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
         dock: dock,
         hidden: hidden,
         catalog: catalog,
+        unlisted: unlisted,
       );
       if (!_isBuildActive(generation)) {
         return loaded();
@@ -245,12 +263,18 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
     _desktopAppsDirty = false;
     _desktopRefreshInFlight = true;
     try {
-      final apps = await _loadApplications(
-        ref.read(desktopAppsRepositoryProvider),
-        reason: reason,
+      final (apps, unlisted) = _split(
+        await _loadApplications(
+          ref.read(desktopAppsRepositoryProvider),
+          reason: reason,
+        ),
       );
       if (!_isBuildActive(generation)) {
         return;
+      }
+      final known = state.asData?.value;
+      if (known != null && !_sameItems(known.unlisted, unlisted)) {
+        state = AsyncData(known.copyWith(unlisted: unlisted));
       }
       _lastDesktopRefresh = DateTime.now();
       final current = state.asData?.value;
@@ -385,6 +409,27 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
 
   bool _isBuildActive(int generation) =>
       ref.mounted && generation == _buildGeneration;
+
+  /// The apps the launcher lists, and the NoDisplay ones as items.
+  static (List<DesktopApp>, List<HomeGridItem>) _split(List<DesktopApp> all) =>
+      (
+        [
+          for (final app in all)
+            if (app.listed) app,
+        ],
+        [
+          for (final app in all)
+            if (!app.listed) HomeGridItem.app(app),
+        ],
+      );
+
+  static bool _sameItems(List<HomeGridItem> a, List<HomeGridItem> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!_sameDesktopApp(a[i].app!, b[i].app!)) return false;
+    }
+    return true;
+  }
 
   Future<List<DesktopApp>> _loadApplications(
     DesktopAppsRepository repository, {
@@ -848,6 +893,7 @@ bool _sameDesktopApp(DesktopApp a, DesktopApp b) {
       a.iconPath != b.iconPath ||
       a.startupWmClass != b.startupWmClass ||
       a.newWindowExec != b.newWindowExec ||
+      a.listed != b.listed ||
       a.categories.length != b.categories.length ||
       a.keywords.length != b.keywords.length) {
     return false;

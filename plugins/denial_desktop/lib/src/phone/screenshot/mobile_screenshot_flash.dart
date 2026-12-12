@@ -4,18 +4,19 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' show lerpDouble;
 
-import 'package:flutter/material.dart' show Icons;
+import 'package:flutter/material.dart' show ColorScheme, Icons;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:denial_flutter_sdk/input.dart'
-    show ShellInputRegion, ShellPointerPolicy;
+import 'package:denial_flutter_sdk/input.dart' show ShellInputRegion;
 import 'package:denial_flutter_sdk/platform.dart';
 import 'package:denial_flutter_sdk/settings.dart' show shellSettingsProvider;
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 
 import '../../core/motion/android_motion.dart';
+import '../../core/state/reference_shell_controller.dart'
+    show referenceShellProvider;
 import '../shade/quick_settings_panel.dart' show PixelShadeViewport;
 import '../theme/phone_scheme.dart';
 
@@ -89,6 +90,15 @@ class _MobileScreenshotFlashState extends ConsumerState<MobileScreenshotFlash>
   Timer? _autoDismissTimer;
   Timer? _copiedTimer;
 
+  /// The preview's picture, whose place Markup's picture grows from.
+  final GlobalKey _previewKey = GlobalKey();
+
+  /// Markup is starting: the preview stays until its window is up, so the
+  /// picture does not blink out in between.
+  bool _handingOver = false;
+  Timer? _handOverTimer;
+  ProviderSubscription<bool>? _markupShown;
+
   @override
   void initState() {
     super.initState();
@@ -117,6 +127,8 @@ class _MobileScreenshotFlashState extends ConsumerState<MobileScreenshotFlash>
 
   @override
   void dispose() {
+    _handOverTimer?.cancel();
+    _markupShown?.close();
     _autoDismissTimer?.cancel();
     _copiedTimer?.cancel();
     unawaited(_shellActions.cancel());
@@ -137,8 +149,12 @@ class _MobileScreenshotFlashState extends ConsumerState<MobileScreenshotFlash>
     }
     _autoDismissTimer?.cancel();
     _copiedTimer?.cancel();
+    _handOverTimer?.cancel();
+    _markupShown?.close();
+    _markupShown = null;
     _dismissal.reset();
     setState(() {
+      _handingOver = false;
       _shelfVisible = true;
       _dismissing = false;
       _copiedFeedback = false;
@@ -271,17 +287,89 @@ class _MobileScreenshotFlashState extends ConsumerState<MobileScreenshotFlash>
     return w / h;
   }
 
+  /// The phone theme's roles Markup wears, as `role=rrggbb` pairs.
+  static String _markupColors(ColorScheme scheme) {
+    String hex(Color c) =>
+        (c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0');
+    return <String, Color>{
+      'surface': scheme.surface,
+      'surfaceContainer': scheme.surfaceContainer,
+      'onSurface': scheme.onSurface,
+      'primary': scheme.primary,
+      'onPrimary': scheme.onPrimary,
+      'secondaryFixed': scheme.secondaryFixed,
+      'onSecondaryFixed': scheme.onSecondaryFixed,
+      'outline': scheme.outline,
+    }.entries.map((e) => '${e.key}=${hex(e.value)}').join(',');
+  }
+
+  /// Opens the screenshot in Markup (denial-markup, its own window, as
+  /// Android opens Google Markup); the preview goes away.
   void _openScreenshot() {
-    if (_imageBytes == null) return;
+    final bytes = _imageBytes;
+    final path = _filePath;
+    if (bytes == null || path == null) return;
     Haptic.click.play();
     _autoDismissTimer?.cancel();
     _copiedTimer?.cancel();
+    final box = _previewKey.currentContext?.findRenderObject() as RenderBox?;
+    final from = box != null && box.hasSize
+        ? box.localToGlobal(Offset.zero) & box.size
+        : null;
+    ref.read(denialBridgeProvider).launchApplication(<String>[
+      'denial-markup',
+      '--colors',
+      _markupColors(phoneSchemeOf(context)),
+      if (from != null) ...[
+        '--from',
+        [
+          from.left,
+          from.top,
+          from.width,
+          from.height,
+        ].map((v) => v.toStringAsFixed(1)).join(','),
+      ],
+      path,
+    ]);
+    // Hidden once Markup's window is up (its picture then sits where the
+    // preview is), or after 3 s if it never comes.
+    final existing = {
+      for (final window in ref.read(referenceShellProvider).windows)
+        if (window.appId == _markupAppId) window.objectId,
+    };
+    setState(() => _handingOver = true);
+    _markupShown?.close();
+    _markupShown = ref.listenManual(
+      referenceShellProvider.select(
+        (state) => state.windows.any(
+          (window) =>
+              window.appId == _markupAppId &&
+              !existing.contains(window.objectId),
+        ),
+      ),
+      (_, shown) {
+        if (shown) _handedOver();
+      },
+    );
+    _handOverTimer?.cancel();
+    _handOverTimer = Timer(const Duration(seconds: 3), _handedOver);
+  }
+
+  static const String _markupAppId = 'org.denialwm.Markup';
+
+  void _handedOver() {
+    _handOverTimer?.cancel();
+    _markupShown?.close();
+    _markupShown = null;
+    if (!mounted || !_handingOver) return;
     setState(() {
-      _viewerOpen = true;
+      _handingOver = false;
       _shelfVisible = false;
       _dismissing = false;
       _copiedFeedback = false;
       _dragOffsetX = 0.0;
+      _imageBytes = null;
+      _filePath = null;
     });
   }
 
@@ -355,7 +443,7 @@ class _MobileScreenshotFlashState extends ConsumerState<MobileScreenshotFlash>
             bottom: math.max(bottomInset, 18.0 * dp) + 12.0 * dp,
             child: ShellInputRegion(
               debugLabel: 'screenshot shelf',
-              active: _shelfVisible && !_dismissing,
+              active: _shelfVisible && !_dismissing && !_handingOver,
               child: AnimatedBuilder(
                 animation: Listenable.merge([_entrance, _dismissal]),
                 builder: (context, child) {
@@ -374,10 +462,9 @@ class _MobileScreenshotFlashState extends ConsumerState<MobileScreenshotFlash>
                   final tx = _dismissing ? slideOut : _dragOffsetX;
                   final dragFade =
                       1.0 - ((-tx) / (260.0 * dp)).clamp(0.0, 0.85);
-                  final opacity = (enterT.clamp(0.0, 1.0) *
-                          (1.0 - dismissT) *
-                          dragFade)
-                      .clamp(0.0, 1.0);
+                  final opacity =
+                      (enterT.clamp(0.0, 1.0) * (1.0 - dismissT) * dragFade)
+                          .clamp(0.0, 1.0);
                   return Transform.translate(
                     offset: Offset(tx, 0),
                     child: Opacity(opacity: opacity, child: child),
@@ -448,6 +535,7 @@ class _MobileScreenshotFlashState extends ConsumerState<MobileScreenshotFlash>
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(12.0 * dp),
                               child: SizedBox(
+                                key: _previewKey,
                                 width: previewWidth,
                                 height: previewHeight,
                                 child: _imageBytes != null
@@ -544,90 +632,6 @@ class _MobileScreenshotFlashState extends ConsumerState<MobileScreenshotFlash>
               ),
             ),
           ),
-        if (_viewerOpen && _imageBytes != null)
-          Positioned.fill(
-            child: ShellInputRegion(
-              debugLabel: 'screenshot viewer',
-              active: _viewerOpen,
-              pointerPolicy: ShellPointerPolicy.fullScene,
-              child: ColoredBox(
-                color: const Color(0xFF000000),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    InteractiveViewer(
-                      minScale: 1.0,
-                      maxScale: 5.0,
-                      child: Center(
-                        child: Image.memory(
-                          _imageBytes!,
-                          fit: BoxFit.contain,
-                          gaplessPlayback: true,
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      top: math.max(padding.top, 24.0 * dp) + 8.0 * dp,
-                      left: 16.0 * dp,
-                      child: _ActionChip(
-                        icon: Icons.close_rounded,
-                        label: 'Close',
-                        dp: dp,
-                        fg: scheme.onSurface,
-                        bg: scheme.surfaceBright.withValues(alpha: 0.88),
-                        onTap: _closeViewer,
-                      ),
-                    ),
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: math.max(bottomInset, 18.0 * dp) + 16.0 * dp,
-                      child: Center(
-                        child: Container(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 8.0 * dp,
-                            vertical: 6.0 * dp,
-                          ),
-                          decoration: BoxDecoration(
-                            color: scheme.surfaceBright.withValues(alpha: 0.92),
-                            borderRadius: BorderRadius.circular(999.0),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _ActionChip(
-                                icon: _copiedFeedback
-                                    ? Icons.check_rounded
-                                    : Icons.content_copy_rounded,
-                                label: _copiedFeedback ? 'Copied' : 'Copy',
-                                dp: dp,
-                                fg: _copiedFeedback
-                                    ? scheme.onPrimaryContainer
-                                    : scheme.onSurface,
-                                bg: _copiedFeedback
-                                    ? scheme.primaryContainer
-                                    : scheme.surfaceContainerHigh,
-                                onTap: _copyScreenshot,
-                              ),
-                              SizedBox(width: 8.0 * dp),
-                              _ActionChip(
-                                icon: Icons.delete_outline_rounded,
-                                label: 'Delete',
-                                dp: dp,
-                                fg: scheme.onSurface,
-                                bg: scheme.surfaceContainerHigh,
-                                onTap: _deleteScreenshot,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
         if (flashActive)
           Positioned.fill(
             child: IgnorePointer(
@@ -636,9 +640,8 @@ class _MobileScreenshotFlashState extends ConsumerState<MobileScreenshotFlash>
                 builder: (context, _) {
                   final peak = reducedMotion ? 0.35 : 0.75;
                   return ColoredBox(
-                    color: const Color(
-                      0xFFFFFFFF,
-                    ).withValues(alpha: _flashAlpha.value * peak),
+                    color: const Color(0xFFFFFFFF)
+                        .withValues(alpha: _flashAlpha.value * peak),
                   );
                 },
               ),

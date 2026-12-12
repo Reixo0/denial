@@ -422,10 +422,7 @@ Widget _islandEventContent(
     scheme: scheme,
     onOpen: onOpen,
   ),
-  DynamicBarEventType.clipboard => _ClipboardCard(
-    event: event,
-    scheme: scheme,
-  ),
+  DynamicBarEventType.clipboard => _ClipboardCard(event: event, scheme: scheme),
   DynamicBarEventType.appSwitch => _AppSwitchCard(scheme: scheme),
   DynamicBarEventType.promoted when event.notification != null =>
     // SbnContentView: the notification as the shade draws it.
@@ -450,9 +447,8 @@ Widget _islandEventContent(
       if (event.clock case final clock?)
         DynamicBarClockText(
           clock: clock,
-          style: _titleMedium(scheme.onSurfaceVariant).copyWith(
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
+          style: _titleMedium(scheme.onSurfaceVariant)
+              .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
         ),
     ],
   ),
@@ -1228,10 +1224,7 @@ Widget? _notificationActionsRow(
         lower.contains('stop') ||
         lower.contains('delete') ||
         lower.contains('dismiss')) {
-      return (
-        isCall ? Icons.call_end : Icons.stop,
-        dynamicBarRed,
-      );
+      return (isCall ? Icons.call_end : Icons.stop, dynamicBarRed);
     }
     if (lower.contains('answer') || lower.contains('accept')) {
       return (Icons.call, dynamicBarGreen);
@@ -1296,11 +1289,7 @@ class _TimerCard extends ConsumerWidget {
     final card = _CardLayout(
       accent: accent,
       scheme: scheme,
-      icon: Icon(
-        event.icon ?? Icons.timer,
-        size: 26,
-        color: accent,
-      ),
+      icon: Icon(event.icon ?? Icons.timer, size: 26, color: accent),
       title: [
         Text(
           event.label.isNotEmpty ? event.label : 'Timer',
@@ -1311,9 +1300,12 @@ class _TimerCard extends ConsumerWidget {
         if (clock != null)
           DynamicBarClockText(
             clock: clock,
-            style: _type(20, 26, 600, accent).copyWith(
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
+            style: _type(
+              20,
+              26,
+              600,
+              accent,
+            ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
           ),
       ],
       trailing: _StatusChip(
@@ -1363,15 +1355,15 @@ class _RecordingCard extends ConsumerWidget {
         if (clock != null)
           DynamicBarClockText(
             clock: clock,
-            style: _type(18, 24, 600, accent).copyWith(
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
+            style: _type(
+              18,
+              24,
+              600,
+              accent,
+            ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
           )
         else
-          _StatusChip(
-            event.text.isNotEmpty ? event.text : 'Saved',
-            accent,
-          ),
+          _StatusChip(event.text.isNotEmpty ? event.text : 'Saved', accent),
       ],
       trailing: active ? _PulsingDot(color: accent) : null,
       actions: _notificationActionsRow(ref, event.notification, accent),
@@ -1416,9 +1408,12 @@ class _CallCard extends ConsumerWidget {
         if (clock != null)
           DynamicBarClockText(
             clock: clock,
-            style: _type(16, 22, 600, accent).copyWith(
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
+            style: _type(
+              16,
+              22,
+              600,
+              accent,
+            ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
           )
         else
           const _StatusChip('Incoming', accent),
@@ -1531,7 +1526,9 @@ class _ClipboardCard extends ConsumerWidget {
               scheme: scheme,
               onCopy: () {
                 unawaited(
-                  ref.read(clipboardHistoryProvider.notifier).activate(entry.id),
+                  ref
+                      .read(clipboardHistoryProvider.notifier)
+                      .activate(entry.id),
                 );
                 controller.collapse();
               },
@@ -1745,8 +1742,9 @@ class _AppSwitchTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final local =
-        ref.watch(localFlutterApplicationRegistryProvider)[window.appId];
+    final local = ref.watch(
+      localFlutterApplicationRegistryProvider,
+    )[window.appId];
     String? name = local?.title;
     String? iconPath;
     IconData? icon = local?.icon;
@@ -1754,7 +1752,7 @@ class _AppSwitchTile extends ConsumerWidget {
       final id = launcherAppIdentity(window.appId);
       final launcher = ref.watch(appLauncherProvider);
       final apps =
-          ref.watch(homeGridControllerProvider).value?.apps ??
+          ref.watch(homeGridControllerProvider).value?.known ??
           const <HomeGridItem>[];
       for (final item in apps) {
         final app = item.app;
@@ -1839,10 +1837,7 @@ class _AppSwitchTile extends ConsumerWidget {
               decoration: BoxDecoration(
                 color: dynamicBarRed,
                 shape: BoxShape.circle,
-                border: Border.all(
-                  color: const Color(0xE6FFFFFF),
-                  width: 1.5,
-                ),
+                border: Border.all(color: const Color(0xE6FFFFFF), width: 1.5),
               ),
               alignment: Alignment.center,
               child: const Icon(
