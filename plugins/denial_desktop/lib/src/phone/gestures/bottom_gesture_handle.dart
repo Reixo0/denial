@@ -26,7 +26,11 @@ import '../shade/status_bar.dart' show systemBarsOverLight;
 /// the apps still move takes them from where they are: sideways it holds
 /// the row, upward it lifts the app in front as the row settles.
 class BottomGestureHandle extends ConsumerStatefulWidget {
-  const BottomGestureHandle({super.key});
+  const BottomGestureHandle({super.key, this.overLight});
+
+  /// What the handle is over when that is not the app or home under the
+  /// system bars (the keyboard).
+  final bool? overLight;
 
   @override
   ConsumerState<BottomGestureHandle> createState() =>
@@ -255,34 +259,38 @@ class _BottomGestureHandleState extends ConsumerState<BottomGestureHandle>
               left: 0,
               right: 0,
               bottom: AndroidHomeHandle.bottomDp * _dp,
-            child: IgnorePointer(
-              child: Center(
-                child: RepaintBoundary(
-                  // InsetsController's bar animations: out over 340 ms
-                  // (FAST_OUT_LINEAR_IN), back over 275 ms; the bar moves
-                  // its own height, 24 dp, past the edge.
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween<double>(end: shell.hidden ? 1 : 0),
-                    duration: Duration(milliseconds: shell.hidden ? 340 : 275),
-                    curve: shell.hidden
-                        ? const Cubic(0.4, 0, 1, 1)
-                        : const Cubic(0.4, 0, 0.2, 1),
-                    builder: (context, hidden, handle) => Transform.translate(
-                      offset: Offset(0, hidden * 24 * _dp),
-                      child: handle,
-                    ),
-                    child: FadeTransition(
-                      opacity: _handleFade,
-                      child: AndroidHomeHandle(
-                        dp: _dp,
-                        overLight: systemBarsOverLight(context, ref),
+              child: IgnorePointer(
+                child: Center(
+                  child: RepaintBoundary(
+                    // InsetsController's bar animations: out over 340 ms
+                    // (FAST_OUT_LINEAR_IN), back over 275 ms; the bar moves
+                    // its own height, 24 dp, past the edge.
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween<double>(end: shell.hidden ? 1 : 0),
+                      duration: Duration(
+                        milliseconds: shell.hidden ? 340 : 275,
+                      ),
+                      curve: shell.hidden
+                          ? const Cubic(0.4, 0, 1, 1)
+                          : const Cubic(0.4, 0, 0.2, 1),
+                      builder: (context, hidden, handle) => Transform.translate(
+                        offset: Offset(0, hidden * 24 * _dp),
+                        child: handle,
+                      ),
+                      child: FadeTransition(
+                        opacity: _handleFade,
+                        child: AndroidHomeHandle(
+                          dp: _dp,
+                          overLight:
+                              widget.overLight ??
+                              systemBarsOverLight(context, ref),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
         ],
       ),
     );

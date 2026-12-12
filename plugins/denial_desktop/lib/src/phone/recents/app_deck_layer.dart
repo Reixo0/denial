@@ -1,3 +1,6 @@
+import '../keyboard/keyboard_card_ride.dart'
+    show KeyboardSnapshot, WindowStandIns;
+
 import 'package:denial_desktop/src/phone/recents/app_deck.dart';
 import 'package:denial_desktop/src/core/state/reference_shell_metrics.dart';
 
@@ -534,12 +537,18 @@ class _DeckCardState extends State<_DeckCard> with TickerProviderStateMixin {
       initialValue: 0,
     )..addListener(_checkGone);
     _pose = _CardPose(widget.pose, _throw, dp: widget.dp, ltr: widget.ltr);
+    WindowStandIns.instance.add(widget.window.objectId, _pose);
   }
 
   @override
   void didUpdateWidget(covariant _DeckCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.pose != oldWidget.pose) _pose.base = widget.pose;
+    if (widget.window.objectId != oldWidget.window.objectId) {
+      WindowStandIns.instance
+        ..remove(oldWidget.window.objectId, _pose)
+        ..add(widget.window.objectId, _pose);
+    }
     if (widget.clearAll != oldWidget.clearAll) {
       oldWidget.clearAll.removeListener(_throwAway);
       widget.clearAll.addListener(_throwAway);
@@ -551,6 +560,7 @@ class _DeckCardState extends State<_DeckCard> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    WindowStandIns.instance.remove(widget.window.objectId, _pose);
     widget.clearAll.removeListener(_throwAway);
     _menu.dispose();
     _pose.dispose();
@@ -695,9 +705,7 @@ class _DeckCardState extends State<_DeckCard> with TickerProviderStateMixin {
     final window = widget.window;
     // Match WindowTextureRect's own dimensions (width/height) so rotation
     // always agrees with the texture's buffer aspect ratio.
-    final w = window.width > 0
-        ? window.width.toDouble()
-        : window.surfaceWidth;
+    final w = window.width > 0 ? window.width.toDouble() : window.surfaceWidth;
     final h = window.height > 0
         ? window.height.toDouble()
         : window.surfaceHeight;
@@ -705,12 +713,19 @@ class _DeckCardState extends State<_DeckCard> with TickerProviderStateMixin {
     final contentSize = mismatched
         ? Size(viewSize.height, viewSize.width)
         : viewSize;
-    final child = _withDialogs(
-      context,
-      WindowSurface(
-        window: window,
-        contentPadding: ReferenceShellMetrics.appInsets(contentSize),
-      ),
+    final child = Stack(
+      fit: StackFit.expand,
+      children: [
+        _withDialogs(
+          context,
+          WindowSurface(
+            window: window,
+            contentPadding: ReferenceShellMetrics.appInsets(contentSize),
+          ),
+        ),
+        // Android's task snapshot keeps the keyboard the app was left with.
+        KeyboardSnapshot(objectId: window.objectId, enabled: !mismatched),
+      ],
     );
     // Keep a stable tree (quarterTurns 0 when matched) so rotating the display
     // while opening a card never unmounts WindowSurface / _WindowPlaneLayer.

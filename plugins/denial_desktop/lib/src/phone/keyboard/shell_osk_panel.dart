@@ -6,11 +6,15 @@ import 'package:flutter/material.dart' show Icons;
 import 'package:flutter/widgets.dart';
 
 import 'package:denial_flutter_sdk/localization.dart';
+import 'package:denial_flutter_sdk/models.dart';
 import 'package:denial_flutter_sdk/platform.dart';
-import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
+import 'package:denial_desktop/src/core/motion/android_motion.dart';
 import 'package:denial_desktop/src/core/state/reference_shell_metrics.dart';
+import 'package:denial_desktop/src/phone/shade/quick_settings_panel.dart'
+    show PixelShadeViewport;
+import 'package:denial_desktop/src/phone/theme/phone_scheme.dart';
 
 enum ShellOskKeyAction { text, key, space, backspace, enter, replace }
 
@@ -113,6 +117,12 @@ class ShellOskPanel extends StatefulWidget {
     this.onPcKeysChanged,
     this.autocorrect = true,
     this.terminal = false,
+    this.clipboardEntries = const [],
+    this.onPasteClipboardText,
+    this.onPinClipboardEntry,
+    this.onEditClipboardEntry,
+    this.onDeleteClipboardEntry,
+    this.onDismiss,
   });
 
   final ValueChanged<ShellOskKeyIntent>? onKey;
@@ -134,6 +144,24 @@ class ShellOskPanel extends StatefulWidget {
   /// has no Select all or Cut.
   final bool terminal;
 
+  /// Recent clipboard entries shown in the inline Gboard clipboard drawer.
+  final List<ClipboardHistoryEntry> clipboardEntries;
+
+  /// Inserts a chosen clipboard text entry into the focused editor.
+  final ValueChanged<String>? onPasteClipboardText;
+
+  /// Toggles pinned state on a clipboard entry.
+  final ValueChanged<ClipboardHistoryEntry>? onPinClipboardEntry;
+
+  /// Opens the clipboard editor for an entry.
+  final ValueChanged<ClipboardHistoryEntry>? onEditClipboardEntry;
+
+  /// Deletes a clipboard entry.
+  final ValueChanged<ClipboardHistoryEntry>? onDeleteClipboardEntry;
+
+  /// Collapses the software keyboard when the toolbar hide button is tapped.
+  final VoidCallback? onDismiss;
+
   /// A finger landed on a key.
   final VoidCallback? onKeyDown;
 
@@ -153,6 +181,14 @@ enum _Shift { off, once, locked }
 
 enum _AutoCapitals { none, sentences, words }
 
+enum _OskDrawer { none, tools, clipboard, emoji }
+
+enum _OskTool { clipboard, emoji, pcKeys, oneHanded, collapse }
+
+enum _OneHandedSide { none, right, left }
+
+enum _PopupAction { emoji, oneHanded, settings }
+
 /// zwp_text_input_v3 content hints and purposes the panel acts on.
 abstract final class _ContentType {
   static const hintCompletion = 0x1;
@@ -171,19 +207,31 @@ abstract final class _ContentType {
 }
 
 class _Touch {
-  _Touch(this.key, this.position);
+  _Touch(this.key, this.position) : origin = position;
 
   _PlacedKey key;
   Offset position;
+  final Offset origin;
   final Stopwatch held = Stopwatch()..start();
 
   /// The key already acted; lifting the finger only releases it.
   bool done = false;
+
+  /// Horizontal swipe gesture active (spacebar cursor move or backspace word delete).
+  bool swiping = false;
+  double swipeCarry = 0;
+
   Timer? longPress;
 
   /// Accented letters a long press opened, and the one under the finger.
   List<String>? accents;
   int accent = 0;
+
+  /// Action icons a long press on Enter or comma opened.
+  List<_PopupAction>? popupActions;
+
+  /// Long-press alternate PC key (e.g. Home/End/PgUp/PgDn) shown in popup.
+  String? pcLongPressKey;
 }
 
 /// A correction the next Backspace takes back.
@@ -221,7 +269,7 @@ const _layoutAccents = <String, Map<String, List<String>>>{
 };
 
 /// Every row but the bottom one is this much taller than it.
-const _tallRow = 1.067;
+const _tallRow = 1.04;
 
 const _separators = ' \n.,!?;:';
 
@@ -239,6 +287,14 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
   bool _visible = true;
 
   _OskLayer _layer = _OskLayer.letters;
+  _OskDrawer _drawer = _OskDrawer.none;
+  int _emojiCategory = 0;
+  _OneHandedSide _oneHanded = _OneHandedSide.none;
+  final List<_OskTool> _pinnedTools = [
+    _OskTool.clipboard,
+    _OskTool.pcKeys,
+    _OskTool.collapse,
+  ];
   _Shift _shift = _Shift.off;
 
   /// Shift was set by automatic capitals, which may also clear it.
@@ -314,6 +370,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     _visible = visible;
     // The mobile sheet is retained while hidden: each showing starts fresh.
     _releaseAll();
+    if (_drawer != _OskDrawer.none) _drawer = _OskDrawer.none;
     _beginEditor();
   }
 
@@ -356,7 +413,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     _strip.value = const [];
     _layer =
         active && _ContentType.numericPurposes.contains(input.contentPurpose)
-        ? _OskLayer.numbers
+        ? _OskLayer.numpad
         : _OskLayer.letters;
     _shiftAutomatic = false;
     _shift = active && input.contentHint & _ContentType.hintUppercase != 0
@@ -572,14 +629,40 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     });
   }
 
+  static const _periodLongPress = ['?', '!', ',', '-', ':', ';', '@', '/'];
+
   List<String> _accentsFor(_OskKeySpec spec) {
     if (spec.control != null) return const [];
+    final hint = spec.hint;
+    if (spec.value == '.') return _periodLongPress;
+    if (_layer == _OskLayer.numpad) {
+      return switch (spec.value) {
+        '+' => const ['('],
+        '-' => const [')'],
+        '*' => const ['/'],
+        _ => const [],
+      };
+    }
     final layout = _layoutAccents[widget.layout]?[spec.value];
-    if (!spec.isLetter) return layout ?? const [];
+    if (!spec.isLetter) {
+      return [?hint, ...?layout];
+    }
     return {
+      ?hint,
       ...?layout,
       for (final language in _languages) ...?_accents[language]?[spec.value],
     }.toList(growable: false);
+  }
+
+  String get _spaceLabel {
+    final primary = widget.layout.toUpperCase();
+    if (_languages.length > 1) {
+      final other = _languages
+          .map((l) => l.toUpperCase())
+          .firstWhere((l) => l != primary, orElse: () => '');
+      if (other.isNotEmpty) return '$primary · $other';
+    }
+    return primary;
   }
 
   Offset _touchOffset(_Touch touch) {
@@ -613,7 +696,14 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     widget.onKeyDown?.call();
     _pressed.press(key.spec);
     _popup.value = key.spec.showsPopup ? _Bubble(key) : null;
-    if (_accentsFor(key.spec).isNotEmpty) {
+    if (key.spec.control == _OskControl.enter) {
+      touch.longPress = Timer(_longPress, () => _openEnterPopup(touch));
+    } else if (key.spec.control == null && key.spec.value == ',') {
+      touch.longPress = Timer(_longPress, () => _openCommaPopup(touch));
+    } else if (key.spec.control == _OskControl.pcKey &&
+        key.spec.longPressKeyName != null) {
+      touch.longPress = Timer(_longPress, () => _openPcLongPressPopup(touch));
+    } else if (_accentsFor(key.spec).isNotEmpty) {
       touch.longPress = Timer(_longPress, () => _openAccents(touch));
     }
     switch (key.spec.control) {
@@ -639,20 +729,96 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
   void _touchMove(int pointer, Offset position) {
     final touch = _touches[pointer];
     final geometry = _geometry;
-    if (touch == null || touch.done || geometry == null) return;
+    if (touch == null || geometry == null) return;
+    // Spacebar horizontal cursor swipe (Gboard-style).
+    if (touch.key.spec.control == _OskControl.space) {
+      final dx = position.dx - touch.position.dx;
+      touch.position = position;
+      if (!touch.swiping) {
+        if ((position.dx - touch.origin.dx).abs() >= 16.0) {
+          touch.swiping = true;
+          touch.done = true;
+          touch.longPress?.cancel();
+          _recognizer.claim(pointer);
+          touch.swipeCarry = position.dx - touch.origin.dx;
+        } else {
+          return;
+        }
+      } else {
+        touch.swipeCarry += dx;
+      }
+      const step = 14.0;
+      while (touch.swipeCarry.abs() >= step) {
+        final right = touch.swipeCarry > 0;
+        touch.swipeCarry -= right ? step : -step;
+        widget.onKeyDown?.call();
+        _sendCursorKey(ShellOskKeyIntent.key(right ? 'Right' : 'Left'));
+      }
+      return;
+    }
+    // Backspace leftward swipe deletes by word.
+    if (touch.key.spec.control == _OskControl.backspace) {
+      final dx = position.dx - touch.position.dx;
+      touch.position = position;
+      if (!touch.swiping) {
+        if (touch.origin.dx - position.dx >= 28.0) {
+          touch.swiping = true;
+          _repeat?.cancel();
+          _repeat = null;
+          _recognizer.claim(pointer);
+          touch.swipeCarry = touch.origin.dx - position.dx;
+        } else {
+          return;
+        }
+      } else {
+        touch.swipeCarry -= dx;
+      }
+      const wordStep = 28.0;
+      while (touch.swipeCarry >= wordStep) {
+        touch.swipeCarry -= wordStep;
+        widget.onKeyDown?.call();
+        _sendCursorKey(const ShellOskKeyIntent.backspace(ctrl: true));
+      }
+      return;
+    }
+    if (touch.done) return;
+    final popupActions = touch.popupActions;
+    if (popupActions != null) {
+      final bubble = _Bubble.actions(touch.key, popupActions, touch.accent);
+      final cell = bubble.cellWidth;
+      final left = bubble.left(geometry.size.width);
+      final raw = ((position.dx - left) / cell - 0.5).clamp(
+        0.0,
+        (popupActions.length - 1).toDouble(),
+      );
+      final index = raw.round().clamp(0, popupActions.length - 1);
+      touch.accent = index;
+      _popup.value = _Bubble.actionsTracked(
+        touch.key,
+        popupActions,
+        index,
+        fingerSlot: raw,
+      );
+      return;
+    }
+    if (touch.pcLongPressKey != null) return;
     final accents = touch.accents;
     if (accents != null) {
       final bubble = _Bubble(touch.key, accents, 0);
       final cell = bubble.cellWidth;
       final left = bubble.left(geometry.size.width);
-      final index = ((position.dx - left) / cell).floor().clamp(
-        0,
-        accents.length - 1,
+      final raw = ((position.dx - left) / cell - 0.5).clamp(
+        0.0,
+        (accents.length - 1).toDouble(),
       );
-      if (index != touch.accent) {
-        touch.accent = index;
-        _popup.value = _Bubble(touch.key, accents, index);
-      }
+      final index = raw.round().clamp(0, accents.length - 1);
+      touch.accent = index;
+      _popup.value = _Bubble.tracked(
+        touch.key,
+        accents,
+        index,
+        fingerSlot: raw,
+      );
       return;
     }
     touch.position = position;
@@ -679,6 +845,91 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     touch.accent = 0;
     widget.onKeyDown?.call();
     _popup.value = _Bubble(touch.key, accents, 0);
+  }
+
+  void _openEnterPopup(_Touch touch) {
+    touch.longPress = null;
+    if (touch.done) return;
+    const actions = [_PopupAction.oneHanded, _PopupAction.emoji];
+    touch.popupActions = actions;
+    touch.accent = 1; // Emoji directly above Enter by default
+    widget.onKeyDown?.call();
+    _popup.value = _Bubble.actionsTracked(
+      touch.key,
+      actions,
+      1,
+      fingerSlot: 1.0,
+    );
+  }
+
+  void _openCommaPopup(_Touch touch) {
+    touch.longPress = null;
+    if (touch.done) return;
+    const actions = [
+      _PopupAction.emoji,
+      _PopupAction.oneHanded,
+      _PopupAction.settings,
+    ];
+    touch.popupActions = actions;
+    touch.accent = 0; // Emoji directly above comma by default
+    widget.onKeyDown?.call();
+    _popup.value = _Bubble.actionsTracked(
+      touch.key,
+      actions,
+      0,
+      fingerSlot: 0.0,
+    );
+  }
+
+  void _openPcLongPressPopup(_Touch touch) {
+    touch.longPress = null;
+    final altKey = touch.key.spec.longPressKeyName;
+    if (touch.done || altKey == null) return;
+    touch.pcLongPressKey = altKey;
+    final label = switch (altKey) {
+      'Prior' => 'PgUp',
+      'Next' => 'PgDn',
+      _ => altKey,
+    };
+    widget.onKeyDown?.call();
+    _popup.value = _Bubble.tracked(touch.key, [label], 0, fingerSlot: 0.0);
+  }
+
+  void _toggleOneHanded() {
+    widget.onKeyDown?.call();
+    setState(() {
+      _oneHanded = _oneHanded == _OneHandedSide.none
+          ? _OneHandedSide.right
+          : _OneHandedSide.none;
+    });
+  }
+
+  void _togglePinnedTool(_OskTool tool) {
+    widget.onKeyDown?.call();
+    setState(() {
+      if (_pinnedTools.contains(tool)) {
+        _pinnedTools.remove(tool);
+      } else if (_pinnedTools.length < 4) {
+        _pinnedTools.add(tool);
+      }
+    });
+  }
+
+  void _activateTool(_OskTool tool) {
+    switch (tool) {
+      case _OskTool.clipboard:
+        _toggleDrawer(_OskDrawer.clipboard);
+      case _OskTool.emoji:
+        _toggleDrawer(_OskDrawer.emoji);
+      case _OskTool.pcKeys:
+        _togglePcKeys();
+      case _OskTool.oneHanded:
+        setState(() => _drawer = _OskDrawer.none);
+        _toggleOneHanded();
+      case _OskTool.collapse:
+        setState(() => _drawer = _OskDrawer.none);
+        widget.onDismiss?.call();
+    }
   }
 
   void _touchUp(int pointer) {
@@ -730,6 +981,24 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
   }
 
   void _commit(_OskKeySpec spec, {_Touch? touch}) {
+    final popupActions = touch?.popupActions;
+    if (popupActions != null) {
+      final chosen = popupActions[touch!.accent];
+      switch (chosen) {
+        case _PopupAction.oneHanded:
+          _toggleOneHanded();
+        case _PopupAction.emoji:
+          setState(() => _drawer = _OskDrawer.emoji);
+        case _PopupAction.settings:
+          setState(() => _drawer = _OskDrawer.tools);
+      }
+      return;
+    }
+    final pcAlt = touch?.pcLongPressKey;
+    if (pcAlt != null) {
+      _sendPcKey(pcAlt);
+      return;
+    }
     final control = spec.control;
     if (control == _OskControl.pcKey) {
       _sendPcKey(spec.keyName!);
@@ -801,6 +1070,8 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
         _setLayer(_OskLayer.numbers);
       case _OskControl.extraSymbols:
         _setLayer(_OskLayer.symbols);
+      case _OskControl.numpad:
+        _setLayer(_OskLayer.numpad);
       case _OskControl.letters:
         _setLayer(_OskLayer.letters);
       case _OskControl.space:
@@ -926,39 +1197,87 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
         widget.layout == 'es' ? _spanishLetterRows : _letterRows,
       _OskLayer.numbers => _numberRows,
       _OskLayer.symbols => _extraSymbolRows,
+      _OskLayer.numpad => _numpadRows,
     };
     return _pcKeys ? [_pcKeyRow, ...rows] : rows;
+  }
+
+  void _toggleDrawer(_OskDrawer target) {
+    widget.onKeyDown?.call();
+    setState(() {
+      _drawer = _drawer == target ? _OskDrawer.none : target;
+    });
+  }
+
+  void _togglePcKeys() {
+    widget.onKeyDown?.call();
+    setState(() {
+      _pcKeys = !_pcKeys;
+      if (_drawer == _OskDrawer.clipboard || _drawer == _OskDrawer.emoji) {
+        _drawer = _OskDrawer.none;
+      }
+    });
+    widget.onPcKeysChanged?.call(_pcKeys);
+  }
+
+  void _insertEmoji(String emoji) {
+    widget.onKeyDown?.call();
+    widget.onKey?.call(ShellOskKeyIntent.text(emoji));
+    _update(() {
+      _forgetTyped();
+    });
+  }
+
+  void _insertClipboardText(String text) {
+    widget.onKeyDown?.call();
+    widget.onPasteClipboardText?.call(text);
+    setState(() => _drawer = _OskDrawer.none);
+    _update(_forgetTyped);
   }
 
   @override
   Widget build(BuildContext context) {
     final rows = _rows;
+    final screenSize = MediaQuery.sizeOf(context);
+    final dp = PixelShadeViewport.scaleFor(screenSize);
     final safeBottom = MediaQuery.paddingOf(context).bottom;
     final suggestions = widget.predictions == null ? null : _strip;
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final compact =
-            constraints.maxWidth < 560 || constraints.maxHeight < 390;
-        final stripHeight = suggestions == null
-            ? 0.0
-            : ReferenceShellMetrics.oskSuggestionStripHeight;
-        final horizontalPadding = compact ? 8.0 : 12.0;
+        final landscape = constraints.maxWidth > constraints.maxHeight * 1.6;
+        final oneHanded = !landscape && _oneHanded != _OneHandedSide.none;
+        final panelWidth = oneHanded
+            ? constraints.maxWidth * 0.82
+            : constraints.maxWidth;
+        final gutterWidth = constraints.maxWidth - panelWidth;
+        final stripHeight = ReferenceShellMetrics.oskSuggestionStripHeight;
+        final horizontalPadding = 4.5 * dp;
+        // Portrait: Gboard's key block (ReferenceShellMetrics.osk*).
         final padding = EdgeInsets.fromLTRB(
           horizontalPadding,
-          suggestions != null ? 2.0 : (compact ? 10.0 : 14.0),
+          (landscape ? 2.0 : ReferenceShellMetrics.oskKeysTopDp) * dp,
           horizontalPadding,
-          math.max(safeBottom + 6, compact ? 22.0 : 26.0),
+          math.max(
+            safeBottom + 6.0 * dp,
+            (landscape ? 10.0 : ReferenceShellMetrics.oskKeysBottomDp) * dp,
+          ),
         );
-        final keyGap = compact ? 5.0 : 6.0;
-        final rowGap = compact ? 6.0 : 7.0;
+        final keyGap = (oneHanded ? 4.0 : 5.0) * dp;
+        final rowGap =
+            (landscape
+                ? 5.5
+                : rows.length <= 4
+                ? ReferenceShellMetrics.oskRowGapDp
+                : 7.5) *
+            dp;
         final size = Size(
-          constraints.maxWidth,
+          panelWidth,
           math.max(0, constraints.maxHeight - stripHeight),
         );
-        final maxRowHeight = rows.length <= 4
-            ? (compact ? 78.0 : 88.0)
-            : (compact ? 70.0 : 76.0);
+        final maxRowHeight =
+            (rows.length <= 4 ? ReferenceShellMetrics.oskKeyHeightDp : 38.0) *
+            dp;
         // Rows always fit the panel, however short a landscape view makes it.
         final rowHeight =
             ((size.height - padding.vertical - rowGap * (rows.length - 1)) /
@@ -974,80 +1293,210 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
           rowHeight: rowHeight,
         );
 
-        final keys = Listener(
-          behavior: HitTestBehavior.opaque,
-          onPointerDown: _recognizer.addPointer,
-          child: SizedBox.fromSize(
+        final Widget body;
+        if (_drawer == _OskDrawer.clipboard) {
+          body = SizedBox.fromSize(
             size: size,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Positioned.fill(
-                  child: RepaintBoundary(
-                    child: ListenableBuilder(
-                      listenable: _pressed,
-                      builder: (context, _) => Stack(
-                        children: [
-                          for (final key in geometry.keys)
-                            Positioned.fromRect(
-                              rect: key.rect,
-                              child: _OskKeyCap(
-                                spec: key.spec,
-                                shift: _shift,
-                                ctrlArmed: _ctrlArmed,
-                                altArmed: _altArmed,
-                                pcKeys: _pcKeys,
-                                pressed: _pressed.contains(key.spec),
-                                onActivate: () => _commit(key.spec),
+            child: _ClipboardDrawer(
+              dp: dp,
+              entries: widget.clipboardEntries,
+              bottomPadding: padding.bottom,
+              onSelect: _insertClipboardText,
+              onPin: (entry) {
+                widget.onKeyDown?.call();
+                widget.onPinClipboardEntry?.call(entry);
+              },
+              onEdit: (entry) {
+                widget.onKeyDown?.call();
+                // The letters come back to type in the editor.
+                setState(() => _drawer = _OskDrawer.none);
+                widget.onEditClipboardEntry?.call(entry);
+              },
+              onDelete: (entry) {
+                widget.onKeyDown?.call();
+                widget.onDeleteClipboardEntry?.call(entry);
+              },
+              onPasteFallback: () {
+                _sendEdit(_OskEdit.paste);
+                setState(() => _drawer = _OskDrawer.none);
+              },
+            ),
+          );
+        } else if (_drawer == _OskDrawer.emoji) {
+          body = SizedBox.fromSize(
+            size: size,
+            child: _EmojiDrawer(
+              dp: dp,
+              categoryIndex: _emojiCategory,
+              bottomPadding: padding.bottom,
+              onCategoryChanged: (index) {
+                widget.onKeyDown?.call();
+                setState(() => _emojiCategory = index);
+              },
+              onSelect: _insertEmoji,
+              onBackspace: () {
+                widget.onKeyDown?.call();
+                _backspace();
+              },
+              onClose: () => _toggleDrawer(_OskDrawer.none),
+            ),
+          );
+        } else if (_drawer == _OskDrawer.tools) {
+          body = SizedBox.fromSize(
+            size: size,
+            child: _ToolsDrawer(
+              dp: dp,
+              terminal: widget.terminal,
+              pcKeys: _pcKeys,
+              oneHanded: _oneHanded != _OneHandedSide.none,
+              pinnedTools: _pinnedTools,
+              bottomPadding: padding.bottom,
+              onEdit: (edit) {
+                _sendEdit(edit);
+                setState(() => _drawer = _OskDrawer.none);
+              },
+              onActivateTool: _activateTool,
+              onTogglePin: _togglePinnedTool,
+            ),
+          );
+        } else {
+          final spaceLabel = _spaceLabel;
+          body = Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: _recognizer.addPointer,
+            child: SizedBox.fromSize(
+              size: size,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned.fill(
+                    child: RepaintBoundary(
+                      child: ListenableBuilder(
+                        listenable: _pressed,
+                        builder: (context, _) => Stack(
+                          children: [
+                            for (final key in geometry.keys)
+                              Positioned.fromRect(
+                                rect: key.rect,
+                                child: _OskKeyCap(
+                                  dp: dp,
+                                  spec: key.spec,
+                                  shift: _shift,
+                                  ctrlArmed: _ctrlArmed,
+                                  altArmed: _altArmed,
+                                  pcKeys: _pcKeys,
+                                  spaceLabel: spaceLabel,
+                                  pressed: _pressed.contains(key.spec),
+                                  onActivate: () => _commit(key.spec),
+                                ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-                ValueListenableBuilder<_Bubble?>(
-                  valueListenable: _popup,
-                  builder: (context, bubble, _) => bubble == null
-                      ? const Positioned(left: 0, top: 0, child: SizedBox())
-                      : _KeyPopup(
-                          bubble: bubble,
-                          capital: _shift != _Shift.off,
-                          width: size.width,
-                        ),
-                ),
-              ],
-            ),
-          ),
-        );
-        if (suggestions == null) return keys;
-        return Column(
-          children: [
-            SizedBox(
-              height: stripHeight,
-              child: ValueListenableBuilder<List<String>>(
-                valueListenable: suggestions,
-                builder: (context, words, _) => AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 180),
-                  switchInCurve: Curves.easeOut,
-                  switchOutCurve: Curves.easeIn,
-                  child: words.isEmpty
-                      // No word to suggest for: the editing shortcuts instead.
-                      ? _EditStrip(
-                          key: ValueKey(('edit', widget.terminal)),
-                          terminal: widget.terminal,
-                          onEdit: _sendEdit,
-                        )
-                      : _SuggestionStrip(
-                          key: const ValueKey('words'),
-                          words: words,
-                          onSelected: _pickSuggestion,
-                        ),
-                ),
+                  ValueListenableBuilder<_Bubble?>(
+                    valueListenable: _popup,
+                    builder: (context, bubble, _) => bubble == null
+                        ? const Positioned(left: 0, top: 0, child: SizedBox())
+                        : _KeyPopup(
+                            dp: dp,
+                            bubble: bubble,
+                            capital: _shift != _Shift.off,
+                            width: size.width,
+                          ),
+                  ),
+                ],
               ),
             ),
-            keys,
-          ],
+          );
+        }
+
+        Widget buildToolbar(List<String> words) {
+          if (_drawer != _OskDrawer.none) {
+            final title = switch (_drawer) {
+              _OskDrawer.clipboard => 'Clipboard',
+              _OskDrawer.emoji => 'Emoji',
+              _OskDrawer.tools => 'Tools',
+              _OskDrawer.none => '',
+            };
+            return _DrawerHeaderStrip(
+              key: ValueKey(('drawer', _drawer)),
+              dp: dp,
+              title: title,
+              onBack: () => _toggleDrawer(_OskDrawer.none),
+              onDismiss: widget.onDismiss,
+            );
+          }
+          if (words.isNotEmpty) {
+            return _SuggestionStrip(
+              key: const ValueKey('words'),
+              dp: dp,
+              words: words,
+              onSelected: _pickSuggestion,
+              onTools: () => _toggleDrawer(_OskDrawer.tools),
+            );
+          }
+          return _GboardToolbar(
+            key: const ValueKey('gboard-toolbar'),
+            dp: dp,
+            pcKeys: _pcKeys,
+            oneHanded: _oneHanded != _OneHandedSide.none,
+            pinnedTools: _pinnedTools,
+            onTools: () => _toggleDrawer(_OskDrawer.tools),
+            onActivateTool: _activateTool,
+          );
+        }
+
+        final mainPanel = SizedBox(
+          width: panelWidth,
+          child: Column(
+            children: [
+              SizedBox(
+                height: stripHeight,
+                child: suggestions == null
+                    ? buildToolbar(const [])
+                    : ValueListenableBuilder<List<String>>(
+                        valueListenable: suggestions,
+                        builder: (context, words, _) => AnimatedSwitcher(
+                          duration: androidDuration(140),
+                          switchInCurve:
+                              AndroidInterpolators.standardDecelerate,
+                          switchOutCurve:
+                              AndroidInterpolators.standardAccelerate,
+                          child: buildToolbar(words),
+                        ),
+                      ),
+              ),
+              body,
+            ],
+          ),
+        );
+
+        if (!oneHanded) return mainPanel;
+
+        final gutter = _OneHandedGutter(
+          dp: dp,
+          width: gutterWidth,
+          onRight: _oneHanded == _OneHandedSide.right,
+          onExpand: () {
+            widget.onKeyDown?.call();
+            setState(() => _oneHanded = _OneHandedSide.none);
+          },
+          onFlipSide: () {
+            widget.onKeyDown?.call();
+            setState(() {
+              _oneHanded = _oneHanded == _OneHandedSide.right
+                  ? _OneHandedSide.left
+                  : _OneHandedSide.right;
+            });
+          },
+        );
+
+        return Row(
+          children: _oneHanded == _OneHandedSide.right
+              ? [gutter, mainPanel]
+              : [mainPanel, gutter],
         );
       },
     );
@@ -1272,20 +1721,24 @@ class _OskGeometry {
 
 class _OskKeyCap extends StatelessWidget {
   const _OskKeyCap({
+    required this.dp,
     required this.spec,
     required this.shift,
     required this.ctrlArmed,
     this.altArmed = false,
     this.pcKeys = false,
+    this.spaceLabel = 'EN',
     required this.pressed,
     required this.onActivate,
   });
 
+  final double dp;
   final _OskKeySpec spec;
   final _Shift shift;
   final bool ctrlArmed;
   final bool altArmed;
   final bool pcKeys;
+  final String spaceLabel;
   final bool pressed;
 
   /// Types the key for assistive technology, which has no touch.
@@ -1294,8 +1747,8 @@ class _OskKeyCap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final control = spec.control;
-    final theme = context.shellTheme;
-    final accent = ShellTheme.of(context).accent;
+    final scheme = phoneSchemeOf(context);
+    final isDark = scheme.brightness == Brightness.dark;
     final selected = spec.isSelected(
       shift: shift,
       ctrlArmed: ctrlArmed,
@@ -1303,28 +1756,180 @@ class _OskKeyCap extends StatelessWidget {
       pcKeys: pcKeys,
     );
     final capital = shift != _Shift.off;
-    var background = selected
-        ? theme.accentPalette.container
-        : control == _OskControl.space
-        ? context.shellColors.surfaceContainerHighest
-        : control != null
-        ? context.shellColors.surfaceContainer
-        : context.shellColors.surfaceContainerHigh;
+    final isPill = spec.pill;
+    final isEnter = control == _OskControl.enter;
+    final isSpace = control == _OskControl.space;
+    final isShift = control == _OskControl.shift;
+    final isNumpadSpace = isSpace && spec.icon != null;
+    final isPcKey =
+        control == _OskControl.pcKey ||
+        control == _OskControl.ctrl ||
+        control == _OskControl.alt;
+    final isCommaOrPeriod =
+        control == null &&
+        (spec.value == ',' ||
+            spec.value == '.' ||
+            spec.value == '<' ||
+            spec.value == '>');
+    final isModifier =
+        spec.modifierStyle ||
+        (control != null && (!isSpace || isNumpadSpace) && !isEnter) ||
+        isCommaOrPeriod;
+
+    Color background;
+    Color foreground;
+    if (isEnter) {
+      background = scheme.primaryContainer;
+      foreground = scheme.onPrimaryContainer;
+    } else if (selected && !isShift) {
+      // Shift keeps its secondaryContainer key cap on Gboard; only the arrow
+      // glyph fills inside when Shift/Caps Lock is active.
+      background = scheme.primary;
+      foreground = scheme.onPrimary;
+    } else if (isModifier) {
+      background = scheme.secondaryContainer;
+      foreground = scheme.onSecondaryContainer;
+    } else {
+      background = isDark
+          ? scheme.surfaceContainerHigh
+          : scheme.surfaceContainerLowest;
+      foreground = isSpace ? scheme.onSurfaceVariant : scheme.onSurface;
+    }
+
     if (pressed) {
       background = Color.lerp(
         background,
-        selected ? theme.accentPalette.onContainer : accent,
-        0.4,
+        isEnter || (selected && !isShift) ? foreground : scheme.primary,
+        isEnter || (selected && !isShift) ? 0.16 : 0.28,
       )!;
     }
-    final foreground = selected
-        ? theme.accentPalette.onContainer
-        : control == null || pressed
-        ? context.shellColors.panelText
-        : context.shellColors.textSecondary;
-    final icon = control == _OskControl.shift && shift == _Shift.locked
-        ? Icons.keyboard_capslock_rounded
-        : spec.icon;
+
+    final radius = isPill
+        ? BorderRadius.circular(999)
+        : BorderRadius.circular(
+            (isShift ||
+                    control == _OskControl.backspace ||
+                    control == _OskControl.extraSymbols ||
+                    control == _OskControl.symbols)
+                ? 8.5 * dp
+                : 6.5 * dp,
+          );
+    final icon = spec.icon;
+    final hint = spec.hint;
+
+    Widget content;
+    if (isSpace && !isNumpadSpace) {
+      content = Center(
+        child: Text(
+          spaceLabel,
+          softWrap: false,
+          style: ShellText.cardTitle.copyWith(
+            color: foreground,
+            fontSize: 13.5 * dp,
+            fontWeight: FontWeight.w500,
+            letterSpacing: 0.4,
+            height: 1,
+          ),
+        ),
+      );
+    } else if (isShift) {
+      content = Center(
+        child: _GboardShiftIcon(
+          shift: shift,
+          color: foreground,
+          size: 25.0 * dp,
+        ),
+      );
+    } else if (control == _OskControl.numpad) {
+      content = Center(
+        child: Text(
+          '12\n34',
+          textAlign: TextAlign.center,
+          style: ShellText.cardTitle.copyWith(
+            color: foreground,
+            fontSize: 12.5 * dp,
+            fontWeight: FontWeight.w500,
+            height: 1.05,
+            letterSpacing: 0.6,
+          ),
+        ),
+      );
+    } else if (icon != null) {
+      content = Center(
+        child: Icon(
+          icon,
+          color: foreground,
+          size: (isEnter ? 25.0 : 23.5) * dp,
+        ),
+      );
+    } else {
+      content = Center(
+        child: _OskKeyLabel(
+          dp: dp,
+          label: spec.labelText(
+            capital: capital,
+            ctrlArmed: ctrlArmed,
+            l10n: context.l10n,
+          ),
+          color: foreground,
+          isPill:
+              isPill ||
+              control == _OskControl.extraSymbols ||
+              control == _OskControl.symbols,
+          isPc: isPcKey,
+        ),
+      );
+    }
+
+    if (hint != null) {
+      content = Stack(
+        fit: StackFit.expand,
+        children: [
+          content,
+          Positioned(
+            top: 2.5 * dp,
+            right: 4.0 * dp,
+            child: Text(
+              hint,
+              softWrap: false,
+              style: ShellText.cardTitle.copyWith(
+                color: scheme.onSurfaceVariant.withValues(alpha: 0.85),
+                fontSize: 10.0 * dp,
+                fontWeight: FontWeight.w500,
+                height: 1,
+              ),
+            ),
+          ),
+        ],
+      );
+    } else if (control == null && spec.value == ',') {
+      // Subtle Gboard smiley hint above comma for long-press emoji.
+      content = Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned(
+            top: 5.5 * dp,
+            left: 0,
+            right: 0,
+            child: Icon(
+              Icons.sentiment_satisfied_alt_rounded,
+              size: 11.5 * dp,
+              color: foreground.withValues(alpha: 0.72),
+            ),
+          ),
+          Align(
+            alignment: const Alignment(0, 0.35),
+            child: _OskKeyLabel(
+              dp: dp,
+              label: ',',
+              color: foreground,
+              isPill: false,
+              isPc: false,
+            ),
+          ),
+        ],
+      );
+    }
 
     return Semantics(
       button: true,
@@ -1334,53 +1939,136 @@ class _OskKeyCap extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: background,
-          borderRadius: theme.borderRadius(12),
-          border: Border.all(
-            color: selected || pressed
-                ? accent
-                : context.shellColors.hairlineSoft,
-          ),
-        ),
-        child: Center(
-          child: icon == null
-              ? _OskKeyLabel(
-                  label: spec.labelText(
-                    capital: capital,
-                    ctrlArmed: ctrlArmed,
-                    l10n: context.l10n,
+          borderRadius: radius,
+          boxShadow: isDark
+              ? null
+              : const [
+                  BoxShadow(
+                    color: Color(0x1A000000),
+                    blurRadius: 0.5,
+                    offset: Offset(0, 1),
                   ),
-                  color: foreground,
-                  isWide: spec.flex >= 28,
-                )
-              : Icon(icon, color: foreground, size: 30),
+                ],
         ),
+        child: content,
       ),
     );
   }
 }
 
-class _OskKeyLabel extends StatelessWidget {
-  const _OskKeyLabel({
-    required this.label,
+/// Authentic Gboard Shift (Mayús) glyph: chunky hollow arrow when off,
+/// filled arrow when once, filled arrow with underline bar when Caps Lock.
+class _GboardShiftIcon extends StatelessWidget {
+  const _GboardShiftIcon({
+    required this.shift,
     required this.color,
-    required this.isWide,
+    required this.size,
   });
 
-  final String label;
+  final _Shift shift;
   final Color color;
-  final bool isWide;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
+    return CustomPaint(
+      size: Size.square(size),
+      painter: _GboardShiftPainter(shift: shift, color: color),
+    );
+  }
+}
+
+class _GboardShiftPainter extends CustomPainter {
+  const _GboardShiftPainter({required this.shift, required this.color});
+
+  final _Shift shift;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final filled = shift != _Shift.off;
+    final locked = shift == _Shift.locked;
+
+    // Gboard's arrow (owner's phone): 23 x 22 dp over its stroke at a
+    // 25 dp size, stem 22-78% of the width, wings at 54% of the height,
+    // a 2 dp stroke. Caps lock lifts it over the bar.
+    final bottomY = locked ? h * 0.72 : h * 0.902;
+    final shoulderY = locked ? h * 0.40 : h * 0.494;
+    final tipY = locked ? h * 0.04 : h * 0.098;
+
+    final path = Path()
+      ..moveTo(w * 0.50, tipY)
+      ..lineTo(w * 0.924, shoulderY)
+      ..lineTo(w * 0.72, shoulderY)
+      ..lineTo(w * 0.72, bottomY)
+      ..lineTo(w * 0.28, bottomY)
+      ..lineTo(w * 0.28, shoulderY)
+      ..lineTo(w * 0.076, shoulderY)
+      ..close();
+
+    final paint = Paint()
+      ..color = color
+      ..style = filled ? PaintingStyle.fill : PaintingStyle.stroke
+      ..strokeWidth = w * 0.08
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round
+      ..isAntiAlias = true;
+
+    canvas.drawPath(path, paint);
+
+    if (locked) {
+      final bar = Paint()
+        ..color = color
+        ..style = PaintingStyle.fill
+        ..isAntiAlias = true;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTRB(w * 0.26, h * 0.82, w * 0.74, h * 0.91),
+          Radius.circular(h * 0.045),
+        ),
+        bar,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GboardShiftPainter old) =>
+      old.shift != shift || old.color != color;
+}
+
+class _OskKeyLabel extends StatelessWidget {
+  const _OskKeyLabel({
+    required this.dp,
+    required this.label,
+    required this.color,
+    this.isPill = false,
+    this.isPc = false,
+  });
+
+  final double dp;
+  final String label;
+  final Color color;
+  final bool isPill;
+  final bool isPc;
+
+  @override
+  Widget build(BuildContext context) {
+    final fontSize = isPc
+        ? 14.5 * dp
+        : isPill
+        ? 15.5 * dp
+        : 22.5 * dp;
     final style = ShellText.cardTitle.copyWith(
       color: color,
-      fontSize: isWide ? 22.5 : 25,
-      fontWeight: isWide ? FontWeight.w700 : FontWeight.w600,
+      fontSize: fontSize,
+      fontWeight: (isPill || isPc) ? FontWeight.w500 : FontWeight.w400,
       height: 1,
     );
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
+      padding: EdgeInsets.symmetric(horizontal: 3 * dp),
       child: FittedBox(
         fit: BoxFit.scaleDown,
         child: Text(label, softWrap: false, style: style),
@@ -1389,18 +2077,47 @@ class _OskKeyLabel extends StatelessWidget {
   }
 }
 
-/// What shows above a held key: its character, or the accented letters
-/// a long press offered with the chosen one lit.
+/// What shows above a held key: its character, accented/digit choices, or
+/// long-press action icons (emoji / one-handed / settings).
 class _Bubble {
-  const _Bubble(this.placed, [this.choices, this.selected = 0]);
+  const _Bubble(this.placed, [this.choices, this.selected = 0])
+    : actions = null,
+      fingerSlot = null;
+
+  const _Bubble.tracked(
+    this.placed,
+    this.choices,
+    this.selected, {
+    required this.fingerSlot,
+  }) : actions = null;
+
+  const _Bubble.actions(this.placed, this.actions, [this.selected = 0])
+    : choices = null,
+      fingerSlot = null;
+
+  const _Bubble.actionsTracked(
+    this.placed,
+    this.actions,
+    this.selected, {
+    required this.fingerSlot,
+  }) : choices = null;
 
   final _PlacedKey placed;
   final List<String>? choices;
+  final List<_PopupAction>? actions;
   final int selected;
 
-  int get _count => choices?.length ?? 1;
+  /// Continuous finger position in slot units (0 .. count - 1) so the circular
+  /// selection highlight glides smoothly and follows the finger.
+  final double? fingerSlot;
 
-  double get cellWidth => math.max(placed.rect.width + 12, 48.0);
+  int get _count => actions?.length ?? choices?.length ?? 1;
+
+  bool get isMulti => actions != null || choices != null;
+
+  /// A key's width and a bit, never wider than a letter key's popup (about
+  /// 46 dp): a wide key such as Enter must not stretch its options.
+  double get cellWidth => (placed.rect.width + 14).clamp(58.0, 68.0);
 
   double get width => cellWidth * _count;
 
@@ -1411,11 +2128,13 @@ class _Bubble {
 
 class _KeyPopup extends StatelessWidget {
   const _KeyPopup({
+    required this.dp,
     required this.bubble,
     required this.capital,
     required this.width,
   });
 
+  final double dp;
   final _Bubble bubble;
   final bool capital;
   final double width;
@@ -1423,67 +2142,147 @@ class _KeyPopup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rect = bubble.placed.rect;
-    final popupHeight = rect.height * 1.15;
+    final cell = bubble.cellWidth;
+    final popupHeight = math.max(rect.height * 1.12, cell);
     final choices = bubble.choices;
-    String shown(String text) => capital ? text.toUpperCase() : text;
-    final labels = choices == null
-        ? [bubble.placed.spec.outputText(capital: capital)]
-        : [for (final choice in choices) shown(choice)];
+    final actions = bubble.actions;
+    final scheme = phoneSchemeOf(context);
     final style = ShellText.cardTitle.copyWith(
-      color: context.shellColors.panelText,
-      fontSize: 37.5,
-      fontWeight: FontWeight.w600,
+      color: scheme.onSecondaryContainer,
+      fontSize: 28.0 * dp,
+      fontWeight: FontWeight.w400,
       height: 1,
     );
+
+    final count = bubble._count;
+    final hasSelection = bubble.isMulti;
+    final circleSize = math.min(cell, popupHeight) - 8 * dp;
+    // Blend 65% snapped slot + 35% live finger position so the circle follows
+    // the finger smoothly while settling cleanly onto each option.
+    final slotPos = bubble.fingerSlot != null
+        ? bubble.selected * 0.65 + bubble.fingerSlot! * 0.35
+        : bubble.selected.toDouble();
+    final indicatorLeft = slotPos * cell + (cell - circleSize) / 2;
+    final indicatorTop = (popupHeight - circleSize) / 2;
+
+    final List<Widget> cells;
+    if (actions != null) {
+      cells = [
+        for (var index = 0; index < actions.length; index++)
+          Expanded(
+            child: Center(
+              child: Icon(
+                switch (actions[index]) {
+                  _PopupAction.oneHanded => Icons.smartphone_rounded,
+                  _PopupAction.emoji => Icons.emoji_emotions_outlined,
+                  _PopupAction.settings => Icons.settings_outlined,
+                },
+                size: 24 * dp,
+                color: index == bubble.selected
+                    ? scheme.onPrimary
+                    : scheme.onSecondaryContainer,
+              ),
+            ),
+          ),
+      ];
+    } else {
+      String shown(String text) => capital ? text.toUpperCase() : text;
+      final labels = choices == null
+          ? [bubble.placed.spec.outputText(capital: capital)]
+          : [for (final choice in choices) shown(choice)];
+      cells = [
+        for (var index = 0; index < labels.length; index++)
+          Expanded(
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 4 * dp),
+                  child: Text(
+                    labels[index],
+                    softWrap: false,
+                    // Words (Home, PgUp) take a smaller size than letters.
+                    style:
+                        (labels[index].characters.length > 1
+                                ? style.copyWith(fontSize: 17.0 * dp)
+                                : style)
+                            .copyWith(
+                              color: hasSelection && index == bubble.selected
+                                  ? scheme.onPrimary
+                                  : null,
+                            ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ];
+    }
+
+    // A one-word popup (Home, PgUp) grows into a pill around its text.
+    final wordLabel =
+        actions == null &&
+            count == 1 &&
+            (choices?.first ?? '').characters.length > 1
+        ? choices!.first
+        : null;
+    final wordWidth = wordLabel == null
+        ? 0.0
+        : (TextPainter(
+            text: TextSpan(
+              text: wordLabel,
+              style: style.copyWith(fontSize: 17.0 * dp),
+            ),
+            textDirection: TextDirection.ltr,
+            maxLines: 1,
+          )..layout()).width;
+    final totalWidth = count == 1
+        ? math.max(popupHeight, wordWidth + 32 * dp)
+        : bubble.width;
+    final left = count == 1
+        ? (rect.center.dx - totalWidth / 2)
+              .clamp(0.0, math.max(0.0, width - totalWidth))
+              .toDouble()
+        : bubble.left(width);
+
     return Positioned(
-      left: bubble.left(width),
-      top: rect.top - popupHeight - 6,
-      width: bubble.width,
+      left: left,
+      top: rect.top - popupHeight - 8 * dp,
+      width: totalWidth,
       height: popupHeight,
       child: IgnorePointer(
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: context.shellColors.surfaceContainerHighest,
-            borderRadius: context.shellTheme.borderRadius(14),
-            border: Border.all(color: context.shellColors.hairline),
+            color: scheme.secondaryContainer,
+            borderRadius: BorderRadius.circular(999),
             boxShadow: const [
               BoxShadow(
                 color: Color(0x40000000),
                 blurRadius: 12,
-                offset: Offset(0, 3),
+                offset: Offset(0, 4),
               ),
             ],
           ),
-          child: Row(
+          child: Stack(
             children: [
-              for (var index = 0; index < labels.length; index++)
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: choices != null && index == bubble.selected
-                            ? context.shellTheme.accentPalette.container
-                            : null,
-                        borderRadius: context.shellTheme.borderRadius(10),
-                      ),
-                      child: Center(
-                        child: Text(
-                          labels[index],
-                          softWrap: false,
-                          style: choices != null && index == bubble.selected
-                              ? style.copyWith(
-                                  color: context
-                                      .shellTheme
-                                      .accentPalette
-                                      .onContainer,
-                                )
-                              : style,
-                        ),
-                      ),
+              if (hasSelection)
+                AnimatedPositioned(
+                  duration: androidDuration(85),
+                  curve: AndroidInterpolators.standardDecelerate,
+                  left: count == 1 ? indicatorTop : indicatorLeft,
+                  top: indicatorTop,
+                  width: count == 1
+                      ? totalWidth - 2 * indicatorTop
+                      : circleSize,
+                  height: circleSize,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: scheme.primary,
+                      borderRadius: BorderRadius.circular(999),
                     ),
                   ),
                 ),
+              Positioned.fill(child: Row(children: cells)),
             ],
           ),
         ),
@@ -1512,172 +2311,40 @@ enum _OskEdit {
   };
 }
 
-/// Select all, Cut, Copy and Paste, where suggestions show while a word is
-/// typed. A terminal gets Copy and Paste.
-class _EditStrip extends StatelessWidget {
-  const _EditStrip({super.key, required this.terminal, required this.onEdit});
-
-  final bool terminal;
-  final ValueChanged<_OskEdit> onEdit;
-
-  @override
-  Widget build(BuildContext context) {
-    final edits = terminal
-        ? const [_OskEdit.copy, _OskEdit.paste]
-        : _OskEdit.values;
-    final color = context.shellColors.panelText;
-    final divider = SizedBox(
-      width: 1,
-      height: 26,
-      child: ColoredBox(color: context.shellColors.hairline),
-    );
-    return Row(
-      children: [
-        for (var index = 0; index < edits.length; index++) ...[
-          if (index > 0) divider,
-          Expanded(
-            child: _EditButton(
-              edit: edits[index],
-              color: color,
-              onTap: () => onEdit(edits[index]),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-/// One edit shortcut. A press dips it and lights a pill behind it, so a
-/// tap that shows nothing in the app still answers.
-class _EditButton extends StatefulWidget {
-  const _EditButton({
-    required this.edit,
-    required this.color,
-    required this.onTap,
-  });
-
-  final _OskEdit edit;
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  State<_EditButton> createState() => _EditButtonState();
-}
-
-class _EditButtonState extends State<_EditButton> {
-  /// A quick tap still shows its dip for this long.
-  static const Duration _minimumPress = Duration(milliseconds: 110);
-
-  bool _pressed = false;
-  final _held = Stopwatch();
-  Timer? _release;
-
-  @override
-  void dispose() {
-    _release?.cancel();
-    super.dispose();
-  }
-
-  // The finger itself, not the tap recognizer, which reports a quick tap's
-  // press only as it ends.
-  void _down(PointerDownEvent _) {
-    _release?.cancel();
-    _held
-      ..reset()
-      ..start();
-    if (!_pressed) setState(() => _pressed = true);
-  }
-
-  void _up(PointerEvent _) {
-    final left = _minimumPress - _held.elapsed;
-    _release?.cancel();
-    _release = Timer(left.isNegative ? Duration.zero : left, () {
-      if (mounted) setState(() => _pressed = false);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final edit = widget.edit;
-    return Semantics(
-      button: true,
-      label: edit.label,
-      excludeSemantics: true,
-      child: Listener(
-        onPointerDown: _down,
-        onPointerUp: _up,
-        onPointerCancel: _up,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
-            child: AnimatedContainer(
-              duration: Duration(milliseconds: _pressed ? 60 : 220),
-              curve: Curves.easeOut,
-              decoration: BoxDecoration(
-                color: widget.color.withValues(alpha: _pressed ? 0.14 : 0),
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: AnimatedScale(
-                scale: _pressed ? 0.9 : 1,
-                duration: Duration(milliseconds: _pressed ? 80 : 260),
-                curve: _pressed ? Curves.easeOut : Curves.easeOutBack,
-                child: Center(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(edit.icon, size: 20, color: widget.color),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          edit.label,
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.ellipsis,
-                          style: ShellText.cardTitle.copyWith(
-                            color: widget.color,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w500,
-                            height: 1,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Three suggestions, the one a space commits in the middle.
+/// Three suggestions, with the 4-square tools icon on the left (matching Gboard).
 class _SuggestionStrip extends StatelessWidget {
   const _SuggestionStrip({
     super.key,
+    required this.dp,
     required this.words,
     required this.onSelected,
+    required this.onTools,
   });
 
+  final double dp;
   final List<String> words;
   final ValueChanged<String>? onSelected;
+  final VoidCallback onTools;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = phoneSchemeOf(context);
     String? at(int index) => index < words.length ? words[index] : null;
     final slots = [at(1), at(0), at(2)];
     final divider = SizedBox(
       width: 1,
-      height: 26,
-      child: ColoredBox(color: context.shellColors.hairline),
+      height: 18 * dp,
+      child: ColoredBox(color: scheme.outlineVariant.withValues(alpha: 0.7)),
     );
     return Row(
       children: [
+        _ToolbarIconButton(
+          dp: dp,
+          icon: Icons.grid_view_rounded,
+          semanticLabel: 'Tools',
+          color: scheme.onSurfaceVariant,
+          onTap: onTools,
+        ),
         for (var index = 0; index < slots.length; index++) ...[
           if (index > 0) divider,
           Expanded(
@@ -1688,17 +2355,20 @@ class _SuggestionStrip extends StatelessWidget {
                   : () => onSelected!(slots[index]!),
               child: Center(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  padding: EdgeInsets.symmetric(horizontal: 8 * dp),
                   child: Text(
                     slots[index] ?? '',
                     maxLines: 1,
                     softWrap: false,
                     overflow: TextOverflow.ellipsis,
                     style: ShellText.cardTitle.copyWith(
-                      color: context.shellColors.panelText,
-                      // The letter keys' label size.
-                      fontSize: 25,
-                      fontWeight: FontWeight.w400,
+                      color: index == 1
+                          ? scheme.onSurface
+                          : scheme.onSurfaceVariant,
+                      fontSize: 17.0 * dp,
+                      fontWeight: index == 1
+                          ? FontWeight.w600
+                          : FontWeight.w400,
                       height: 1,
                     ),
                   ),
@@ -1712,12 +2382,1159 @@ class _SuggestionStrip extends StatelessWidget {
   }
 }
 
-enum _OskLayer { letters, numbers, symbols }
+IconData _toolIcon(_OskTool tool) => switch (tool) {
+  _OskTool.clipboard => Icons.assignment_outlined,
+  _OskTool.emoji => Icons.emoji_emotions_outlined,
+  _OskTool.pcKeys => Icons.keyboard_outlined,
+  _OskTool.oneHanded => Icons.smartphone_rounded,
+  _OskTool.collapse => Icons.keyboard_arrow_down_rounded,
+};
+
+String _toolLabel(_OskTool tool) => switch (tool) {
+  _OskTool.clipboard => 'Clipboard',
+  _OskTool.emoji => 'Emoji',
+  _OskTool.pcKeys => 'PC keys',
+  _OskTool.oneHanded => 'One-handed',
+  _OskTool.collapse => 'Hide',
+};
+
+/// Gboard-style top icon toolbar shown when no word is being suggested.
+class _GboardToolbar extends StatelessWidget {
+  const _GboardToolbar({
+    super.key,
+    required this.dp,
+    required this.pcKeys,
+    required this.oneHanded,
+    required this.pinnedTools,
+    required this.onTools,
+    required this.onActivateTool,
+  });
+
+  final double dp;
+  final bool pcKeys;
+  final bool oneHanded;
+  final List<_OskTool> pinnedTools;
+  final VoidCallback onTools;
+  final ValueChanged<_OskTool> onActivateTool;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = phoneSchemeOf(context);
+    final iconColor = scheme.onSurfaceVariant;
+    return Row(
+      children: [
+        Expanded(
+          child: _ToolbarIconButton(
+            dp: dp,
+            icon: Icons.grid_view_rounded,
+            semanticLabel: 'Tools',
+            color: iconColor,
+            onTap: onTools,
+          ),
+        ),
+        for (final tool in pinnedTools)
+          Expanded(
+            child: _ToolbarIconButton(
+              dp: dp,
+              icon: _toolIcon(tool),
+              semanticLabel: _toolLabel(tool),
+              color:
+                  (tool == _OskTool.pcKeys && pcKeys) ||
+                      (tool == _OskTool.oneHanded && oneHanded)
+                  ? scheme.onPrimaryContainer
+                  : iconColor,
+              fill:
+                  (tool == _OskTool.pcKeys && pcKeys) ||
+                      (tool == _OskTool.oneHanded && oneHanded)
+                  ? scheme.primaryContainer
+                  : null,
+              onTap: () => onActivateTool(tool),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _DrawerHeaderStrip extends StatelessWidget {
+  const _DrawerHeaderStrip({
+    super.key,
+    required this.dp,
+    required this.title,
+    required this.onBack,
+    this.onDismiss,
+  });
+
+  final double dp;
+  final String title;
+  final VoidCallback onBack;
+  final VoidCallback? onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = phoneSchemeOf(context);
+    return Row(
+      children: [
+        _ToolbarIconButton(
+          dp: dp,
+          icon: Icons.arrow_back_rounded,
+          semanticLabel: 'Back',
+          color: scheme.onSurfaceVariant,
+          onTap: onBack,
+        ),
+        SizedBox(width: 4 * dp),
+        Expanded(
+          child: Text(
+            title,
+            style: ShellText.cardTitle.copyWith(
+              color: scheme.onSurface,
+              fontSize: 16.5 * dp,
+              fontWeight: FontWeight.w500,
+              height: 1,
+            ),
+          ),
+        ),
+        if (onDismiss != null)
+          _ToolbarIconButton(
+            dp: dp,
+            icon: Icons.keyboard_arrow_down_rounded,
+            semanticLabel: 'Hide keyboard',
+            color: scheme.onSurfaceVariant,
+            onTap: onDismiss!,
+          ),
+      ],
+    );
+  }
+}
+
+class _ToolbarIconButton extends StatelessWidget {
+  const _ToolbarIconButton({
+    required this.dp,
+    required this.icon,
+    required this.semanticLabel,
+    required this.color,
+    this.fill,
+    required this.onTap,
+  });
+
+  final double dp;
+  final IconData icon;
+  final String semanticLabel;
+  final Color color;
+  final Color? fill;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          width: 48 * dp,
+          height: 44 * dp,
+          child: Center(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: fill,
+                borderRadius: BorderRadius.circular(18 * dp),
+              ),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: 10 * dp,
+                  vertical: 5 * dp,
+                ),
+                child: Icon(icon, size: 22.5 * dp, color: color),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Inline Gboard-style clipboard history panel with 2-column dynamic-height
+/// cards and long-press action menu (Paste / Pin / Edit / Delete).
+class _ClipboardDrawer extends StatefulWidget {
+  const _ClipboardDrawer({
+    required this.dp,
+    required this.entries,
+    required this.bottomPadding,
+    required this.onSelect,
+    required this.onPin,
+    required this.onEdit,
+    required this.onDelete,
+    required this.onPasteFallback,
+  });
+
+  final double dp;
+  final List<ClipboardHistoryEntry> entries;
+  final double bottomPadding;
+  final ValueChanged<String> onSelect;
+  final ValueChanged<ClipboardHistoryEntry> onPin;
+  final ValueChanged<ClipboardHistoryEntry> onEdit;
+  final ValueChanged<ClipboardHistoryEntry> onDelete;
+  final VoidCallback onPasteFallback;
+
+  @override
+  State<_ClipboardDrawer> createState() => _ClipboardDrawerState();
+}
+
+class _ClipboardDrawerState extends State<_ClipboardDrawer> {
+  int? _selectedId;
+
+  @override
+  Widget build(BuildContext context) {
+    final dp = widget.dp;
+    final scheme = phoneSchemeOf(context);
+    final isDark = scheme.brightness == Brightness.dark;
+    final textEntries = widget.entries
+        .where((e) => !e.isImage && e.preview.trim().isNotEmpty)
+        .take(24)
+        .toList(growable: false);
+    if (textEntries.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: EdgeInsets.only(bottom: widget.bottomPadding),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.assignment_outlined,
+                size: 32 * dp,
+                color: scheme.onSurfaceVariant,
+              ),
+              SizedBox(height: 8 * dp),
+              Text(
+                'No copied text yet',
+                style: ShellText.cardTitle.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  fontSize: 15 * dp,
+                  fontWeight: FontWeight.w400,
+                ),
+              ),
+              SizedBox(height: 12 * dp),
+              GestureDetector(
+                onTap: widget.onPasteFallback,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: scheme.secondaryContainer,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 18 * dp,
+                      vertical: 9 * dp,
+                    ),
+                    child: Text(
+                      'Paste',
+                      style: ShellText.cardTitle.copyWith(
+                        color: scheme.onSecondaryContainer,
+                        fontSize: 14.5 * dp,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final selectedEntry = _selectedId == null
+        ? null
+        : textEntries.cast<ClipboardHistoryEntry?>().firstWhere(
+            (e) => e?.id == _selectedId,
+            orElse: () => null,
+          );
+
+    // Pinned entries first, then recent; balanced into 2 masonry columns.
+    final ordered = [
+      ...textEntries.where((e) => e.pinned),
+      ...textEntries.where((e) => !e.pinned),
+    ];
+    final left = <ClipboardHistoryEntry>[];
+    final right = <ClipboardHistoryEntry>[];
+    var leftWeight = 0;
+    var rightWeight = 0;
+    for (final entry in ordered) {
+      final weight = (entry.preview.length ~/ 22).clamp(1, 6) + 2;
+      if (leftWeight <= rightWeight) {
+        left.add(entry);
+        leftWeight += weight;
+      } else {
+        right.add(entry);
+        rightWeight += weight;
+      }
+    }
+
+    Widget buildCard(ClipboardHistoryEntry entry) {
+      final selected = selectedEntry?.id == entry.id;
+      return Padding(
+        padding: EdgeInsets.only(bottom: 8 * dp),
+        child: GestureDetector(
+          onTap: () {
+            if (_selectedId != null) {
+              setState(() => _selectedId = null);
+            } else {
+              widget.onSelect(entry.preview);
+            }
+          },
+          onLongPress: () => setState(() => _selectedId = entry.id),
+          child: AnimatedScale(
+            scale: selected ? 1.04 : 1.0,
+            duration: androidDuration(150),
+            curve: AndroidInterpolators.emphasizedDecelerate,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: isDark
+                    ? scheme.surfaceContainerHigh
+                    : scheme.surfaceContainerLowest,
+                borderRadius: BorderRadius.circular(12 * dp),
+                border: selected
+                    ? Border.all(color: scheme.primary, width: 2 * dp)
+                    : null,
+                boxShadow: selected
+                    ? const [
+                        BoxShadow(
+                          color: Color(0x44000000),
+                          blurRadius: 14,
+                          offset: Offset(0, 4),
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: 12 * dp,
+                  vertical: 10 * dp,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      entry.preview,
+                      maxLines: 6,
+                      overflow: TextOverflow.ellipsis,
+                      style: ShellText.cardTitle.copyWith(
+                        color: scheme.onSurface,
+                        fontSize: 14.5 * dp,
+                        fontWeight: FontWeight.w400,
+                        height: 1.3,
+                      ),
+                    ),
+                    if (entry.pinned) ...[
+                      SizedBox(height: 4 * dp),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Icon(
+                          Icons.push_pin_rounded,
+                          size: 13 * dp,
+                          color: scheme.primary,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Stack(
+      children: [
+        GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: _selectedId != null
+              ? () => setState(() => _selectedId = null)
+              : null,
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              8 * dp,
+              4 * dp,
+              8 * dp,
+              widget.bottomPadding + (selectedEntry != null ? 56 * dp : 0),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [for (final entry in left) buildCard(entry)],
+                  ),
+                ),
+                SizedBox(width: 8 * dp),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [for (final entry in right) buildCard(entry)],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (selectedEntry != null)
+          Positioned(
+            left: 10 * dp,
+            right: 10 * dp,
+            bottom: widget.bottomPadding + 4 * dp,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: scheme.secondaryContainer,
+                borderRadius: BorderRadius.circular(999),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x48000000),
+                    blurRadius: 16,
+                    offset: Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: 8 * dp,
+                  vertical: 4 * dp,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    _ClipboardActionPill(
+                      dp: dp,
+                      icon: Icons.content_paste_rounded,
+                      label: 'Paste',
+                      color: scheme.onSecondaryContainer,
+                      onTap: () {
+                        setState(() => _selectedId = null);
+                        widget.onSelect(selectedEntry.preview);
+                      },
+                    ),
+                    _ClipboardActionPill(
+                      dp: dp,
+                      icon: selectedEntry.pinned
+                          ? Icons.push_pin_rounded
+                          : Icons.push_pin_outlined,
+                      label: selectedEntry.pinned ? 'Unpin' : 'Pin',
+                      color: scheme.onSecondaryContainer,
+                      onTap: () {
+                        setState(() => _selectedId = null);
+                        widget.onPin(selectedEntry);
+                      },
+                    ),
+                    _ClipboardActionPill(
+                      dp: dp,
+                      icon: Icons.edit_outlined,
+                      label: 'Edit',
+                      color: scheme.onSecondaryContainer,
+                      onTap: () {
+                        setState(() => _selectedId = null);
+                        widget.onEdit(selectedEntry);
+                      },
+                    ),
+                    _ClipboardActionPill(
+                      dp: dp,
+                      icon: Icons.delete_outline_rounded,
+                      label: 'Delete',
+                      color: scheme.error,
+                      onTap: () {
+                        setState(() => _selectedId = null);
+                        widget.onDelete(selectedEntry);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _ClipboardActionPill extends StatelessWidget {
+  const _ClipboardActionPill({
+    required this.dp,
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  final double dp;
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: 10 * dp, vertical: 8 * dp),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 18 * dp, color: color),
+            SizedBox(width: 5 * dp),
+            Text(
+              label,
+              style: ShellText.cardTitle.copyWith(
+                color: color,
+                fontSize: 13.5 * dp,
+                fontWeight: FontWeight.w500,
+                height: 1,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Gboard 4-square tools menu: quick edit actions + pinnable toolbar tools.
+class _ToolsDrawer extends StatelessWidget {
+  const _ToolsDrawer({
+    required this.dp,
+    required this.terminal,
+    required this.pcKeys,
+    required this.oneHanded,
+    required this.pinnedTools,
+    required this.bottomPadding,
+    required this.onEdit,
+    required this.onActivateTool,
+    required this.onTogglePin,
+  });
+
+  final double dp;
+  final bool terminal;
+  final bool pcKeys;
+  final bool oneHanded;
+  final List<_OskTool> pinnedTools;
+  final double bottomPadding;
+  final ValueChanged<_OskEdit> onEdit;
+  final ValueChanged<_OskTool> onActivateTool;
+  final ValueChanged<_OskTool> onTogglePin;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = phoneSchemeOf(context);
+    final isDark = scheme.brightness == Brightness.dark;
+    final edits = terminal
+        ? const [_OskEdit.copy, _OskEdit.paste]
+        : _OskEdit.values;
+    final cardBg = isDark
+        ? scheme.surfaceContainerHigh
+        : scheme.surfaceContainerLowest;
+
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(10 * dp, 4 * dp, 10 * dp, bottomPadding),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              for (var i = 0; i < edits.length; i++) ...[
+                if (i > 0) SizedBox(width: 6 * dp),
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () => onEdit(edits[i]),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: scheme.secondaryContainer,
+                        borderRadius: BorderRadius.circular(12 * dp),
+                      ),
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 6 * dp,
+                          vertical: 10 * dp,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              edits[i].icon,
+                              size: 18 * dp,
+                              color: scheme.onSecondaryContainer,
+                            ),
+                            SizedBox(width: 5 * dp),
+                            Flexible(
+                              child: Text(
+                                edits[i].label,
+                                maxLines: 1,
+                                softWrap: false,
+                                overflow: TextOverflow.ellipsis,
+                                style: ShellText.cardTitle.copyWith(
+                                  color: scheme.onSecondaryContainer,
+                                  fontSize: 13.5 * dp,
+                                  fontWeight: FontWeight.w500,
+                                  height: 1,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          SizedBox(height: 10 * dp),
+          Wrap(
+            spacing: 8 * dp,
+            runSpacing: 8 * dp,
+            children: [
+              for (final tool in _OskTool.values)
+                _ToolCard(
+                  dp: dp,
+                  tool: tool,
+                  active:
+                      (tool == _OskTool.pcKeys && pcKeys) ||
+                      (tool == _OskTool.oneHanded && oneHanded),
+                  pinned: pinnedTools.contains(tool),
+                  cardBg: cardBg,
+                  onTap: () => onActivateTool(tool),
+                  onTogglePin: () => onTogglePin(tool),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ToolCard extends StatelessWidget {
+  const _ToolCard({
+    required this.dp,
+    required this.tool,
+    required this.active,
+    required this.pinned,
+    required this.cardBg,
+    required this.onTap,
+    required this.onTogglePin,
+  });
+
+  final double dp;
+  final _OskTool tool;
+  final bool active;
+  final bool pinned;
+  final Color cardBg;
+  final VoidCallback onTap;
+  final VoidCallback onTogglePin;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = phoneSchemeOf(context);
+    return GestureDetector(
+      onTap: onTap,
+      child: SizedBox(
+        width: 118 * dp,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: active ? scheme.primaryContainer : cardBg,
+            borderRadius: BorderRadius.circular(14 * dp),
+          ),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(10 * dp, 8 * dp, 6 * dp, 10 * dp),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      _toolIcon(tool),
+                      size: 22 * dp,
+                      color: active
+                          ? scheme.onPrimaryContainer
+                          : scheme.onSurface,
+                    ),
+                    const Spacer(),
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: onTogglePin,
+                      child: Padding(
+                        padding: EdgeInsets.all(4 * dp),
+                        child: Icon(
+                          pinned
+                              ? Icons.push_pin_rounded
+                              : Icons.push_pin_outlined,
+                          size: 16 * dp,
+                          color: pinned
+                              ? scheme.primary
+                              : scheme.onSurfaceVariant.withValues(alpha: 0.6),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                SizedBox(height: 6 * dp),
+                Text(
+                  _toolLabel(tool),
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: ShellText.cardTitle.copyWith(
+                    color: active
+                        ? scheme.onPrimaryContainer
+                        : scheme.onSurface,
+                    fontSize: 13.5 * dp,
+                    fontWeight: FontWeight.w500,
+                    height: 1,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OneHandedGutter extends StatelessWidget {
+  const _OneHandedGutter({
+    required this.dp,
+    required this.width,
+    required this.onRight,
+    required this.onExpand,
+    required this.onFlipSide,
+  });
+
+  final double dp;
+  final double width;
+  final bool onRight;
+  final VoidCallback onExpand;
+  final VoidCallback onFlipSide;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = phoneSchemeOf(context);
+    return SizedBox(
+      width: width,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          _ToolbarIconButton(
+            dp: dp,
+            icon: Icons.open_in_full_rounded,
+            semanticLabel: 'Full width keyboard',
+            color: scheme.onSurfaceVariant,
+            onTap: onExpand,
+          ),
+          SizedBox(height: 16 * dp),
+          _ToolbarIconButton(
+            dp: dp,
+            icon: onRight
+                ? Icons.chevron_left_rounded
+                : Icons.chevron_right_rounded,
+            semanticLabel: 'Switch one-handed side',
+            color: scheme.onSurfaceVariant,
+            onTap: onFlipSide,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmojiCategory {
+  const _EmojiCategory(this.icon, this.label, this.emojis);
+
+  final IconData icon;
+  final String label;
+  final List<String> emojis;
+}
+
+const _emojiCategories = <_EmojiCategory>[
+  _EmojiCategory(Icons.sentiment_satisfied_alt_rounded, 'Smileys', [
+    '😀',
+    '😃',
+    '😄',
+    '😁',
+    '😆',
+    '😅',
+    '🤣',
+    '😂',
+    '🙂',
+    '😉',
+    '😊',
+    '😇',
+    '🥰',
+    '😍',
+    '🤩',
+    '😘',
+    '😋',
+    '😛',
+    '😜',
+    '🤪',
+    '😝',
+    '🤑',
+    '🤗',
+    '🤭',
+    '🤫',
+    '🤔',
+    '🤐',
+    '🤨',
+    '😐',
+    '😑',
+    '😶',
+    '😏',
+    '😒',
+    '🙄',
+    '😬',
+    '😮‍💨',
+    '😌',
+    '😔',
+    '😪',
+    '😴',
+    '😷',
+    '🤒',
+    '🤕',
+    '🤢',
+    '🤮',
+    '🤧',
+    '🥵',
+    '🥶',
+    '🤯',
+    '🤠',
+    '🥳',
+    '😎',
+    '🤓',
+    '🧐',
+    '😕',
+    '😟',
+    '🙁',
+    '😮',
+    '😯',
+    '😲',
+    '😳',
+    '🥺',
+    '😦',
+    '😨',
+    '😰',
+    '😥',
+    '😢',
+    '😭',
+    '😱',
+    '😖',
+    '😣',
+    '😞',
+    '😤',
+    '😡',
+    '😠',
+    '🤬',
+    '💀',
+    '☠️',
+    '💩',
+    '🤡',
+  ]),
+  _EmojiCategory(Icons.thumb_up_alt_outlined, 'Gestures', [
+    '👋',
+    '🤚',
+    '✋',
+    '🖖',
+    '👌',
+    '🤌',
+    '🤏',
+    '✌️',
+    '🤞',
+    '🤟',
+    '🤘',
+    '🤙',
+    '👈',
+    '👉',
+    '👆',
+    '👇',
+    '☝️',
+    '👍',
+    '👎',
+    '✊',
+    '👊',
+    '🤛',
+    '🤜',
+    '👏',
+    '🙌',
+    '👐',
+    '🤲',
+    '🤝',
+    '🙏',
+    '💪',
+    '🫶',
+    '🫡',
+    '🤦',
+    '🤷',
+    '🙋',
+    '🙆',
+    '🙅',
+    '💃',
+    '🕺',
+    '👀',
+  ]),
+  _EmojiCategory(Icons.favorite_border_rounded, 'Hearts & Symbols', [
+    '❤️',
+    '🧡',
+    '💛',
+    '💚',
+    '💙',
+    '💜',
+    '🖤',
+    '🤍',
+    '🤎',
+    '💔',
+    '❤️‍🔥',
+    '💕',
+    '💞',
+    '💓',
+    '💗',
+    '💖',
+    '💘',
+    '💝',
+    '✨',
+    '⭐',
+    '🌟',
+    '💫',
+    '🔥',
+    '💥',
+    '💯',
+    '💢',
+    '💬',
+    '💭',
+    '💤',
+    '🎉',
+    '🎊',
+    '🎈',
+    '✅',
+    '❌',
+    '❓',
+    '❗',
+    '⚠️',
+    '🔔',
+    '🎵',
+    '🎶',
+  ]),
+  _EmojiCategory(Icons.pets_rounded, 'Nature & Food', [
+    '🐶',
+    '🐱',
+    '🐭',
+    '🐹',
+    '🐰',
+    '🦊',
+    '🐻',
+    '🐼',
+    '🐨',
+    '🐯',
+    '🦁',
+    '🐮',
+    '🐷',
+    '🐸',
+    '🐵',
+    '🐔',
+    '🐧',
+    '🐦',
+    '🦆',
+    '🦉',
+    '🦄',
+    '🐝',
+    '🦋',
+    '🐢',
+    '☀️',
+    '🌙',
+    '⭐',
+    '☁️',
+    '🌧️',
+    '⛈️',
+    '🌈',
+    '❄️',
+    '🍎',
+    '🍕',
+    '🍔',
+    '🍟',
+    '🌮',
+    '🍣',
+    '🍜',
+    '🍩',
+    '🍪',
+    '🎂',
+    '🍰',
+    '☕',
+    '🍵',
+    '🍺',
+    '🍷',
+    '🥂',
+  ]),
+  _EmojiCategory(Icons.sports_esports_outlined, 'Objects & Fun', [
+    '🎮',
+    '🕹️',
+    '🎲',
+    '🎯',
+    '🏆',
+    '🥇',
+    '⚽',
+    '🏀',
+    '🏈',
+    '⚾',
+    '🎾',
+    '🏐',
+    '🎳',
+    '🎸',
+    '🎧',
+    '🎤',
+    '📱',
+    '💻',
+    '⌨️',
+    '🖥️',
+    '📷',
+    '🎥',
+    '💡',
+    '🔋',
+    '🔑',
+    '🔒',
+    '📦',
+    '📝',
+    '📅',
+    '📌',
+    '📎',
+    '✂️',
+    '🚗',
+    '✈️',
+    '🚀',
+    '🛸',
+    '🏠',
+    '🌍',
+    '⏰',
+    '🎁',
+  ]),
+];
+
+/// Inline Gboard-style emoji picker with category tabs and ABC / Backspace bar.
+class _EmojiDrawer extends StatelessWidget {
+  const _EmojiDrawer({
+    required this.dp,
+    required this.categoryIndex,
+    required this.bottomPadding,
+    required this.onCategoryChanged,
+    required this.onSelect,
+    required this.onBackspace,
+    required this.onClose,
+  });
+
+  final double dp;
+  final int categoryIndex;
+  final double bottomPadding;
+  final ValueChanged<int> onCategoryChanged;
+  final ValueChanged<String> onSelect;
+  final VoidCallback onBackspace;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = phoneSchemeOf(context);
+    final category =
+        _emojiCategories[categoryIndex.clamp(0, _emojiCategories.length - 1)];
+    return Column(
+      children: [
+        Expanded(
+          child: GridView.builder(
+            padding: EdgeInsets.symmetric(horizontal: 8 * dp, vertical: 4 * dp),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 7,
+              mainAxisSpacing: 4 * dp,
+              crossAxisSpacing: 4 * dp,
+            ),
+            itemCount: category.emojis.length,
+            itemBuilder: (context, index) {
+              final emoji = category.emojis[index];
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onSelect(emoji),
+                child: Center(
+                  child: Text(emoji, style: TextStyle(fontSize: 27 * dp)),
+                ),
+              );
+            },
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(8 * dp, 4 * dp, 8 * dp, bottomPadding),
+          child: SizedBox(
+            height: 44 * dp,
+            child: Row(
+              children: [
+                GestureDetector(
+                  onTap: onClose,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: scheme.secondaryContainer,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 15 * dp,
+                        vertical: 10 * dp,
+                      ),
+                      child: Text(
+                        'ABC',
+                        style: ShellText.cardTitle.copyWith(
+                          color: scheme.onSecondaryContainer,
+                          fontSize: 15 * dp,
+                          fontWeight: FontWeight.w500,
+                          height: 1,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                SizedBox(width: 4 * dp),
+                for (var i = 0; i < _emojiCategories.length; i++)
+                  Expanded(
+                    child: _ToolbarIconButton(
+                      dp: dp,
+                      icon: _emojiCategories[i].icon,
+                      semanticLabel: _emojiCategories[i].label,
+                      color: i == categoryIndex
+                          ? scheme.onPrimaryContainer
+                          : scheme.onSurfaceVariant,
+                      fill: i == categoryIndex ? scheme.primaryContainer : null,
+                      onTap: () => onCategoryChanged(i),
+                    ),
+                  ),
+                SizedBox(width: 4 * dp),
+                _ToolbarIconButton(
+                  dp: dp,
+                  icon: Icons.backspace_outlined,
+                  semanticLabel: 'Backspace',
+                  color: scheme.onSurfaceVariant,
+                  onTap: onBackspace,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+enum _OskLayer { letters, numbers, symbols, numpad }
 
 enum _OskControl {
   shift,
   symbols,
   extraSymbols,
+  numpad,
   letters,
   space,
   backspace,
@@ -1744,28 +3561,58 @@ class _OskRowData {
 }
 
 class _OskKeySpec {
-  const _OskKeySpec.text(this.value, {this.flex = 10})
-    : control = null,
-      icon = null,
-      keyName = null;
+  const _OskKeySpec.text(
+    this.value, {
+    this.flex = 10,
+    this.hint,
+    this.modifierStyle = false,
+  }) : control = null,
+       icon = null,
+       keyName = null,
+       longPressKeyName = null,
+       pill = false;
 
-  const _OskKeySpec.control(this.control, {this.icon, this.flex = 14})
-    : value = null,
-      keyName = null;
+  const _OskKeySpec.control(
+    this.control, {
+    this.icon,
+    this.flex = 14,
+    this.pill = false,
+  }) : value = null,
+       keyName = null,
+       longPressKeyName = null,
+       hint = null,
+       modifierStyle = false;
 
   /// A PC row key: [value] is its label, [keyName] the key it sends.
-  const _OskKeySpec.pc(this.keyName, {this.value, this.icon, this.flex = 10})
-    : control = _OskControl.pcKey;
+  const _OskKeySpec.pc(
+    this.keyName, {
+    this.value,
+    this.icon,
+    this.hint,
+    this.longPressKeyName,
+  }) : control = _OskControl.pcKey,
+       flex = 10,
+       pill = false,
+       modifierStyle = false;
 
-  const _OskKeySpec.modifier(this.control, this.value, {this.flex = 10})
+  const _OskKeySpec.modifier(this.control, this.value)
     : icon = null,
-      keyName = null;
+      keyName = null,
+      longPressKeyName = null,
+      flex = 10,
+      hint = null,
+      pill = false,
+      modifierStyle = false;
 
   final String? value;
   final String? keyName;
+  final String? longPressKeyName;
+  final String? hint;
   final _OskControl? control;
   final IconData? icon;
   final int flex;
+  final bool pill;
+  final bool modifierStyle;
 
   bool get isLetter {
     final text = value;
@@ -1816,6 +3663,7 @@ class _OskKeySpec {
         shift == _Shift.locked ? l10n.oskCapsLock : l10n.oskShift,
       _OskControl.symbols => l10n.oskNumbersAndSymbols,
       _OskControl.extraSymbols => l10n.oskMoreSymbols,
+      _OskControl.numpad => 'Number pad',
       _OskControl.letters => l10n.oskLetters,
       _OskControl.space => l10n.oskSpace,
       _OskControl.backspace => l10n.oskBackspace,
@@ -1882,16 +3730,16 @@ class _OskKeySpec {
 }
 
 const _qwertyTopRow = _OskRowData([
-  _OskKeySpec.text('q'),
-  _OskKeySpec.text('w'),
-  _OskKeySpec.text('e'),
-  _OskKeySpec.text('r'),
-  _OskKeySpec.text('t'),
-  _OskKeySpec.text('y'),
-  _OskKeySpec.text('u'),
-  _OskKeySpec.text('i'),
-  _OskKeySpec.text('o'),
-  _OskKeySpec.text('p'),
+  _OskKeySpec.text('q', hint: '1'),
+  _OskKeySpec.text('w', hint: '2'),
+  _OskKeySpec.text('e', hint: '3'),
+  _OskKeySpec.text('r', hint: '4'),
+  _OskKeySpec.text('t', hint: '5'),
+  _OskKeySpec.text('y', hint: '6'),
+  _OskKeySpec.text('u', hint: '7'),
+  _OskKeySpec.text('i', hint: '8'),
+  _OskKeySpec.text('o', hint: '9'),
+  _OskKeySpec.text('p', hint: '0'),
 ]);
 
 const _qwertyHomeRow = _OskRowData([
@@ -1922,7 +3770,7 @@ const _spanishHomeRow = _OskRowData([
 const _qwertyBottomRow = _OskRowData([
   _OskKeySpec.control(
     _OskControl.shift,
-    icon: Icons.keyboard_arrow_up_rounded,
+    icon: Icons.arrow_upward_rounded,
     flex: 15,
   ),
   _OskKeySpec.text('z'),
@@ -1934,29 +3782,21 @@ const _qwertyBottomRow = _OskRowData([
   _OskKeySpec.text('m'),
   _OskKeySpec.control(
     _OskControl.backspace,
-    icon: Icons.backspace_rounded,
+    icon: Icons.backspace_outlined,
     flex: 15,
   ),
 ]);
 
 const _letterSpaceRow = _OskRowData([
-  _OskKeySpec.control(_OskControl.symbols, flex: 17),
-  _OskKeySpec.control(
-    _OskControl.pcKeys,
-    icon: Icons.keyboard_rounded,
-    flex: 10,
-  ),
+  _OskKeySpec.control(_OskControl.symbols, flex: 15, pill: true),
   _OskKeySpec.text(',', flex: 10),
-  _OskKeySpec.control(
-    _OskControl.space,
-    icon: Icons.space_bar_rounded,
-    flex: 36,
-  ),
+  _OskKeySpec.control(_OskControl.space, flex: 48),
   _OskKeySpec.text('.', flex: 10),
   _OskKeySpec.control(
     _OskControl.enter,
     icon: Icons.keyboard_return_rounded,
     flex: 17,
+    pill: true,
   ),
 ]);
 
@@ -1975,23 +3815,40 @@ const _spanishLetterRows = [
   _letterSpaceRow,
 ];
 
-/// PC keys for terminals and editors. Ctrl and Alt hold for the next key;
-/// the keyboard's Shift applies to these keys too.
+/// Compact 8-key PC row for terminals and editors: full-size arrows with
+/// subtle corner hints and long-press popups for Home / PgDn / PgUp / End.
 const _pcKeyRow = _OskRowData([
   _OskKeySpec.pc('Escape', value: 'Esc'),
   _OskKeySpec.pc('Tab', icon: Icons.keyboard_tab_rounded),
   _OskKeySpec.modifier(_OskControl.ctrl, 'Ctrl'),
   _OskKeySpec.modifier(_OskControl.alt, 'Alt'),
-  _OskKeySpec.pc('Home', value: 'Home'),
-  _OskKeySpec.pc('End', value: 'End'),
-  _OskKeySpec.pc('Prior', value: 'PgUp'),
-  _OskKeySpec.pc('Next', value: 'PgDn'),
-  _OskKeySpec.pc('Left', icon: Icons.keyboard_arrow_left_rounded),
-  _OskKeySpec.pc('Up', icon: Icons.keyboard_arrow_up_rounded),
-  _OskKeySpec.pc('Down', icon: Icons.keyboard_arrow_down_rounded),
-  _OskKeySpec.pc('Right', icon: Icons.keyboard_arrow_right_rounded),
+  _OskKeySpec.pc(
+    'Left',
+    icon: Icons.keyboard_arrow_left_rounded,
+    hint: 'Home',
+    longPressKeyName: 'Home',
+  ),
+  _OskKeySpec.pc(
+    'Down',
+    icon: Icons.keyboard_arrow_down_rounded,
+    hint: 'PgDn',
+    longPressKeyName: 'Next',
+  ),
+  _OskKeySpec.pc(
+    'Up',
+    icon: Icons.keyboard_arrow_up_rounded,
+    hint: 'PgUp',
+    longPressKeyName: 'Prior',
+  ),
+  _OskKeySpec.pc(
+    'Right',
+    icon: Icons.keyboard_arrow_right_rounded,
+    hint: 'End',
+    longPressKeyName: 'End',
+  ),
 ]);
 
+/// Gboard ?123 layout (matched to emulator capture).
 const _numberRows = [
   _OskRowData([
     _OskKeySpec.text('1'),
@@ -2015,7 +3872,8 @@ const _numberRows = [
     _OskKeySpec.text('+'),
     _OskKeySpec.text('('),
     _OskKeySpec.text(')'),
-  ], sideInset: 28),
+    _OskKeySpec.text('/'),
+  ]),
   _OskRowData([
     _OskKeySpec.control(_OskControl.extraSymbols, flex: 15),
     _OskKeySpec.text('*'),
@@ -2023,66 +3881,134 @@ const _numberRows = [
     _OskKeySpec.text("'"),
     _OskKeySpec.text(':'),
     _OskKeySpec.text(';'),
-    _OskKeySpec.text('/'),
-    _OskKeySpec.text(r'\'),
     _OskKeySpec.text('!'),
     _OskKeySpec.text('?'),
     _OskKeySpec.control(
       _OskControl.backspace,
-      icon: Icons.backspace_rounded,
+      icon: Icons.backspace_outlined,
       flex: 15,
     ),
   ]),
   _symbolSpaceRow,
 ];
 
+/// Gboard =\< secondary symbols layout (matched to emulator capture).
 const _extraSymbolRows = [
   _OskRowData([
     _OskKeySpec.text('~'),
     _OskKeySpec.text('`'),
     _OskKeySpec.text('|'),
+    _OskKeySpec.text('•'),
+    _OskKeySpec.text('√'),
+    _OskKeySpec.text('π'),
+    _OskKeySpec.text('÷'),
+    _OskKeySpec.text('×'),
+    _OskKeySpec.text('§'),
+    _OskKeySpec.text('Δ'),
+  ]),
+  _OskRowData([
+    _OskKeySpec.text('£'),
+    _OskKeySpec.text('¢'),
+    _OskKeySpec.text('€'),
+    _OskKeySpec.text('¥'),
     _OskKeySpec.text('^'),
-    _OskKeySpec.text('%'),
-  ], sideInset: 86),
-  _OskRowData([
+    _OskKeySpec.text('°'),
     _OskKeySpec.text('='),
-    _OskKeySpec.text('<'),
-    _OskKeySpec.text('>'),
-    _OskKeySpec.text('['),
-    _OskKeySpec.text(']'),
-  ], sideInset: 86),
-  _OskRowData([
-    _OskKeySpec.control(_OskControl.symbols, flex: 17),
     _OskKeySpec.text('{'),
     _OskKeySpec.text('}'),
+    _OskKeySpec.text(r'\'),
+  ]),
+  _OskRowData([
+    _OskKeySpec.control(_OskControl.symbols, flex: 15),
+    _OskKeySpec.text('%'),
+    _OskKeySpec.text('©'),
+    _OskKeySpec.text('®'),
+    _OskKeySpec.text('™'),
+    _OskKeySpec.text('✓'),
+    _OskKeySpec.text('['),
+    _OskKeySpec.text(']'),
     _OskKeySpec.control(
       _OskControl.backspace,
-      icon: Icons.backspace_rounded,
-      flex: 17,
+      icon: Icons.backspace_outlined,
+      flex: 15,
     ),
   ]),
-  _symbolSpaceRow,
+  _extraSymbolSpaceRow,
 ];
 
-/// The letters' space row, with the way back to them: the PC keys toggle
-/// stays where it is.
+/// Bottom row for ?123 symbols (includes 12/34 numpad key as on Gboard).
 const _symbolSpaceRow = _OskRowData([
-  _OskKeySpec.control(_OskControl.letters, flex: 17),
-  _OskKeySpec.control(
-    _OskControl.pcKeys,
-    icon: Icons.keyboard_rounded,
-    flex: 10,
-  ),
+  _OskKeySpec.control(_OskControl.letters, flex: 15, pill: true),
   _OskKeySpec.text(',', flex: 10),
-  _OskKeySpec.control(
-    _OskControl.space,
-    icon: Icons.space_bar_rounded,
-    flex: 36,
-  ),
+  _OskKeySpec.control(_OskControl.numpad, flex: 10),
+  _OskKeySpec.control(_OskControl.space, flex: 38),
   _OskKeySpec.text('.', flex: 10),
   _OskKeySpec.control(
     _OskControl.enter,
     icon: Icons.keyboard_return_rounded,
     flex: 17,
+    pill: true,
   ),
 ]);
+
+/// Bottom row for =\< symbols (< and > replace , and ., with 12/34 numpad key).
+const _extraSymbolSpaceRow = _OskRowData([
+  _OskKeySpec.control(_OskControl.letters, flex: 15, pill: true),
+  _OskKeySpec.text('<', flex: 10),
+  _OskKeySpec.control(_OskControl.numpad, flex: 10),
+  _OskKeySpec.control(_OskControl.space, flex: 38),
+  _OskKeySpec.text('>', flex: 10),
+  _OskKeySpec.control(
+    _OskControl.enter,
+    icon: Icons.keyboard_return_rounded,
+    flex: 17,
+    pill: true,
+  ),
+]);
+
+/// Gboard 12/34 numerical keypad (matched to emulator capture).
+const _numpadRows = [
+  _OskRowData([
+    _OskKeySpec.text('+', flex: 14, hint: '(', modifierStyle: true),
+    _OskKeySpec.text('1', flex: 24),
+    _OskKeySpec.text('2', flex: 24),
+    _OskKeySpec.text('3', flex: 24),
+    _OskKeySpec.text('%', flex: 14, modifierStyle: true),
+  ]),
+  _OskRowData([
+    _OskKeySpec.text('-', flex: 14, hint: ')', modifierStyle: true),
+    _OskKeySpec.text('4', flex: 24),
+    _OskKeySpec.text('5', flex: 24),
+    _OskKeySpec.text('6', flex: 24),
+    _OskKeySpec.control(
+      _OskControl.space,
+      icon: Icons.space_bar_rounded,
+      flex: 14,
+    ),
+  ]),
+  _OskRowData([
+    _OskKeySpec.text('*', flex: 14, hint: '/', modifierStyle: true),
+    _OskKeySpec.text('7', flex: 24),
+    _OskKeySpec.text('8', flex: 24),
+    _OskKeySpec.text('9', flex: 24),
+    _OskKeySpec.control(
+      _OskControl.backspace,
+      icon: Icons.backspace_outlined,
+      flex: 14,
+    ),
+  ]),
+  _OskRowData([
+    _OskKeySpec.control(_OskControl.letters, flex: 14, pill: true),
+    _OskKeySpec.text(',', flex: 10),
+    _OskKeySpec.control(_OskControl.symbols, flex: 14),
+    _OskKeySpec.text('0', flex: 24),
+    _OskKeySpec.text('=', flex: 14, modifierStyle: true),
+    _OskKeySpec.text('.', flex: 10),
+    _OskKeySpec.control(
+      _OskControl.enter,
+      icon: Icons.keyboard_return_rounded,
+      flex: 14,
+      pill: true,
+    ),
+  ]),
+];

@@ -190,8 +190,12 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
     }
     if (wasVisible && !visible) {
       _cancelInteraction();
-      _drawer.value = 0;
+      // As on Android, the shade covers the drawer instead of closing it.
+      if (!ref.read(referenceShellProvider).quickSettingsEngaged) {
+        _drawer.value = 0;
+      }
     }
+    if (oldWidget.active && !widget.active) _drawer.value = 0;
   }
 
   @override

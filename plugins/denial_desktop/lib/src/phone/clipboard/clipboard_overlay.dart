@@ -363,7 +363,9 @@ class _ClipboardOverlayState extends ConsumerState<ClipboardOverlay>
     _swipeTo = dx + (finalX - dx).sign * distance;
     setState(() => _dismissing = true);
     _swipe
-      ..duration = androidDuration(math.max(1, (distance * ratio / speed).round()))
+      ..duration = androidDuration(
+        math.max(1, (distance * ratio / speed).round()),
+      )
       ..forward(from: 0);
   }
 
@@ -978,6 +980,12 @@ class _ClipboardEditorLayerState extends ConsumerState<ClipboardEditorLayer> {
     _loadedId = entry.id;
     _text.text = entry.preview;
     _source = '';
+    // At once, inside deniald's touch window after the tap that opened it,
+    // so the keyboard comes up for it; the full text follows.
+    _text.selection = const TextSelection.collapsed(offset: 0);
+    _focus.requestFocus();
+    // It always types with the keyboard, opened from the keyboard or not.
+    ref.read(referenceShellProvider.notifier).holdKeyboardForShellEditor(true);
     try {
       final data = await ref
           .read(clipboardHistoryServiceProvider)
@@ -989,7 +997,6 @@ class _ClipboardEditorLayerState extends ConsumerState<ClipboardEditorLayer> {
     }
     if (!mounted || _loadedId != entry.id) return;
     _text.selection = const TextSelection.collapsed(offset: 0);
-    _focus.requestFocus();
     try {
       final id = entry.sourceAppId.toLowerCase();
       if (id.isEmpty) return;
@@ -1027,6 +1034,7 @@ class _ClipboardEditorLayerState extends ConsumerState<ClipboardEditorLayer> {
 
   void _close() {
     _focus.unfocus();
+    ref.read(referenceShellProvider.notifier).holdKeyboardForShellEditor(false);
     ref.read(clipboardEditorProvider.notifier).close();
   }
 

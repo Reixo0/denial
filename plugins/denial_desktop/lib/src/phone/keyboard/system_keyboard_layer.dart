@@ -2,7 +2,9 @@ import 'package:denial_desktop/src/core/state/reference_shell_controller.dart';
 import 'package:denial_desktop/src/core/state/reference_shell_metrics.dart';
 import 'package:denial_desktop/src/core/state/reference_shell_state.dart';
 
-import 'package:flutter/gestures.dart' show DeviceGestureSettings;
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,23 +13,60 @@ import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/motion.dart';
-import 'package:denial_flutter_sdk/shell_theme.dart';
 
+import '../../core/motion/android_motion.dart';
+import '../clipboard/clipboard_overlay.dart' show clipboardEditorProvider;
+import '../gestures/bottom_gesture_handle.dart';
+import '../theme/phone_scheme.dart';
+import 'keyboard_card_ride.dart';
 import 'shell_osk_panel.dart';
 import '../../core/state/input_deck.dart';
 
 import 'package:denial_flutter_sdk/rendering.dart';
-import 'package:denial_flutter_sdk/effects.dart';
 
 /// Keeps the software keyboard above applications and shell surfaces,
 /// including the compositor-owned lock screen.
-class SystemKeyboardLayer extends ConsumerWidget {
+class SystemKeyboardLayer extends StatelessWidget {
   const SystemKeyboardLayer({super.key});
 
   @override
+  Widget build(BuildContext context) {
+    final memory = KeyboardMemory.instance;
+    return ListenableBuilder(
+      listenable: Listenable.merge([memory.owner, WindowStandIns.instance]),
+      builder: (context, _) {
+        final owner = memory.owner.value;
+        return _SystemKeyboardGate(
+          owner: owner,
+          riding: WindowStandIns.instance.of(owner) != null,
+        );
+      },
+    );
+  }
+}
+
+class _SystemKeyboardGate extends ConsumerWidget {
+  const _SystemKeyboardGate({required this.owner, required this.riding});
+
+  /// The app the keyboard belongs to.
+  final int? owner;
+
+  /// The shell draws that app somewhere else (its flight, its card).
+  final bool riding;
+
+  @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // During a launch the keyboard shows only riding its own app's flight:
+    // the app reopened with its keyboard up.
     final enabled = ref.watch(
-      referenceShellProvider.select((state) => !state.launchTransitionActive),
+      referenceShellProvider.select(
+        (state) =>
+            !state.launchTransitionActive ||
+            (state.edgePanelVisible &&
+                riding &&
+                owner != null &&
+                state.launchingObjectId == owner),
+      ),
     );
     final deckActive = ref.watch(
       inputDeckProvider.select((deck) => deck.activeOutput != null),
@@ -47,6 +86,69 @@ class SystemKeyboardLayer extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Android's navigation bar with the keyboard up: the home handle and its
+/// gestures stay over the keyboard. Not over the lock screen, which has no
+/// home gesture.
+class _KeyboardNavBar extends ConsumerWidget {
+  const _KeyboardNavBar();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final locked = ref.watch(
+      referenceShellProvider.select(
+        (state) => state.locked || state.lockLayerVisible,
+      ),
+    );
+    if (locked) return const SizedBox.shrink();
+    final scheme = phoneSchemeOf(context);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        BottomGestureHandle(overLight: scheme.brightness == Brightness.light),
+      ],
+    );
+  }
+}
+
+/// Where the phone's keyboard is stacked. As on Android, an app's keyboard
+/// is under the shade, so pulling the shade down covers it; the keyboard of
+/// a shell editor (the shade's own fields, the lock screen's password) stays
+/// over everything. The one keyboard moves between the two places with its
+/// state.
+class SystemKeyboardSlot extends StatelessWidget {
+  const SystemKeyboardSlot({super.key, required this.underShade});
+
+  final bool underShade;
+
+  static final GlobalKey _keyboard = GlobalKey(debugLabel: 'system-keyboard');
+  static final _ShellEditorFocus _shellEditor = _ShellEditorFocus();
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: _shellEditor,
+      builder: (context, shellEditor, _) => shellEditor == underShade
+          ? const SizedBox.shrink()
+          : SystemKeyboardLayer(key: _keyboard),
+    );
+  }
+}
+
+/// Whether a shell (Flutter) text field has the focus.
+class _ShellEditorFocus extends ValueNotifier<bool> {
+  _ShellEditorFocus() : super(_focused()) {
+    FocusManager.instance.addListener(_update);
+  }
+
+  static bool _focused() {
+    final context = FocusManager.instance.primaryFocus?.context;
+    return context != null &&
+        context.findAncestorStateOfType<EditableTextState>() != null;
+  }
+
+  void _update() => value = _focused();
 }
 
 /// Moves mobile content as the user pans it with the keyboard's right-edge
@@ -147,10 +249,25 @@ class _EdgePanelLayerState extends ConsumerState<EdgePanelLayer>
   /// The keyboard height last reported to applications laid out around it.
   int? _reportedHeight;
 
+  /// Where the app the keyboard types into is drawn while the shell moves
+  /// it (recents, its flight home); the keyboard goes with it.
+  final _ride = StandInPose();
+  bool _riding = false;
+
+  /// The keyboard's own layer, for the picture an app's card keeps.
+  final _sheetKey = GlobalKey(debugLabel: 'keyboard-sheet');
+
   @override
   void initState() {
     super.initState();
     final state = ref.read(referenceShellProvider);
+    final memory = KeyboardMemory.instance;
+    memory.owner.value ??= state.foregroundWindow?.objectId;
+    _ride
+      ..objectId = memory.owner.value
+      ..addListener(_rideChanged);
+    memory.owner.addListener(_ownerChanged);
+    memory.capture = _capture;
     _controller = AnimationController.unbounded(
       vsync: this,
       value: state.edgePanelVisible ? 1.0 : state.edgePanelDragProgress,
@@ -172,28 +289,58 @@ class _EdgePanelLayerState extends ConsumerState<EdgePanelLayer>
 
   @override
   void dispose() {
+    KeyboardMemory.instance.owner.removeListener(_ownerChanged);
+    if (KeyboardMemory.instance.capture == _capture) {
+      KeyboardMemory.instance.capture = null;
+    }
+    _ride
+      ..removeListener(_rideChanged)
+      ..dispose();
     _controller.dispose();
     _translation.dispose();
     super.dispose();
   }
 
+  void _ownerChanged() {
+    _ride.objectId = KeyboardMemory.instance.owner.value;
+  }
+
+  ui.Image? _capture() {
+    if (!_shown || !mounted) return null;
+    final boundary = _sheetKey.currentContext?.findRenderObject();
+    if (boundary is! RenderRepaintBoundary) {
+      return null;
+    }
+    return boundary.toImageSync(
+      pixelRatio: MediaQuery.devicePixelRatioOf(context),
+    );
+  }
+
+  void _rideChanged() {
+    final riding = _ride.value != null;
+    if (riding == _riding) return;
+    _riding = riding;
+    if (riding) return;
+    // The ride is over: the app is back in front, or gone with its card or
+    // into its icon. A keyboard on its way out leaves with it rather than
+    // sliding down the screen.
+    final state = ref.read(referenceShellProvider);
+    if (!state.edgePanelVisible && !state.edgePanelDragActive) {
+      _controller
+        ..stop()
+        ..value = 0;
+    }
+  }
+
   /// Tells applications laid out around the keyboard where it settles and
-  /// how long the spring there takes, once per motion. A drag is reported
+  /// how long the IME transition takes, once per motion. A drag is reported
   /// when it is released.
   void _reportMotion(bool visible) {
     final height = visible ? _panelHeight.round() : 0;
     if (height == _reportedHeight) return;
     _reportedHeight = height;
-    ref
-        .read(denialBridgeProvider)
-        .reportKeyboardPanelMotion(
-          height,
-          springSettleDuration(
-            _controller.value,
-            visible ? 1.0 : 0.0,
-            extent: _panelHeight,
-          ),
-        );
+    final duration = androidDuration(visible ? 240 : 165);
+    ref.read(denialBridgeProvider).reportKeyboardPanelMotion(height, duration);
   }
 
   void _updateTranslation() {
@@ -217,16 +364,44 @@ class _EdgePanelLayerState extends ConsumerState<EdgePanelLayer>
 
   void _onPanelChanged((bool, double, bool) signal) {
     final (visible, drag, dragActive) = signal;
+    final memory = KeyboardMemory.instance;
+    final owner = _ride.objectId;
+    final front = ref.read(referenceShellProvider).foregroundObjectId;
+    if (!dragActive) {
+      // Its app left (home, recents, another app): the keyboard goes with
+      // it, as Android's IME does, and stays as it is on the app's card or
+      // flight; its picture keeps it there after. Decided here by who is in
+      // front, whatever order the shell's listeners run in.
+      if (!visible &&
+          owner != null &&
+          (owner != front || memory.contains(owner))) {
+        _controller.stop();
+        if (!_riding) _controller.value = 0;
+        return;
+      }
+      // Its app came back with it: there at once, as the app left it.
+      if (visible &&
+          front != null &&
+          (memory.takeRestored(front) || memory.contains(front))) {
+        _ride.objectId = front;
+        _reportMotion(true);
+        _controller
+          ..stop()
+          ..value = 1;
+        return;
+      }
+    }
     if (dragActive) {
       _controller.stop();
       _controller.value = drag;
     } else {
       _reportMotion(visible);
-      springTo(
-        _controller,
+      _controller.animateTo(
         visible ? 1.0 : 0.0,
-        spring: Motion.gentle,
-        telemetryLabel: 'edge_panel_settle',
+        duration: androidDuration(visible ? 240 : 165),
+        curve: visible
+            ? AndroidInterpolators.emphasizedDecelerate
+            : AndroidInterpolators.emphasizedAccelerate,
       );
     }
   }
@@ -256,10 +431,16 @@ class _EdgePanelLayerState extends ConsumerState<EdgePanelLayer>
                 fit: StackFit.expand,
                 children: [
                   _EdgePanelScrollStrip(enabled: _scrollReady),
-                  RetainedTranslation(
-                    translation: _translation,
-                    child: const _EdgePanelSheet(),
+                  KeyboardCardRide(
+                    pose: _ride,
+                    child: RetainedTranslation(
+                      translation: _translation,
+                      child: _EdgePanelSheet(boundaryKey: _sheetKey),
+                    ),
                   ),
+                  // The navigation bar stays over the keyboard, as Android
+                  // draws it in the keyboard's window.
+                  const _KeyboardNavBar(),
                 ],
               ),
             ),
@@ -315,10 +496,13 @@ class _EdgePanelScrollStrip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final edgePanelVisible = ref.watch(
-      referenceShellProvider.select((state) => state.edgePanelVisible),
+    final showStrip = ref.watch(
+      referenceShellProvider.select(
+        (state) =>
+            state.edgePanelVisible && !state.primaryWindowHandlesKeyboard,
+      ),
     );
-    if (!edgePanelVisible || !enabled) {
+    if (!showStrip || !enabled) {
       return const SizedBox.expand();
     }
 
@@ -348,41 +532,23 @@ class _EdgePanelScrollStrip extends ConsumerWidget {
 }
 
 class _EdgePanelSheet extends ConsumerWidget {
-  const _EdgePanelSheet();
+  const _EdgePanelSheet({required this.boundaryKey});
 
-  /// How far a finger travels before it drags the sheet instead of typing:
-  /// about half a key, twice the default slop, so a key touch that wanders
-  /// still types.
-  static const _dragSlop = 36.0;
+  final GlobalKey boundaryKey;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final controller = ref.read(referenceShellProvider.notifier);
     final size = MediaQuery.sizeOf(context);
     final panelHeight = ReferenceShellMetrics.edgePanelHeight(size);
-    final media = MediaQuery.of(context);
 
     return Align(
       alignment: Alignment.bottomCenter,
-      child: MediaQuery(
-        data: media.copyWith(
-          gestureSettings: const DeviceGestureSettings(touchSlop: _dragSlop),
-        ),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onVerticalDragStart: (_) => controller.startEdgePanelDrag(),
-          onVerticalDragUpdate: (details) {
-            controller.updateEdgePanelDrag(Offset(0.0, details.delta.dy));
-          },
-          onVerticalDragEnd: (details) {
-            controller.endEdgePanelDrag(details.primaryVelocity ?? 0.0);
-          },
-          onVerticalDragCancel: () => controller.endEdgePanelDrag(0.0),
-          child: SizedBox(
-            width: double.infinity,
-            height: panelHeight,
-            child: const _EdgePanelContent(),
-          ),
+      child: SizedBox(
+        width: double.infinity,
+        height: panelHeight,
+        child: RepaintBoundary(
+          key: boundaryKey,
+          child: const _EdgePanelContent(),
         ),
       ),
     );
@@ -409,28 +575,16 @@ class _EdgePanelContent extends ConsumerWidget {
         (state) => _isTerminal(state.primaryWindow?.appId),
       ),
     );
-    final theme = ShellTheme.of(context);
-    // The keys sit beside the clipped glass, not in it: key popups rise
-    // above the panel's top edge.
+    final clipboardEntries = ref.watch(
+      clipboardHistoryProvider.select((state) => state.entries),
+    );
+    final scheme = phoneSchemeOf(context);
+    // Flat opaque Monet Gboard canvas; key popups rise above the top edge.
     return Stack(
       fit: StackFit.expand,
       clipBehavior: Clip.none,
       children: [
-        ShellBackdropBlur(
-          separateChild: true,
-          blur: theme.effectivePanelOpacity < 1.0,
-          borderRadius: BorderRadius.vertical(
-            top: Radius.circular(theme.panelRadius),
-          ),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: theme.panelColor(context.shellColors.panelBackground),
-              border: Border(
-                top: BorderSide(color: context.shellColors.hairline, width: 1),
-              ),
-            ),
-          ),
-        ),
+        ColoredBox(color: scheme.surfaceContainerLow),
         RepaintBoundary(
           // Keep OSK presses inside the focused EditableText tap group. A
           // keyboard key must not look like an outside tap and retire the
@@ -452,6 +606,24 @@ class _EdgePanelContent extends ConsumerWidget {
               pcKeys: osk.pcKeys,
               autocorrect: osk.autocorrect,
               terminal: terminal,
+              clipboardEntries: clipboardEntries,
+              onPasteClipboardText: (text) {
+                if (text.isNotEmpty) bridge.sendKeyboardText(text);
+              },
+              onPinClipboardEntry: (entry) {
+                ref
+                    .read(clipboardHistoryProvider.notifier)
+                    .setPinned(entry.id, pinned: !entry.pinned);
+              },
+              onEditClipboardEntry: (entry) {
+                ref.read(clipboardEditorProvider.notifier).open(entry);
+              },
+              onDeleteClipboardEntry: (entry) {
+                ref.read(clipboardHistoryProvider.notifier).delete(entry.id);
+              },
+              onDismiss: () {
+                ref.read(referenceShellProvider.notifier).dismissEdgePanel();
+              },
               onPcKeysChanged: (value) => ref
                   .read(shellSettingsProvider.notifier)
                   .setKeyboardPcKeys(value),

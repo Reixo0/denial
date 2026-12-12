@@ -491,6 +491,7 @@ pub(super) fn request_keyboard_focus(
 
 #[cfg(feature = "flutter")]
 pub(in super::super) fn suspend_keyboard_focus_for_shell(state: &mut RuntimeState) {
+    state.frontend_mut().text_input.remember_panel_for_shell();
     let keyboard = state
         .frontend()
         .seat

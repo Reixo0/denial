@@ -361,12 +361,15 @@ class _ProfileScene extends StatelessWidget {
                       ),
                       chrome: scene.chrome,
                     ),
+                    // An app's keyboard, under the shade.
+                    const SystemKeyboardSlot(underShade: true),
                     ?scene.overLock,
                   ],
                 ),
               ),
               const MobileSystemOverlayLayer(),
-              const SystemKeyboardLayer(),
+              // A shell editor's keyboard, over everything.
+              const SystemKeyboardSlot(underShade: false),
               // Over everything on the phone, like the lock screen it comes
               // from.
               const UnlockedAmbientDisplay(),

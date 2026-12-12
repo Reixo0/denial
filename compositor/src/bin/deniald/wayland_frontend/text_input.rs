@@ -139,7 +139,15 @@ struct SessionState<I, C, S> {
     focus: Option<Focus<S, C>>,
     active: Option<I>,
     activation_serial: u64,
+    /// An app came back with its panel up: until then every editor it
+    /// enables keeps the panel, as Android restores a window's keyboard.
+    /// Apps often enable, disable and enable again while taking the focus.
+    restore_until: Option<Instant>,
 }
+
+/// How long an app brought back with its panel may take to enable its
+/// editor again.
+const PANEL_RESTORE_WINDOW: Duration = Duration::from_millis(1000);
 
 impl<I, C, S> Default for SessionState<I, C, S> {
     fn default() -> Self {
@@ -148,6 +156,7 @@ impl<I, C, S> Default for SessionState<I, C, S> {
             focus: None,
             active: None,
             activation_serial: 0,
+            restore_until: None,
         }
     }
 }
@@ -193,6 +202,8 @@ where
         }
 
         self.active = None;
+        // A restore is for the app that came back, not the next one.
+        self.restore_until = None;
         let mut transition = FocusTransition::default();
         for instance in &mut self.instances {
             if instance.entered {
@@ -305,6 +316,7 @@ where
             } else if !visible {
                 instance.touch_authorized = false;
                 instance.touch_dismissed = true;
+                self.restore_until = None;
             }
         }
     }
@@ -330,10 +342,31 @@ where
     }
 
     fn dismiss_touch_authorization(&mut self) {
+        self.restore_until = None;
         for instance in &mut self.instances {
             instance.touch_authorized = false;
             instance.touch_dismissed = true;
         }
+    }
+
+    /// A touch on the shell is no longer permission for an editor response,
+    /// but leaves a panel that shows as it is: the shell hides an app's
+    /// keyboard itself (home, another app), and on Android a system gesture
+    /// or a tap on the app's own recents card does not close it.
+    fn revoke_touch_authorization(&mut self) {
+        for instance in &mut self.instances {
+            instance.touch_authorized = false;
+        }
+    }
+
+    fn begin_panel_restore(&mut self) {
+        self.begin_touch_authorization();
+        self.restore_until = Some(Instant::now() + PANEL_RESTORE_WINDOW);
+    }
+
+    fn restoring_panel(&self) -> bool {
+        self.restore_until
+            .is_some_and(|deadline| Instant::now() <= deadline)
     }
 
     fn commit(&mut self, id: &I) -> CommitEffect {
@@ -360,7 +393,8 @@ where
                     return CommitEffect::Ignored;
                 }
                 let already_active = self.active.as_ref() == Some(id);
-                let touch_authorized = mem::take(&mut self.instances[index].touch_authorized);
+                let touch_authorized = mem::take(&mut self.instances[index].touch_authorized)
+                    || self.restoring_panel();
                 let was_dismissed = self.instances[index].touch_dismissed;
                 self.active = Some(id.clone());
                 self.instances[index].current = EditorState::default();
@@ -435,6 +469,18 @@ where
         if let Some(rectangle) = instance.current.committed_cursor_rectangle.take() {
             instance.current.cursor_rectangle = Some(rectangle);
         }
+    }
+
+    /// Whether the focused surface has an active editor whose client has
+    /// not hidden its panel itself.
+    fn active_editor_wants_panel(&self) -> bool {
+        let Some(active) = self.active.as_ref() else {
+            return false;
+        };
+        self.instances
+            .iter()
+            .find(|instance| &instance.id == active && instance.entered)
+            .is_some_and(|instance| instance.input_panel_visible_hint != Some(false))
     }
 
     fn active_serial(&self) -> Option<(I, u32)> {
@@ -595,8 +641,26 @@ pub(super) struct TextInputManager {
     sessions: SessionState<ObjectId, ClientId, ObjectId>,
     resources: Vec<ZwpTextInputV3>,
     focus_surface: Option<WlSurface>,
+    /// The editor surface whose shown panel a shell capture (the shade) only
+    /// covered. As Android keeps the IME under the shade, focus coming back
+    /// to it counts as the touch that shows the panel again.
+    panel_before_capture: Option<ObjectId>,
+    /// The editor surface whose shown panel the last compositor touch
+    /// dismissed: the touch that pulls the shade comes before its capture.
+    panel_before_touch: Option<ObjectId>,
+    /// The last touch on a client. The shell may give that client the focus
+    /// a moment after it (a tap on an app just brought from Recents); the
+    /// touch still counts for the editor it focuses.
+    last_client_touch: Option<Instant>,
+    /// Surfaces that lost the focus with their panel up. As Android restores
+    /// a window's keyboard when it is focused again, coming back to one
+    /// counts as the touch that shows its panel.
+    panels_left_open: Vec<ObjectId>,
     broker: TextSessionBroker,
 }
+
+/// How many surfaces remember an open panel; the oldest is forgotten first.
+const MAX_PANELS_LEFT_OPEN: usize = 16;
 
 impl TextInputManager {
     pub(super) fn new(display: &DisplayHandle) -> Self {
@@ -607,6 +671,10 @@ impl TextInputManager {
             sessions: SessionState::default(),
             resources: Vec::new(),
             focus_surface: None,
+            panel_before_capture: None,
+            panel_before_touch: None,
+            last_client_touch: None,
+            panels_left_open: Vec::new(),
             broker: TextSessionBroker::default(),
         }
     }
@@ -645,6 +713,9 @@ impl TextInputManager {
     ) {
         let surface_changed =
             self.focus_surface.as_ref().map(Resource::id) != surface.as_ref().map(Resource::id);
+        if surface_changed {
+            self.remember_panel_on_leave();
+        }
         self.broker.set_seat_focus(focus_kind);
         if !surface_changed {
             return;
@@ -677,7 +748,65 @@ impl TextInputManager {
                 resource.enter(&surface);
             }
         }
+        self.panel_before_touch = None;
+        let recent_touch = self
+            .last_client_touch
+            .take()
+            .is_some_and(|touch| touch.elapsed() <= TOUCH_AUTHORIZATION_WINDOW);
+        let returning = self
+            .panels_left_open
+            .iter()
+            .position(|id| id == &surface.id())
+            .map(|index| self.panels_left_open.remove(index))
+            .is_some();
+        if returning {
+            self.panel_before_capture = None;
+            self.sessions.begin_panel_restore();
+        } else if self.panel_before_capture.take().as_ref() == Some(&surface.id())
+            || recent_touch
+        {
+            self.sessions.begin_touch_authorization();
+        }
         self.focus_surface = Some(surface);
+    }
+
+    /// The focused surface is losing the focus: remember whether its panel
+    /// was up. A shell touch just before (the gesture that switches apps)
+    /// has already marked the panel dismissed, so the surface it was shown
+    /// for counts too, unless the editor has gone or hid its panel itself.
+    fn remember_panel_on_leave(&mut self) {
+        let Some(old) = self.focus_surface.as_ref().map(Resource::id) else {
+            return;
+        };
+        let open = self.sessions.active_editor_wants_panel()
+            && (self.shown_panel_surface().as_ref() == Some(&old)
+                || self.panel_before_touch.as_ref() == Some(&old)
+                || self.panel_before_capture.as_ref() == Some(&old));
+        self.panels_left_open.retain(|id| id != &old);
+        if open {
+            if self.panels_left_open.len() >= MAX_PANELS_LEFT_OPEN {
+                self.panels_left_open.remove(0);
+            }
+            self.panels_left_open.push(old);
+        }
+    }
+
+    /// Before the shell captures the keyboard: remember the Wayland editor
+    /// whose panel shows, so its panel comes back with the focus.
+    pub(super) fn remember_panel_for_shell(&mut self) {
+        let before_touch = self.panel_before_touch.take();
+        self.panel_before_capture = self.shown_panel_surface().or(before_touch);
+    }
+
+    /// The focused Wayland editor surface while its panel shows.
+    fn shown_panel_surface(&self) -> Option<ObjectId> {
+        let shown = !self.broker.shell_capture
+            && matches!(self.broker.seat_focus, SeatFocusKind::Wayland)
+            && self.wayland_software_keyboard_state().input_panel_visible;
+        self.focus_surface
+            .as_ref()
+            .filter(|_| shown)
+            .map(Resource::id)
     }
 
     pub(super) fn surface_committed(&mut self, surface: &WlSurface) {
@@ -710,13 +839,18 @@ impl TextInputManager {
     /// reopen. Clients with no text-input protocol endpoint use the focused
     /// seat fallback, which is required for terminals and Xwayland apps.
     pub(super) fn note_client_touch(&mut self) {
+        self.panel_before_touch = None;
+        self.last_client_touch = Some(Instant::now());
         let protocol_available = self.sessions.begin_touch_authorization();
         self.broker.note_client_touch(protocol_available);
     }
 
     /// A compositor-owned touch is outside the client editor boundary.
     pub(super) fn note_flutter_touch(&mut self) {
-        self.sessions.dismiss_touch_authorization();
+        if let Some(surface) = self.shown_panel_surface() {
+            self.panel_before_touch = Some(surface);
+        }
+        self.sessions.revoke_touch_authorization();
         self.broker.note_flutter_touch();
     }
 
@@ -747,6 +881,12 @@ impl TextInputManager {
         }
         self.sessions.dismiss_touch_authorization();
         self.broker.legacy_touch_keyboard = false;
+        // Closed on purpose: it stays closed when its app comes back.
+        if let Some(surface) = self.focus_surface.as_ref().map(Resource::id) {
+            self.panels_left_open.retain(|id| id != &surface);
+        }
+        self.panel_before_touch = None;
+        self.panel_before_capture = None;
     }
 
     fn wayland_software_keyboard_state(&self) -> SoftwareKeyboardState {
@@ -1269,6 +1409,11 @@ mod tests {
         assert_eq!(sessions.commit(&1), CommitEffect::Activated);
     }
 
+    fn disable(sessions: &mut Sessions) {
+        sessions.request_enablement(&1, false);
+        assert_eq!(sessions.commit(&1), CommitEffect::Deactivated);
+    }
+
     #[test]
     fn programmatic_editor_focus_does_not_open_panel() {
         let mut sessions = focused();
@@ -1424,6 +1569,55 @@ mod tests {
         sessions.begin_touch_authorization();
         enable(&mut sessions);
         sessions.dismiss_touch_authorization();
+        enable(&mut sessions);
+        assert!(sessions.instances[0].touch_dismissed);
+    }
+
+    #[test]
+    fn shell_touch_keeps_a_visible_client_panel() {
+        let mut sessions = focused();
+        sessions.begin_touch_authorization();
+        enable(&mut sessions);
+        assert!(!sessions.instances[0].touch_dismissed);
+        sessions.revoke_touch_authorization();
+        sessions.commit(&1);
+        assert!(!sessions.instances[0].touch_dismissed);
+        // It is no permission for an editor that was not showing.
+        sessions.set_focus(None);
+        sessions.set_focus(Some(Focus {
+            surface: 100,
+            client: 10,
+        }));
+        sessions.revoke_touch_authorization();
+        enable(&mut sessions);
+        assert!(sessions.instances[0].touch_dismissed);
+    }
+
+    #[test]
+    fn panel_restore_survives_a_re_enable() {
+        let mut sessions = focused();
+        sessions.begin_panel_restore();
+        enable(&mut sessions);
+        assert!(!sessions.instances[0].touch_dismissed);
+        disable(&mut sessions);
+        enable(&mut sessions);
+        assert!(!sessions.instances[0].touch_dismissed);
+        // The app hiding its panel ends the restore.
+        sessions.set_input_panel_hint(&1, false);
+        disable(&mut sessions);
+        enable(&mut sessions);
+        assert!(sessions.instances[0].touch_dismissed);
+    }
+
+    #[test]
+    fn panel_restore_ends_when_another_app_takes_the_focus() {
+        let mut sessions = focused();
+        sessions.begin_panel_restore();
+        // Quick switch on: the next app, same client, enables on its own.
+        sessions.set_focus(Some(Focus {
+            surface: 101,
+            client: 10,
+        }));
         enable(&mut sessions);
         assert!(sessions.instances[0].touch_dismissed);
     }

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/gestures.dart' show GestureBinding;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:denial_flutter_sdk/input.dart';
@@ -12,6 +13,7 @@ import 'package:denial_flutter_sdk/platform.dart';
 import 'package:denial_flutter_sdk/settings.dart' show shellSettingsProvider;
 import 'package:denial_flutter_sdk/state.dart';
 
+import '../../phone/keyboard/keyboard_card_ride.dart' show KeyboardMemory;
 import '../../phone/recents/app_deck.dart';
 import 'reference_shell_state.dart';
 import 'input_deck.dart';
@@ -155,7 +157,39 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
     _textInputStateSubscription = _bridge.textInputStates.listen((input) {
       if (isBuildGenerationActive(generation)) _handleTextInputState(input);
     });
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_trackShellPointer);
+    // The shade took the keyboard focus from the app's editor but only
+    // covered its keyboard. Once it goes, the keyboard stays if the editor
+    // came back, else it goes as it would have.
+    listenSelf((previous, next) {
+      if (!_keyboardUnderShade ||
+          next.quickSettingsEngaged ||
+          previous?.quickSettingsEngaged != true) {
+        return;
+      }
+      _automaticSoftwareKeyboardCloseTimer?.cancel();
+      _automaticSoftwareKeyboardCloseTimer = Timer(
+        _keyboardAfterShadeGrace,
+        () {
+          _automaticSoftwareKeyboardCloseTimer = null;
+          _keyboardUnderShade = false;
+          if (!isBuildGenerationActive(generation)) return;
+          if (_lastTextInput?.inputPanelVisible != true) closeEdgePanel();
+        },
+      );
+    });
+    // Android keeps each window's keyboard: an app left with it up has it
+    // up again when it comes back, without closing and reopening.
+    listenSelf((previous, next) {
+      if (previous == null ||
+          previous.foregroundObjectId == next.foregroundObjectId) {
+        return;
+      }
+      _foregroundChanged(previous, next, generation);
+    });
     ref.onDispose(() {
+      _keyboardRestoreTimer?.cancel();
+      _keyboardRestoreTimer = null;
       _deck.presenting.removeListener(_deckPresentingChanged);
       _automaticSoftwareKeyboardCloseTimer?.cancel();
       _automaticSoftwareKeyboardCloseTimer = null;
@@ -167,6 +201,9 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
       _systemBarsTimer = null;
       unawaited(_textInputStateSubscription?.cancel());
       _textInputStateSubscription = null;
+      GestureBinding.instance.pointerRouter.removeGlobalRoute(
+        _trackShellPointer,
+      );
     });
     final initial = ReferenceShellState.initial(platform);
     final (phone, desk) = _splitByScreen(
@@ -283,6 +320,14 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
   /// they were heading for.
   bool _liftCaught = false;
 
+  /// The app whose recents card carries the open keyboard.
+  int? _keyboardCardId;
+
+  /// An app brought back with its keyboard: the keyboard stays up while
+  /// its editor takes the focus again, and goes if none does in time.
+  Timer? _keyboardRestoreTimer;
+  static const Duration _keyboardRestoreGrace = Duration(milliseconds: 600);
+
   /// Apps dismissed from recents whose windows have not closed yet.
   final Set<int> _dismissedIds = <int>{};
   double _quickSettingsReleaseVelocity = 0;
@@ -320,10 +365,51 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
   final Set<String> _legacyTextInputAppIds = <String>{};
   final Set<String> _backgroundLaunchAppIds = <String>{};
   Timer? _automaticSoftwareKeyboardCloseTimer;
+
+  /// The shade took the focus from the editor the keyboard is up for.
+  bool _keyboardUnderShade = false;
+
+  /// A shell editor that always types with the keyboard (the clipboard
+  /// editor) holds it while it is active. deniald shows the keyboard for
+  /// shell editors only after a shell touch, and a tap on the keyboard
+  /// (its clipboard drawer's Edit) is not one.
+  bool _shellEditorHoldsKeyboard = false;
+
+  void holdKeyboardForShellEditor(bool hold) {
+    _shellEditorHoldsKeyboard = hold;
+    if (hold) openEdgePanel();
+  }
+
+  /// Fingers down on the shell. A shell touch takes the app's keyboard
+  /// away before it is known to be a shade pull, so the keyboard's close
+  /// waits for the last finger to lift: by then the shade is engaged and
+  /// covers it instead.
+  final Set<int> _shellPointers = <int>{};
+  bool _closeKeyboardAfterPointers = false;
+
+  void _trackShellPointer(PointerEvent event) {
+    if (event is PointerDownEvent) {
+      _shellPointers.add(event.pointer);
+      return;
+    }
+    if (event is! PointerUpEvent && event is! PointerCancelEvent) return;
+    _shellPointers.remove(event.pointer);
+    if (_shellPointers.isNotEmpty || !_closeKeyboardAfterPointers) return;
+    _closeKeyboardAfterPointers = false;
+    final input = _lastTextInput;
+    if (input != null && !input.inputPanelVisible) _handleTextInputState(input);
+  }
+
+  /// After the shade, the app's editor gets its focus back within this.
+  static const Duration _keyboardAfterShadeGrace = Duration(milliseconds: 250);
   StreamSubscription<DenialTextInputState>? _textInputStateSubscription;
 
   void _resetBuildFields() {
     _lastTextInput = null;
+    _keyboardUnderShade = false;
+    _shellEditorHoldsKeyboard = false;
+    _closeKeyboardAfterPointers = false;
+    _shellPointers.clear();
     _edgePanelDismissalSerial = null;
     _automaticSoftwareKeyboardCloseTimer?.cancel();
     _automaticSoftwareKeyboardCloseTimer = null;
@@ -335,6 +421,9 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
     _gestureAxis = _GestureAxis.undecided;
     _hold = _DeckHold.none;
     _liftCaught = false;
+    _keyboardCardId = null;
+    _keyboardRestoreTimer?.cancel();
+    _keyboardRestoreTimer = null;
     _dismissedIds.clear();
     _recent.clear();
     _edgePanelDragStartedOpen = false;
@@ -347,6 +436,65 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
     _backgroundLaunchAppIds.clear();
   }
 
+  void _foregroundChanged(
+    ReferenceShellState previous,
+    ReferenceShellState next,
+    int generation,
+  ) {
+    final memory = KeyboardMemory.instance;
+    memory.retainOnly(next.openAppWindowsByObjectId.keys);
+    final from = previous.foregroundObjectId;
+    final to = next.foregroundObjectId;
+    if (from != null) {
+      if (previous.edgePanelVisible && !_shellEditorHoldsKeyboard) {
+        memory.remember(from);
+      } else {
+        memory.forget(from);
+      }
+    }
+    if (to == null || _shellEditorHoldsKeyboard) return;
+    if (memory.take(to)) {
+      // The app comes in with its keyboard; the one it leaves keeps its
+      // picture on its card.
+      memory
+        ..markRestored(to)
+        ..owner.value = to;
+      _keyboardRestoreTimer?.cancel();
+      _keyboardRestoreTimer = Timer(_keyboardRestoreGrace, () {
+        _keyboardRestoreTimer = null;
+        if (!isBuildGenerationActive(generation)) return;
+        if (_lastTextInput?.inputPanelVisible != true) closeEdgePanel();
+      });
+      _automaticSoftwareKeyboardCloseTimer?.cancel();
+      _automaticSoftwareKeyboardCloseTimer = null;
+      if (!next.edgePanelVisible) {
+        // Not inside this state change: the notifier is still notifying.
+        scheduleMicrotask(() {
+          if (isBuildGenerationActive(generation) &&
+              state.foregroundObjectId == to &&
+              !state.overviewVisible &&
+              !state.edgePanelVisible) {
+            // Not openEdgePanel: a quick switch's finger may still be down.
+            state = state.copyWith(
+              edgePanelVisible: true,
+              edgePanelDrag: Offset.zero,
+              edgePanelDragActive: false,
+            );
+          }
+        });
+      }
+    } else if (next.edgePanelVisible && !next.overviewVisible) {
+      // An app left without its keyboard has none when it comes in.
+      scheduleMicrotask(() {
+        if (isBuildGenerationActive(generation) &&
+            state.foregroundObjectId == to &&
+            _keyboardRestoreTimer == null) {
+          closeEdgePanel();
+        }
+      });
+    }
+  }
+
   void _handleTextInputState(DenialTextInputState input) {
     _lastTextInput = input;
     if (!_automaticSoftwareKeyboard) {
@@ -357,7 +505,20 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
         ref.read(phoneDeskProvider) != null) {
       return;
     }
+    // In recents the keyboard stays on its app's card whatever its editor
+    // does; leaving recents settles it.
+    if (state.overviewVisible) {
+      _automaticSoftwareKeyboardCloseTimer?.cancel();
+      _automaticSoftwareKeyboardCloseTimer = null;
+      return;
+    }
     if (input.inputPanelVisible) {
+      _keyboardRestoreTimer?.cancel();
+      _keyboardRestoreTimer = null;
+      // A keyboard opening is the app's in front.
+      if (!state.overviewVisible) {
+        KeyboardMemory.instance.owner.value = state.foregroundObjectId;
+      }
       final foregroundAppId = AppLaunchRequest.normalizeAppId(
         state.foregroundWindow?.appId ?? '',
       );
@@ -367,8 +528,38 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
       }
       _automaticSoftwareKeyboardCloseTimer?.cancel();
       _automaticSoftwareKeyboardCloseTimer = null;
+      _keyboardUnderShade = false;
+      _closeKeyboardAfterPointers = false;
       openEdgePanel();
     } else {
+      // As on Android, the shade covers the keyboard: its taking the focus
+      // does not close it (see the listener in build).
+      if (state.quickSettingsEngaged && state.edgePanelVisible) {
+        _automaticSoftwareKeyboardCloseTimer?.cancel();
+        _automaticSoftwareKeyboardCloseTimer = null;
+        _keyboardUnderShade = true;
+        return;
+      }
+      // The shade has gone and the editor is getting its focus back.
+      if (_keyboardUnderShade && state.edgePanelVisible) return;
+      // An app brought back with its keyboard: its editor is on its way.
+      if (_keyboardRestoreTimer != null && state.edgePanelVisible) {
+        _automaticSoftwareKeyboardCloseTimer?.cancel();
+        _automaticSoftwareKeyboardCloseTimer = null;
+        return;
+      }
+      if (_shellEditorHoldsKeyboard && input.active && !input.legacy) {
+        _automaticSoftwareKeyboardCloseTimer?.cancel();
+        _automaticSoftwareKeyboardCloseTimer = null;
+        openEdgePanel();
+        return;
+      }
+      if (_shellPointers.isNotEmpty && state.edgePanelVisible) {
+        _automaticSoftwareKeyboardCloseTimer?.cancel();
+        _automaticSoftwareKeyboardCloseTimer = null;
+        _closeKeyboardAfterPointers = true;
+        return;
+      }
       // Flutter retires the old TextInputClient just before registering the
       // next one during a field-to-field focus transfer. Preserve the panel
       // across that short protocol gap; a replacement editor cancels this
@@ -498,10 +689,15 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
     if (launchWindow != null) {
       final shouldActivate = state.launchingObjectId != launchWindow.objectId;
       // A gesture holding the opening card keeps holding it.
+      // Every window update during the launch passes here: an app already
+      // in front keeps the keyboard it came back with.
+      final keepKeyboard =
+          state.edgePanelVisible &&
+          state.foregroundObjectId == launchWindow.objectId;
       state = state.copyWith(
         overviewVisible: false,
         quickSettingsDragActive: false,
-        edgePanelVisible: false,
+        edgePanelVisible: keepKeyboard,
         edgePanelDrag: Offset.zero,
         edgePanelDragActive: false,
         foregroundObjectId: launchWindow.objectId,
@@ -697,6 +893,11 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
       if (last >= 0 && row.target != target) {
         row.settle(target.toDouble(), ShellSprings.recentsOpen);
       }
+      // As on Android, an app's keyboard goes into recents on its card and
+      // comes back up with it; a shell editor's has no card and closes.
+      final keepKeyboard =
+          state.edgePanelVisible && front != null && !_shellEditorHoldsKeyboard;
+      _keyboardCardId = keepKeyboard ? state.foregroundWindow?.objectId : null;
       state = state.copyWith(
         overviewVisible: true,
         homeTransitionActive: false,
@@ -704,7 +905,7 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
         quickSettingsVisible: false,
         quickSettingsDragged: false,
         quickSettingsDragActive: false,
-        edgePanelVisible: false,
+        edgePanelVisible: keepKeyboard,
         edgePanelDrag: Offset.zero,
         edgePanelDragActive: false,
       );
@@ -751,6 +952,7 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
     }
     // The app in front flies into its icon from wherever the deck has it;
     // the rest of the deck settles away.
+    _keyboardCardId = null;
     final front = state.foregroundWindow?.objectId;
     if (front != null) _deck.sendHome(front, openRate: rate);
     _deck.open.settle(
@@ -784,6 +986,7 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
   /// Closes recents for home: the cards slide out beside the screen.
   void closeOverview() {
     if (state.overviewVisible) {
+      _keyboardCardId = null;
       _endFingerGesture();
       _deck.homeward.settle(1, ShellSprings.appStrip);
       state = state.copyWith(
@@ -805,13 +1008,7 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
       case MobileBackTarget.none:
         return false;
       case MobileBackTarget.keyboard:
-        // A user dismissal, as when the keyboard is dragged closed: the
-        // application learns its editor's panel was dismissed.
-        final input = _lastTextInput;
-        if (input != null && input.active) {
-          _bridge.dismissKeyboardPanel(input.activationSerial);
-        }
-        closeEdgePanel();
+        dismissEdgePanel();
       case MobileBackTarget.shade:
         // The credential over the shade closes first, back to the shade.
         if (ref.read(unlockThenProvider).overShade) {
@@ -848,6 +1045,7 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
   /// app closes. Recents with no app left closes for home.
   void dismissFromRecents(DenialWindow window) {
     _dismissedIds.add(window.objectId);
+    KeyboardMemory.instance.forget(window.objectId);
     _deck.reorder(_presentedOrder(), ShellSprings.appStrip);
     if (_deck.length == 0) closeOverview();
     _platform.closeWindow(window);
@@ -899,6 +1097,14 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
       _deck.open.settle(0, ShellSprings.recentsClose);
       _deck.homeward.settle(0, ShellSprings.appStrip);
     }
+    // The app whose card carried the keyboard into recents gets it back.
+    final keepKeyboard =
+        (state.edgePanelVisible &&
+            _keyboardCardId == window.objectId &&
+            (_lastTextInput?.inputPanelVisible ?? false)) ||
+        (window.objectId != state.foregroundObjectId &&
+            KeyboardMemory.instance.contains(window.objectId));
+    _keyboardCardId = null;
     state = state.copyWith(
       foregroundObjectId: window.objectId,
       homeTransitionActive: false,
@@ -907,7 +1113,7 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
       quickSettingsVisible: false,
       quickSettingsDragged: false,
       quickSettingsDragActive: false,
-      edgePanelVisible: false,
+      edgePanelVisible: keepKeyboard,
       edgePanelDrag: Offset.zero,
       edgePanelDragActive: false,
     );
@@ -1311,13 +1517,14 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
 
     _quickSettingsReleaseVelocity = releaseVelocity;
     _endFingerGesture();
-    // Recents stays open beneath the shade, as on Android.
+    // Recents stays open beneath the shade, as on Android. So does the
+    // keyboard: the shade covers it (SystemKeyboardLayer fades it under the
+    // scrim) and the app keeps its inset.
     state = state.copyWith(
       quickSettingsVisible: true,
       quickSettingsDragged: false,
       quickSettingsDragActive: false,
       gesture: GestureDragPhase.idle,
-      edgePanelVisible: false,
       edgePanelDrag: Offset.zero,
       edgePanelDragActive: false,
     );
@@ -1352,7 +1559,6 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
       quickSettingsDragged: true,
       quickSettingsDragActive: true,
       gesture: GestureDragPhase.idle,
-      edgePanelVisible: false,
       edgePanelDrag: Offset.zero,
       edgePanelDragActive: false,
     );
@@ -1392,6 +1598,8 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
     }
 
     _endFingerGesture();
+    // The keyboard opening is for what is in front: an app, or the shell.
+    KeyboardMemory.instance.owner.value = state.foregroundObjectId;
     // The password asked for over the shade keeps the shade beneath it.
     final keepShade = ref.read(unlockThenProvider).overShade;
     state = state.copyWith(
@@ -1404,6 +1612,16 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
       quickSettingsDragged: keepShade && state.quickSettingsDragged,
       quickSettingsDragActive: false,
     );
+  }
+
+  /// User-initiated keyboard dismissal: notifies the active editor so tapping
+  /// it again can reopen the panel, then closes the keyboard sheet.
+  void dismissEdgePanel() {
+    final input = _lastTextInput;
+    if (input != null && input.active) {
+      _bridge.dismissKeyboardPanel(input.activationSerial);
+    }
+    closeEdgePanel();
   }
 
   void closeEdgePanel() {

@@ -287,8 +287,9 @@ class ReferenceShellState {
     return primaryWindow;
   }
 
-  /// What the system Back action acts on, in Android's order: the keyboard
-  /// first, then the shade, then recents, then the foreground app.
+  /// What the system Back action acts on, in Android's order: the shade
+  /// (which covers the keyboard), the keyboard, then recents, then the
+  /// foreground app.
   MobileBackTarget get backTarget {
     if (locked || lockLayerVisible || launchTransitionActive) {
       // Back closes the shade over the lock screen and does nothing else.
@@ -296,14 +297,15 @@ class ReferenceShellState {
           ? MobileBackTarget.shade
           : MobileBackTarget.none;
     }
-    if (edgePanelVisible) {
-      return MobileBackTarget.keyboard;
-    }
     if (quickSettingsEngaged) {
       return MobileBackTarget.shade;
     }
+    // Recents comes first: a keyboard there is only its app's, on the card.
     if (overviewVisible) {
       return MobileBackTarget.overview;
+    }
+    if (edgePanelVisible) {
+      return MobileBackTarget.keyboard;
     }
     return primaryWindow == null ? MobileBackTarget.none : MobileBackTarget.app;
   }

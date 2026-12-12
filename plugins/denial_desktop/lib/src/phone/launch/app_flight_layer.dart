@@ -1,3 +1,5 @@
+import '../keyboard/keyboard_card_ride.dart' show WindowStandIns;
+
 import 'dart:async' show scheduleMicrotask;
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
@@ -176,6 +178,7 @@ class _AppFlightLayerState extends ConsumerState<AppFlightLayer>
         _flightFor(request.requestId) ?? _rejoin(request) ?? _launch(request);
     if (window != null && flight.window?.objectId != window.objectId) {
       flight.window = window;
+      _bindStandIn(flight);
       if (flight.placeholder) flight.ready.animateTo(1);
       _updateSoon(flight);
       _rebuild();
@@ -371,12 +374,25 @@ class _AppFlightLayerState extends ConsumerState<AppFlightLayer>
   // Flights --------------------------------------------------------------------
 
   void _add(_Flight flight) {
+    _bindStandIn(flight);
     if (flight.itemId case final id?) _locator.hide(id);
     flight.rect.addListener(() => _update(flight));
     flight.ready.addListener(() => _update(flight));
     _flights.add(flight);
     _update(flight);
     _rebuild();
+  }
+
+  /// The app's keyboard goes where its flight draws it, home or back. A
+  /// launch learns its window once the app is found, often after it starts.
+  void _bindStandIn(_Flight flight) {
+    final id = flight.homeOf ?? flight.window?.objectId;
+    if (id == null || id == flight.standIn || flight.landed) return;
+    if (flight.standIn case final old?) {
+      WindowStandIns.instance.remove(old, flight.pose);
+    }
+    flight.standIn = id;
+    WindowStandIns.instance.add(id, flight.pose);
   }
 
   /// Points [flight]'s spring at the screen or at its icon. The spring keeps
@@ -399,6 +415,9 @@ class _AppFlightLayerState extends ConsumerState<AppFlightLayer>
   void _land(_Flight flight, {bool notify = true}) {
     if (flight.landed) return;
     flight.landed = true;
+    if (flight.standIn case final id?) {
+      WindowStandIns.instance.remove(id, flight.pose);
+    }
     if (flight.homeOf case final id? when notify) {
       _shell.deck.flightLanded(id);
     }
@@ -691,6 +710,9 @@ class _Flight {
 
   /// The app the deck handed over to fly home, until it lands.
   int? homeOf;
+
+  /// The app this flight draws for its keyboard to follow.
+  int? standIn;
 
   /// The app's name while it opens, for assistive technology.
   String? label;

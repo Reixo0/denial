@@ -13,9 +13,19 @@ class ReferenceShellMetrics {
   /// The keyboard corner's width, about 66 dp on the phone.
   static const double edgePanelGestureWidth = 96.0;
 
-  /// The keyboard's suggestion strip, on top of the keys.
-  static const double oskSuggestionStripHeight = 64.0;
-  static const double edgePanelKeysMaxHeight = 338.0;
+  /// The keyboard's toolbar and suggestion strip, on top of the keys (~41 dp).
+  static const double oskSuggestionStripHeight = 60.0;
+
+  /// Gboard's portrait key block, in dp (owner's phone, 468 dpi): 12 dp
+  /// under the toolbar, four 47.3 dp rows 11.8 dp apart and 35.9 dp under
+  /// the space bar. The keys fill it with no gap.
+  static const double oskKeysTopDp = 12.0;
+  static const double oskKeyHeightDp = 47.3;
+  static const double oskRowGapDp = 11.8;
+  static const double oskKeysBottomDp = 35.9;
+  static const double oskPortraitKeysDp =
+      oskKeysTopDp + 4 * oskKeyHeightDp + 3 * oskRowGapDp + oskKeysBottomDp;
+  static const double edgePanelKeysMaxHeight = 394.0;
   static const double edgePanelMaxHeight =
       edgePanelKeysMaxHeight + oskSuggestionStripHeight;
   static const double edgePanelOpenDistance = 86.0;
@@ -104,10 +114,18 @@ class ReferenceShellMetrics {
     if (viewSize.height <= 0.0) {
       return 0.0;
     }
-    // The keys take 30% of the view, 40% of a landscape one; the suggestion
-    // strip adds to that.
-    final share = viewSize.width > viewSize.height ? 0.40 : 0.30;
-    final keys = (viewSize.height * share).clamp(0.0, edgePanelKeysMaxHeight);
+    // Portrait: Gboard's key block. Landscape: 44% of the view. The
+    // toolbar/suggestion strip adds to that.
+    final double keys;
+    if (viewSize.width > viewSize.height) {
+      keys = (viewSize.height * 0.44).clamp(0.0, edgePanelKeysMaxHeight);
+    } else {
+      final dp = viewSize.shortestSide / (1216 * 160 / 468);
+      keys = (oskPortraitKeysDp * (dp < 1 ? 1 : dp)).clamp(
+        0.0,
+        edgePanelKeysMaxHeight,
+      );
+    }
     return (keys + oskSuggestionStripHeight)
         .clamp(0.0, viewSize.height)
         .toDouble();
@@ -197,7 +215,12 @@ class ReferenceShellMetrics {
         .toDouble();
     return (
       left: Rect.fromLTRB(0, top, lw, bottomEdge),
-      right: Rect.fromLTRB(viewSize.width - rw, top, viewSize.width, bottomEdge),
+      right: Rect.fromLTRB(
+        viewSize.width - rw,
+        top,
+        viewSize.width,
+        bottomEdge,
+      ),
     );
   }
 
