@@ -20,6 +20,7 @@ import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:denial_flutter_sdk/tokens.dart' show ShellText;
 
+import '../../core/motion/android_motion.dart' show AndroidInterpolators;
 import '../../core/state/reference_shell_controller.dart';
 import '../../core/state/reference_shell_metrics.dart';
 import '../../launcher/home_icon_locator.dart' show launcherAppIdentity;
@@ -2419,7 +2420,7 @@ class _AlertCardState extends ConsumerState<_AlertCard> {
         scheme: scheme,
         child: AnimatedSize(
           duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOutCubic,
+          curve: AndroidInterpolators.emphasizedDecelerate,
           alignment: Alignment.topCenter,
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 200),

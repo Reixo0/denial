@@ -16,6 +16,7 @@ import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/motion/android_motion.dart' show AndroidInterpolators;
 import '../theme/phone_scheme.dart';
 import 'qs_tile_bounce.dart';
 import 'shade_expansion_motion.dart' show androidDuration;
@@ -337,7 +338,7 @@ class _QuickTileState extends State<QuickTile>
     final icon = _icon(active ? scheme.onPrimary : scheme.onSurface);
     return AnimatedContainer(
       duration: _morph,
-      curve: Curves.easeOutCubic,
+      curve: AndroidInterpolators.standard,
       height: PixelQs.tileHeight,
       decoration: BoxDecoration(
         // AOSP Tile.kt: active primary, inactive surfaceEffect1; corners
@@ -399,7 +400,7 @@ class _QuickTileState extends State<QuickTile>
     // Internet and Bluetooth tiles).
     final well = AnimatedContainer(
       duration: _morph,
-      curve: Curves.easeOutCubic,
+      curve: AndroidInterpolators.standard,
       width: PixelQs.well,
       height: PixelQs.well,
       decoration: BoxDecoration(
@@ -463,7 +464,7 @@ class _QuickTileState extends State<QuickTile>
     );
     return AnimatedContainer(
       duration: _morph,
-      curve: Curves.easeOutCubic,
+      curve: AndroidInterpolators.standard,
       height: PixelQs.tileHeight,
       // AOSP largeTilePadding: start 8, end 12 (8 on dual-target tiles).
       padding: EdgeInsetsDirectional.fromSTEB(
@@ -932,7 +933,7 @@ class _PixelBrightnessSliderState extends State<PixelBrightnessSlider>
                       duration: reduceMotion
                           ? Duration.zero
                           : androidDuration(200),
-                      curve: Curves.easeOut,
+                      curve: AndroidInterpolators.standardDecelerate,
                       decoration: BoxDecoration(
                         color: _dragging
                             ? scheme.surfaceContainer
@@ -1503,7 +1504,7 @@ class PixelPagerDots extends StatelessWidget {
         controller.animateToPage(
           (page + 1) % count,
           duration: androidDuration(300),
-          curve: Curves.easeInOut,
+          curve: AndroidInterpolators.fastOutSlowIn,
         );
       },
       child: Padding(

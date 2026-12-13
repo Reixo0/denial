@@ -20,6 +20,7 @@ import 'package:denial_flutter_sdk/system_services.dart';
 
 import '../notifications/notification_media.dart'
     show NotificationIconRequest, notificationIconPathProvider;
+import '../../core/motion/android_motion.dart' show AndroidInterpolators;
 import '../../core/state/airplane.dart';
 import '../theme/phone_scheme.dart';
 import 'quick_settings_panel.dart' show PixelShadeViewport;
@@ -731,7 +732,9 @@ class _ScanBarState extends State<_ScanBar>
               ? AnimatedBuilder(
                   animation: _sweep,
                   builder: (context, _) {
-                    final t = Curves.easeInOut.transform(_sweep.value);
+                    final t = AndroidInterpolators.fastOutSlowIn.transform(
+                      _sweep.value,
+                    );
                     return Stack(
                       children: <Widget>[
                         Positioned(
@@ -822,7 +825,7 @@ class PhoneSwitch extends StatelessWidget {
     final thumb = value ? 24.0 : 16.0;
     return AnimatedContainer(
       duration: duration,
-      curve: Curves.easeOutCubic,
+      curve: AndroidInterpolators.standard,
       width: 52,
       height: 32,
       decoration: BoxDecoration(
@@ -835,13 +838,13 @@ class PhoneSwitch extends StatelessWidget {
       ),
       child: AnimatedAlign(
         duration: duration,
-        curve: Curves.easeOutCubic,
+        curve: AndroidInterpolators.standard,
         alignment: value ? Alignment.centerRight : Alignment.centerLeft,
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: value ? 2 : 6),
           child: AnimatedContainer(
             duration: duration,
-            curve: Curves.easeOutCubic,
+            curve: AndroidInterpolators.standard,
             width: thumb,
             height: thumb,
             decoration: BoxDecoration(

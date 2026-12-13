@@ -11,6 +11,7 @@ import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:denial_flutter_sdk/tokens.dart' show ShellText;
 
+import '../../core/motion/android_motion.dart' show AndroidInterpolators;
 import '../../core/state/flashlight.dart';
 import '../../core/state/reference_shell_controller.dart';
 import '../notifications/notification_media.dart'
@@ -1321,13 +1322,13 @@ class _StatusDynamicBarState extends ConsumerState<StatusDynamicBar> {
       },
       child: AnimatedSize(
         duration: const Duration(milliseconds: 350),
-        curve: Curves.easeOutCubic,
+        curve: AndroidInterpolators.emphasizedDecelerate,
         alignment: AlignmentDirectional.centerStart,
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 250),
           reverseDuration: const Duration(milliseconds: 150),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
+          switchInCurve: AndroidInterpolators.emphasizedDecelerate,
+          switchOutCurve: AndroidInterpolators.emphasizedAccelerate,
           layoutBuilder: (current, previous) => Stack(
             alignment: AlignmentDirectional.centerStart,
             children: [...previous, ?current],

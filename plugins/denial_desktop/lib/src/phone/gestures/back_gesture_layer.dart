@@ -15,6 +15,7 @@ import 'package:denial_flutter_sdk/input.dart' show InputEdge;
 import 'package:denial_flutter_sdk/settings.dart' show shellSettingsProvider;
 import 'package:denial_flutter_sdk/system_services.dart';
 
+import '../../core/motion/android_motion.dart' show AndroidInterpolators;
 import '../theme/phone_scheme.dart';
 import 'overlay_back.dart';
 import 'predictive_back.dart';
@@ -237,7 +238,7 @@ class _MobileBackGestureLayerState extends ConsumerState<MobileBackGestureLayer>
     final radius = Radius.circular(18 * dp);
     return AnimatedPositioned(
       duration: const Duration(milliseconds: 180),
-      curve: Curves.easeOutCubic,
+      curve: AndroidInterpolators.standardDecelerate,
       left: rect.left,
       top: rect.top,
       width: rect.width,
@@ -245,7 +246,7 @@ class _MobileBackGestureLayerState extends ConsumerState<MobileBackGestureLayer>
       child: IgnorePointer(
         child: AnimatedOpacity(
           duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
+          curve: AndroidInterpolators.standardDecelerate,
           opacity: visible ? 1.0 : 0.0,
           child: DecoratedBox(
             decoration: BoxDecoration(

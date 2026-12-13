@@ -18,6 +18,7 @@ import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/state.dart';
 
+import '../../core/motion/android_motion.dart' show AndroidInterpolators;
 import '../../core/state/adaptive_brightness.dart';
 import '../../core/state/airplane.dart';
 import '../../core/state/cooling.dart';
@@ -2209,7 +2210,7 @@ class _RingerModeButton extends StatelessWidget {
         },
         child: AnimatedContainer(
           duration: androidDuration(250),
-          curve: Curves.easeOut,
+          curve: AndroidInterpolators.standard,
           width: _size,
           height: _size,
           alignment: Alignment.center,
@@ -2256,7 +2257,7 @@ class _AutoBrightnessButton extends StatelessWidget {
         },
         child: AnimatedContainer(
           duration: duration,
-          curve: Curves.easeOut,
+          curve: AndroidInterpolators.standard,
           width: _size,
           height: _size,
           alignment: Alignment.center,

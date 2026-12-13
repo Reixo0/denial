@@ -523,8 +523,8 @@ class _DeckCardState extends State<_DeckCard> with TickerProviderStateMixin {
   );
   late final Animation<double> _menuCurve = CurvedAnimation(
     parent: _menu,
-    curve: Curves.easeOutCubic,
-    reverseCurve: Curves.easeInCubic,
+    curve: AndroidInterpolators.emphasizedDecelerate,
+    reverseCurve: AndroidInterpolators.emphasizedAccelerate,
   );
 
   @override
@@ -653,7 +653,8 @@ class _DeckCardState extends State<_DeckCard> with TickerProviderStateMixin {
       // Resistance unwinds smoothly when the finger reverses.
       final fraction = (_drag / length).clamp(0.0, 1.0);
       _throw.value =
-          _downwardRubberBandLimit * Curves.decelerate.transform(fraction);
+          _downwardRubberBandLimit *
+          AndroidInterpolators.decelerate.transform(fraction);
     }
   }
 

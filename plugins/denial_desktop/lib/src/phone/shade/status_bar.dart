@@ -21,6 +21,7 @@ import 'package:denial_flutter_sdk/system_services.dart'
 import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
+import 'package:denial_flutter_sdk/wallpaper.dart' show wallpaperSeedsProvider;
 
 import '../../core/output/phone_desk.dart'
     show ShellPart, sceneDisplayLayoutProvider;
@@ -354,11 +355,15 @@ class _KeyguardCarrier extends ConsumerWidget {
   }
 }
 
-/// The status foreground over the current app, or white over a dark scene.
+/// The status foreground over the current app, or over the wallpaper on home.
 Color _statusForeground(BuildContext context, WidgetRef ref) {
-  final statusColorArgb = ref.watch(
+  final foreground = ref.watch(
     referenceShellProvider.select(
-      (state) => state.foregroundWindow?.statusColorArgb,
+      (state) => (
+        hasWindow: state.foregroundWindow != null,
+        statusColorArgb: state.foregroundWindow?.statusColorArgb,
+        appId: state.foregroundWindow?.appId,
+      ),
     ),
   );
   final forceWhiteForeground = ref.watch(
@@ -370,9 +375,23 @@ Color _statusForeground(BuildContext context, WidgetRef ref) {
           state.homeTransitionActive,
     ),
   );
-  return forceWhiteForeground
-      ? ShellMediaColors.contrastLight
-      : _statusForegroundFor(context.shellColors, statusColorArgb);
+  if (forceWhiteForeground) return ShellMediaColors.contrastLight;
+  if (!foreground.hasWindow) {
+    final darkOnWallpaper = ref.watch(
+      wallpaperSeedsProvider.select((seeds) => seeds.homeSupportsDarkText),
+    );
+    return darkOnWallpaper ? _iconsOverLight : _iconsOverDark;
+  }
+  if (foreground.statusColorArgb == null) {
+    if (foreground.appId == 'org.denialwm.camera' ||
+        foreground.appId == 'org.denialwm.markup') {
+      return _iconsOverDark;
+    }
+    return context.shellColors.background.computeLuminance() > 0.52
+        ? _iconsOverLight
+        : _iconsOverDark;
+  }
+  return _statusForegroundFor(context.shellColors, foreground.statusColorArgb);
 }
 
 /// The always-on top status bar. Dragging it down opens the quick-settings

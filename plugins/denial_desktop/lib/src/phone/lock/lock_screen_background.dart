@@ -326,8 +326,21 @@ class _KeyguardStatusBarFadeState extends ConsumerState<_KeyguardStatusBarFade>
   @override
   Widget build(BuildContext context) {
     final shade = ref.watch(shadeProgressProvider);
-    final bar = const KeyguardStatusBar(
-      color: ShellMediaColors.lightForeground,
+    final darkOnLock = ref.watch(
+      wallpaperSeedsProvider.select((seeds) => seeds.lockSupportsDarkText),
+    );
+    final lockDim = ref.watch(
+      shellSettingsProvider.select(
+        (settings) => (
+          useWallpaper: settings.lockScreen.useSystemWallpaper,
+          dimAmount: settings.lockScreen.dimAmount,
+        ),
+      ),
+    );
+    final bar = KeyguardStatusBar(
+      color: (darkOnLock && lockDim.useWallpaper && lockDim.dimAmount < 0.35)
+          ? const Color(0x99000000)
+          : ShellMediaColors.lightForeground,
     );
     return AnimatedBuilder(
       animation: Listenable.merge([_shown, shade]),

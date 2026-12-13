@@ -131,16 +131,24 @@ class WallpaperAccentController extends Notifier<WallpaperAccent>
 }
 
 /// Home and lock wallpaper seed lists (Android WallpaperColors + monet
-/// ColorScheme.getSeedColors), cached per resource persistence value.
+/// ColorScheme.getSeedColors) and top-band dark-text hints
+/// (`WallpaperColors.HINT_SUPPORTS_DARK_TEXT`), cached per resource persistence
+/// value.
 class WallpaperSeedLists {
   const WallpaperSeedLists({
     this.home = const [_googleBlue],
     this.lock = const [],
+    this.homeSupportsDarkText = false,
+    this.lockSupportsDarkText = false,
   });
 
   final List<Color> home;
   final List<Color> lock;
+  final bool homeSupportsDarkText;
+  final bool lockSupportsDarkText;
 }
+
+typedef _WallpaperAnalysis = ({List<Color> seeds, bool supportsDarkText});
 
 final wallpaperSeedsProvider =
     NotifierProvider<WallpaperSeedsController, WallpaperSeedLists>(
@@ -150,7 +158,8 @@ final wallpaperSeedsProvider =
 class WallpaperSeedsController extends Notifier<WallpaperSeedLists>
     with NotifierLifecycle<WallpaperSeedLists> {
   static const int _maxCacheEntries = 8;
-  final Map<String, List<Color>> _cache = <String, List<Color>>{};
+  final Map<String, _WallpaperAnalysis> _cache =
+      <String, _WallpaperAnalysis>{};
   late int _buildGeneration;
   int _loadGeneration = 0;
 
@@ -172,16 +181,16 @@ class WallpaperSeedsController extends Notifier<WallpaperSeedLists>
     return const WallpaperSeedLists();
   }
 
-  Future<List<Color>> _seedsFor(WallpaperResource resource) async {
+  Future<_WallpaperAnalysis> _analyzeFor(WallpaperResource resource) async {
     final key = resource.persistenceValue;
     final cached = _cache[key];
     if (cached != null) return cached;
-    final seeds = await _extractSeedsFromResource(resource);
+    final analysis = await _analyzeWallpaperResource(resource);
     if (_cache.length >= _maxCacheEntries) {
       _cache.remove(_cache.keys.first);
     }
-    _cache[key] = seeds;
-    return seeds;
+    _cache[key] = analysis;
+    return analysis;
   }
 
   Future<void> _load(
@@ -190,16 +199,20 @@ class WallpaperSeedsController extends Notifier<WallpaperSeedLists>
     int buildGeneration,
   ) async {
     final generation = ++_loadGeneration;
-    List<Color> homeSeeds;
+    _WallpaperAnalysis homeAnalysis;
     List<Color> lockSeeds = const [];
+    bool lockSupportsDarkText;
     try {
-      homeSeeds = await _seedsFor(home);
+      homeAnalysis = await _analyzeFor(home);
     } on Object {
-      homeSeeds = const [_googleBlue];
+      homeAnalysis = (seeds: const [_googleBlue], supportsDarkText: false);
     }
+    lockSupportsDarkText = homeAnalysis.supportsDarkText;
     if (lock != null && lock != home) {
       try {
-        lockSeeds = await _seedsFor(lock);
+        final lockAnalysis = await _analyzeFor(lock);
+        lockSeeds = lockAnalysis.seeds;
+        lockSupportsDarkText = lockAnalysis.supportsDarkText;
       } on Object {
         lockSeeds = const [];
       }
@@ -208,7 +221,12 @@ class WallpaperSeedsController extends Notifier<WallpaperSeedLists>
         generation != _loadGeneration) {
       return;
     }
-    state = WallpaperSeedLists(home: homeSeeds, lock: lockSeeds);
+    state = WallpaperSeedLists(
+      home: homeAnalysis.seeds,
+      lock: lockSeeds,
+      homeSupportsDarkText: homeAnalysis.supportsDarkText,
+      lockSupportsDarkText: lockSupportsDarkText,
+    );
   }
 }
 
@@ -226,7 +244,9 @@ final _homeAndLockWallpapersProvider =
       return (home, assignment.lock?.resource);
     });
 
-Future<List<Color>> _extractSeedsFromResource(WallpaperResource resource) async {
+Future<_WallpaperAnalysis> _analyzeWallpaperResource(
+  WallpaperResource resource,
+) async {
   final Uint8List encoded;
   switch (resource.kind) {
     case WallpaperResourceKind.asset:
@@ -234,11 +254,11 @@ Future<List<Color>> _extractSeedsFromResource(WallpaperResource resource) async 
     case WallpaperResourceKind.file:
       encoded = await File(resource.path).readAsBytes();
   }
-  return extractWallpaperSeeds(encoded);
+  return _analyzeWallpaperBytes(encoded);
 }
 
 Future<Color?> _extractFromResource(WallpaperResource resource) async {
-  final seeds = await _extractSeedsFromResource(resource);
+  final seeds = (await _analyzeWallpaperResource(resource)).seeds;
   return seeds.isEmpty ? null : seeds.first;
 }
 
@@ -251,7 +271,10 @@ Future<Color?> extractWallpaperAccent(Uint8List encoded) async =>
 /// WallpaperColors.fromBitmap (the picture scaled without filtering to at most
 /// 112 x 112 px of area, Celebi-quantized to 5-128 colours) ranked by monet
 /// ColorScheme.getSeedColors with its chroma filter.
-Future<List<Color>> extractWallpaperSeeds(Uint8List encoded) async {
+Future<List<Color>> extractWallpaperSeeds(Uint8List encoded) async =>
+    (await _analyzeWallpaperBytes(encoded)).seeds;
+
+Future<_WallpaperAnalysis> _analyzeWallpaperBytes(Uint8List encoded) async {
   final codec = await ui.instantiateImageCodec(encoded);
   final ui.Image image;
   try {
@@ -269,21 +292,59 @@ Future<List<Color>> extractWallpaperSeeds(Uint8List encoded) async {
   } finally {
     image.dispose();
   }
-  if (data == null || width == 0 || height == 0) return const [_googleBlue];
-  final pixels = _scaledPixels(data, width, height);
-  final area = pixels.length;
+  if (data == null || width == 0 || height == 0) {
+    return (seeds: const [_googleBlue], supportsDarkText: false);
+  }
+  final scaled = _scaledPixels(data, width, height);
+  final area = scaled.pixels.length;
   final result = await QuantizerCelebi().quantize(
-    pixels,
+    scaled.pixels,
     math.max(5, math.min(128, area ~/ 16)),
   );
-  return [
+  final seeds = [
     for (final seed in wallpaperSeedColors(result.colorToCount)) Color(seed),
   ];
+  final supportsDarkText = _topBandSupportsDarkText(
+    scaled.pixels,
+    scaled.width,
+    scaled.height,
+  );
+  return (seeds: seeds, supportsDarkText: supportsDarkText);
+}
+
+/// AOSP `WallpaperColors.calculateDarkHints` (`BRIGHT_IMAGE_MEAN_LUMINANCE`
+/// 0.70, `MAX_DARK_AREA` 0.05, `DARK_PIXEL_CONTRAST` 5.5 -> relative
+/// luminance 0.225) evaluated over the top 10% status-bar strip of the
+/// scaled wallpaper.
+bool _topBandSupportsDarkText(List<int> pixels, int width, int height) {
+  if (width <= 0 || height <= 0) return false;
+  final bandRows = math.max(2, math.min(height, (height * 0.10).ceil()));
+  final total = width * bandRows;
+  if (total == 0) return false;
+  var hslLightnessSum = 0.0;
+  var darkPixels = 0;
+  for (var i = 0; i < total; i++) {
+    final argb = pixels[i];
+    final r = ((argb >> 16) & 0xFF) / 255.0;
+    final g = ((argb >> 8) & 0xFF) / 255.0;
+    final b = (argb & 0xFF) / 255.0;
+    final maxC = math.max(r, math.max(g, b));
+    final minC = math.min(r, math.min(g, b));
+    hslLightnessSum += (maxC + minC) * 0.5;
+    if (Color(argb).computeLuminance() < 0.225) {
+      darkPixels++;
+    }
+  }
+  return (hslLightnessSum / total) > 0.70 && (darkPixels / total) < 0.05;
 }
 
 /// The picture as ARGB at WallpaperColors' calculateOptimalSize, sampled as
 /// Bitmap.createScaledBitmap(..., filter: false) does (nearest pixel).
-List<int> _scaledPixels(ByteData rgba, int width, int height) {
+({List<int> pixels, int width, int height}) _scaledPixels(
+  ByteData rgba,
+  int width,
+  int height,
+) {
   const maxArea = 112 * 112;
   final scale = width * height > maxArea
       ? math.sqrt(maxArea / (width * height))
@@ -303,7 +364,7 @@ List<int> _scaledPixels(ByteData rgba, int width, int height) {
           rgba.getUint8(o + 2);
     }
   }
-  return pixels;
+  return (pixels: pixels, width: outWidth, height: outHeight);
 }
 
 /// GOOGLE_BLUE: monet's seed when a wallpaper offers none.

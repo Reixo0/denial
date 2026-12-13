@@ -437,7 +437,7 @@ class _ShadeLaunchLayerState extends ConsumerState<ShadeLaunchLayer>
   Rect _rectAt(_Run run, Size size, double t) {
     final from = run.local ??= _toLocal(run.origin.rect);
     final to = Offset.zero & size;
-    final p = Curves.easeInOutCubicEmphasized.transform(t);
+    final p = AndroidInterpolators.emphasized.transform(t);
     final px = _emphasizedComplement.transform(t);
     final centre = ui.lerpDouble(from.center.dx, to.center.dx, px)!;
     final half = ui.lerpDouble(from.width, to.width, p)! / 2;
@@ -450,7 +450,7 @@ class _ShadeLaunchLayerState extends ConsumerState<ShadeLaunchLayer>
   }
 
   (double, double) _radiusAt(_Run run, double t) {
-    final p = Curves.easeInOutCubicEmphasized.transform(t);
+    final p = AndroidInterpolators.emphasized.transform(t);
     final end = context.shellTheme.windowRadius;
     return (
       ui.lerpDouble(run.origin.topRadius, end, p)!,

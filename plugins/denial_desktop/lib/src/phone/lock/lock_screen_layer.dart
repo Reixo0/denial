@@ -44,7 +44,8 @@ import 'package:denial_flutter_sdk/wallpaper.dart'
         WallpaperResourceKind,
         wallpaperControllerProvider,
         wallpaperDepthDirectory,
-        wallpaperDepthProvider;
+        wallpaperDepthProvider,
+        wallpaperSeedsProvider;
 
 import '../../core/motion/android_motion.dart';
 import '../../core/state/flashlight.dart';

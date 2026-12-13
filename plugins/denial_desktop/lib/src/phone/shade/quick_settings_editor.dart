@@ -9,6 +9,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:denial_flutter_sdk/system_services.dart' show Haptic;
 import 'package:denial_flutter_sdk/localization.dart';
 
+import '../../core/motion/android_motion.dart' show AndroidInterpolators;
 import 'qs_tile_layout.dart';
 import '../theme/phone_scheme.dart';
 import 'quick_settings_tiles.dart';
@@ -538,7 +539,7 @@ class _CurrentTilesGridState extends ConsumerState<_CurrentTilesGrid> {
                     AnimatedPositioned(
                       key: ValueKey<String>(widget.slots[i].id),
                       duration: const Duration(milliseconds: 300),
-                      curve: Curves.easeOutBack,
+                      curve: AndroidInterpolators.overshoot0_75,
                       left: rects[i].left,
                       top: rects[i].top,
                       width: rects[i].width,
