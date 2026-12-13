@@ -1939,11 +1939,15 @@ fn process_input_event(
                 .as_ref()
                 .and_then(|frontend| touch_output_for_device(frontend, &device))
                 .is_none_or(|output| {
+                    // The screen-off animation keeps the panel lit, but the
+                    // screen is going off: as on Android, a finger still on
+                    // the glass must not count as activity and wake it again.
                     state
                         .output_power_requests
                         .get(&output.id)
                         .copied()
                         .unwrap_or(output.powered)
+                        && !state.ambient_display.is_screen_off_holding(output.id)
                 });
             // The root fingerprint listener has its own read-only evdev stream.
             // Only its bounded presentation or an explicit wake gesture/button

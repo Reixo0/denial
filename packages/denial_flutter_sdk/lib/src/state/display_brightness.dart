@@ -18,9 +18,17 @@ final displayBrightnessProvider =
 
 class DisplayBrightnessController extends Notifier<DisplayBrightnessState>
     with NotifierLifecycle<DisplayBrightnessState> {
-  static const Duration _commitInterval = Duration(milliseconds: 90);
+  // About a frame: a drag moves the light with the finger, as on Android,
+  // instead of in visible steps. The compositor batches writes as well.
+  static const Duration _commitInterval = Duration(milliseconds: 16);
+
+  /// How long after a local edit native echoes are ignored. The compositor
+  /// reports every write back; during a drag those reports are a few frames
+  /// old and would pull the slider (and the next write) backwards.
+  static const Duration _echoWindow = Duration(milliseconds: 500);
 
   final Map<int, Timer> _commitTimers = <int, Timer>{};
+  final Map<int, DateTime> _lastLocalEdit = <int, DateTime>{};
   late BrightnessService _service;
   late DisplayBrightnessModel _model;
   late List<DisplayOutput> _outputs;
@@ -77,6 +85,7 @@ class DisplayBrightnessController extends Notifier<DisplayBrightnessState>
 
   bool _recordLevel(DisplayOutput output, double value) {
     if (!state.levels.containsKey(output.monitorId)) return false;
+    _lastLocalEdit[output.monitorId] = DateTime.now();
     _publish(_model.setLevel(output.monitorId, value));
     return true;
   }
@@ -106,6 +115,12 @@ class DisplayBrightnessController extends Notifier<DisplayBrightnessState>
 
   void _handleNativeUpdate(DenialBrightnessState update, int generation) {
     if (!isBuildGenerationActive(generation)) return;
+    final edited = _lastLocalEdit[update.monitorId];
+    if (!update.completesRead &&
+        edited != null &&
+        DateTime.now().difference(edited) < _echoWindow) {
+      return;
+    }
     _publish(
       _model.nativeLevel(
         update.monitorId,

@@ -12,7 +12,11 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:denial_flutter_sdk/input.dart' show InputEdge;
-import 'package:denial_flutter_sdk/settings.dart' show shellSettingsProvider;
+import 'package:denial_flutter_sdk/settings.dart'
+    show
+        ShellSettingsSyncPhase,
+        shellSettingsProvider,
+        shellSettingsSyncStatusProvider;
 import 'package:denial_flutter_sdk/system_services.dart';
 
 import '../../core/motion/android_motion.dart' show AndroidInterpolators;
@@ -97,6 +101,12 @@ class _MobileBackGestureLayerState extends ConsumerState<MobileBackGestureLayer>
       next,
     ) {
       if (previous == null) return;
+      // The saved settings arrive after startup and differ from the defaults;
+      // that is not the user moving a slider, so show no preview for it.
+      if (ref.read(shellSettingsSyncStatusProvider).phase !=
+          ShellSettingsSyncPhase.ready) {
+        return;
+      }
       final leftChanged =
           previous.backSensitivityLeft != next.backSensitivityLeft;
       final rightChanged =

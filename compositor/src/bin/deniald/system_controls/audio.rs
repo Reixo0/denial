@@ -1735,6 +1735,12 @@ pub(super) fn run_audio_worker(
     // and a batch that reports nothing must not.
     let mut reported_target: Option<CString> = None;
     let mut output_volumes = OutputVolumes::load();
+    // A level the worker set quietly (an output's own level coming back) can
+    // reach PipeWire after the read that reported it: the next report would
+    // then look like a change someone made and pop the volume dialog. Reports
+    // nobody asked for stay quiet until this time.
+    let mut quiet_until: Option<std::time::Instant> = None;
+    let mut reported_level: Option<(f64, bool)> = None;
     // Connected from the start, not at the shell's first audio request: an
     // output that changes before then must be seen too.
     match PulseConnection::connect(&api, subscription_commands.clone()) {
@@ -1899,10 +1905,27 @@ pub(super) fn run_audio_worker(
             quiet = true;
             state_requested = true;
             roles_requested = true;
+            quiet_until = Some(std::time::Instant::now() + std::time::Duration::from_secs(1));
+        }
+        if !changed_here && quiet_until.is_some_and(|until| std::time::Instant::now() < until) {
+            quiet = true;
         }
         if !operation_failed && state_requested {
             if let Some((level, muted)) = read_pulse_state(&api, active, &target) {
+                if !quiet
+                    && !changed_here
+                    && reported_target.as_ref() == Some(&target)
+                    && reported_level.is_some_and(|last| last != (level, muted))
+                {
+                    info!(
+                        target = %target.to_string_lossy(),
+                        level,
+                        muted,
+                        "audio level changed outside Denial"
+                    );
+                }
                 reported_target = Some(target.clone());
+                reported_level = Some((level, muted));
                 let _ = events.try_send(SystemControlEvent::AudioLevel {
                     level,
                     muted,
