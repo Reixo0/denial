@@ -342,16 +342,13 @@ class _LockScreenLayerState extends ConsumerState<LockScreenLayer>
                         spread: _ambientHaloSpread,
                       ),
                     ),
-                  if (!desktop)
-                    _LockChargingAnimation(
-                      ambient: _ambientShown || ambientOnly,
-                    ),
                   _LockScreenPane(
                     unlockProgress: widget.unlockProgress,
                     authenticationEnabled: !ambientOnly,
                     ambientOnly: ambientOnly,
                     desktop: desktop,
                     ambient: desktop ? kAlwaysDismissedAnimation : _ambient,
+                    ambientCharging: _ambientShown || ambientOnly,
                     pulse: _pulse && !desktop,
                   ),
                   if (!desktop)

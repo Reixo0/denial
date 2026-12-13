@@ -107,6 +107,8 @@ class KeyguardPinView extends StatefulWidget {
     required this.onDelete,
     required this.onClear,
     required this.onEnter,
+    this.digits = const <int>[1, 2, 3, 4, 5, 6, 7, 8, 9, 0],
+    this.enhancedPrivacy = false,
   });
 
   final ColorScheme scheme;
@@ -125,6 +127,12 @@ class KeyguardPinView extends StatefulWidget {
   /// A long press on delete.
   final VoidCallback onClear;
   final VoidCallback onEnter;
+
+  /// The 10 digits in display order (rows 1-3, then the middle of row 4).
+  final List<int> digits;
+
+  /// Android enhancedPinPrivacy: suppress key press visual animations.
+  final bool enhancedPrivacy;
 
   @override
   State<KeyguardPinView> createState() => _KeyguardPinViewState();
@@ -147,16 +155,25 @@ class _KeyguardPinViewState extends State<KeyguardPinView> {
         _AppearRow(appear: widget.appear, index: index, dp: dp, child: child);
 
     final keys = <Widget>[];
-    const digits = <int?>[1, 2, 3, 4, 5, 6, 7, 8, 9, null, 0, null];
-    for (var slot = 0; slot < digits.length; slot++) {
+    final d = widget.digits.length == 10
+        ? widget.digits
+        : const <int>[1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
+    final slots = <int?>[
+      d[0], d[1], d[2],
+      d[3], d[4], d[5],
+      d[6], d[7], d[8],
+      null, d[9], null,
+    ];
+    for (var slot = 0; slot < slots.length; slot++) {
       final column = slot % 3;
       final line = slot ~/ 3;
-      final digit = digits[slot];
+      final digit = slots[slot];
       final Widget key = digit != null
           ? _PinKey(
               dp: dp,
               scheme: scheme,
               enabled: widget.enabled,
+              enhancedPrivacy: widget.enhancedPrivacy,
               background: scheme.surfaceEffect1,
               appear: widget.appear,
               row: line + 1,
@@ -188,6 +205,7 @@ class _KeyguardPinViewState extends State<KeyguardPinView> {
               dp: dp,
               scheme: scheme,
               enabled: widget.enabled,
+              enhancedPrivacy: widget.enhancedPrivacy,
               background: null,
               appear: widget.appear,
               row: line + 1,
@@ -204,6 +222,7 @@ class _KeyguardPinViewState extends State<KeyguardPinView> {
               dp: dp,
               scheme: scheme,
               enabled: widget.enabled,
+              enhancedPrivacy: widget.enhancedPrivacy,
               background: scheme.surfaceEffect3,
               appear: widget.appear,
               row: line + 1,
@@ -325,14 +344,14 @@ class _AppearRow extends StatelessWidget {
     child: child,
     builder: (context, child) {
       final progress = appear.value.clamp(0.0, 1.0);
-      if (progress >= 1) return child!;
-      final rise =
-          (KeyguardPinMetrics.appearRise +
-              KeyguardPinMetrics.appearRowRise * index) *
-          dp *
-          (1 - _Interpolators.standardDecelerate.transform(progress));
+      final rise = progress >= 1
+          ? 0.0
+          : (KeyguardPinMetrics.appearRise +
+                KeyguardPinMetrics.appearRowRise * index) *
+            dp *
+            (1 - _Interpolators.standardDecelerate.transform(progress));
       return Opacity(
-        opacity: scaled(progress, index),
+        opacity: progress >= 1 ? 1.0 : scaled(progress, index),
         child: Transform.translate(offset: Offset(0, rise), child: child),
       );
     },
@@ -351,6 +370,7 @@ class _PinKey extends StatefulWidget {
     required this.dp,
     required this.scheme,
     required this.enabled,
+    required this.enhancedPrivacy,
     required this.background,
     required this.appear,
     required this.row,
@@ -363,6 +383,7 @@ class _PinKey extends StatefulWidget {
   final double dp;
   final ColorScheme scheme;
   final bool enabled;
+  final bool enhancedPrivacy;
   final Color? background;
   final Animation<double> appear;
   final int row;
@@ -379,7 +400,9 @@ class _PinKeyState extends State<_PinKey> with SingleTickerProviderStateMixin {
   late final AnimationController _press = AnimationController(vsync: this);
 
   void _down() {
-    if (!widget.enabled || widget.background == null) return;
+    if (!widget.enabled || widget.background == null || widget.enhancedPrivacy) {
+      return;
+    }
     _press.animateTo(1, duration: androidDuration(33), curve: Curves.linear);
   }
 

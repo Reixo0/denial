@@ -43,6 +43,42 @@ class _MobileLockPinStageState extends ConsumerState<_MobileLockPinStage> {
   bool _submitted = false;
   bool _pendingSubmit = false;
   bool _wrong = false;
+  bool _lastScramble = false;
+  List<int> _keypadDigits = const <int>[1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
+
+  @override
+  void initState() {
+    super.initState();
+    final scramble = ref.read(shellSettingsProvider).lockScreen.scramblePinLayout;
+    _lastScramble = scramble;
+    _refreshKeypadDigits(scramble);
+  }
+
+  @override
+  void didUpdateWidget(covariant _MobileLockPinStage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.interactive && !oldWidget.interactive) {
+      final scramble = ref.read(shellSettingsProvider).lockScreen.scramblePinLayout;
+      _lastScramble = scramble;
+      _refreshKeypadDigits(scramble);
+    } else if (!widget.interactive && oldWidget.interactive) {
+      _pendingSubmit = false;
+      _submitted = false;
+      _wrong = false;
+      _scrub();
+      _entry.reset();
+    }
+  }
+
+  void _refreshKeypadDigits(bool scramble) {
+    if (!scramble) {
+      _keypadDigits = const <int>[1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
+      return;
+    }
+    final list = <int>[1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
+    list.shuffle(math.Random.secure());
+    _keypadDigits = list;
+  }
 
   @override
   void dispose() {
@@ -62,7 +98,13 @@ class _MobileLockPinStageState extends ConsumerState<_MobileLockPinStage> {
 
   void _press(int digit) {
     final state = ref.read(authenticationProvider);
-    if (!_acceptsInput(state) || _digits.length >= _pinMaxLength) {
+    final lockScreen = ref.read(shellSettingsProvider).lockScreen;
+    final autoLength =
+        lockScreen.autoPinConfirm && state.pinLength >= _pinMinLength
+        ? state.pinLength
+        : null;
+    final limit = autoLength ?? _pinMaxLength;
+    if (!_acceptsInput(state) || _digits.length >= limit) {
       return;
     }
     // BouncerHapticPlayer: KEYPRESS_STANDARD, PRIMITIVE_CLICK at 0.5.
@@ -75,6 +117,9 @@ class _MobileLockPinStageState extends ConsumerState<_MobileLockPinStage> {
     // A failed attempt ends deniald's prompt; the next digit opens another.
     if (!state.busy) {
       widget.onBegin();
+    }
+    if (autoLength != null && _digits.length >= autoLength) {
+      _submit();
     }
   }
 
@@ -131,9 +176,13 @@ class _MobileLockPinStageState extends ConsumerState<_MobileLockPinStage> {
 
   void _reject() {
     _pinRejectHaptics(ref.read(hapticsServiceProvider));
+    final scramble = ref.read(shellSettingsProvider).lockScreen.scramblePinLayout;
     setState(() {
       _scrub();
       _wrong = true;
+      if (scramble) {
+        _refreshKeypadDigits(true);
+      }
     });
     _entry.reset();
   }
@@ -165,6 +214,13 @@ class _MobileLockPinStageState extends ConsumerState<_MobileLockPinStage> {
   @override
   Widget build(BuildContext context) {
     final authentication = ref.watch(authenticationProvider);
+    final lockScreen = ref.watch(
+      shellSettingsProvider.select((s) => s.lockScreen),
+    );
+    if (lockScreen.scramblePinLayout != _lastScramble) {
+      _lastScramble = lockScreen.scramblePinLayout;
+      _refreshKeypadDigits(lockScreen.scramblePinLayout);
+    }
     ref.listen<AuthenticationState>(authenticationProvider, (previous, next) {
       if (_pendingSubmit && next.busy && (next.prompt?.isPin ?? false)) {
         _submitted = false;
@@ -222,6 +278,8 @@ class _MobileLockPinStageState extends ConsumerState<_MobileLockPinStage> {
       message: message,
       entry: _entry,
       enabled: _acceptsInput(authentication),
+      digits: _keypadDigits,
+      enhancedPrivacy: lockScreen.enhancedPinPrivacy,
       onDigit: _press,
       onDelete: _delete,
       onClear: _clear,
@@ -460,6 +518,8 @@ class _KeyguardBouncer extends StatefulWidget {
     required this.onClear,
     required this.onEnter,
     required this.onBack,
+    this.digits = const <int>[1, 2, 3, 4, 5, 6, 7, 8, 9, 0],
+    this.enhancedPrivacy = false,
   });
 
   final Animation<double> reveal;
@@ -474,6 +534,8 @@ class _KeyguardBouncer extends StatefulWidget {
   final VoidCallback onClear;
   final VoidCallback onEnter;
   final VoidCallback onBack;
+  final List<int> digits;
+  final bool enhancedPrivacy;
 
   @override
   State<_KeyguardBouncer> createState() => _KeyguardBouncerState();
@@ -521,21 +583,10 @@ class _KeyguardBouncerState extends State<_KeyguardBouncer>
     final scheme = phoneSchemeOf(context);
     final size = MediaQuery.sizeOf(context);
     final dp = size.width / (1216 / 2.925);
-    // Any material but none blurs the lock screen: glass has no edge here.
-    final blur = ShellTheme.of(context).backdropBlurEnabled;
     return Positioned.fill(
       child: Stack(
         fit: StackFit.expand,
         children: [
-          IgnorePointer(
-            child: _BouncerBackdrop(
-              reveal: widget.reveal,
-              scheme: scheme,
-              // The shade's blur radius, 34 dp (max_window_blur_radius), as
-              // a Gaussian sigma.
-              sigma: blur ? 34 * dp * 0.57735 + 0.5 : 0,
-            ),
-          ),
           IgnorePointer(
             ignoring: !widget.interactive,
             child: Focus(
@@ -545,10 +596,13 @@ class _KeyguardBouncerState extends State<_KeyguardBouncer>
               child: AnimatedBuilder(
                 animation: widget.reveal,
                 // Leaving (startDisappearAnimation): it fades and rises
-                // 50 dp with the stage.
+                // 50 dp with the stage. Keep the Opacity/Transform wrapper
+                // mounted in both states so KeyguardPinView/_PinEntryState
+                // never unmounts and loses typed shapes.
                 builder: (context, child) {
-                  if (widget.interactive) return child!;
-                  final t = widget.reveal.value.clamp(0.0, 1.0);
+                  final t = widget.interactive
+                      ? 1.0
+                      : widget.reveal.value.clamp(0.0, 1.0);
                   return Opacity(
                     opacity: t,
                     child: Transform.translate(
@@ -563,6 +617,8 @@ class _KeyguardBouncerState extends State<_KeyguardBouncer>
                   entry: widget.entry,
                   appear: _appear,
                   enabled: widget.enabled && widget.interactive,
+                  digits: widget.digits,
+                  enhancedPrivacy: widget.enhancedPrivacy,
                   onDigit: widget.onDigit,
                   onDelete: widget.onDelete,
                   onClear: widget.onClear,

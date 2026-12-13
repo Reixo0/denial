@@ -59,6 +59,7 @@ class _LockScreenPane extends ConsumerStatefulWidget {
     required this.desktop,
     this.ambient = kAlwaysDismissedAnimation,
     this.ambientOnly = false,
+    this.ambientCharging = false,
     this.pulse = false,
   });
 
@@ -68,6 +69,9 @@ class _LockScreenPane extends ConsumerStatefulWidget {
 
   /// Only the always-on picture, over an unlocked phone.
   final bool ambientOnly;
+
+  /// True while the charging animation should use its AOD mode.
+  final bool ambientCharging;
 
   /// 1 while the panel shows the always-on picture: the time, the date, the
   /// wallpaper's subject and the fingerprint mark. Everything else fades
@@ -189,12 +193,17 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
 
   /// KeyguardIndicationController's DEFAULT_HIDE_DELAY_MS.
   static const Duration _swipeHintDuration = Duration(milliseconds: 3500);
+  StreamSubscription<bool>? _screenPowerOffChanges;
 
   @override
   void initState() {
     super.initState();
     _motion = createTicker(_syncMotion);
     widget.ambient.addStatusListener(_ambientStatusChanged);
+    _screenPowerOffChanges = ref
+        .read(denialBridgeProvider)
+        .screenPowerOff
+        .listen(_screenPowerOffChanged);
   }
 
   @override
@@ -210,14 +219,49 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
   /// The always-on picture shows the face at home: an open PIN pad or
   /// password panel closes as it starts.
   void _ambientStatusChanged(AnimationStatus status) {
-    if (status == AnimationStatus.forward && _authenticationVisible) {
-      _cancelAuthentication();
+    if (status == AnimationStatus.forward) {
+      _resetBouncerImmediately();
     }
+  }
+
+  /// When the screen wakes after powering off, any PIN/password bouncer that
+  /// was open or mid-animation before sleep is dismissed immediately so the
+  /// user returns to the clean lock screen face.
+  void _screenPowerOffChanged(bool off) {
+    if (!off) {
+      _resetBouncerImmediately();
+    }
+  }
+
+  void _resetBouncerImmediately() {
+    if (!mounted) return;
+    final needsReset =
+        _authenticationVisible ||
+        _peeked ||
+        _dragging ||
+        _bouncerDragging ||
+        _credentialShown ||
+        _credentialReveal.value > 0.0 ||
+        _lockContent.value < 1.0 ||
+        _face.value != Offset.zero;
+    if (!needsReset) return;
+    _dragging = false;
+    _bouncerDragging = false;
+    _peeked = false;
+    _swipeOffset = 0;
+    _dismissDragOffset = 0;
+    if (_motion.isActive) _motion.stop();
+    _face.value = Offset.zero;
+    _credentialReveal.value = 0.0;
+    _credentialShown = false;
+    _lockContent.value = 1.0;
+    _cancelAuthentication();
   }
 
   @override
   void dispose() {
     if (_pullsShade) LockShadeHandover.held.value = false;
+    _screenPowerOffChanges?.cancel();
     _responseController.clear();
     _responseController.dispose();
     _responseFocus.dispose();
@@ -721,6 +765,27 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                     credentialShown &&
                     !pinMode)
                   MobileBackGestureLayer(onBack: _passwordBack),
+                if (revealed == _LockCredential.sim ||
+                    revealed == _LockCredential.pin)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: _BouncerBackdrop(
+                        reveal: _pinStageReveal,
+                        scheme: phoneSchemeOf(context),
+                        // The shade's blur radius, 34 dp (max_window_blur_radius),
+                        // as a Gaussian sigma.
+                        sigma: ShellTheme.of(context).backdropBlurEnabled
+                            ? 34 * (size.width / (1216 / 2.925)) * 0.57735 + 0.5
+                            : 0,
+                      ),
+                    ),
+                  ),
+                // Drawn above the bouncer blur and behind the keypad so
+                // charging particles/waves stay crisp (matching EvolutionX).
+                if (!widget.desktop)
+                  _LockChargingAnimation(
+                    ambient: widget.ambientCharging,
+                  ),
                 if (revealed == _LockCredential.sim)
                   _MobileSimPinStage(
                     key: const ValueKey<String>('mobile-sim-pin-stage'),

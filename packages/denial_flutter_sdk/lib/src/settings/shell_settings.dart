@@ -709,6 +709,9 @@ class ShellLockScreenSettings {
     this.clockScale = 1,
     this.showSystemStatus = true,
     this.fingerprintUnlock = true,
+    this.autoPinConfirm = false,
+    this.enhancedPinPrivacy = false,
+    this.scramblePinLayout = false,
     this.callsApp = defaultCallsApp,
     this.chargingStats = true,
     this.powerMenuOnLockScreen = true,
@@ -755,6 +758,17 @@ class ShellLockScreenSettings {
   /// The lock screen offers the fingerprint reader; Denial reads this
   /// itself and keeps the reader unarmed when it is off.
   final bool fingerprintUnlock;
+
+  /// Android / EvolutionX auto_pin_confirm: automatically submit the PIN once
+  /// the configured number of digits is entered, hiding the Enter button.
+  final bool autoPinConfirm;
+
+  /// Android enhancedPinPrivacy: disable key press animations on the PIN pad.
+  final bool enhancedPinPrivacy;
+
+  /// EvolutionX lockscreen_scramble_pin_layout: randomize digit positions on
+  /// the PIN keypad each time the bouncer opens or after a wrong attempt.
+  final bool scramblePinLayout;
 
   /// The desktop entry of the calls app. While its call notification stands,
   /// this app's window shows over the lock screen and takes touch there.
@@ -826,6 +840,9 @@ class ShellLockScreenSettings {
     double? clockScale,
     bool? showSystemStatus,
     bool? fingerprintUnlock,
+    bool? autoPinConfirm,
+    bool? enhancedPinPrivacy,
+    bool? scramblePinLayout,
     String? callsApp,
     bool? chargingStats,
     bool? powerMenuOnLockScreen,
@@ -867,6 +884,9 @@ class ShellLockScreenSettings {
       clockScale: clockScale ?? this.clockScale,
       showSystemStatus: showSystemStatus ?? this.showSystemStatus,
       fingerprintUnlock: fingerprintUnlock ?? this.fingerprintUnlock,
+      autoPinConfirm: autoPinConfirm ?? this.autoPinConfirm,
+      enhancedPinPrivacy: enhancedPinPrivacy ?? this.enhancedPinPrivacy,
+      scramblePinLayout: scramblePinLayout ?? this.scramblePinLayout,
       callsApp: callsApp ?? this.callsApp,
       chargingStats: chargingStats ?? this.chargingStats,
       powerMenuOnLockScreen:
@@ -917,6 +937,9 @@ class ShellLockScreenSettings {
         other.clockScale == clockScale &&
         other.showSystemStatus == showSystemStatus &&
         other.fingerprintUnlock == fingerprintUnlock &&
+        other.autoPinConfirm == autoPinConfirm &&
+        other.enhancedPinPrivacy == enhancedPinPrivacy &&
+        other.scramblePinLayout == scramblePinLayout &&
         other.callsApp == callsApp &&
         other.chargingStats == chargingStats &&
         other.powerMenuOnLockScreen == powerMenuOnLockScreen &&
@@ -960,6 +983,9 @@ class ShellLockScreenSettings {
     clockScale,
     showSystemStatus,
     fingerprintUnlock,
+    autoPinConfirm,
+    enhancedPinPrivacy,
+    scramblePinLayout,
     callsApp,
     chargingStats,
     powerMenuOnLockScreen,
@@ -2188,6 +2214,15 @@ class ShellSettings {
       if (lockScreen.fingerprintUnlock != before.fingerprintUnlock) {
         section['fingerprintUnlock'] = lockScreen.fingerprintUnlock;
       }
+      if (lockScreen.autoPinConfirm != before.autoPinConfirm) {
+        section['autoPinConfirm'] = lockScreen.autoPinConfirm;
+      }
+      if (lockScreen.enhancedPinPrivacy != before.enhancedPinPrivacy) {
+        section['enhancedPinPrivacy'] = lockScreen.enhancedPinPrivacy;
+      }
+      if (lockScreen.scramblePinLayout != before.scramblePinLayout) {
+        section['scramblePinLayout'] = lockScreen.scramblePinLayout;
+      }
       if (lockScreen.callsApp != before.callsApp) {
         section['callsApp'] = lockScreen.callsApp;
       }
@@ -2432,6 +2467,9 @@ class ShellSettings {
         'clockScale': lockScreen.clockScale,
         'showSystemStatus': lockScreen.showSystemStatus,
         'fingerprintUnlock': lockScreen.fingerprintUnlock,
+        'autoPinConfirm': lockScreen.autoPinConfirm,
+        'enhancedPinPrivacy': lockScreen.enhancedPinPrivacy,
+        'scramblePinLayout': lockScreen.scramblePinLayout,
         'callsApp': lockScreen.callsApp,
         'chargingStats': lockScreen.chargingStats,
         'powerMenuOnLockScreen': lockScreen.powerMenuOnLockScreen,
@@ -2904,6 +2942,15 @@ class ShellSettings {
         fingerprintUnlock: lockJson['fingerprintUnlock'] is bool
             ? lockJson['fingerprintUnlock'] as bool
             : defaults.lockScreen.fingerprintUnlock,
+        autoPinConfirm: lockJson['autoPinConfirm'] is bool
+            ? lockJson['autoPinConfirm'] as bool
+            : defaults.lockScreen.autoPinConfirm,
+        enhancedPinPrivacy: lockJson['enhancedPinPrivacy'] is bool
+            ? lockJson['enhancedPinPrivacy'] as bool
+            : defaults.lockScreen.enhancedPinPrivacy,
+        scramblePinLayout: lockJson['scramblePinLayout'] is bool
+            ? lockJson['scramblePinLayout'] as bool
+            : defaults.lockScreen.scramblePinLayout,
         callsApp:
             lockJson['callsApp'] is String &&
                 (lockJson['callsApp'] as String).isNotEmpty
