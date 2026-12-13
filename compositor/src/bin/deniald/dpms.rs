@@ -249,6 +249,9 @@ fn power_button_screen_lit(
                 .copied()
                 .unwrap_or(scanout.powered)
                 && !events.ambient_display.refreshing(scanout.output.id)
+                && !events
+                    .ambient_display
+                    .is_screen_off_holding(scanout.output.id)
         })
 }
 
@@ -267,13 +270,19 @@ fn toggle_screen(scanouts: &[Scanout], events: &mut RuntimeState) {
                     .get(&output)
                     .copied()
                     .unwrap_or(scanout.powered)
-                    && !events.ambient_display.refreshing(output),
+                    && !events.ambient_display.refreshing(output)
+                    && !events.ambient_display.is_screen_off_holding(output),
             )
         })
         .collect::<Vec<_>>();
     let actions = events.idle_policy.toggle_now(outputs, Instant::now());
     if actions.lock {
-        if let Some(authentication) = events.authentication.as_ref() {
+        let defer_for_screen_off = events.wayland.as_ref().is_some_and(|frontend| {
+            frontend.mobile_shell() && !frontend.settings.always_on_display()
+        });
+        if defer_for_screen_off {
+            events.ambient_display.pending_lock = true;
+        } else if let Some(authentication) = events.authentication.as_ref() {
             // Close the security gate before queuing DPMS off. Waking only
             // restores display power; authentication remains locked.
             if authentication.lock_automatically() {

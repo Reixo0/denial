@@ -28,6 +28,7 @@ import 'output/input_layout_publisher.dart';
 import '../phone/screenshot/mobile_screenshot_flash.dart';
 import '../phone/clipboard/clipboard_overlay.dart';
 import '../phone/launch/screen_rotation_animation.dart';
+import '../phone/lock/screen_power_animation.dart';
 import 'session/power_session_surface.dart';
 import '../phone/volume/pixel_volume_dialog.dart';
 import 'bindings/low_battery_notification_binding.dart';
@@ -346,43 +347,45 @@ class _ProfileScene extends StatelessWidget {
       ReferenceShellProfile.mobile => InputLayoutPublisher(
         // Android's screen rotation turns everything on the phone.
         child: ScreenRotationAnimation(
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              ShellPopupHost(
-                // The shade's dialogs open over it.
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    ShellSecureStage(
-                      useConfiguredLockAnimation:
-                          policyProfile == ReferenceShellProfile.desktop,
-                      scene: Stack(
-                        fit: StackFit.expand,
-                        children: [scene.content, ...scene.overlays],
+          child: ScreenPowerAnimation(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                ShellPopupHost(
+                  // The shade's dialogs open over it.
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ShellSecureStage(
+                        useConfiguredLockAnimation:
+                            policyProfile == ReferenceShellProfile.desktop,
+                        scene: Stack(
+                          fit: StackFit.expand,
+                          children: [scene.content, ...scene.overlays],
+                        ),
+                        chrome: scene.chrome,
                       ),
-                      chrome: scene.chrome,
-                    ),
-                    // An app's keyboard, under the shade.
-                    const SystemKeyboardSlot(underShade: true),
-                    ?scene.overLock,
-                  ],
+                      // An app's keyboard, under the shade.
+                      const SystemKeyboardSlot(underShade: true),
+                      ?scene.overLock,
+                    ],
+                  ),
                 ),
-              ),
-              const MobileSystemOverlayLayer(),
-              // A shell editor's keyboard, over everything.
-              const SystemKeyboardSlot(underShade: false),
-              // Over everything on the phone, like the lock screen it comes
-              // from.
-              const UnlockedAmbientDisplay(),
-              // Volume shows over the lock screen too, as on any phone.
-              const PixelVolumeDialog(),
-              // Android's clipboard overlay, in the screenshot window layer.
-              const ClipboardOverlay(),
-              // Above everything, the lock screen included.
-              const MobileScreenshotFlash(),
-              const PowerMenuShortcut(),
-            ],
+                const MobileSystemOverlayLayer(),
+                // A shell editor's keyboard, over everything.
+                const SystemKeyboardSlot(underShade: false),
+                // Over everything on the phone, like the lock screen it comes
+                // from.
+                const UnlockedAmbientDisplay(),
+                // Volume shows over the lock screen too, as on any phone.
+                const PixelVolumeDialog(),
+                // Android's clipboard overlay, in the screenshot window layer.
+                const ClipboardOverlay(),
+                // Above everything, the lock screen included.
+                const MobileScreenshotFlash(),
+                const PowerMenuShortcut(),
+              ],
+            ),
           ),
         ),
       ),

@@ -23,6 +23,8 @@ final class BridgeSessionClient {
   static const int _ambientEnter = 1;
   static const int _ambientLeave = 2;
   static const int _ambientEnterPulse = 3;
+  static const int _ambientScreenOff = 4;
+  static const int _ambientScreenOn = 5;
   static const int _ambientReady = 1;
   static const int _ambientPulse = 2;
   static final Uint8List _hapticPrewarmPayload = Uint8List.fromList(const <int>[
@@ -48,6 +50,8 @@ final class BridgeSessionClient {
   final StreamController<DenialUiDevelopmentState> _uiDevelopmentStates =
       StreamController<DenialUiDevelopmentState>.broadcast(sync: true);
   final StreamController<bool> _ambientDisplay =
+      StreamController<bool>.broadcast(sync: true);
+  final StreamController<bool> _screenPowerOff =
       StreamController<bool>.broadcast(sync: true);
   final DenialUiDevelopmentProtocol _uiDevelopmentProtocol =
       DenialUiDevelopmentProtocol();
@@ -124,19 +128,43 @@ final class BridgeSessionClient {
   bool get ambientDisplayPulse => _ambientDisplayPulse;
   bool _ambientDisplayPulse = false;
 
+  /// True when the screen is playing its non-AOD screen-off animation to black;
+  /// false when the panel wakes and should play the screen-on reveal.
+  Stream<bool> get screenPowerOff => _screenPowerOff.stream;
+
+  bool get screenPowerOffActive => _screenPowerOffActive;
+  bool _screenPowerOffActive = false;
+
+  /// Optional frozen-screen external texture id supplied by deniald for
+  /// GPU-cheap CRT/Scale screen-off animations.
+  int? get screenPowerOffTextureId => _screenPowerOffTextureId;
+  int? _screenPowerOffTextureId;
+
   Future<ByteData?> handleAmbientDisplay(ByteData? data) async {
-    if (data == null || data.lengthInBytes != 1 || _ambientDisplay.isClosed) {
+    if (data == null || data.lengthInBytes < 1 || _ambientDisplay.isClosed) {
       return null;
     }
     switch (data.getUint8(0)) {
       case _ambientEnter || _ambientEnterPulse:
+        if (data.lengthInBytes != 1) return null;
         _ambientDisplayActive = true;
         _ambientDisplayPulse = data.getUint8(0) == _ambientEnterPulse;
         _ambientDisplay.add(true);
       case _ambientLeave:
+        if (data.lengthInBytes != 1) return null;
         _ambientDisplayActive = false;
         _ambientDisplayPulse = false;
         _ambientDisplay.add(false);
+      case _ambientScreenOff:
+        _screenPowerOffActive = true;
+        _screenPowerOffTextureId = data.lengthInBytes >= 9
+            ? data.getInt64(1, Endian.little)
+            : null;
+        if (!_screenPowerOff.isClosed) _screenPowerOff.add(true);
+      case _ambientScreenOn:
+        _screenPowerOffActive = false;
+        _screenPowerOffTextureId = null;
+        if (!_screenPowerOff.isClosed) _screenPowerOff.add(false);
     }
     return null;
   }
@@ -454,5 +482,6 @@ final class BridgeSessionClient {
   void dispose() {
     unawaited(_uiDevelopmentStates.close());
     unawaited(_ambientDisplay.close());
+    unawaited(_screenPowerOff.close());
   }
 }

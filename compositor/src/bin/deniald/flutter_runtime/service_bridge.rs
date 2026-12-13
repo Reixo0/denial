@@ -201,6 +201,13 @@ impl FlutterRuntime {
         Ok(())
     }
 
+    pub fn send_ambient_display_payload(&mut self, payload: &[u8]) -> Result<(), Box<dyn Error>> {
+        self.host()
+            .engine()
+            .send_platform_message(ambient_display::CHANNEL, payload)?;
+        Ok(())
+    }
+
     pub fn take_mouse_cursor_request(&mut self) -> Option<&'static str> {
         self.mouse_cursor.take_request()
     }

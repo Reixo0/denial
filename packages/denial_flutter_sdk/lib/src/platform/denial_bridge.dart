@@ -536,6 +536,17 @@ class DenialBridge {
   /// The last of [ambientDisplay].
   bool get ambientDisplayActive => _session.ambientDisplayActive;
 
+  /// True when the panel is about to power off (AOD off): the shell plays its
+  /// screen-off animation to black and calls [ambientDisplayReady]. False when
+  /// the panel wakes and should sweep the screen-on reveal.
+  Stream<bool> get screenPowerOff => _session.screenPowerOff;
+
+  /// The last of [screenPowerOff].
+  bool get screenPowerOffActive => _session.screenPowerOffActive;
+
+  /// Optional frozen-screen external texture id for screen-off animations.
+  int? get screenPowerOffTextureId => _session.screenPowerOffTextureId;
+
   void ambientDisplayReady() => _session.ambientDisplayReady();
 
   /// Whether the picture [ambientDisplay] last brought is a pulse: a

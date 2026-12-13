@@ -63,6 +63,10 @@ const ENTER: u8 = 1;
 const LEAVE: u8 = 2;
 /// ENTER, for a pulse: the shell keeps the lock screen's notifications.
 const ENTER_PULSE: u8 = 3;
+/// Screen-off animation (AOD off): shell animates to pure black, then sends READY.
+const SCREEN_OFF: u8 = 4;
+/// Screen-on reveal (AOD off): shell sweeps LightRevealScrim open on wake.
+const SCREEN_ON: u8 = 5;
 const READY: u8 = 1;
 const PULSE: u8 = 2;
 
@@ -71,6 +75,9 @@ const SHELL_FADE: Duration = Duration::from_millis(420);
 
 /// Past this the output turns off anyway.
 const FADE_LIMIT: Duration = Duration::from_millis(1200);
+
+/// Safety cap for the screen-off animation (CRT/Scale/PowerButtonReveal) when AOD is off.
+const SCREEN_OFF_LIMIT: Duration = Duration::from_millis(900);
 
 /// The shell's clock turns over on the minute; its frame follows.
 const REFRESH_LAG: Duration = Duration::from_millis(250);
@@ -174,6 +181,18 @@ pub(super) struct AmbientDisplay {
     refresh_due: Option<Instant>,
     refresh: Option<Refresh>,
     pulse: Option<Pulse>,
+    /// Power-off held while the shell plays its screen-off animation (AOD off):
+    /// `(output, deadline, lock_when_done)`.
+    screen_off_held: Option<(OutputId, Instant, bool)>,
+    /// Screen-off animation finished and power-off was released, until the output is off.
+    screen_off_released: Option<OutputId>,
+    /// Outputs that turned off through the screen-off animation.
+    screen_off_entered: BTreeSet<OutputId>,
+    /// Entered screen-off outputs seen powered off; next wake sends SCREEN_ON.
+    screen_off_dark: BTreeSet<OutputId>,
+    /// Lock deferred by `toggle_screen` so the screen-off animation shows the
+    /// live screen before locking at black.
+    pub(super) pending_lock: bool,
 }
 
 impl AmbientDisplay {
@@ -237,9 +256,16 @@ impl AmbientDisplay {
         self.refresh.is_some() || self.pulse.is_some()
     }
 
+    /// True while a power-off is held for the non-AOD screen-off animation.
+    pub(super) fn is_screen_off_holding(&self, output: OutputId) -> bool {
+        self.screen_off_held
+            .is_some_and(|(held, _, _)| held == output)
+    }
+
     pub(super) fn limit_dispatch_timeout(&self, now: Instant, timeout: Duration) -> Duration {
         [
             self.held.map(|(_, deadline)| deadline),
+            self.screen_off_held.map(|(_, deadline, _)| deadline),
             self.refresh_due,
             self.refresh.map(|refresh| refresh.started + REFRESH_LIMIT),
             self.pulse.and_then(|pulse| match pulse.stage {
@@ -266,6 +292,7 @@ pub(super) fn hold_power_off(
     scanouts: &[Scanout],
     events: &mut RuntimeState,
     now: Instant,
+    freeze_frame: impl FnOnce(&mut FlutterRuntime) -> Option<i64>,
 ) {
     let ready = runtime.take_ambient_display_ready();
     let pulse_requested = runtime.take_ambient_pulse();
@@ -278,6 +305,9 @@ pub(super) fn hold_power_off(
         return;
     }
     if refresh(runtime, scheduler, scanouts, events, now) {
+        return;
+    }
+    if hold_screen_off_animation(runtime, scanouts, events, now, ready, freeze_frame) {
         return;
     }
     if let Some((output, deadline)) = events.ambient_display.held {
@@ -586,6 +616,7 @@ fn power_off_to_hold(scanouts: &[Scanout], events: &mut RuntimeState) -> Option<
 /// applied.
 pub(super) fn synchronize_wake(
     runtime: &mut FlutterRuntime,
+    scheduler: &OutputScheduler,
     scanouts: &[Scanout],
     events: &mut RuntimeState,
 ) {
@@ -611,8 +642,126 @@ pub(super) fn synchronize_wake(
     if woke {
         leave(runtime, events);
     }
+    let mut screen_off_woke = false;
+    {
+        let state = &mut events.ambient_display;
+        for scanout in scanouts {
+            let output = scanout.output.id;
+            if !state.screen_off_entered.contains(&output) {
+                continue;
+            }
+            if !scanout.powered {
+                state.screen_off_dark.insert(output);
+                if state.screen_off_released == Some(output) {
+                    state.screen_off_released = None;
+                }
+            } else if !scheduler.power_on_pending(output) && state.screen_off_dark.remove(&output) {
+                state.screen_off_entered.remove(&output);
+                screen_off_woke = true;
+            }
+        }
+    }
+    if screen_off_woke {
+        send(runtime, SCREEN_ON);
+    }
     let refreshing = events.ambient_display.refresh_under_way();
     events.screen_off_touch.set_dark(refreshing);
+}
+
+/// Holds an internal panel's power-off while AOD is off so the shell can play
+/// its screen-off animation (Default / CRT / Scale) to pure black before
+/// locking and turning the panel off.
+fn hold_screen_off_animation(
+    runtime: &mut FlutterRuntime,
+    scanouts: &[Scanout],
+    events: &mut RuntimeState,
+    now: Instant,
+    ready: bool,
+    freeze_frame: impl FnOnce(&mut FlutterRuntime) -> Option<i64>,
+) -> bool {
+    if let Some((output, deadline, should_lock)) = events.ambient_display.screen_off_held {
+        match events.output_power_requests.get(&output) {
+            Some(true) => {
+                // Woken mid-animation: keep the panel lit and cancel.
+                events.ambient_display.screen_off_held = None;
+                events.ambient_display.pending_lock = false;
+                events.ambient_display.screen_off_entered.remove(&output);
+                send(runtime, SCREEN_ON);
+                info!("screen-off animation cancelled by a wake");
+            }
+            _ if ready || now >= deadline => {
+                if !ready {
+                    warn!("shell did not finish the screen-off animation in time");
+                }
+                events.ambient_display.screen_off_held = None;
+                events.ambient_display.screen_off_released = Some(output);
+                if should_lock {
+                    lock_now(events);
+                }
+                events.output_power_requests.insert(output, false);
+            }
+            _ => {
+                events.output_power_requests.remove(&output);
+            }
+        }
+        return true;
+    }
+
+    if let Some(output) = events
+        .ambient_display
+        .screen_off_released
+        .filter(|output| events.output_power_requests.get(output) == Some(&true))
+    {
+        events.ambient_display.screen_off_released = None;
+        events.ambient_display.screen_off_entered.remove(&output);
+        send(runtime, SCREEN_ON);
+        return false;
+    }
+
+    let Some(output) = screen_off_output_to_hold(scanouts, events) else {
+        // Not holding a screen-off animation: flush any deferred lock immediately.
+        if std::mem::take(&mut events.ambient_display.pending_lock) {
+            lock_now(events);
+        }
+        return false;
+    };
+    if events.ambient_display.screen_off_released == Some(output) {
+        if std::mem::take(&mut events.ambient_display.pending_lock) {
+            lock_now(events);
+        }
+        return false;
+    }
+    let should_lock = std::mem::take(&mut events.ambient_display.pending_lock);
+    let texture_id = freeze_frame(runtime);
+    events.output_power_requests.remove(&output);
+    events.ambient_display.screen_off_held = Some((output, now + SCREEN_OFF_LIMIT, should_lock));
+    events.ambient_display.screen_off_entered.insert(output);
+    send_screen_off(runtime, texture_id);
+    true
+}
+
+fn screen_off_output_to_hold(scanouts: &[Scanout], events: &RuntimeState) -> Option<OutputId> {
+    let frontend = events.wayland.as_ref()?;
+    if !frontend.mobile_shell() || frontend.settings.always_on_display() {
+        return None;
+    }
+    let scanout = scanouts.iter().find(|scanout| {
+        super::output_policy::is_internal_panel(&scanout.output.name) && scanout.powered
+    })?;
+    let output = scanout.output.id;
+    if events.ambient_display.client_off.contains(&output) {
+        return None;
+    }
+    (events.output_power_requests.get(&output) == Some(&false)).then_some(output)
+}
+
+fn lock_now(events: &mut RuntimeState) {
+    if let Some(authentication) = events.authentication.as_ref() {
+        if authentication.lock_automatically() {
+            super::synchronize_authentication_boundary(events);
+            info!("locked the session after screen-off animation");
+        }
+    }
 }
 
 /// Asks the shell for the rest of the lock screen, the panel for its usual
@@ -650,6 +799,21 @@ fn fade_backlight(events: &mut RuntimeState, dim: bool) {
 fn send(runtime: &mut FlutterRuntime, command: u8) {
     if let Err(error) = runtime.send_ambient_display(command) {
         warn!(%error, "could not tell the shell about the always-on display");
+    }
+}
+
+fn send_screen_off(runtime: &mut FlutterRuntime, texture_id: Option<i64>) {
+    let result = match texture_id {
+        Some(id) => {
+            let mut payload = [0u8; 9];
+            payload[0] = SCREEN_OFF;
+            payload[1..9].copy_from_slice(&id.to_le_bytes());
+            runtime.send_ambient_display_payload(&payload)
+        }
+        None => runtime.send_ambient_display(SCREEN_OFF),
+    };
+    if let Err(error) = result {
+        warn!(%error, "could not tell the shell about screen-off animation");
     }
 }
 

@@ -341,12 +341,16 @@ impl Session<'_, '_> {
         now: Instant,
     ) -> Result<bool, Box<dyn Error>> {
         let Self {
+            renderer,
+            allocator,
+            topology,
             scanouts,
             swapchain,
             scheduler,
             frame_scheduler,
             flutter,
             events,
+            rotation_freeze,
             ..
         } = self;
         let output_control_was_dirty = events.output_control_dirty;
@@ -361,7 +365,22 @@ impl Session<'_, '_> {
         synchronize_fingerprint_display_wake(scanouts, scheduler, events);
         synchronize_sleep_transition(scanouts, events);
         if !scanout_rebased {
-            ambient_display::hold_power_off(flutter, scheduler, scanouts, events, now);
+            let freeze = |flutter: &mut flutter_runtime::FlutterRuntime| {
+                match output_apply::freeze_screen_off_frame(
+                    renderer, allocator, topology, scheduler, swapchain, flutter,
+                ) {
+                    Ok(Some((buffer, texture_id))) => {
+                        *rotation_freeze = Some((buffer, now));
+                        Some(texture_id)
+                    }
+                    Ok(None) => None,
+                    Err(error) => {
+                        warn!(%error, "could not freeze frame for screen-off animation");
+                        None
+                    }
+                }
+            };
+            ambient_display::hold_power_off(flutter, scheduler, scanouts, events, now, freeze);
         }
         if !scanout_rebased && !events.output_power_requests.is_empty() {
             let power_changed =
@@ -370,7 +389,7 @@ impl Session<'_, '_> {
                 frame_scheduler.reconfigure(scanouts, Instant::now());
             }
         }
-        ambient_display::synchronize_wake(flutter, scanouts, events);
+        ambient_display::synchronize_wake(flutter, scheduler, scanouts, events);
         release_sleep_delay_if_ready(scanouts, events);
         events.wifi_power_save.sync(scanouts.iter().any(|scanout| {
             scanout.powered && !events.ambient_display.refreshing(scanout.output.id)

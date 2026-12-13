@@ -68,6 +68,7 @@ export 'src/settings/shell_settings.dart'
         MinimizedWindowPlacement,
         ScrollingLayoutWheelUpDirection,
         ShellAccentSource,
+        ScreenOffAnimation,
         ShellAnimationSettings,
         ShellAppearanceSettings,
         ShellApplicationEnvironmentSettings,

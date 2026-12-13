@@ -882,6 +882,38 @@ fn freeze_rotation_frame(
     Ok(Some((buffer, texture_id, back_luma)))
 }
 
+/// Copies the phone's current frame into a Flutter external texture for the
+/// screen-off animation (CRT/Scale), without CPU pixel readback.
+pub(super) fn freeze_screen_off_frame(
+    renderer: &mut GlesRenderer,
+    allocator: &mut GbmAllocator<DrmDeviceFd>,
+    topology: &TopologyManager,
+    scheduler: &output_scheduler::OutputScheduler,
+    swapchain: &RenderSwapchains,
+    flutter: &mut flutter_runtime::FlutterRuntime,
+) -> Result<Option<(kms_state::ScreenshotBuffer, i64)>, Box<dyn Error>> {
+    let snapshot = topology.snapshot();
+    let Some(atlas) = AtlasPlan::for_snapshot(&snapshot) else {
+        return Ok(None);
+    };
+    let [output] = atlas.outputs.as_slice() else {
+        return Ok(None);
+    };
+    let swapchains = swapchain
+        .outputs()
+        .ok_or("screen-off freeze has no physical output pools")?;
+    let mut sources = screenshot_composite_sources(scheduler, swapchains, &atlas)?;
+    let modifier = screenshot_buffer_modifier(scheduler, swapchains, output.id)?;
+    let mut buffer = kms_state::ScreenshotBuffer::allocate(allocator, atlas.pixel_size, modifier)?;
+    let size = Size::<i32, Physical>::from((
+        i32::try_from(atlas.pixel_size.width)?,
+        i32::try_from(atlas.pixel_size.height)?,
+    ));
+    wayland_frontend::compose_output_targets_to_atlas(renderer, &mut sources, size, &mut buffer.dmabuf)?;
+    let texture_id = flutter.register_rotation_texture(buffer.dmabuf.clone(), 1)?;
+    Ok(Some((buffer, texture_id)))
+}
+
 /// TransitionAnimation.getBorderLuma: the mean luminance of the frame's
 /// outermost rows and columns, as a grey level.
 fn border_luma(

@@ -299,6 +299,25 @@ class ShellAppearanceSettings {
   ]);
 }
 
+/// EvolutionX `screen_off_animation` choices (Evolver > Themes > Visual effects).
+enum ScreenOffAnimation {
+  defaultStyle('default'),
+  crt('crt'),
+  scale('scale');
+
+  const ScreenOffAnimation(this.wireValue);
+  final String wireValue;
+
+  static ScreenOffAnimation fromWire(Object? raw, ScreenOffAnimation fallback) {
+    if (raw is String) {
+      for (final value in ScreenOffAnimation.values) {
+        if (value.wireValue == raw || value.name == raw) return value;
+      }
+    }
+    return fallback;
+  }
+}
+
 @immutable
 class ShellAnimationSettings {
   const ShellAnimationSettings({
@@ -306,24 +325,28 @@ class ShellAnimationSettings {
     this.durationScale = 1,
     this.panelTravel = 32,
     this.animateLockScreen = true,
+    this.screenOffAnimation = ScreenOffAnimation.defaultStyle,
   });
 
   final DesktopWindowCloseEffect windowCloseEffect;
   final double durationScale;
   final double panelTravel;
   final bool animateLockScreen;
+  final ScreenOffAnimation screenOffAnimation;
 
   ShellAnimationSettings copyWith({
     DesktopWindowCloseEffect? windowCloseEffect,
     double? durationScale,
     double? panelTravel,
     bool? animateLockScreen,
+    ScreenOffAnimation? screenOffAnimation,
   }) {
     return ShellAnimationSettings(
       windowCloseEffect: windowCloseEffect ?? this.windowCloseEffect,
       durationScale: durationScale ?? this.durationScale,
       panelTravel: panelTravel ?? this.panelTravel,
       animateLockScreen: animateLockScreen ?? this.animateLockScreen,
+      screenOffAnimation: screenOffAnimation ?? this.screenOffAnimation,
     );
   }
 
@@ -333,7 +356,8 @@ class ShellAnimationSettings {
         other.windowCloseEffect == windowCloseEffect &&
         other.durationScale == durationScale &&
         other.panelTravel == panelTravel &&
-        other.animateLockScreen == animateLockScreen;
+        other.animateLockScreen == animateLockScreen &&
+        other.screenOffAnimation == screenOffAnimation;
   }
 
   @override
@@ -342,6 +366,7 @@ class ShellAnimationSettings {
     durationScale,
     panelTravel,
     animateLockScreen,
+    screenOffAnimation,
   );
 }
 
@@ -2126,6 +2151,9 @@ class ShellSettings {
       if (animations.animateLockScreen != before.animateLockScreen) {
         section['animateLockScreen'] = animations.animateLockScreen;
       }
+      if (animations.screenOffAnimation != before.screenOffAnimation) {
+        section['screenOffAnimation'] = animations.screenOffAnimation.wireValue;
+      }
       patch['animations'] = section;
     }
 
@@ -2392,6 +2420,7 @@ class ShellSettings {
         'durationScale': animations.durationScale,
         'panelTravel': animations.panelTravel,
         'animateLockScreen': animations.animateLockScreen,
+        'screenOffAnimation': animations.screenOffAnimation.wireValue,
       },
       'home': home.toJson(),
       'statusBar': statusBar.toJson(),
@@ -2789,6 +2818,10 @@ class ShellSettings {
         animateLockScreen: animationsJson['animateLockScreen'] is bool
             ? animationsJson['animateLockScreen'] as bool
             : defaults.animations.animateLockScreen,
+        screenOffAnimation: ScreenOffAnimation.fromWire(
+          animationsJson['screenOffAnimation'],
+          defaults.animations.screenOffAnimation,
+        ),
       ),
       home: ShellHomeSettings(
         windowBlurs: homeJson['windowBlurs'] is bool
