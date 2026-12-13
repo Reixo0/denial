@@ -1,12 +1,14 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' show lerpDouble;
 
-import 'package:flutter/material.dart' show ColorScheme, Icons;
+import 'package:flutter/material.dart' show ColorScheme;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import 'package:denial_flutter_sdk/input.dart' show ShellInputRegion;
 import 'package:denial_flutter_sdk/platform.dart';
@@ -27,8 +29,11 @@ import '../theme/phone_scheme.dart';
 ///   a brief white shutter flash.
 /// - Polls the screenshots directory for the newly written PNG, then animates
 ///   the bottom-left preview card (`80 dp` wide, `4 dp` `surfaceBright` border,
-///   `16 dp`/`12 dp` radii) and stadium-pill action shelf (`Open`, `Copy`,
-///   `Delete`) onto screen.
+///   `16 dp`/`12 dp` radii) sitting on the action shelf: a `surfaceBright`
+///   stadium with Android's icon-only Share and Edit chips (48 dp circles on
+///   `secondary`, 12 dp apart, 8 dp in from the ends). Share opens Android's
+///   share sheet through Droidloom; Edit, like a tap on the picture, opens
+///   Markup.
 /// - Auto-dismisses after 6 seconds or on swipe-left / action tap.
 class MobileScreenshotFlash extends ConsumerStatefulWidget {
   const MobileScreenshotFlash({super.key});
@@ -80,15 +85,12 @@ class _MobileScreenshotFlashState extends ConsumerState<MobileScreenshotFlash>
   int _captureSerial = 0;
   bool _shelfVisible = false;
   bool _dismissing = false;
-  bool _copiedFeedback = false;
-  bool _viewerOpen = false;
   String? _filePath;
   Uint8List? _imageBytes;
   double _aspectRatio = 1216 / 2688;
   double _dragOffsetX = 0.0;
   double _dismissStartX = 0.0;
   Timer? _autoDismissTimer;
-  Timer? _copiedTimer;
 
   /// The preview's picture, whose place Markup's picture grows from.
   final GlobalKey _previewKey = GlobalKey();
@@ -114,12 +116,9 @@ class _MobileScreenshotFlashState extends ConsumerState<MobileScreenshotFlash>
         setState(() {
           _shelfVisible = false;
           _dismissing = false;
-          _copiedFeedback = false;
           _dragOffsetX = 0.0;
-          if (!_viewerOpen) {
-            _imageBytes = null;
-            _filePath = null;
-          }
+          _imageBytes = null;
+          _filePath = null;
         });
       }
     });
@@ -130,7 +129,6 @@ class _MobileScreenshotFlashState extends ConsumerState<MobileScreenshotFlash>
     _handOverTimer?.cancel();
     _markupShown?.close();
     _autoDismissTimer?.cancel();
-    _copiedTimer?.cancel();
     unawaited(_shellActions.cancel());
     _flash.dispose();
     _entrance.dispose();
@@ -148,7 +146,6 @@ class _MobileScreenshotFlashState extends ConsumerState<MobileScreenshotFlash>
       _flash.forward(from: 0);
     }
     _autoDismissTimer?.cancel();
-    _copiedTimer?.cancel();
     _handOverTimer?.cancel();
     _markupShown?.close();
     _markupShown = null;
@@ -157,8 +154,6 @@ class _MobileScreenshotFlashState extends ConsumerState<MobileScreenshotFlash>
       _handingOver = false;
       _shelfVisible = true;
       _dismissing = false;
-      _copiedFeedback = false;
-      _viewerOpen = false;
       _dragOffsetX = 0.0;
       _imageBytes = null;
       _filePath = null;
@@ -311,7 +306,6 @@ class _MobileScreenshotFlashState extends ConsumerState<MobileScreenshotFlash>
     if (bytes == null || path == null) return;
     Haptic.click.play();
     _autoDismissTimer?.cancel();
-    _copiedTimer?.cancel();
     final box = _previewKey.currentContext?.findRenderObject() as RenderBox?;
     final from = box != null && box.hasSize
         ? box.localToGlobal(Offset.zero) & box.size
@@ -366,56 +360,42 @@ class _MobileScreenshotFlashState extends ConsumerState<MobileScreenshotFlash>
       _handingOver = false;
       _shelfVisible = false;
       _dismissing = false;
-      _copiedFeedback = false;
       _dragOffsetX = 0.0;
       _imageBytes = null;
       _filePath = null;
     });
   }
 
-  void _closeViewer() {
-    Haptic.click.play();
-    _copiedTimer?.cancel();
-    setState(() {
-      _viewerOpen = false;
-      _copiedFeedback = false;
-      _imageBytes = null;
-      _filePath = null;
-    });
-  }
-
-  void _copyScreenshot() {
-    Haptic.click.play();
-    setState(() => _copiedFeedback = true);
-    _autoDismissTimer?.cancel();
-    _copiedTimer?.cancel();
-    _copiedTimer = Timer(
-      const Duration(milliseconds: 650),
-      _viewerOpen
-          ? () {
-              if (mounted) setState(() => _copiedFeedback = false);
-            }
-          : _startDismiss,
-    );
-  }
-
-  void _deleteScreenshot() {
+  /// Share (ScreenshotActionsProvider's share chip): the preview goes and
+  /// Android's share sheet opens with the picture, through Droidloom.
+  void _shareScreenshot() {
     final path = _filePath;
+    if (path == null) return;
     Haptic.click.play();
-    if (path != null) {
-      unawaited(File(path).delete().catchError((Object _) => File(path)));
-    }
-    if (_viewerOpen) {
-      _closeViewer();
-    } else {
-      _startDismiss();
-    }
+    _startDismiss();
+    unawaited(() async {
+      try {
+        final result = await Process.run(
+          'droidloomctl',
+          ['share', '--image', path],
+          stdoutEncoding: utf8,
+          stderrEncoding: utf8,
+        );
+        if (result.exitCode != 0) {
+          debugPrint(
+            'screenshot share failed (${result.exitCode}): ${result.stderr}',
+          );
+        }
+      } on Object catch (error) {
+        debugPrint('screenshot share failed: $error');
+      }
+    }());
   }
 
   @override
   Widget build(BuildContext context) {
     final flashActive = _flash.isAnimating;
-    if (!flashActive && !_shelfVisible && !_viewerOpen) {
+    if (!flashActive && !_shelfVisible) {
       return const SizedBox.shrink();
     }
 
@@ -440,7 +420,9 @@ class _MobileScreenshotFlashState extends ConsumerState<MobileScreenshotFlash>
         if (_shelfVisible)
           Positioned(
             left: 12.0 * dp,
-            bottom: math.max(bottomInset, 18.0 * dp) + 12.0 * dp,
+            // ScreenshotShelfView: the navigation inset plus 8 dp, at least
+            // 12 dp.
+            bottom: math.max(bottomInset + 8.0 * dp, 12.0 * dp),
             child: ShellInputRegion(
               debugLabel: 'screenshot shelf',
               active: _shelfVisible && !_dismissing && !_handingOver,
@@ -524,13 +506,7 @@ class _MobileScreenshotFlashState extends ConsumerState<MobileScreenshotFlash>
                             decoration: BoxDecoration(
                               color: scheme.surfaceBright,
                               borderRadius: BorderRadius.circular(16.0 * dp),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: const Color(0x3D000000),
-                                  blurRadius: 12.0 * dp,
-                                  offset: Offset(0, 4.0 * dp),
-                                ),
-                              ],
+                              boxShadow: _elevation(dp),
                             ),
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(12.0 * dp),
@@ -552,8 +528,8 @@ class _MobileScreenshotFlashState extends ConsumerState<MobileScreenshotFlash>
                           ),
                         ),
                       ),
-                      SizedBox(height: 8.0 * dp),
-                      // Stadium-pill action shelf.
+                      // actions_container_background: the preview's frame
+                      // sits right on it.
                       AnimatedBuilder(
                         animation: _entrance,
                         builder: (context, shelf) {
@@ -572,55 +548,27 @@ class _MobileScreenshotFlashState extends ConsumerState<MobileScreenshotFlash>
                           );
                         },
                         child: Container(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 8.0 * dp,
-                            vertical: 6.0 * dp,
-                          ),
+                          padding: EdgeInsets.all(8.0 * dp),
                           decoration: BoxDecoration(
                             color: scheme.surfaceBright,
                             borderRadius: BorderRadius.circular(999.0),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0x3D000000),
-                                blurRadius: 12.0 * dp,
-                                offset: Offset(0, 4.0 * dp),
-                              ),
-                            ],
+                            boxShadow: _elevation(dp),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              _ActionChip(
-                                icon: Icons.open_in_new_rounded,
-                                label: 'Open',
+                              _ShelfChip(
+                                icon: _shareIcon,
+                                scheme: scheme,
                                 dp: dp,
-                                fg: scheme.onSurface,
-                                bg: scheme.surfaceContainerHigh,
+                                onTap: _shareScreenshot,
+                              ),
+                              SizedBox(width: 12.0 * dp),
+                              _ShelfChip(
+                                icon: _editIcon,
+                                scheme: scheme,
+                                dp: dp,
                                 onTap: _openScreenshot,
-                              ),
-                              SizedBox(width: 6.0 * dp),
-                              _ActionChip(
-                                icon: _copiedFeedback
-                                    ? Icons.check_rounded
-                                    : Icons.content_copy_rounded,
-                                label: _copiedFeedback ? 'Copied' : 'Copy',
-                                dp: dp,
-                                fg: _copiedFeedback
-                                    ? scheme.onPrimaryContainer
-                                    : scheme.onSurface,
-                                bg: _copiedFeedback
-                                    ? scheme.primaryContainer
-                                    : scheme.surfaceContainerHigh,
-                                onTap: _copyScreenshot,
-                              ),
-                              SizedBox(width: 6.0 * dp),
-                              _ActionChip(
-                                icon: Icons.delete_outline_rounded,
-                                label: 'Delete',
-                                dp: dp,
-                                fg: scheme.onSurface,
-                                bg: scheme.surfaceContainerHigh,
-                                onTap: _deleteScreenshot,
                               ),
                             ],
                           ),
@@ -652,54 +600,67 @@ class _MobileScreenshotFlashState extends ConsumerState<MobileScreenshotFlash>
   }
 }
 
-class _ActionChip extends StatelessWidget {
-  const _ActionChip({
+/// The shelf's 4 dp elevation.
+List<BoxShadow> _elevation(double dp) => [
+  BoxShadow(
+    color: const Color(0x29000000),
+    blurRadius: 6.0 * dp,
+    offset: Offset(0, 2.0 * dp),
+  ),
+];
+
+/// An icon-only shelf_action_chip: a 48 dp circle on `secondary` with a
+/// 24 sp icon in `onSecondary` (12 dp padding all round).
+class _ShelfChip extends StatelessWidget {
+  const _ShelfChip({
     required this.icon,
-    required this.label,
+    required this.scheme,
     required this.dp,
-    required this.fg,
-    required this.bg,
     required this.onTap,
   });
 
-  final IconData icon;
-  final String label;
+  final String icon;
+  final ColorScheme scheme;
   final double dp;
-  final Color fg;
-  final Color bg;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final size = MediaQuery.textScalerOf(context).scale(24) * dp;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Container(
-        padding: EdgeInsets.symmetric(
-          horizontal: 12.0 * dp,
-          vertical: 8.0 * dp,
-        ),
+        padding: EdgeInsets.all(12.0 * dp),
         decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(999.0),
+          color: scheme.secondary,
+          shape: BoxShape.circle,
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 18.0 * dp, color: fg),
-            SizedBox(width: 6.0 * dp),
-            Text(
-              label,
-              style: TextStyle(
-                color: fg,
-                fontSize: 13.0 * dp,
-                fontWeight: FontWeight.w500,
-                height: 1.15,
-              ),
-            ),
-          ],
+        child: SvgPicture.string(
+          icon,
+          width: size,
+          height: size,
+          colorFilter: ColorFilter.mode(scheme.onSecondary, BlendMode.srcIn),
         ),
       ),
     );
   }
 }
+
+/// ic_screenshot_share.
+const _shareIcon =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path d="'
+    'M36,32.17c-1.52,0 -2.89,0.59 -3.93,1.54L17.82,25.4c0.11,-0.45 0.18,-0.92 '
+    '0.18,-1.4s-0.07,-0.95 -0.18,-1.4l14.1,-8.23c1.07,1 2.5,1.62 4.08,1.62 '
+    '3.31,0 6,-2.69 6,-6s-2.69,-6 -6,-6 -6,2.69 -6,6c0,0.48 0.07,0.95 '
+    '0.18,1.4l-14.1,8.23c-1.07,-1 -2.5,-1.62 -4.08,-1.62 -3.31,0 -6,2.69 '
+    '-6,6s2.69,6 6,6c1.58,0 3.01,-0.62 4.08,-1.62l14.25,8.31c-0.1,0.42 '
+    '-0.16,0.86 -0.16,1.31 0,3.22 2.61,5.83 5.83,5.83s5.83,-2.61 '
+    '5.83,-5.83 -2.61,-5.83 -5.83,-5.83z"/></svg>';
+
+/// ic_screenshot_edit.
+const _editIcon =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="'
+    'M20.41,4.94l-1.35,-1.35c-0.78,-0.78 -2.05,-0.78 -2.83,0l0,0L3,16.82V21h4.18'
+    'L20.41,7.77C21.2,6.99 21.2,5.72 20.41,4.94zM6.41,19.06L5,19v-1.36l9.82,'
+    '-9.82l1.41,1.41L6.41,19.06z"/></svg>';
