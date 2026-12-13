@@ -31,6 +31,14 @@ const DISPLAY_POWER_OFF: u8 = 1;
 const DISPLAY_POWER_ON: u8 = 2;
 const MAX_TIMEOUT: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 const LOCK_AFTER_DPMS_DELAY: Duration = Duration::from_secs(5);
+/// AOSP `NotificationShadeWindowControllerImpl.DEFAULT_KEYGUARD_USER_ACTIVITY_TIMEOUT`:
+/// while the phone is locked, the screen turns off after 10 s of inactivity
+/// (or the configured display timeout if shorter).
+const LOCKSCREEN_DPMS_TIMEOUT: Duration = Duration::from_secs(10);
+/// AOSP `PowerManagerService`: dim before display off for up to 20% of the
+/// timeout, capped at 7 s (so 2 s on the 10 s lock screen).
+const MAX_DIM_DURATION: Duration = Duration::from_secs(7);
+const MIN_TIMEOUT_FOR_DIM: Duration = Duration::from_secs(5);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) struct IdlePowerRequest {
@@ -502,6 +510,12 @@ pub(super) struct IdlePolicy {
     manually_blanked: bool,
     /// When the dark screen locks, while `lock_after_screen_off` counts.
     screen_off_lock_at: Option<Instant>,
+    /// Standalone mobile lock screen is showing: cap display timeout to
+    /// `LOCKSCREEN_DPMS_TIMEOUT`, as on Android.
+    locked_screen: bool,
+    /// Pre-screen-off dim state (desired vs last applied by `dpms`).
+    dimmed: bool,
+    dim_applied: bool,
     phone: Option<PhoneScreen>,
 }
 
@@ -520,6 +534,9 @@ impl Default for IdlePolicy {
             blanked_outputs: BTreeSet::new(),
             manually_blanked: false,
             screen_off_lock_at: None,
+            locked_screen: false,
+            dimmed: false,
+            dim_applied: false,
             phone: None,
         }
     }
@@ -528,6 +545,20 @@ impl Default for IdlePolicy {
 impl IdlePolicy {
     pub(super) fn power_button_action(&self) -> PowerButtonAction {
         self.configuration.power_button_action
+    }
+
+    pub(super) fn set_locked_screen(&mut self, locked: bool) {
+        self.locked_screen = locked;
+    }
+
+    /// Returns `Some(true)` to dim the display or `Some(false)` to restore
+    /// brightness whenever the idle-dim state changes.
+    pub(super) fn take_dim_transition(&mut self) -> Option<bool> {
+        if self.dimmed == self.dim_applied {
+            return None;
+        }
+        self.dim_applied = self.dimmed;
+        Some(self.dimmed)
     }
 
     /// Follows a desk joining the phone (`phone` names the phone's panel) or
@@ -606,6 +637,7 @@ impl IdlePolicy {
         outputs: impl IntoIterator<Item = (OutputId, bool)>,
         now: Instant,
     ) -> IdlePolicyActions {
+        let was_dimmed = self.dimmed;
         self.reset_idle_interval(now);
         let outputs = outputs.into_iter().collect::<Vec<_>>();
         if let Some(phone) = self.phone.as_mut() {
@@ -630,6 +662,9 @@ impl IdlePolicy {
             };
         }
         if outputs.iter().any(|(_, powered)| *powered) {
+            // Keep pre-screen-off dim across an explicit blank so the panel
+            // does not flash bright right before turning off; wake restores it.
+            self.dimmed = was_dimmed;
             IdlePolicyActions {
                 power_requests: self.blank_now(outputs),
                 lock: self
@@ -776,9 +811,19 @@ impl IdlePolicy {
 
         let phone = self.phone_output();
         if !self.dpms_triggered
+            && !self.dimmed
             && self
-                .configuration
-                .dpms_timeout
+                .effective_dim_timeout()
+                .is_some_and(|timeout| elapsed >= timeout)
+            && outputs
+                .clone()
+                .any(|(output, powered)| Some(output) != phone && powered)
+        {
+            self.dimmed = true;
+        }
+        if !self.dpms_triggered
+            && self
+                .effective_dpms_timeout()
                 .is_some_and(|timeout| elapsed >= timeout)
         {
             self.dpms_triggered = true;
@@ -842,7 +887,10 @@ impl IdlePolicy {
             deadline = earlier(deadline, self.effective_lock_timeout());
         }
         if !self.dpms_triggered {
-            deadline = earlier(deadline, self.configuration.dpms_timeout);
+            if !self.dimmed {
+                deadline = earlier(deadline, self.effective_dim_timeout());
+            }
+            deadline = earlier(deadline, self.effective_dpms_timeout());
         }
         if !self.suspend_triggered {
             deadline = earlier(deadline, self.effective_suspend_timeout());
@@ -873,6 +921,7 @@ impl IdlePolicy {
         self.lock_triggered = false;
         self.dpms_triggered = false;
         self.suspend_triggered = false;
+        self.dimmed = false;
     }
 
     /// The screen just went dark: with a screen-off delay configured,
@@ -885,6 +934,25 @@ impl IdlePolicy {
         }
         self.screen_off_lock_at.get_or_insert(now + delay);
         Some(false)
+    }
+
+    fn effective_dim_timeout(&self) -> Option<Duration> {
+        let dpms = self.effective_dpms_timeout()?;
+        if dpms < MIN_TIMEOUT_FOR_DIM {
+            return None;
+        }
+        let dim_duration = (dpms / 5).min(MAX_DIM_DURATION);
+        Some(dpms.saturating_sub(dim_duration))
+    }
+
+    fn effective_dpms_timeout(&self) -> Option<Duration> {
+        self.configuration.dpms_timeout.map(|timeout| {
+            if self.locked_screen {
+                timeout.min(LOCKSCREEN_DPMS_TIMEOUT)
+            } else {
+                timeout
+            }
+        })
     }
 
     fn effective_lock_timeout(&self) -> Option<Duration> {

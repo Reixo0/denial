@@ -20,6 +20,7 @@ import 'package:denial_flutter_sdk/state.dart';
 
 import '../../core/motion/android_motion.dart' show AndroidInterpolators;
 import '../../core/state/adaptive_brightness.dart';
+import '../../core/state/adaptive_brightness_curve.dart';
 import '../../core/state/airplane.dart';
 import '../../core/state/cooling.dart';
 import '../../core/state/data_usage.dart';
@@ -2090,19 +2091,32 @@ class _BrightnessSlider extends ConsumerWidget {
     final shape = qs.brightnessSliderShape;
 
     Widget buildBrightness({bool compact = false}) {
+      final maxLevel = adaptive.maxLevel;
+      final sliderValue = AdaptiveBrightnessCurve.levelToSlider(
+        brightness,
+        maxLevel: maxLevel,
+      );
       final slider = PixelBrightnessSlider(
-        value: brightness,
+        value: sliderValue,
         shape: shape,
         onDraggingChanged: (dragging) {
           adaptiveController.setDragging(dragging);
           onDraggingChanged(dragging);
         },
         onChanged: (value) {
-          if (output != null) controller.setLevel(output, value);
+          final level = AdaptiveBrightnessCurve.sliderToLevel(
+            value,
+            maxLevel: maxLevel,
+          );
+          if (output != null) controller.setLevel(output, level);
         },
         onChangeEnd: (value) {
-          if (output != null) controller.commitLevel(output, value);
-          adaptiveController.userSet(value);
+          final level = AdaptiveBrightnessCurve.sliderToLevel(
+            value,
+            maxLevel: maxLevel,
+          );
+          if (output != null) controller.commitLevel(output, level);
+          adaptiveController.userSet(level);
         },
       );
       if (compact || !adaptive.available || !qs.autoBrightnessButton) {

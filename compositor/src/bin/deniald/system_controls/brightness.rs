@@ -176,6 +176,15 @@ impl BrightnessProviders {
                     self.dimmed.entry(connector.to_owned()).or_insert(from);
                     (to, duration, ease_in_out_cubic)
                 }
+                BrightnessFade::DimFraction {
+                    factor,
+                    floor,
+                    duration,
+                } => {
+                    let saved = *self.dimmed.entry(connector.to_owned()).or_insert(from);
+                    let to = (saved * factor).max(floor).min(saved);
+                    (to, duration, ease_in_out_cubic)
+                }
                 BrightnessFade::Restore { duration } => {
                     let Some(to) = self.dimmed.remove(connector) else {
                         return true;

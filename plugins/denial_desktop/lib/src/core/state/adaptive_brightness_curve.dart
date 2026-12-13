@@ -154,6 +154,47 @@ abstract final class AdaptiveBrightnessCurve {
   static const double hbmTransition = 0.8584;
   static const double hbmMinimumLux = 14000;
 
+  /// AOSP BrightnessUtils.java HLG gamma curve constants.
+  static const double _hlgR = 0.5;
+  static const double _hlgA = 0.17883277;
+  static const double _hlgB = 0.28466892;
+  static const double _hlgC = 0.55991073;
+
+  /// Converts a 0..1 slider position into a panel backlight level (0..[maxLevel])
+  /// using AOSP's perceptual HLG curve over physical luminance (nits), then
+  /// mapping nits to the panel's own screenBrightnessMap.
+  static double sliderToLevel(
+    double slider, {
+    double maxLevel = hbmTransition,
+  }) {
+    final s = slider.clamp(0.0, 1.0);
+    final minNits = _panelNits.first;
+    final maxNits = _linear(_panelLevel, _panelNits, maxLevel.clamp(0.0, 1.0));
+    final ret = s <= _hlgR
+        ? (s / _hlgR) * (s / _hlgR) / 12.0
+        : (math.exp((s - _hlgC) / _hlgA) + _hlgB) / 12.0;
+    final nits = minNits + (maxNits - minNits) * ret.clamp(0.0, 1.0);
+    return _linear(_panelNits, _panelLevel, nits).clamp(0.0, maxLevel);
+  }
+
+  /// Inverse of [sliderToLevel]: maps a raw panel backlight level into 0..1
+  /// slider position for the current [maxLevel].
+  static double levelToSlider(
+    double level, {
+    double maxLevel = hbmTransition,
+  }) {
+    final minNits = _panelNits.first;
+    final maxNits = _linear(_panelLevel, _panelNits, maxLevel.clamp(0.0, 1.0));
+    if (maxNits <= minNits) return 0.0;
+    final nits = _linear(_panelLevel, _panelNits, level.clamp(0.0, maxLevel));
+    final norm = ((nits - minNits) / (maxNits - minNits)).clamp(0.0, 1.0);
+    final ret = norm * 12.0;
+    final s = ret <= 1.0
+        ? math.sqrt(ret) * _hlgR
+        : _hlgA * math.log(ret - _hlgB) + _hlgC;
+    return s.clamp(0.0, 1.0);
+  }
+
   /// config_autoBrightnessAdjustmentMaxGamma.
   static const double maxGamma = 3;
 

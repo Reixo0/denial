@@ -314,6 +314,16 @@ pub(super) fn synchronize_idle_dpms(scanouts: &[Scanout], events: &mut RuntimeSt
             info!("turned the phone's idle panel off beside the desk");
         }
     }
+    let locked_screen = events
+        .wayland
+        .as_ref()
+        .is_some_and(|frontend| frontend.mobile_shell())
+        && events.idle_policy.phone_output().is_none()
+        && events
+            .authentication
+            .as_ref()
+            .is_some_and(|authentication| authentication.locked());
+    events.idle_policy.set_locked_screen(locked_screen);
     let inhibited = events.frontend_mut().idle_inhibited();
     let idle_policy::IdlePolicyActions {
         power_requests,
@@ -326,6 +336,26 @@ pub(super) fn synchronize_idle_dpms(scanouts: &[Scanout], events: &mut RuntimeSt
             .iter()
             .map(|scanout| (scanout.output.id, scanout.powered)),
     );
+    if let Some(dim) = events.idle_policy.take_dim_transition()
+        && let Some(controls) = &events.system_controls
+    {
+        let toward = if dim {
+            system_controls::BrightnessFade::DimFraction {
+                factor: 0.45,
+                floor: 0.03,
+                duration: Duration::from_millis(300),
+            }
+        } else {
+            system_controls::BrightnessFade::Restore {
+                duration: Duration::from_millis(150),
+            }
+        };
+        for scanout in scanouts {
+            if !dim || scanout.powered {
+                controls.fade_brightness(scanout.output.name.clone(), toward);
+            }
+        }
+    }
     events.queue_idle_power_requests(power_requests);
     if lock {
         if let Some(authentication) = events.authentication.as_ref() {

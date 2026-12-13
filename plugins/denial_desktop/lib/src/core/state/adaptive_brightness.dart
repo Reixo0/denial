@@ -19,21 +19,34 @@ import 'adaptive_brightness_curve.dart';
 /// user's adjustment, kept like Android's screen_auto_brightness_adj.
 /// Saved in `~/.config/denial/adaptive-brightness.json`.
 class AdaptiveBrightnessState {
-  const AdaptiveBrightnessState({this.enabled = false, this.available = false});
+  const AdaptiveBrightnessState({
+    this.enabled = false,
+    this.available = false,
+    this.hbmAllowed = false,
+  });
 
   final bool enabled;
 
   /// The phone has a light sensor.
   final bool available;
 
+  /// Direct sunlight (>= 14,000 lux) within Android's 5 min / 30 min HBM
+  /// budget: allows levels above [AdaptiveBrightnessCurve.hbmTransition]
+  /// even when auto-brightness is off.
+  final bool hbmAllowed;
+
+  double get maxLevel =>
+      hbmAllowed ? 1.0 : AdaptiveBrightnessCurve.hbmTransition;
+
   @override
   bool operator ==(Object other) =>
       other is AdaptiveBrightnessState &&
       other.enabled == enabled &&
-      other.available == available;
+      other.available == available &&
+      other.hbmAllowed == hbmAllowed;
 
   @override
-  int get hashCode => Object.hash(enabled, available);
+  int get hashCode => Object.hash(enabled, available, hbmAllowed);
 }
 
 final adaptiveBrightnessProvider =
@@ -59,11 +72,22 @@ class AdaptiveBrightnessController extends Notifier<AdaptiveBrightnessState> {
   /// After the screen comes back, deniald restores the backlight first.
   static const Duration _wakeSettle = Duration(milliseconds: 1200);
 
+  /// Android HighBrightnessModeController timing (display_id_*.xml):
+  /// at most 300 s of HBM in any rolling 1800 s window.
+  static const int _hbmWindowMs = 1800 * 1000;
+  static const int _hbmMaxMs = 300 * 1000;
+  static const int _hbmEnterDebounceMs = 2000;
+  static const int _hbmExitDebounceMs = 4000;
+
   double _adjustment = 0;
   bool _screenOn = false;
   bool _sensing = false;
   bool _starting = false;
   bool _dragging = false;
+  int? _sunlightSince;
+  int? _shadeSince;
+  int? _hbmActiveSince;
+  final List<(int, int)> _hbmSpans = <(int, int)>[];
 
   /// The screen just came on: the first level is set at once, as Android
   /// does on screen on; turning adaptive brightness on ramps instead.
@@ -103,6 +127,7 @@ class AdaptiveBrightnessController extends Notifier<AdaptiveBrightnessState> {
     state = AdaptiveBrightnessState(
       enabled: state.enabled,
       available: available,
+      hbmAllowed: state.hbmAllowed,
     );
     if (!available) return;
     _screenPoll = Timer.periodic(const Duration(seconds: 1), (_) => _poll());
@@ -116,6 +141,7 @@ class AdaptiveBrightnessController extends Notifier<AdaptiveBrightnessState> {
     state = AdaptiveBrightnessState(
       enabled: enabled,
       available: state.available,
+      hbmAllowed: state.hbmAllowed,
     );
     _save();
     if (enabled) {
@@ -123,7 +149,8 @@ class AdaptiveBrightnessController extends Notifier<AdaptiveBrightnessState> {
       _jump = false;
       _poll();
     } else {
-      await _stopSensing();
+      _ramp?.cancel();
+      _ramp = null;
     }
   }
 
@@ -165,7 +192,9 @@ class AdaptiveBrightnessController extends Notifier<AdaptiveBrightnessState> {
       return;
     }
     if (_settle?.isActive ?? false) return;
-    if (state.enabled && _screenOn && !_sensing) unawaited(_startSensing());
+    // Keep the light sensor running while the screen is on so sunlight HBM
+    // works even when auto-brightness is off (matching AOSP).
+    if (_screenOn && !_sensing) unawaited(_startSensing());
   }
 
   bool _readScreenOn() {
@@ -203,7 +232,7 @@ class AdaptiveBrightnessController extends Notifier<AdaptiveBrightnessState> {
     _latestLux = null;
     final started = await _sensor.start((lux) => _latestLux = lux);
     _starting = false;
-    if (!started || !state.enabled || !_screenOn) {
+    if (!started || !_screenOn) {
       if (started) await _sensor.stop();
       return;
     }
@@ -220,13 +249,99 @@ class AdaptiveBrightnessController extends Notifier<AdaptiveBrightnessState> {
     _ramp = null;
     _sensing = false;
     _samples.clear();
+    _sunlightSince = null;
+    _shadeSince = null;
+    _closeHbmSpan(DateTime.now().millisecondsSinceEpoch);
+    if (state.hbmAllowed) {
+      state = AdaptiveBrightnessState(
+        enabled: state.enabled,
+        available: state.available,
+        hbmAllowed: false,
+      );
+    }
     await _sensor.stop();
+  }
+
+  void _closeHbmSpan(int now) {
+    final start = _hbmActiveSince;
+    if (start != null) {
+      if (now > start) _hbmSpans.add((start, now));
+      _hbmActiveSince = null;
+    }
+  }
+
+  int _hbmUsedMs(int now) {
+    final cutoff = now - _hbmWindowMs;
+    _hbmSpans.removeWhere((span) => span.$2 <= cutoff);
+    var used = 0;
+    for (final (s, e) in _hbmSpans) {
+      used += e - math.max(s, cutoff);
+    }
+    final active = _hbmActiveSince;
+    if (active != null) {
+      used += now - math.max(active, cutoff);
+    }
+    return used;
+  }
+
+  void _updateHbm(int now, double lux) {
+    final current = _readLevel() ?? _current ?? 0.0;
+    if (current > AdaptiveBrightnessCurve.hbmTransition + 0.002) {
+      _hbmActiveSince ??= now;
+    } else {
+      _closeHbmSpan(now);
+    }
+    final budgetOk = _hbmUsedMs(now) < _hbmMaxMs;
+    var allow = state.hbmAllowed;
+    if (!budgetOk) {
+      allow = false;
+      _sunlightSince = null;
+    } else if (lux >= AdaptiveBrightnessCurve.hbmMinimumLux) {
+      _shadeSince = null;
+      _sunlightSince ??= now;
+      if (now - _sunlightSince! >= _hbmEnterDebounceMs) {
+        allow = true;
+      }
+    } else {
+      _sunlightSince = null;
+      if (allow) {
+        _shadeSince ??= now;
+        if (now - _shadeSince! >= _hbmExitDebounceMs) {
+          allow = false;
+        }
+      }
+    }
+    if (allow == state.hbmAllowed) return;
+    state = AdaptiveBrightnessState(
+      enabled: state.enabled,
+      available: state.available,
+      hbmAllowed: allow,
+    );
+    if (!state.enabled && !_dragging) {
+      if (allow && current >= AdaptiveBrightnessCurve.hbmTransition - 0.01) {
+        // Manual slider is at top in direct sunlight: boost into HBM.
+        _target = 1.0;
+        _current = current;
+        _startRamp();
+      } else if (!allow && current > AdaptiveBrightnessCurve.hbmTransition) {
+        // Left sunlight or HBM budget exhausted: ramp back to normal max.
+        _target = AdaptiveBrightnessCurve.hbmTransition;
+        _current = current;
+        _startRamp();
+      }
+    } else if (state.enabled && !allow && current > AdaptiveBrightnessCurve.hbmTransition) {
+      _target = AdaptiveBrightnessCurve.hbmTransition;
+      _current = current;
+      _startRamp();
+    }
   }
 
   void _onSample() {
     final lux = _latestLux;
     if (lux == null) return;
     final now = DateTime.now().millisecondsSinceEpoch;
+    _updateHbm(now, lux);
+    if (!state.enabled) return;
     _samples
       ..add((now, lux))
       ..removeWhere((s) => now - s.$1 > _longHorizon);
@@ -282,10 +397,13 @@ class AdaptiveBrightnessController extends Notifier<AdaptiveBrightnessState> {
     _ambient = lux;
     _aboveSince = null;
     _belowSince = null;
-    final level = AdaptiveBrightnessCurve.levelFor(
+    var level = AdaptiveBrightnessCurve.levelFor(
       lux,
       _adjustment,
     ).clamp(0.01, 1.0);
+    if (!state.hbmAllowed) {
+      level = math.min(level, AdaptiveBrightnessCurve.hbmTransition);
+    }
     _target = level;
     // The slider may have moved it since (in manual mode, or a drag).
     _current = _readLevel() ?? _current ?? level;
