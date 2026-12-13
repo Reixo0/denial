@@ -383,8 +383,7 @@ Color _statusForeground(BuildContext context, WidgetRef ref) {
     return darkOnWallpaper ? _iconsOverLight : _iconsOverDark;
   }
   if (foreground.statusColorArgb == null) {
-    if (foreground.appId == 'org.denialwm.camera' ||
-        foreground.appId == 'org.denialwm.markup') {
+    if (foreground.appId == 'org.denialwm.camera') {
       return _iconsOverDark;
     }
     return context.shellColors.background.computeLuminance() > 0.52

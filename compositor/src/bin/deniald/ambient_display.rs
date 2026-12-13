@@ -682,10 +682,15 @@ fn hold_screen_off_animation(
     if let Some((output, deadline, should_lock)) = events.ambient_display.screen_off_held {
         match events.output_power_requests.get(&output) {
             Some(true) => {
-                // Woken mid-animation: keep the panel lit and cancel.
+                // Woken mid-animation: keep the panel lit and cancel, but
+                // honour any deferred power-button lock (matches Android's
+                // instant lock on quick double-press).
                 events.ambient_display.screen_off_held = None;
                 events.ambient_display.pending_lock = false;
                 events.ambient_display.screen_off_entered.remove(&output);
+                if should_lock {
+                    lock_now(events);
+                }
                 send(runtime, SCREEN_ON);
                 info!("screen-off animation cancelled by a wake");
             }
@@ -734,9 +739,16 @@ fn hold_screen_off_animation(
     let should_lock = std::mem::take(&mut events.ambient_display.pending_lock);
     let texture_id = freeze_frame(runtime);
     events.output_power_requests.remove(&output);
-    events.ambient_display.screen_off_held = Some((output, now + SCREEN_OFF_LIMIT, should_lock));
+    events.ambient_display.screen_off_held = Some((
+        output,
+        now + SCREEN_OFF_LIMIT,
+        should_lock && texture_id.is_none(),
+    ));
     events.ambient_display.screen_off_entered.insert(output);
     send_screen_off(runtime, texture_id);
+    if should_lock && texture_id.is_some() {
+        lock_now(events);
+    }
     true
 }
 
