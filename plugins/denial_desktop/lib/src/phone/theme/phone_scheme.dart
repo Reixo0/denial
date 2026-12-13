@@ -185,6 +185,135 @@ Future<void> publishWallpaperSeedsState(
   }
 }
 
+/// Atomically publishes the full Android 17 SPEC_2026 Monet palette
+/// (`system_accent1..3_*`, `system_neutral1..2_*`, and semantic
+/// `system_*_{dark,light,fixed}` roles) to
+/// `$XDG_STATE_HOME/denial/monet-palette-v1.json` so Droidloom's Android apps
+/// match Denial's exact Material You theme.
+Future<void> publishMonetPaletteState(
+  Color seed,
+  ShellPaletteStyle style, {
+  double contrast = 0.0,
+  bool fidelity = false,
+}) async {
+  final xdg = Platform.environment['XDG_STATE_HOME'];
+  final homeDir = Platform.environment['HOME'];
+  final stateDir = (xdg != null && xdg.isNotEmpty)
+      ? '$xdg/denial'
+      : (homeDir != null && homeDir.isNotEmpty)
+      ? '$homeDir/.local/state/denial'
+      : null;
+  if (stateDir == null) return;
+
+  final darkDyn = phoneDynamicScheme(
+    seed,
+    style,
+    dark: true,
+    contrast: contrast,
+    fidelity: fidelity,
+  );
+  final lightDyn = phoneDynamicScheme(
+    seed,
+    style,
+    dark: false,
+    contrast: contrast,
+    fidelity: fidelity,
+  );
+  final dark = phoneColorScheme(darkDyn);
+  final light = phoneColorScheme(lightDyn);
+
+  final map = <String, int>{};
+  const tones = <(int, int)>[
+    (0, 100),
+    (10, 99),
+    (50, 95),
+    (100, 90),
+    (200, 80),
+    (300, 70),
+    (400, 60),
+    (500, 50),
+    (600, 40),
+    (700, 30),
+    (800, 20),
+    (900, 10),
+    (1000, 0),
+  ];
+  void addPalette(String prefix, TonalPalette p) {
+    for (final (suffix, tone) in tones) {
+      map['${prefix}_$suffix'] = p.tone(tone);
+    }
+  }
+
+  addPalette('system_accent1', darkDyn.primaryPalette);
+  addPalette('system_accent2', darkDyn.secondaryPalette);
+  addPalette('system_accent3', darkDyn.tertiaryPalette);
+  addPalette('system_neutral1', darkDyn.neutralPalette);
+  addPalette('system_neutral2', darkDyn.neutralVariantPalette);
+
+  void addScheme(String suffix, ColorScheme s) {
+    map['system_primary_$suffix'] = s.primary.toARGB32();
+    map['system_on_primary_$suffix'] = s.onPrimary.toARGB32();
+    map['system_primary_container_$suffix'] = s.primaryContainer.toARGB32();
+    map['system_on_primary_container_$suffix'] =
+        s.onPrimaryContainer.toARGB32();
+    map['system_secondary_$suffix'] = s.secondary.toARGB32();
+    map['system_on_secondary_$suffix'] = s.onSecondary.toARGB32();
+    map['system_secondary_container_$suffix'] = s.secondaryContainer.toARGB32();
+    map['system_on_secondary_container_$suffix'] =
+        s.onSecondaryContainer.toARGB32();
+    map['system_tertiary_$suffix'] = s.tertiary.toARGB32();
+    map['system_on_tertiary_$suffix'] = s.onTertiary.toARGB32();
+    map['system_tertiary_container_$suffix'] = s.tertiaryContainer.toARGB32();
+    map['system_on_tertiary_container_$suffix'] =
+        s.onTertiaryContainer.toARGB32();
+    map['system_surface_$suffix'] = s.surface.toARGB32();
+    map['system_on_surface_$suffix'] = s.onSurface.toARGB32();
+    map['system_surface_dim_$suffix'] = s.surfaceDim.toARGB32();
+    map['system_surface_bright_$suffix'] = s.surfaceBright.toARGB32();
+    map['system_surface_container_lowest_$suffix'] =
+        s.surfaceContainerLowest.toARGB32();
+    map['system_surface_container_low_$suffix'] =
+        s.surfaceContainerLow.toARGB32();
+    map['system_surface_container_$suffix'] = s.surfaceContainer.toARGB32();
+    map['system_surface_container_high_$suffix'] =
+        s.surfaceContainerHigh.toARGB32();
+    map['system_surface_container_highest_$suffix'] =
+        s.surfaceContainerHighest.toARGB32();
+    map['system_on_surface_variant_$suffix'] = s.onSurfaceVariant.toARGB32();
+    map['system_outline_$suffix'] = s.outline.toARGB32();
+    map['system_outline_variant_$suffix'] = s.outlineVariant.toARGB32();
+  }
+
+  addScheme('dark', dark);
+  addScheme('light', light);
+
+  map['system_primary_fixed'] = dark.primaryFixed.toARGB32();
+  map['system_primary_fixed_dim'] = dark.primaryFixedDim.toARGB32();
+  map['system_on_primary_fixed'] = dark.onPrimaryFixed.toARGB32();
+  map['system_on_primary_fixed_variant'] =
+      dark.onPrimaryFixedVariant.toARGB32();
+  map['system_secondary_fixed'] = dark.secondaryFixed.toARGB32();
+  map['system_secondary_fixed_dim'] = dark.secondaryFixedDim.toARGB32();
+  map['system_on_secondary_fixed'] = dark.onSecondaryFixed.toARGB32();
+  map['system_on_secondary_fixed_variant'] =
+      dark.onSecondaryFixedVariant.toARGB32();
+  map['system_tertiary_fixed'] = dark.tertiaryFixed.toARGB32();
+  map['system_tertiary_fixed_dim'] = dark.tertiaryFixedDim.toARGB32();
+  map['system_on_tertiary_fixed'] = dark.onTertiaryFixed.toARGB32();
+  map['system_on_tertiary_fixed_variant'] =
+      dark.onTertiaryFixedVariant.toARGB32();
+
+  try {
+    await Directory(stateDir).create(recursive: true);
+    final target = File('$stateDir/monet-palette-v1.json');
+    final tmp = File('$stateDir/.monet-palette-v1.json.tmp');
+    await tmp.writeAsString(jsonEncode(map), flush: true);
+    await tmp.rename(target.path);
+  } on Object {
+    // Non-fatal.
+  }
+}
+
 final MaterialDynamicColors _roles = MaterialDynamicColors();
 
 /// Flutter's Material roles from a [phoneDynamicScheme].

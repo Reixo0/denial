@@ -3,7 +3,11 @@ import 'package:denial_desktop/src/core/state/notification_groups.dart';
 import 'package:denial_desktop/src/core/state/reference_shell_controller.dart';
 import 'package:denial_desktop/src/phone/notifications/notification_open.dart';
 import 'package:denial_desktop/src/phone/theme/phone_scheme.dart'
-    show phoneColorScheme, phoneDynamicScheme, publishWallpaperSeedsState;
+    show
+        phoneColorScheme,
+        phoneDynamicScheme,
+        publishMonetPaletteState,
+        publishWallpaperSeedsState;
 
 import 'dart:async';
 
@@ -217,7 +221,7 @@ class _ShellRuntimeBindingsState extends ConsumerState<ShellRuntimeBindings> {
     if (!accent.isResolved) {
       return;
     }
-    scheduleMicrotask(() {
+    scheduleMicrotask(() async {
       if (!mounted) return;
       final appearance = ref.read(shellSettingsProvider).appearance;
       final dark =
@@ -232,6 +236,13 @@ class _ShellRuntimeBindingsState extends ConsumerState<ShellRuntimeBindings> {
           fidelity: appearance.paletteFidelity,
         ),
       ).primary;
+      await publishMonetPaletteState(
+        accent.color,
+        appearance.paletteStyle,
+        contrast: appearance.paletteContrast,
+        fidelity: appearance.paletteFidelity,
+      );
+      if (!mounted) return;
       ref.read(denialBridgeProvider).publishThemeAccent(primary.toARGB32());
     });
   }
