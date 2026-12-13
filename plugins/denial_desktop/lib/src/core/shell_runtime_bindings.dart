@@ -2,6 +2,8 @@ import 'package:denial_desktop/src/core/state/cooling.dart';
 import 'package:denial_desktop/src/core/state/notification_groups.dart';
 import 'package:denial_desktop/src/core/state/reference_shell_controller.dart';
 import 'package:denial_desktop/src/phone/notifications/notification_open.dart';
+import 'package:denial_desktop/src/phone/theme/phone_scheme.dart'
+    show phoneColorScheme, phoneDynamicScheme, publishWallpaperSeedsState;
 
 import 'dart:async';
 
@@ -78,6 +80,24 @@ class _ShellRuntimeBindingsState extends ConsumerState<ShellRuntimeBindings> {
     ref.listenManual(
       shellAccentProvider,
       (_, accent) => _scheduleAccentSync(accent),
+      fireImmediately: true,
+    );
+    ref.listenManual(
+      shellSettingsProvider.select(
+        (settings) => (
+          settings.appearance.paletteStyle,
+          settings.appearance.paletteContrast,
+          settings.appearance.paletteFidelity,
+          settings.appearance.colorSchemePreference,
+        ),
+      ),
+      (_, _) => _scheduleAccentSync(ref.read(shellAccentProvider)),
+    );
+    ref.listenManual(
+      wallpaperSeedsProvider,
+      (_, seeds) => unawaited(
+        publishWallpaperSeedsState(seeds.home, seeds.lock),
+      ),
       fireImmediately: true,
     );
   }
@@ -198,11 +218,21 @@ class _ShellRuntimeBindingsState extends ConsumerState<ShellRuntimeBindings> {
       return;
     }
     scheduleMicrotask(() {
-      if (mounted) {
-        ref
-            .read(denialBridgeProvider)
-            .publishThemeAccent(accent.color.toARGB32());
-      }
+      if (!mounted) return;
+      final appearance = ref.read(shellSettingsProvider).appearance;
+      final dark =
+          appearance.colorSchemePreference.effectiveBrightness ==
+          Brightness.dark;
+      final primary = phoneColorScheme(
+        phoneDynamicScheme(
+          accent.color,
+          appearance.paletteStyle,
+          dark: dark,
+          contrast: appearance.paletteContrast,
+          fidelity: appearance.paletteFidelity,
+        ),
+      ).primary;
+      ref.read(denialBridgeProvider).publishThemeAccent(primary.toARGB32());
     });
   }
 }

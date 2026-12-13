@@ -213,6 +213,8 @@ class DenialShell extends ConsumerWidget {
         ),
         child: PhonePalette(
           style: appearance.paletteStyle,
+          contrast: appearance.paletteContrast,
+          fidelity: appearance.paletteFidelity,
           child: DenialLocalizationScope(
             locale: presentation.locale,
             twentyFourHourClock: presentation.twentyFourHourClock,

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -10,22 +11,42 @@ import 'package:material_color_utilities/score/score.dart';
 import 'package:denial_flutter_sdk/settings.dart' show ShellPaletteStyle;
 import 'package:denial_flutter_sdk/shell_theme.dart';
 
-import '../../core/color/monet/monet.dart';
+import '../../core/color/monet/monet.dart' hide Platform;
 
-/// The phone's palette style (Settings' `appearance.paletteStyle`), above
-/// the phone's widgets. The desktop does not read it.
+/// The phone's palette configuration (`appearance.paletteStyle`, contrast,
+/// fidelity), above the phone's widgets. The desktop does not read it.
 class PhonePalette extends InheritedWidget {
-  const PhonePalette({super.key, required this.style, required super.child});
+  const PhonePalette({
+    super.key,
+    required this.style,
+    this.contrast = 0.0,
+    this.fidelity = false,
+    required super.child,
+  });
 
   final ShellPaletteStyle style;
+  final double contrast;
+  final bool fidelity;
 
   /// Tonal spot, Android's default, when nothing above sets one.
   static ShellPaletteStyle styleOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<PhonePalette>()?.style ??
       ShellPaletteStyle.tonalSpot;
 
+  static (ShellPaletteStyle, double, bool) configOf(BuildContext context) {
+    final p = context.dependOnInheritedWidgetOfExactType<PhonePalette>();
+    return (
+      p?.style ?? ShellPaletteStyle.tonalSpot,
+      p?.contrast ?? 0.0,
+      p?.fidelity ?? false,
+    );
+  }
+
   @override
-  bool updateShouldNotify(PhonePalette oldWidget) => oldWidget.style != style;
+  bool updateShouldNotify(PhonePalette oldWidget) =>
+      oldWidget.style != style ||
+      oldWidget.contrast != contrast ||
+      oldWidget.fidelity != fidelity;
 }
 
 /// The Monet scheme Android 17's SystemUI builds (monet ColorScheme with
@@ -37,53 +58,131 @@ DynamicScheme phoneDynamicScheme(
   Color seed,
   ShellPaletteStyle style, {
   required bool dark,
+  double contrast = 0.0,
+  bool fidelity = false,
 }) {
   final source = Hct.fromInt(seed.withValues(alpha: 1).toARGB32());
   const spec = SpecVersion.SPEC_2026;
+  if (fidelity) {
+    return SchemeFidelity(
+      sourceColorHct: source,
+      isDark: dark,
+      contrastLevel: contrast,
+      specVersion: spec,
+    );
+  }
   return switch (style) {
     ShellPaletteStyle.tonalSpot => SchemeTonalSpot(
       sourceColorHct: source,
       isDark: dark,
-      contrastLevel: 0,
+      contrastLevel: contrast,
       specVersion: spec,
     ),
     ShellPaletteStyle.vibrant => SchemeVibrant(
       sourceColorHct: source,
       isDark: dark,
-      contrastLevel: 0,
+      contrastLevel: contrast,
       specVersion: spec,
     ),
     ShellPaletteStyle.expressive => SchemeExpressive(
       sourceColorHct: source,
       isDark: dark,
-      contrastLevel: 0,
+      contrastLevel: contrast,
       specVersion: spec,
     ),
     ShellPaletteStyle.spritz => SchemeNeutral(
       sourceColorHct: source,
       isDark: dark,
-      contrastLevel: 0,
+      contrastLevel: contrast,
       specVersion: spec,
     ),
     ShellPaletteStyle.rainbow => SchemeRainbow(
       sourceColorHct: source,
       isDark: dark,
-      contrastLevel: 0,
+      contrastLevel: contrast,
       specVersion: spec,
     ),
     ShellPaletteStyle.fruitSalad => SchemeFruitSalad(
       sourceColorHct: source,
       isDark: dark,
-      contrastLevel: 0,
+      contrastLevel: contrast,
+      specVersion: spec,
+    ),
+    ShellPaletteStyle.content => SchemeContent(
+      sourceColorHct: source,
+      isDark: dark,
+      contrastLevel: contrast,
       specVersion: spec,
     ),
     ShellPaletteStyle.monochromatic => SchemeMonochrome(
       sourceColorHct: source,
       isDark: dark,
-      contrastLevel: 0,
+      contrastLevel: contrast,
       specVersion: spec,
     ),
   };
+}
+
+/// Atomically publishes the extracted home and lock wallpaper seed lists (and
+/// their SPEC_2026 3-tone circle previews) to
+/// `$XDG_STATE_HOME/denial/wallpaper-seeds-v1.json` next to `accent-color-v1`
+/// so Phone Settings' Colors picker shows Android 17's exact wallpaper palettes.
+Future<void> publishWallpaperSeedsState(
+  List<Color> home,
+  List<Color> lock,
+) async {
+  const styles = [
+    ShellPaletteStyle.tonalSpot,
+    ShellPaletteStyle.monochromatic,
+    ShellPaletteStyle.spritz,
+    ShellPaletteStyle.vibrant,
+    ShellPaletteStyle.expressive,
+  ];
+  Map<String, Object> encodeSeed(Color seed) {
+    final darkMap = <String, List<int>>{};
+    final lightMap = <String, List<int>>{};
+    for (final style in styles) {
+      final d = phoneColorScheme(phoneDynamicScheme(seed, style, dark: true));
+      final l = phoneColorScheme(phoneDynamicScheme(seed, style, dark: false));
+      darkMap[style.name] = [
+        d.primary.toARGB32(),
+        d.secondary.toARGB32(),
+        d.tertiary.toARGB32(),
+      ];
+      lightMap[style.name] = [
+        l.primary.toARGB32(),
+        l.secondary.toARGB32(),
+        l.tertiary.toARGB32(),
+      ];
+    }
+    return {
+      'seed': seed.withValues(alpha: 1).toARGB32(),
+      'dark': darkMap,
+      'light': lightMap,
+    };
+  }
+
+  final xdg = Platform.environment['XDG_STATE_HOME'];
+  final homeDir = Platform.environment['HOME'];
+  final stateDir = (xdg != null && xdg.isNotEmpty)
+      ? '$xdg/denial'
+      : (homeDir != null && homeDir.isNotEmpty)
+      ? '$homeDir/.local/state/denial'
+      : null;
+  if (stateDir == null) return;
+  try {
+    await Directory(stateDir).create(recursive: true);
+    final payload = jsonEncode({
+      'home': [for (final c in home) encodeSeed(c)],
+      'lock': [for (final c in lock) encodeSeed(c)],
+    });
+    final target = File('$stateDir/wallpaper-seeds-v1.json');
+    final tmp = File('$stateDir/.wallpaper-seeds-v1.json.tmp');
+    await tmp.writeAsString(payload, flush: true);
+    await tmp.rename(target.path);
+  } on Object {
+    // Non-fatal: Settings falls back to its default seed if state dir is absent.
+  }
 }
 
 final MaterialDynamicColors _roles = MaterialDynamicColors();
@@ -150,8 +249,8 @@ ColorScheme phoneColorScheme(DynamicScheme s) {
 ColorScheme phoneSchemeOf(BuildContext context) {
   final theme = ShellTheme.of(context);
   final brightness = context.shellColors.brightness;
-  final style = PhonePalette.styleOf(context);
-  final key = (theme.accentSeed, brightness, style);
+  final (style, contrast, fidelity) = PhonePalette.configOf(context);
+  final key = (theme.accentSeed, brightness, style, contrast, fidelity);
   final cached = _schemeCache;
   if (cached != null && cached.$1 == key) return cached.$2;
   final scheme = phoneColorScheme(
@@ -159,13 +258,16 @@ ColorScheme phoneSchemeOf(BuildContext context) {
       theme.accentSeed,
       style,
       dark: brightness == Brightness.dark,
+      contrast: contrast,
+      fidelity: fidelity,
     ),
   );
   _schemeCache = (key, scheme);
   return scheme;
 }
 
-((Color, Brightness, ShellPaletteStyle), ColorScheme)? _schemeCache;
+((Color, Brightness, ShellPaletteStyle, double, bool), ColorScheme)?
+_schemeCache;
 
 /// Text in the phone's system UI is set in Android's sizes, but Roboto Flex
 /// runs larger than Android's Google Sans: this brings it to the same

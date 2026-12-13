@@ -38,6 +38,7 @@ enum ShellPaletteStyle {
   spritz,
   rainbow,
   fruitSalad,
+  content,
   monochromatic,
 }
 
@@ -151,6 +152,8 @@ class ShellAppearanceSettings {
     this.cursorThemeId = 'bibata_modern_ice',
     this.allowClientCursorSurfaces = true,
     this.paletteStyle = ShellPaletteStyle.tonalSpot,
+    this.paletteContrast = 0.0,
+    this.paletteFidelity = false,
   });
 
   final DesktopColorSchemePreference colorSchemePreference;
@@ -179,6 +182,12 @@ class ShellAppearanceSettings {
   /// The phone's palette style from the accent seed.
   final ShellPaletteStyle paletteStyle;
 
+  /// Monet contrast level (-1.0 to 1.0, 0.0 = standard).
+  final double paletteContrast;
+
+  /// EvolutionX Color Fidelity: preserve the original seed color accurately.
+  final bool paletteFidelity;
+
   ShellAppearanceSettings copyWith({
     DesktopColorSchemePreference? colorSchemePreference,
     ShellAccentSource? accentSource,
@@ -200,6 +209,8 @@ class ShellAppearanceSettings {
     String? cursorThemeId,
     bool? allowClientCursorSurfaces,
     ShellPaletteStyle? paletteStyle,
+    double? paletteContrast,
+    bool? paletteFidelity,
   }) {
     return ShellAppearanceSettings(
       colorSchemePreference:
@@ -229,6 +240,8 @@ class ShellAppearanceSettings {
       allowClientCursorSurfaces:
           allowClientCursorSurfaces ?? this.allowClientCursorSurfaces,
       paletteStyle: paletteStyle ?? this.paletteStyle,
+      paletteContrast: paletteContrast ?? this.paletteContrast,
+      paletteFidelity: paletteFidelity ?? this.paletteFidelity,
     );
   }
 
@@ -254,11 +267,13 @@ class ShellAppearanceSettings {
         other.cursorSize == cursorSize &&
         other.cursorThemeId == cursorThemeId &&
         other.allowClientCursorSurfaces == allowClientCursorSurfaces &&
-        other.paletteStyle == paletteStyle;
+        other.paletteStyle == paletteStyle &&
+        other.paletteContrast == paletteContrast &&
+        other.paletteFidelity == paletteFidelity;
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     colorSchemePreference,
     accentSource,
     customAccentColor,
@@ -279,7 +294,9 @@ class ShellAppearanceSettings {
     cursorThemeId,
     allowClientCursorSurfaces,
     paletteStyle,
-  );
+    paletteContrast,
+    paletteFidelity,
+  ]);
 }
 
 @immutable
@@ -2005,6 +2022,12 @@ class ShellSettings {
       if (appearance.paletteStyle != before.paletteStyle) {
         section['paletteStyle'] = appearance.paletteStyle.name;
       }
+      if (appearance.paletteContrast != before.paletteContrast) {
+        section['paletteContrast'] = appearance.paletteContrast;
+      }
+      if (appearance.paletteFidelity != before.paletteFidelity) {
+        section['paletteFidelity'] = appearance.paletteFidelity;
+      }
       patch['appearance'] = section;
     }
 
@@ -2335,6 +2358,8 @@ class ShellSettings {
         'cursorThemeId': appearance.cursorThemeId,
         'allowClientCursorSurfaces': appearance.allowClientCursorSurfaces,
         'paletteStyle': appearance.paletteStyle.name,
+        'paletteContrast': appearance.paletteContrast,
+        'paletteFidelity': appearance.paletteFidelity,
       },
       'layout': <String, Object?>{
         'windowLayout': layout.windowLayout.name,
@@ -2633,6 +2658,15 @@ class ShellSettings {
           appearanceJson['paletteStyle'],
           defaults.appearance.paletteStyle,
         ),
+        paletteContrast: _number(
+          appearanceJson['paletteContrast'],
+          defaults.appearance.paletteContrast,
+          -1.0,
+          1.0,
+        ),
+        paletteFidelity: appearanceJson['paletteFidelity'] is bool
+            ? appearanceJson['paletteFidelity'] as bool
+            : defaults.appearance.paletteFidelity,
       ),
       layout: ShellLayoutSettings(
         keyboardResizeStep: layoutJson['keyboardResizeStep'] is String
