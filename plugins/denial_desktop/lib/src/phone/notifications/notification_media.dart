@@ -191,6 +191,22 @@ String? _localImagePath(String value) {
   return trimmed.startsWith('/') ? trimmed : null;
 }
 
+/// A notification's raw RGBA image (e.g. a MessagingStyle sender avatar).
+class NotificationRawImage extends StatelessWidget {
+  const NotificationRawImage({
+    required this.image,
+    super.key,
+    this.placeholder,
+  });
+
+  final DesktopNotificationImageData image;
+  final Widget? placeholder;
+
+  @override
+  Widget build(BuildContext context) =>
+      _RawNotificationImage(image: image, placeholder: placeholder);
+}
+
 /// A notification's small icon (white on clear), tinted [color] as
 /// Android tints its status bar icons.
 class NotificationSmallIcon extends StatelessWidget {

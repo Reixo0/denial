@@ -6214,10 +6214,11 @@ class DesktopNotificationMessage {
 
   String? get sender => const fb.StringReader().vTableGetNullable(_bc, _bcOffset, 4);
   String? get text => const fb.StringReader().vTableGetNullable(_bc, _bcOffset, 6);
+  DesktopNotificationImageData? get senderIcon => DesktopNotificationImageData.reader.vTableGetNullable(_bc, _bcOffset, 8);
 
   @override
   String toString() {
-    return 'DesktopNotificationMessage{sender: ${sender}, text: ${text}}';
+    return 'DesktopNotificationMessage{sender: ${sender}, text: ${text}, senderIcon: ${senderIcon}}';
   }
 }
 
@@ -6235,7 +6236,7 @@ class DesktopNotificationMessageBuilder {
   final fb.Builder fbBuilder;
 
   void begin() {
-    fbBuilder.startTable(2);
+    fbBuilder.startTable(3);
   }
 
   int addSenderOffset(int? offset) {
@@ -6244,6 +6245,10 @@ class DesktopNotificationMessageBuilder {
   }
   int addTextOffset(int? offset) {
     fbBuilder.addOffset(1, offset);
+    return fbBuilder.offset;
+  }
+  int addSenderIconOffset(int? offset) {
+    fbBuilder.addOffset(2, offset);
     return fbBuilder.offset;
   }
 
@@ -6255,13 +6260,16 @@ class DesktopNotificationMessageBuilder {
 class DesktopNotificationMessageObjectBuilder extends fb.ObjectBuilder {
   final String? _sender;
   final String? _text;
+  final DesktopNotificationImageDataObjectBuilder? _senderIcon;
 
   DesktopNotificationMessageObjectBuilder({
     String? sender,
     String? text,
+    DesktopNotificationImageDataObjectBuilder? senderIcon,
   })
       : _sender = sender,
-        _text = text;
+        _text = text,
+        _senderIcon = senderIcon;
 
   /// Finish building, and store into the [fbBuilder].
   @override
@@ -6270,9 +6278,11 @@ class DesktopNotificationMessageObjectBuilder extends fb.ObjectBuilder {
         : fbBuilder.writeString(_sender!);
     final int? textOffset = _text == null ? null
         : fbBuilder.writeString(_text!);
-    fbBuilder.startTable(2);
+    final int? senderIconOffset = _senderIcon?.getOrCreateOffset(fbBuilder);
+    fbBuilder.startTable(3);
     fbBuilder.addOffset(0, senderOffset);
     fbBuilder.addOffset(1, textOffset);
+    fbBuilder.addOffset(2, senderIconOffset);
     return fbBuilder.endTable();
   }
 
@@ -6336,10 +6346,11 @@ class DesktopNotification {
   int get chronometerMs => const fb.Int64Reader().vTableGet(_bc, _bcOffset, 78, 0);
   bool get countDown => const fb.BoolReader().vTableGet(_bc, _bcOffset, 80, false);
   String? get callType => const fb.StringReader().vTableGetNullable(_bc, _bcOffset, 82);
+  bool get groupConversation => const fb.BoolReader().vTableGet(_bc, _bcOffset, 84, false);
 
   @override
   String toString() {
-    return 'DesktopNotification{id: ${id}, sender: ${sender}, appName: ${appName}, appIcon: ${appIcon}, summary: ${summary}, body: ${body}, actions: ${actions}, urgency: ${urgency}, category: ${category}, desktopEntry: ${desktopEntry}, imagePath: ${imagePath}, imageData: ${imageData}, resident: ${resident}, transient: ${transient}, suppressSound: ${suppressSound}, actionIcons: ${actionIcons}, soundName: ${soundName}, soundFile: ${soundFile}, x: ${x}, y: ${y}, hasPosition: ${hasPosition}, progress: ${progress}, hasProgress: ${hasProgress}, expireTimeoutMs: ${expireTimeoutMs}, alert: ${alert}, groupKey: ${groupKey}, groupSummary: ${groupSummary}, timeMs: ${timeMs}, messages: ${messages}, clearable: ${clearable}, smallIcon: ${smallIcon}, channel: ${channel}, controls: ${controls}, number: ${number}, subText: ${subText}, appPackage: ${appPackage}, channelId: ${channelId}, chronometerMs: ${chronometerMs}, countDown: ${countDown}, callType: ${callType}}';
+    return 'DesktopNotification{id: ${id}, sender: ${sender}, appName: ${appName}, appIcon: ${appIcon}, summary: ${summary}, body: ${body}, actions: ${actions}, urgency: ${urgency}, category: ${category}, desktopEntry: ${desktopEntry}, imagePath: ${imagePath}, imageData: ${imageData}, resident: ${resident}, transient: ${transient}, suppressSound: ${suppressSound}, actionIcons: ${actionIcons}, soundName: ${soundName}, soundFile: ${soundFile}, x: ${x}, y: ${y}, hasPosition: ${hasPosition}, progress: ${progress}, hasProgress: ${hasProgress}, expireTimeoutMs: ${expireTimeoutMs}, alert: ${alert}, groupKey: ${groupKey}, groupSummary: ${groupSummary}, timeMs: ${timeMs}, messages: ${messages}, clearable: ${clearable}, smallIcon: ${smallIcon}, channel: ${channel}, controls: ${controls}, number: ${number}, subText: ${subText}, appPackage: ${appPackage}, channelId: ${channelId}, chronometerMs: ${chronometerMs}, countDown: ${countDown}, callType: ${callType}, groupConversation: ${groupConversation}}';
   }
 }
 
@@ -6357,7 +6368,7 @@ class DesktopNotificationBuilder {
   final fb.Builder fbBuilder;
 
   void begin() {
-    fbBuilder.startTable(40);
+    fbBuilder.startTable(41);
   }
 
   int addId(int? id) {
@@ -6520,6 +6531,10 @@ class DesktopNotificationBuilder {
     fbBuilder.addOffset(39, offset);
     return fbBuilder.offset;
   }
+  int addGroupConversation(bool? groupConversation) {
+    fbBuilder.addBool(40, groupConversation);
+    return fbBuilder.offset;
+  }
 
   int finish() {
     return fbBuilder.endTable();
@@ -6567,6 +6582,7 @@ class DesktopNotificationObjectBuilder extends fb.ObjectBuilder {
   final int? _chronometerMs;
   final bool? _countDown;
   final String? _callType;
+  final bool? _groupConversation;
 
   DesktopNotificationObjectBuilder({
     int? id,
@@ -6609,6 +6625,7 @@ class DesktopNotificationObjectBuilder extends fb.ObjectBuilder {
     int? chronometerMs,
     bool? countDown,
     String? callType,
+    bool? groupConversation,
   })
       : _id = id,
         _sender = sender,
@@ -6649,7 +6666,8 @@ class DesktopNotificationObjectBuilder extends fb.ObjectBuilder {
         _channelId = channelId,
         _chronometerMs = chronometerMs,
         _countDown = countDown,
-        _callType = callType;
+        _callType = callType,
+        _groupConversation = groupConversation;
 
   /// Finish building, and store into the [fbBuilder].
   @override
@@ -6694,7 +6712,7 @@ class DesktopNotificationObjectBuilder extends fb.ObjectBuilder {
         : fbBuilder.writeString(_channelId!);
     final int? callTypeOffset = _callType == null ? null
         : fbBuilder.writeString(_callType!);
-    fbBuilder.startTable(40);
+    fbBuilder.startTable(41);
     fbBuilder.addUint32(0, _id);
     fbBuilder.addOffset(1, senderOffset);
     fbBuilder.addOffset(2, appNameOffset);
@@ -6735,6 +6753,7 @@ class DesktopNotificationObjectBuilder extends fb.ObjectBuilder {
     fbBuilder.addInt64(37, _chronometerMs);
     fbBuilder.addBool(38, _countDown);
     fbBuilder.addOffset(39, callTypeOffset);
+    fbBuilder.addBool(40, _groupConversation);
     return fbBuilder.endTable();
   }
 

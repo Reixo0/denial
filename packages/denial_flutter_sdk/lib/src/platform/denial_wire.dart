@@ -1435,20 +1435,6 @@ class DenialWireCodec {
       );
     }
 
-    final messages = <model.DesktopNotificationMessage>[];
-    for (final message in sourceMessages) {
-      final sender = message.sender ?? '';
-      final text = message.text ?? '';
-      if (sender.length > denialWireMaxStringLength ||
-          text.length > denialWireMaxStringLength) {
-        rejectedStructuredMessages += 1;
-        return null;
-      }
-      messages.add(
-        model.DesktopNotificationMessage(sender: sender, text: text),
-      );
-    }
-
     // A malformed image rejects the whole event.
     var malformed = false;
     model.DesktopNotificationImageData? decodeImage(
@@ -1479,6 +1465,35 @@ class DenialWireCodec {
         bitsPerSample: sourceImage.bitsPerSample,
         channels: sourceImage.channels,
         data: Uint8List.fromList(data),
+      );
+    }
+
+    final decodedSenderIcons = <String, model.DesktopNotificationImageData>{};
+    final messages = <model.DesktopNotificationMessage>[];
+    for (final message in sourceMessages) {
+      final sender = message.sender ?? '';
+      final text = message.text ?? '';
+      if (sender.length > denialWireMaxStringLength ||
+          text.length > denialWireMaxStringLength) {
+        rejectedStructuredMessages += 1;
+        return null;
+      }
+      model.DesktopNotificationImageData? senderIcon;
+      if (message.senderIcon != null) {
+        senderIcon = decodedSenderIcons[sender];
+        if (senderIcon == null) {
+          senderIcon = decodeImage(message.senderIcon);
+          if (senderIcon != null && sender.isNotEmpty) {
+            decodedSenderIcons[sender] = senderIcon;
+          }
+        }
+      }
+      messages.add(
+        model.DesktopNotificationMessage(
+          sender: sender,
+          text: text,
+          senderIcon: senderIcon,
+        ),
       );
     }
 
@@ -1541,6 +1556,7 @@ class DenialWireCodec {
         chronometerMs: source.chronometerMs < 0 ? 0 : source.chronometerMs,
         countDown: source.countDown,
         callType: callType,
+        groupConversation: source.groupConversation,
       ),
     );
   }

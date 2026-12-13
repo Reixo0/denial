@@ -20,10 +20,15 @@ class DesktopNotificationAction {
 
 /// One message of a conversation, as the sender showed it.
 class DesktopNotificationMessage {
-  const DesktopNotificationMessage({required this.sender, required this.text});
+  const DesktopNotificationMessage({
+    required this.sender,
+    required this.text,
+    this.senderIcon,
+  });
 
   final String sender;
   final String text;
+  final DesktopNotificationImageData? senderIcon;
 }
 
 class DesktopNotificationImageData {
@@ -88,6 +93,7 @@ class DesktopNotification {
     this.chronometerMs = 0,
     this.countDown = false,
     this.callType = '',
+    this.groupConversation = false,
   });
 
   final int id;
@@ -169,6 +175,9 @@ class DesktopNotification {
 
   /// Android's CallStyle: incoming, ongoing or screening; empty for none.
   final String callType;
+
+  /// Android's Notification.EXTRA_IS_GROUP_CONVERSATION.
+  final bool groupConversation;
 
   /// Ongoing notifications belong in history, without a heads-up banner.
   bool get historyOnly => resident || expireTimeoutMs == 0;

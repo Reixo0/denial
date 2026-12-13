@@ -66,6 +66,7 @@ pub(super) struct NotificationAction {
 pub(super) struct NotificationMessage {
     pub(super) sender: String,
     pub(super) text: String,
+    pub(super) sender_icon: Option<NotificationImageData>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -137,6 +138,8 @@ pub(super) struct Notification {
     pub(super) count_down: bool,
     /// `x-denial-call`: Android's CallStyle (incoming, ongoing, screening).
     pub(super) call_type: String,
+    /// `x-denial-group-conversation`: Android's EXTRA_IS_GROUP_CONVERSATION.
+    pub(super) group_conversation: bool,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -923,6 +926,7 @@ fn normalize_notification(
             .unwrap_or(0),
         count_down: hint_bool(hints, "x-denial-count-down"),
         call_type: hint_string(hints, "x-denial-call"),
+        group_conversation: hint_bool(hints, "x-denial-group-conversation"),
     }
 }
 
@@ -978,6 +982,7 @@ fn now_ms() -> i64 {
 }
 
 fn parse_messages(hints: &HashMap<String, OwnedValue>) -> Vec<NotificationMessage> {
+    let sender_icons = parse_sender_icons(hints);
     hints
         .get("x-denial-messages")
         .and_then(|value| value.try_clone().ok())
@@ -987,9 +992,39 @@ fn parse_messages(hints: &HashMap<String, OwnedValue>) -> Vec<NotificationMessag
             messages
                 .into_iter()
                 .skip(skip)
-                .map(|(sender, text)| NotificationMessage {
-                    sender: bounded_string(sender),
-                    text: bounded_string(text),
+                .map(|(sender, text)| {
+                    let sender = bounded_string(sender);
+                    let sender_icon = sender_icons.get(&sender).cloned();
+                    NotificationMessage {
+                        sender,
+                        text: bounded_string(text),
+                        sender_icon,
+                    }
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn parse_sender_icons(
+    hints: &HashMap<String, OwnedValue>,
+) -> HashMap<String, NotificationImageData> {
+    type RawImage = (i32, i32, i32, bool, i32, i32, Vec<u8>);
+
+    hints
+        .get("x-denial-sender-icons")
+        .and_then(|value| value.try_clone().ok())
+        .and_then(|value| HashMap::<String, RawImage>::try_from(value).ok())
+        .map(|raw_map| {
+            raw_map
+                .into_iter()
+                .take(MAX_MESSAGES)
+                .filter_map(|(sender, raw)| {
+                    let sender = bounded_string(sender);
+                    if sender.is_empty() {
+                        return None;
+                    }
+                    validate_raw_image(raw).map(|image| (sender, image))
                 })
                 .collect()
         })
@@ -1022,13 +1057,26 @@ fn parse_image_data(
 ) -> Option<NotificationImageData> {
     type RawImage = (i32, i32, i32, bool, i32, i32, Vec<u8>);
 
-    let (width, height, row_stride, has_alpha, bits_per_sample, channels, data) =
-        keys.iter().find_map(|key| {
-            hints
-                .get(*key)
-                .and_then(|value| value.try_clone().ok())
-                .and_then(|value| RawImage::try_from(value).ok())
-        })?;
+    let raw = keys.iter().find_map(|key| {
+        hints
+            .get(*key)
+            .and_then(|value| value.try_clone().ok())
+            .and_then(|value| RawImage::try_from(value).ok())
+    })?;
+    validate_raw_image(raw)
+}
+
+fn validate_raw_image(
+    (width, height, row_stride, has_alpha, bits_per_sample, channels, data): (
+        i32,
+        i32,
+        i32,
+        bool,
+        i32,
+        i32,
+        Vec<u8>,
+    ),
+) -> Option<NotificationImageData> {
     let expected_channels = if has_alpha { 4 } else { 3 };
     if width <= 0
         || height <= 0

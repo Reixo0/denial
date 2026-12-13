@@ -10916,6 +10916,7 @@ impl<'a> flatbuffers::Follow<'a> for DesktopNotificationMessage<'a> {
 impl<'a> DesktopNotificationMessage<'a> {
   pub const VT_SENDER: flatbuffers::VOffsetT = 4;
   pub const VT_TEXT: flatbuffers::VOffsetT = 6;
+  pub const VT_SENDER_ICON: flatbuffers::VOffsetT = 8;
 
   #[inline]
   pub unsafe fn init_from_table(table: flatbuffers::Table<'a>) -> Self {
@@ -10927,6 +10928,7 @@ impl<'a> DesktopNotificationMessage<'a> {
     args: &'args DesktopNotificationMessageArgs<'args>
   ) -> flatbuffers::WIPOffset<DesktopNotificationMessage<'bldr>> {
     let mut builder = DesktopNotificationMessageBuilder::new(_fbb);
+    if let Some(x) = args.sender_icon { builder.add_sender_icon(x); }
     if let Some(x) = args.text { builder.add_text(x); }
     if let Some(x) = args.sender { builder.add_sender(x); }
     builder.finish()
@@ -10947,6 +10949,13 @@ impl<'a> DesktopNotificationMessage<'a> {
     // which contains a valid value in this slot
     unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<&str>>(DesktopNotificationMessage::VT_TEXT, None)}
   }
+  #[inline]
+  pub fn sender_icon(&self) -> Option<DesktopNotificationImageData<'a>> {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<DesktopNotificationImageData>>(DesktopNotificationMessage::VT_SENDER_ICON, None)}
+  }
 }
 
 impl flatbuffers::Verifiable for DesktopNotificationMessage<'_> {
@@ -10958,6 +10967,7 @@ impl flatbuffers::Verifiable for DesktopNotificationMessage<'_> {
     v.visit_table(pos)?
      .visit_field::<flatbuffers::ForwardsUOffset<&str>>("sender", Self::VT_SENDER, false)?
      .visit_field::<flatbuffers::ForwardsUOffset<&str>>("text", Self::VT_TEXT, false)?
+     .visit_field::<flatbuffers::ForwardsUOffset<DesktopNotificationImageData>>("sender_icon", Self::VT_SENDER_ICON, false)?
      .finish();
     Ok(())
   }
@@ -10965,6 +10975,7 @@ impl flatbuffers::Verifiable for DesktopNotificationMessage<'_> {
 pub struct DesktopNotificationMessageArgs<'a> {
     pub sender: Option<flatbuffers::WIPOffset<&'a str>>,
     pub text: Option<flatbuffers::WIPOffset<&'a str>>,
+    pub sender_icon: Option<flatbuffers::WIPOffset<DesktopNotificationImageData<'a>>>,
 }
 impl<'a> Default for DesktopNotificationMessageArgs<'a> {
   #[inline]
@@ -10972,6 +10983,7 @@ impl<'a> Default for DesktopNotificationMessageArgs<'a> {
     DesktopNotificationMessageArgs {
       sender: None,
       text: None,
+      sender_icon: None,
     }
   }
 }
@@ -10988,6 +11000,10 @@ impl<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> DesktopNotificationMessageBuild
   #[inline]
   pub fn add_text(&mut self, text: flatbuffers::WIPOffset<&'b  str>) {
     self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(DesktopNotificationMessage::VT_TEXT, text);
+  }
+  #[inline]
+  pub fn add_sender_icon(&mut self, sender_icon: flatbuffers::WIPOffset<DesktopNotificationImageData<'b >>) {
+    self.fbb_.push_slot_always::<flatbuffers::WIPOffset<DesktopNotificationImageData>>(DesktopNotificationMessage::VT_SENDER_ICON, sender_icon);
   }
   #[inline]
   pub fn new(_fbb: &'b mut flatbuffers::FlatBufferBuilder<'a, A>) -> DesktopNotificationMessageBuilder<'a, 'b, A> {
@@ -11009,6 +11025,7 @@ impl core::fmt::Debug for DesktopNotificationMessage<'_> {
     let mut ds = f.debug_struct("DesktopNotificationMessage");
       ds.field("sender", &self.sender());
       ds.field("text", &self.text());
+      ds.field("sender_icon", &self.sender_icon());
       ds.finish()
   }
 }
@@ -11068,6 +11085,7 @@ impl<'a> DesktopNotification<'a> {
   pub const VT_CHRONOMETER_MS: flatbuffers::VOffsetT = 78;
   pub const VT_COUNT_DOWN: flatbuffers::VOffsetT = 80;
   pub const VT_CALL_TYPE: flatbuffers::VOffsetT = 82;
+  pub const VT_GROUP_CONVERSATION: flatbuffers::VOffsetT = 84;
 
   #[inline]
   pub unsafe fn init_from_table(table: flatbuffers::Table<'a>) -> Self {
@@ -11108,6 +11126,7 @@ impl<'a> DesktopNotification<'a> {
     if let Some(x) = args.app_name { builder.add_app_name(x); }
     if let Some(x) = args.sender { builder.add_sender(x); }
     builder.add_id(args.id);
+    builder.add_group_conversation(args.group_conversation);
     builder.add_count_down(args.count_down);
     builder.add_clearable(args.clearable);
     builder.add_group_summary(args.group_summary);
@@ -11403,6 +11422,13 @@ impl<'a> DesktopNotification<'a> {
     // which contains a valid value in this slot
     unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<&str>>(DesktopNotification::VT_CALL_TYPE, None)}
   }
+  #[inline]
+  pub fn group_conversation(&self) -> bool {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<bool>(DesktopNotification::VT_GROUP_CONVERSATION, Some(false)).unwrap()}
+  }
 }
 
 impl flatbuffers::Verifiable for DesktopNotification<'_> {
@@ -11452,6 +11478,7 @@ impl flatbuffers::Verifiable for DesktopNotification<'_> {
      .visit_field::<i64>("chronometer_ms", Self::VT_CHRONOMETER_MS, false)?
      .visit_field::<bool>("count_down", Self::VT_COUNT_DOWN, false)?
      .visit_field::<flatbuffers::ForwardsUOffset<&str>>("call_type", Self::VT_CALL_TYPE, false)?
+     .visit_field::<bool>("group_conversation", Self::VT_GROUP_CONVERSATION, false)?
      .finish();
     Ok(())
   }
@@ -11497,6 +11524,7 @@ pub struct DesktopNotificationArgs<'a> {
     pub chronometer_ms: i64,
     pub count_down: bool,
     pub call_type: Option<flatbuffers::WIPOffset<&'a str>>,
+    pub group_conversation: bool,
 }
 impl<'a> Default for DesktopNotificationArgs<'a> {
   #[inline]
@@ -11542,6 +11570,7 @@ impl<'a> Default for DesktopNotificationArgs<'a> {
       chronometer_ms: 0,
       count_down: false,
       call_type: None,
+      group_conversation: false,
     }
   }
 }
@@ -11712,6 +11741,10 @@ impl<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> DesktopNotificationBuilder<'a, 
     self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(DesktopNotification::VT_CALL_TYPE, call_type);
   }
   #[inline]
+  pub fn add_group_conversation(&mut self, group_conversation: bool) {
+    self.fbb_.push_slot::<bool>(DesktopNotification::VT_GROUP_CONVERSATION, group_conversation, false);
+  }
+  #[inline]
   pub fn new(_fbb: &'b mut flatbuffers::FlatBufferBuilder<'a, A>) -> DesktopNotificationBuilder<'a, 'b, A> {
     let start = _fbb.start_table();
     DesktopNotificationBuilder {
@@ -11769,6 +11802,7 @@ impl core::fmt::Debug for DesktopNotification<'_> {
       ds.field("chronometer_ms", &self.chronometer_ms());
       ds.field("count_down", &self.count_down());
       ds.field("call_type", &self.call_type());
+      ds.field("group_conversation", &self.group_conversation());
       ds.finish()
   }
 }

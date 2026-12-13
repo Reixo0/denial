@@ -405,6 +405,7 @@ class _PixelNotificationCardState extends State<PixelNotificationCard>
             ),
         ],
       );
+      final expandedConversation = conversation && expanded;
       final body = <Widget>[
         if (headed) ...[
           const SizedBox(height: PixelNotificationMetrics.titleGap),
@@ -418,8 +419,8 @@ class _PixelNotificationCardState extends State<PixelNotificationCard>
               // The card's content column is already indented.
               indented: false,
             )
-        else if (conversation && expanded)
-          ..._messages(messages, title, strong, plain)
+        else if (expandedConversation)
+          const SizedBox.shrink()
         else if (conversation)
           _lastMessage(messages.last, title, strong, plain)
         else if (text.isNotEmpty) ...[
@@ -456,7 +457,9 @@ class _PixelNotificationCardState extends State<PixelNotificationCard>
         padding: EdgeInsetsDirectional.only(
           start: PixelNotificationMetrics.contentStart,
           top: PixelNotificationMetrics.reducedMargin + 4,
-          bottom: showActions ? 0 : PixelNotificationMetrics.reducedMargin + 4,
+          bottom: (showActions || expandedConversation)
+              ? 0
+              : PixelNotificationMetrics.reducedMargin + 4,
           end: PixelNotificationMetrics.margin,
         ),
         child: Column(
@@ -486,6 +489,28 @@ class _PixelNotificationCardState extends State<PixelNotificationCard>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 content,
+                if (expandedConversation)
+                  Padding(
+                    padding: EdgeInsetsDirectional.only(
+                      top: PixelNotificationMetrics.messageGap,
+                      bottom: showActions
+                          ? 0
+                          : PixelNotificationMetrics.reducedMargin + 4,
+                      end: PixelNotificationMetrics.margin,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: _expandedMessages(
+                        messages,
+                        title,
+                        notification.groupConversation,
+                        strong,
+                        plain,
+                        scheme,
+                      ),
+                    ),
+                  ),
                 if (showActions)
                   MorphPart(
                     id: 'actions',
@@ -510,7 +535,8 @@ class _PixelNotificationCardState extends State<PixelNotificationCard>
                 child: _PixelAppIcon(
                   notification: notification,
                   picture: image,
-                  badge: image && conversation,
+                  conversation: conversation,
+                  badge: conversation,
                   smallOnAccent: island,
                 ),
               ),
@@ -765,68 +791,112 @@ class _PixelNotificationCardState extends State<PixelNotificationCard>
   static bool _named(DesktopNotificationMessage message, String title) =>
       message.sender.isNotEmpty && message.sender != title;
 
-  /// Expanded, a conversation's messages, each sender's under their name
-  /// (notification_2025_messaging_group.xml). Counted from the last one, the
-  /// one the collapsed layout shows.
-  List<Widget> _messages(
+  /// Expanded, a conversation's messages grouped by consecutive sender,
+  /// matching Android 17's `notification_2025_messaging_group.xml`: each
+  /// sender group has a 72 dp start column holding their 40 dp circular
+  /// avatar (in group conversations or when another person speaks) and a
+  /// vertical stack of sender name + messages spaced by 2 dp.
+  List<Widget> _expandedMessages(
     List<DesktopNotificationMessage> messages,
     String title,
+    bool groupConversation,
     TextStyle strong,
     TextStyle plain,
+    ColorScheme scheme,
   ) {
     final shown = messages.length > 7
         ? messages.sublist(messages.length - 7)
         : messages;
-    final rows = <Widget>[];
+    // Partition into consecutive runs by sender.
+    final groups = <List<int>>[];
     for (var i = 0; i < shown.length; i++) {
-      final message = shown[i];
-      final fromLast = shown.length - 1 - i;
-      // Each older message comes in on its own as the card grows, as
-      // Android's MessagingLinearLayout shows only those that fit; a
-      // sender's name comes with their first message.
-      final group = i + 1;
-      final first = i == 0 || shown[i - 1].sender != message.sender;
-      if (first) {
-        rows.add(
-          SizedBox(
-            height: _named(message, title)
-                ? PixelNotificationMetrics.messageGap
-                : PixelNotificationMetrics.textGap,
+      if (groups.isEmpty || shown[groups.last.last].sender != shown[i].sender) {
+        groups.add(<int>[i]);
+      } else {
+        groups.last.add(i);
+      }
+    }
+    final rows = <Widget>[];
+    for (var g = 0; g < groups.length; g++) {
+      if (g > 0) {
+        // notification_2025_messaging_spacing = 14 dp.
+        rows.add(const SizedBox(height: 14));
+      }
+      final indices = groups[g];
+      final firstIdx = indices.first;
+      final firstMessage = shown[firstIdx];
+      final firstFromLast = shown.length - 1 - firstIdx;
+      final isLastGroup = g == groups.length - 1;
+      final named = _named(firstMessage, title);
+      final showAvatar = groupConversation || named;
+      final groupItems = <Widget>[];
+      if (named) {
+        groupItems.add(
+          MorphPart(
+            id: isLastGroup ? 'sender0' : 'sender$firstFromLast',
+            kind: isLastGroup ? MorphKind.similar : MorphKind.normal,
+            linear: true,
+            group: isLastGroup ? null : firstIdx + 1,
+            child: Text(
+              firstMessage.sender,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: strong.copyWith(height: plain.height),
+            ),
           ),
         );
-        if (_named(message, title)) {
-          // The last sender's name is the one of the collapsed layout.
-          final last = shown
-              .skip(i)
-              .every((other) => other.sender == message.sender);
-          rows.add(
-            MorphPart(
-              id: last ? 'sender0' : 'sender$fromLast',
-              kind: last ? MorphKind.similar : MorphKind.normal,
-              linear: true,
-              group: last ? null : group,
-              child: Text(
-                message.sender,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: strong.copyWith(height: plain.height),
-              ),
-            ),
-          );
+      }
+      for (var k = 0; k < indices.length; k++) {
+        final idx = indices[k];
+        final message = shown[idx];
+        final fromLast = shown.length - 1 - idx;
+        if (k > 0 || named) {
+          groupItems.add(const SizedBox(height: 2));
         }
+        groupItems.add(
+          MorphPart(
+            id: 'message$fromLast',
+            same: message.text,
+            linear: true,
+            group: fromLast == 0 ? null : idx + 1,
+            child: Text(
+              message.text,
+              maxLines: 8,
+              overflow: TextOverflow.ellipsis,
+              style: plain,
+            ),
+          ),
+        );
       }
       rows.add(
-        MorphPart(
-          id: 'message$fromLast',
-          same: message.text,
-          linear: true,
-          group: fromLast == 0 ? null : group,
-          child: Text(
-            message.text,
-            maxLines: 8,
-            overflow: TextOverflow.ellipsis,
-            style: plain,
-          ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            SizedBox(
+              width: PixelNotificationMetrics.contentStart,
+              child: showAvatar
+                  ? Align(
+                      alignment: Alignment.topCenter,
+                      child: MorphPart(
+                        id: 'avatar$g',
+                        group: isLastGroup ? null : firstIdx + 1,
+                        child: _SenderAvatarCircle(
+                          image: firstMessage.senderIcon,
+                          size: PixelNotificationMetrics.iconCircle,
+                          scheme: scheme,
+                        ),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: groupItems,
+              ),
+            ),
+          ],
         ),
       );
     }
@@ -855,6 +925,7 @@ class _PixelAppIcon extends StatelessWidget {
   const _PixelAppIcon({
     required this.notification,
     this.picture = false,
+    this.conversation = false,
     this.badge = false,
     this.smallOnAccent = false,
   });
@@ -867,9 +938,42 @@ class _PixelAppIcon extends StatelessWidget {
   /// Show the notification's own picture, filling the circle.
   final bool picture;
 
-  /// With [picture], the app's icon in a small badge at its corner, as on
-  /// Android's conversations.
+  /// MessagingStyle conversation (may render face pile or sender avatar when
+  /// [picture] is false).
+  final bool conversation;
+
+  /// With [picture] or conversation avatar, the app's icon in a small badge
+  /// at its corner, as on Android's conversations.
   final bool badge;
+
+  Widget _withAppBadge(Widget base, ColorScheme scheme) {
+    if (!badge) return base;
+    return SizedBox.square(
+      dimension: PixelNotificationMetrics.iconCircle,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: <Widget>[
+          base,
+          PositionedDirectional(
+            start: 22,
+            top: 22,
+            child: Container(
+              width: 20,
+              height: 20,
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHigh,
+                shape: BoxShape.circle,
+              ),
+              child: ClipOval(
+                child: NotificationAppIcon(notification: notification),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -881,32 +985,40 @@ class _PixelAppIcon extends StatelessWidget {
           size: PixelNotificationMetrics.iconCircle,
         ),
       );
-      if (!badge) return avatar;
-      return SizedBox.square(
-        dimension: PixelNotificationMetrics.iconCircle,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: <Widget>[
-            avatar,
-            PositionedDirectional(
-              end: -3,
-              bottom: -3,
-              child: Container(
-                width: 20,
-                height: 20,
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHigh,
-                  shape: BoxShape.circle,
-                ),
-                child: ClipOval(
-                  child: NotificationAppIcon(notification: notification),
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
+      return _withAppBadge(avatar, scheme);
+    }
+    if (conversation) {
+      // Find the two most recent distinct senders (Android ConversationLayout
+      // bindFacePile walks groups from last to first).
+      DesktopNotificationMessage? bottomSender;
+      DesktopNotificationMessage? topSender;
+      for (var i = notification.messages.length - 1; i >= 0; i--) {
+        final msg = notification.messages[i];
+        if (bottomSender == null) {
+          bottomSender = msg;
+        } else if (msg.sender != bottomSender.sender) {
+          topSender = msg;
+          break;
+        }
+      }
+      if (notification.groupConversation) {
+        return _withAppBadge(
+          _ConversationFacePile(
+            bottomIcon: bottomSender?.senderIcon,
+            topIcon: topSender?.senderIcon,
+            scheme: scheme,
+          ),
+          scheme,
+        );
+      }
+      if (bottomSender?.senderIcon != null) {
+        final avatar = _SenderAvatarCircle(
+          image: bottomSender!.senderIcon,
+          size: PixelNotificationMetrics.iconCircle,
+          scheme: scheme,
+        );
+        return _withAppBadge(avatar, scheme);
+      }
     }
     if (smallOnAccent && notification.smallIcon != null) {
       return Container(
@@ -940,6 +1052,103 @@ class _PixelAppIcon extends StatelessWidget {
       ),
       padding: const EdgeInsets.all(7),
       child: NotificationAppIcon(notification: notification),
+    );
+  }
+}
+
+/// Circular sender avatar, falling back to Android's `messaging_user`
+/// silhouette when the sender has no icon.
+class _SenderAvatarCircle extends StatelessWidget {
+  const _SenderAvatarCircle({
+    required this.image,
+    required this.size,
+    required this.scheme,
+  });
+
+  final DesktopNotificationImageData? image;
+  final double size;
+  final ColorScheme scheme;
+
+  @override
+  Widget build(BuildContext context) {
+    final fallback = Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        shape: BoxShape.circle,
+      ),
+      alignment: Alignment.center,
+      child: Icon(
+        Icons.person,
+        size: size * 0.64,
+        color: scheme.onSurfaceVariant,
+      ),
+    );
+    if (image == null) return fallback;
+    return SizedBox.square(
+      dimension: size,
+      child: ClipOval(
+        child: NotificationRawImage(image: image!, placeholder: fallback),
+      ),
+    );
+  }
+}
+
+/// Android 17's `notification_2025_conversation_face_pile_layout.xml`:
+/// 40×40 dp box with two 24 dp circular participant avatars (previous sender
+/// or `messaging_user` at top-end, latest sender at bottom-start with a
+/// subtle protection halo separating the two circles).
+class _ConversationFacePile extends StatelessWidget {
+  const _ConversationFacePile({
+    required this.bottomIcon,
+    required this.topIcon,
+    required this.scheme,
+  });
+
+  final DesktopNotificationImageData? bottomIcon;
+  final DesktopNotificationImageData? topIcon;
+  final ColorScheme scheme;
+
+  static const double _avatarSize = 24;
+  static const double _protection = 2;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox.square(
+      dimension: PixelNotificationMetrics.iconCircle,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: <Widget>[
+          PositionedDirectional(
+            end: 0,
+            top: 0,
+            child: _SenderAvatarCircle(
+              image: topIcon,
+              size: _avatarSize,
+              scheme: scheme,
+            ),
+          ),
+          PositionedDirectional(
+            start: -_protection,
+            bottom: -_protection,
+            child: Container(
+              width: _avatarSize + _protection * 2,
+              height: _avatarSize + _protection * 2,
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainer,
+                shape: BoxShape.circle,
+              ),
+              alignment: Alignment.center,
+              child: _SenderAvatarCircle(
+                image: bottomIcon,
+                size: _avatarSize,
+                scheme: scheme,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

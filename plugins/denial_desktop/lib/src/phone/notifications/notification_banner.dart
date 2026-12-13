@@ -5,7 +5,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
-import 'package:flutter/material.dart' show Icons;
+import 'package:flutter/material.dart' show ColorScheme, Icons;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/gestures.dart'
     show GestureBinding, PointerDeviceKind, VelocityTracker;

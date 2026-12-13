@@ -864,6 +864,8 @@ table DesktopNotificationImageData {
 table DesktopNotificationMessage {
   sender:string;
   text:string;
+  // Sender avatar (`x-denial-sender-icons`), when MessagingStyle provided one.
+  sender_icon:DesktopNotificationImageData;
 }
 
 // Normalized org.freedesktop.Notifications data. Unknown D-Bus hints stay on
@@ -934,6 +936,9 @@ table DesktopNotification {
   // Android's CallStyle (`x-denial-call`): "incoming", "ongoing" or
   // "screening"; empty when it is no call.
   call_type:string;
+  // Android's Notification.EXTRA_IS_GROUP_CONVERSATION
+  // (`x-denial-group-conversation`).
+  group_conversation:bool;
 }
 
 table DesktopNotificationEvent {

@@ -1681,23 +1681,14 @@ fn encode_notification<'a>(
         ));
     }
     let actions = builder.create_vector(&action_offsets);
-    let mut image = |image: &NotificationImageData| {
-        let data = builder.create_vector(&image.data);
-        fb::DesktopNotificationImageData::create(
-            builder,
-            &fb::DesktopNotificationImageDataArgs {
-                width: image.width,
-                height: image.height,
-                row_stride: image.row_stride,
-                has_alpha: image.has_alpha,
-                bits_per_sample: image.bits_per_sample,
-                channels: image.channels,
-                data: Some(data),
-            },
-        )
-    };
-    let image_data = notification.image_data.as_ref().map(&mut image);
-    let small_icon = notification.small_icon.as_ref().map(&mut image);
+    let image_data = notification
+        .image_data
+        .as_ref()
+        .map(|img| encode_notification_image(builder, img));
+    let small_icon = notification
+        .small_icon
+        .as_ref()
+        .map(|img| encode_notification_image(builder, img));
     let sender = builder.create_string(&notification.sender);
     let app_name = builder.create_string(&notification.app_name);
     let app_icon = builder.create_string(&notification.app_icon);
@@ -1720,17 +1711,27 @@ fn encode_notification<'a>(
         .map(|control| builder.create_string(control))
         .collect::<Vec<_>>();
     let controls = builder.create_vector(&control_offsets);
+    let mut sender_icon_offsets: std::collections::HashMap<
+        &str,
+        flatbuffers::WIPOffset<fb::DesktopNotificationImageData<'_>>,
+    > = std::collections::HashMap::new();
     let message_offsets = notification
         .messages
         .iter()
         .map(|message| {
             let sender = builder.create_string(&message.sender);
             let text = builder.create_string(&message.text);
+            let sender_icon = message.sender_icon.as_ref().map(|img| {
+                *sender_icon_offsets
+                    .entry(message.sender.as_str())
+                    .or_insert_with(|| encode_notification_image(builder, img))
+            });
             fb::DesktopNotificationMessage::create(
                 builder,
                 &fb::DesktopNotificationMessageArgs {
                     sender: Some(sender),
                     text: Some(text),
+                    sender_icon,
                 },
             )
         })
@@ -1766,6 +1767,7 @@ fn encode_notification<'a>(
             chronometer_ms: notification.chronometer_ms,
             count_down: notification.count_down,
             call_type: Some(call_type),
+            group_conversation: notification.group_conversation,
             resident: notification.resident,
             transient: notification.transient,
             suppress_sound: notification.suppress_sound,
@@ -1784,6 +1786,25 @@ fn encode_notification<'a>(
             time_ms: notification.time_ms,
             messages: Some(messages),
             clearable: notification.clearable,
+        },
+    )
+}
+
+fn encode_notification_image<'a>(
+    builder: &mut FlatBufferBuilder<'a>,
+    image: &NotificationImageData,
+) -> flatbuffers::WIPOffset<fb::DesktopNotificationImageData<'a>> {
+    let data = builder.create_vector(&image.data);
+    fb::DesktopNotificationImageData::create(
+        builder,
+        &fb::DesktopNotificationImageDataArgs {
+            width: image.width,
+            height: image.height,
+            row_stride: image.row_stride,
+            has_alpha: image.has_alpha,
+            bits_per_sample: image.bits_per_sample,
+            channels: image.channels,
+            data: Some(data),
         },
     )
 }
