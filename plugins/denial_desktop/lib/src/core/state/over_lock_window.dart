@@ -43,7 +43,11 @@ final overLockWindowProvider = Provider<DenialWindow?>((ref) {
       desktopNotificationsProvider.select(
         (notifications) => {
           for (final notification in notifications.active.values)
-            if (notification.ringingAlarm) notification.desktopEntry,
+            if (notification.ringingAlarm) ...[
+              if (notification.desktopEntry.isNotEmpty)
+                notification.desktopEntry,
+              if (notification.appPackage.isNotEmpty) notification.appPackage,
+            ],
         },
       ),
     );
@@ -51,7 +55,7 @@ final overLockWindowProvider = Provider<DenialWindow?>((ref) {
     appIds = ref.watch(
       homeGridControllerProvider.select((grid) {
         final ids = {...alarms};
-        for (final item in grid.value?.apps ?? const <HomeGridItem>[]) {
+        for (final item in grid.value?.known ?? const <HomeGridItem>[]) {
           final app = item.app;
           final wmClass = app?.startupWmClass;
           if (app == null || wmClass == null || wmClass.isEmpty) continue;
