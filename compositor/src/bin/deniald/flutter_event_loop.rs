@@ -431,10 +431,10 @@ impl Session<'_, '_> {
         }
         // A fingerprint unlock settles on a short delay after the display wakes.
         if events.fingerprint.active()
-            || events
-                .authentication
-                .as_ref()
-                .is_some_and(|authentication| authentication.fingerprint_unlock_pending())
+            || events.authentication.as_ref().is_some_and(|authentication| {
+                authentication.fingerprint_unlock_pending()
+                    || authentication.fingerprint_lockout_wake_pending()
+            })
         {
             timeout = timeout.min(Duration::from_millis(20));
         }

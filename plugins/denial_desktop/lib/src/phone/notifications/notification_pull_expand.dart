@@ -112,7 +112,7 @@ class NotificationExpandMotion extends ChangeNotifier {
 
   /// How far the contents have turned.
   double get amount =>
-      !_byHand ? _time : (range <= 0 ? 1 : (_pulled / range).clamp(0.0, 1.0));
+      !_byHand ? _time : (range <= 0 ? 0.0 : (_pulled / range).clamp(0.0, 1.0));
 
   /// 0 collapsed, 1 expanded: the height.
   double get progress {

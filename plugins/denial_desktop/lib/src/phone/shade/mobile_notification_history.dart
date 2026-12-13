@@ -728,7 +728,14 @@ class _HistoryNotification extends StatelessWidget {
                 ? onDismiss
                 : null,
             onControl: group == null ? onControl : null,
-            systemExpanded: index == 0 && section == 0,
+            // Do not auto-expand the first notification when the shade is
+            // pulled over the lock screen; lock screen rows start collapsed
+            // and expand progressively with the finger via RemoteNotificationPull.
+            systemExpanded:
+                index == 0 &&
+                section == 0 &&
+                !LockShadeHandover.locked &&
+                !LockShadeHandover.active,
           );
     final clearable =
         interactive && (group?.clearable ?? notification.clearable);

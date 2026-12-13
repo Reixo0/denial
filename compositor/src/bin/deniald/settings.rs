@@ -864,12 +864,28 @@ impl SettingsManager {
 
     /// The lock screen offers the fingerprint unless the user turned it off.
     pub(super) fn fingerprint_unlock(&self) -> bool {
+        self.lock_screen_bool("fingerprintUnlock", true)
+    }
+
+    pub(super) fn fingerprint_success_vibrate(&self) -> bool {
+        self.lock_screen_bool("fingerprintSuccessVibrate", true)
+    }
+
+    pub(super) fn fingerprint_error_vibrate(&self) -> bool {
+        self.lock_screen_bool("fingerprintErrorVibrate", true)
+    }
+
+    pub(super) fn screen_off_fingerprint_unlock(&self) -> bool {
+        self.lock_screen_bool("screenOffFingerprintUnlock", true)
+    }
+
+    fn lock_screen_bool(&self, key: &str, default: bool) -> bool {
         self.document
             .get("lockScreen")
             .and_then(Value::as_object)
-            .and_then(|lock| lock.get("fingerprintUnlock"))
+            .and_then(|lock| lock.get(key))
             .and_then(Value::as_bool)
-            .unwrap_or(true)
+            .unwrap_or(default)
     }
 
     /// Always-on display (`lockScreen.alwaysOnDisplay`): off by default so the

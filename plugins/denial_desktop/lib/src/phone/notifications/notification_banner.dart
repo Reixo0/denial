@@ -3,7 +3,7 @@ import 'package:denial_desktop/src/core/state/reference_shell_metrics.dart';
 
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' show lerpDouble;
+import 'dart:ui' show ImageFilter, TileMode, lerpDouble;
 
 import 'package:flutter/material.dart' show ColorScheme, Icons;
 import 'package:flutter/rendering.dart';

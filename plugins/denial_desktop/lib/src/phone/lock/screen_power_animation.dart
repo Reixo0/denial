@@ -47,6 +47,8 @@ class _ScreenPowerAnimationState extends ConsumerState<ScreenPowerAnimation>
   StreamSubscription<bool>? _subscription;
   _PowerAnimMode _mode = _PowerAnimMode.idle;
   int? _frozenTextureId;
+  bool _wakeFromFingerprint = false;
+  Offset _fingerprintOrigin = const Offset(0.5, 0.753);
 
   // EvolutionX DisplayPowerController.COLOR_FADE_OFF_ANIMATION_DURATION_MILLIS = 400
   // (scaled by androidDuration 0.75x -> 300 ms).
@@ -124,9 +126,16 @@ class _ScreenPowerAnimationState extends ConsumerState<ScreenPowerAnimation>
       final start = _mode == _PowerAnimMode.dark
           ? 0.0
           : (1.0 - _controller.value).clamp(0.0, 1.0);
+      final auth = ref.read(authenticationProvider);
+      final fp = ref.read(fingerprintSceneProvider);
+      final fromFp =
+          auth.unlockedByFingerprint || fp.black || fp.reveal;
       setState(() {
         _mode = _PowerAnimMode.wake;
         _frozenTextureId = null;
+        _wakeFromFingerprint = fromFp;
+        _fingerprintOrigin =
+            auth.fingerprintSensor?.center ?? const Offset(0.5, 0.753);
       });
       _controller
         ..duration = androidDuration(_wakeDurationMs)
@@ -136,6 +145,19 @@ class _ScreenPowerAnimationState extends ConsumerState<ScreenPowerAnimation>
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<AuthenticationState>(authenticationProvider, (previous, next) {
+      if ((previous?.locked ?? false) &&
+          !next.locked &&
+          next.unlockedByFingerprint &&
+          (_mode == _PowerAnimMode.wake || _mode == _PowerAnimMode.dark)) {
+        setState(() {
+          _wakeFromFingerprint = true;
+          _fingerprintOrigin =
+              (next.fingerprintSensor ?? previous?.fingerprintSensor)?.center ??
+              const Offset(0.5, 0.753);
+        });
+      }
+    });
     // Keep the exact same widget hierarchy around widget.child in every mode
     // so Flutter never unmounts/remounts the shell or lock-screen notifications.
     // When deniald provides a frozen GPU texture for screen-off, hide the live
@@ -216,10 +238,16 @@ class _ScreenPowerAnimationState extends ConsumerState<ScreenPowerAnimation>
               }
             case _PowerAnimMode.wake:
               overlay = CustomPaint(
-                painter: _PowerButtonRevealPainter(
-                  revealAmount: rawT,
-                  powerButtonYFraction: _powerButtonYFraction,
-                ),
+                painter: _wakeFromFingerprint
+                    ? _PowerButtonRevealPainter(
+                        revealAmount: rawT,
+                        powerButtonYFraction: _fingerprintOrigin.dy,
+                        centerXFraction: _fingerprintOrigin.dx,
+                      )
+                    : _PowerButtonRevealPainter(
+                        revealAmount: rawT,
+                        powerButtonYFraction: _powerButtonYFraction,
+                      ),
               );
           }
 
@@ -346,10 +374,12 @@ class _PowerButtonRevealPainter extends CustomPainter {
   const _PowerButtonRevealPainter({
     required this.revealAmount,
     required this.powerButtonYFraction,
+    this.centerXFraction = 1.05,
   });
 
   final double revealAmount;
   final double powerButtonYFraction;
+  final double centerXFraction;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -369,7 +399,7 @@ class _PowerButtonRevealPainter extends CustomPainter {
 
     final w = size.width;
     final h = size.height;
-    final cx = w * 1.05;
+    final cx = w * centerXFraction;
     final cy = h * powerButtonYFraction;
     final rx = w * 1.25 * interp;
     final ry = h * interp;
@@ -402,5 +432,6 @@ class _PowerButtonRevealPainter extends CustomPainter {
   @override
   bool shouldRepaint(_PowerButtonRevealPainter oldDelegate) =>
       oldDelegate.revealAmount != revealAmount ||
-      oldDelegate.powerButtonYFraction != powerButtonYFraction;
+      oldDelegate.powerButtonYFraction != powerButtonYFraction ||
+      oldDelegate.centerXFraction != centerXFraction;
 }

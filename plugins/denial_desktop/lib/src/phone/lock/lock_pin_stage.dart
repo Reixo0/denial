@@ -15,6 +15,9 @@ class _MobileLockPinStage extends ConsumerStatefulWidget {
     required this.interactive,
     required this.onBegin,
     required this.onCancel,
+    this.onDismissDragStart,
+    this.onDismissDragUpdate,
+    this.onDismissDragEnd,
   });
 
   /// 0 hidden, 1 fully shown; already curved.
@@ -24,6 +27,9 @@ class _MobileLockPinStage extends ConsumerStatefulWidget {
   final bool interactive;
   final VoidCallback onBegin;
   final VoidCallback onCancel;
+  final VoidCallback? onDismissDragStart;
+  final ValueChanged<double>? onDismissDragUpdate;
+  final ValueChanged<double>? onDismissDragEnd;
 
   @override
   ConsumerState<_MobileLockPinStage> createState() =>
@@ -266,6 +272,8 @@ class _MobileLockPinStageState extends ConsumerState<_MobileLockPinStage> {
         ? l10n.lockWrongPinTryAgain
         : !authentication.available
         ? authentication.statusMessage ?? l10n.lockAuthenticationUnavailable
+        : authentication.fingerprintLockedOut
+        ? 'PIN is required after too many attempts'
         : opens != null
         ? l10n.lockEnterPinToOpen(opens)
         : l10n.lockEnterPin;
@@ -285,6 +293,9 @@ class _MobileLockPinStageState extends ConsumerState<_MobileLockPinStage> {
       onClear: _clear,
       onEnter: _enter,
       onBack: widget.onCancel,
+      onDismissDragStart: widget.onDismissDragStart,
+      onDismissDragUpdate: widget.onDismissDragUpdate,
+      onDismissDragEnd: widget.onDismissDragEnd,
     );
   }
 }
@@ -518,6 +529,9 @@ class _KeyguardBouncer extends StatefulWidget {
     required this.onClear,
     required this.onEnter,
     required this.onBack,
+    this.onDismissDragStart,
+    this.onDismissDragUpdate,
+    this.onDismissDragEnd,
     this.digits = const <int>[1, 2, 3, 4, 5, 6, 7, 8, 9, 0],
     this.enhancedPrivacy = false,
   });
@@ -534,6 +548,9 @@ class _KeyguardBouncer extends StatefulWidget {
   final VoidCallback onClear;
   final VoidCallback onEnter;
   final VoidCallback onBack;
+  final VoidCallback? onDismissDragStart;
+  final ValueChanged<double>? onDismissDragUpdate;
+  final ValueChanged<double>? onDismissDragEnd;
   final List<int> digits;
   final bool enhancedPrivacy;
 
@@ -549,16 +566,47 @@ class _KeyguardBouncerState extends State<_KeyguardBouncer>
     duration: androidDuration(KeyguardPinMetrics.appearMs),
   );
 
+  /// True while opening so KeyguardPINView's 650 ms staggered STANDARD_DECELERATE
+  /// appear animation always drives the row rise at Android's constant speed,
+  /// regardless of swipe velocity. Flips to false on dismiss (Back or swipe down)
+  /// so widget.reveal drives the 80 dp downward dismiss translation.
+  bool _usingAppear = true;
+  bool _dismissing = false;
+
   @override
   void initState() {
     super.initState();
-    if (widget.interactive) _startAppear();
+    _usingAppear = widget.reveal.status != AnimationStatus.reverse;
+    widget.reveal.addStatusListener(_onRevealStatus);
+    if (_usingAppear) {
+      _appear.forward(from: 0);
+    } else {
+      _appear.value = 1;
+    }
+  }
+
+  void _onRevealStatus(AnimationStatus status) {
+    if (status == AnimationStatus.reverse && _usingAppear) {
+      _usingAppear = false;
+    } else if (status == AnimationStatus.forward &&
+        !_usingAppear &&
+        !_dismissing &&
+        !widget.interactive) {
+      _usingAppear = true;
+      _appear.forward(from: 0);
+    }
   }
 
   @override
   void didUpdateWidget(covariant _KeyguardBouncer oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.interactive && !oldWidget.interactive) _startAppear();
+    if (oldWidget.reveal != widget.reveal) {
+      oldWidget.reveal.removeStatusListener(_onRevealStatus);
+      widget.reveal.addStatusListener(_onRevealStatus);
+    }
+    if (!widget.interactive && oldWidget.interactive) {
+      _usingAppear = false;
+    }
   }
 
   void _startAppear() {
@@ -574,6 +622,7 @@ class _KeyguardBouncerState extends State<_KeyguardBouncer>
 
   @override
   void dispose() {
+    widget.reveal.removeStatusListener(_onRevealStatus);
     _appear.dispose();
     super.dispose();
   }
@@ -589,40 +638,66 @@ class _KeyguardBouncerState extends State<_KeyguardBouncer>
         children: [
           IgnorePointer(
             ignoring: !widget.interactive,
-            child: Focus(
-              focusNode: widget.focusNode,
-              autofocus: true,
-              onKeyEvent: widget.onKeyEvent,
-              child: AnimatedBuilder(
-                animation: widget.reveal,
-                // Leaving (startDisappearAnimation): it fades and rises
-                // 50 dp with the stage. Keep the Opacity/Transform wrapper
-                // mounted in both states so KeyguardPinView/_PinEntryState
-                // never unmounts and loses typed shapes.
-                builder: (context, child) {
-                  final t = widget.interactive
-                      ? 1.0
-                      : widget.reveal.value.clamp(0.0, 1.0);
-                  return Opacity(
-                    opacity: t,
-                    child: Transform.translate(
-                      offset: Offset(0, -50 * dp * (1 - t)),
-                      child: child,
-                    ),
-                  );
-                },
-                child: KeyguardPinView(
-                  scheme: scheme,
-                  message: widget.message,
-                  entry: widget.entry,
-                  appear: _appear,
-                  enabled: widget.enabled && widget.interactive,
-                  digits: widget.digits,
-                  enhancedPrivacy: widget.enhancedPrivacy,
-                  onDigit: widget.onDigit,
-                  onDelete: widget.onDelete,
-                  onClear: widget.onClear,
-                  onEnter: widget.onEnter,
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onVerticalDragStart: widget.onDismissDragStart != null
+                  ? (_) {
+                      _usingAppear = false;
+                      _dismissing = true;
+                      _appear.value = 1;
+                      widget.onDismissDragStart!();
+                    }
+                  : null,
+              onVerticalDragUpdate: widget.onDismissDragUpdate != null
+                  ? (details) => widget.onDismissDragUpdate!(details.delta.dy)
+                  : null,
+              onVerticalDragEnd: widget.onDismissDragEnd != null
+                  ? (details) {
+                      _dismissing = false;
+                      widget.onDismissDragEnd!(details.primaryVelocity ?? 0.0);
+                    }
+                  : null,
+              onVerticalDragCancel: widget.onDismissDragEnd != null
+                  ? () {
+                      _dismissing = false;
+                      widget.onDismissDragEnd!(0.0);
+                    }
+                  : null,
+              child: Focus(
+                focusNode: widget.focusNode,
+                autofocus: true,
+                onKeyEvent: widget.onKeyEvent,
+                child: AnimatedBuilder(
+                  animation: widget.reveal,
+                  // Opening: KeyguardPINView's 650 ms staggered appear animation
+                  // drives the constant-speed spring-like row rise while reveal
+                  // fades the container in (matching AOSP KeyguardBouncerViewBinder).
+                  // Dismissing: reveal fades and translates 80 dp down.
+                  builder: (context, child) {
+                    final t = _usingAppear
+                        ? 1.0
+                        : widget.reveal.value.clamp(0.0, 1.0);
+                    return Opacity(
+                      opacity: t,
+                      child: Transform.translate(
+                        offset: Offset(0, 80 * dp * (1 - t)),
+                        child: child,
+                      ),
+                    );
+                  },
+                  child: KeyguardPinView(
+                    scheme: scheme,
+                    message: widget.message,
+                    entry: widget.entry,
+                    appear: _appear,
+                    enabled: widget.enabled && widget.interactive,
+                    digits: widget.digits,
+                    enhancedPrivacy: widget.enhancedPrivacy,
+                    onDigit: widget.onDigit,
+                    onDelete: widget.onDelete,
+                    onClear: widget.onClear,
+                    onEnter: widget.onEnter,
+                  ),
                 ),
               ),
             ),
@@ -654,8 +729,10 @@ class _BouncerBackdrop extends StatelessWidget {
     builder: (context, _) {
       final t = reveal.value.clamp(0.0, 1.0);
       if (t <= 0) return const SizedBox.shrink();
-      final tint = Color.alphaBlend(phoneShadePanel(scheme), phoneShadeScrim);
-      final fill = ColoredBox(color: tint.withValues(alpha: tint.a * t));
+      // Lighter than compounding shadePanel + shadeScrim so the blurred
+      // wallpaper stays visible behind the PIN keypad like EvolutionX.
+      final tint = phoneShadePanel(scheme);
+      final fill = ColoredBox(color: tint.withValues(alpha: 0.48 * t));
       if (sigma <= 0) return fill;
       return BackdropFilter(
         filter: ImageFilter.blur(

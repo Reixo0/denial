@@ -709,6 +709,12 @@ class ShellLockScreenSettings {
     this.clockScale = 1,
     this.showSystemStatus = true,
     this.fingerprintUnlock = true,
+    this.fingerprintRipple = true,
+    this.fingerprintSuccessVibrate = true,
+    this.fingerprintErrorVibrate = true,
+    this.screenOffFingerprintUnlock = true,
+    this.udfpsIcon = 'default',
+    this.udfpsAnimation = 'pulse',
     this.autoPinConfirm = false,
     this.enhancedPinPrivacy = false,
     this.scramblePinLayout = false,
@@ -758,6 +764,26 @@ class ShellLockScreenSettings {
   /// The lock screen offers the fingerprint reader; Denial reads this
   /// itself and keeps the reader unarmed when it is off.
   final bool fingerprintUnlock;
+
+  /// EvolutionX enable_ripple_effect: expanding radial ripple wave on
+  /// fingerprint unlock.
+  final bool fingerprintRipple;
+
+  /// EvolutionX fp_success_vibrate: haptic feedback on fingerprint match.
+  final bool fingerprintSuccessVibrate;
+
+  /// EvolutionX fp_error_vibrate: haptic feedback on fingerprint rejection.
+  final bool fingerprintErrorVibrate;
+
+  /// Android / EvolutionX screen_off_unlock_udfps: allow unlocking with the
+  /// under-display fingerprint sensor while the screen is off.
+  final bool screenOffFingerprintUnlock;
+
+  /// EvolutionX udfps_icon style: 'default', 'outline', 'minimal', 'ring'.
+  final String udfpsIcon;
+
+  /// EvolutionX udfps_animation style: 'none', 'pulse', 'ripple', 'orbit', 'glow'.
+  final String udfpsAnimation;
 
   /// Android / EvolutionX auto_pin_confirm: automatically submit the PIN once
   /// the configured number of digits is entered, hiding the Enter button.
@@ -840,6 +866,12 @@ class ShellLockScreenSettings {
     double? clockScale,
     bool? showSystemStatus,
     bool? fingerprintUnlock,
+    bool? fingerprintRipple,
+    bool? fingerprintSuccessVibrate,
+    bool? fingerprintErrorVibrate,
+    bool? screenOffFingerprintUnlock,
+    String? udfpsIcon,
+    String? udfpsAnimation,
     bool? autoPinConfirm,
     bool? enhancedPinPrivacy,
     bool? scramblePinLayout,
@@ -884,6 +916,15 @@ class ShellLockScreenSettings {
       clockScale: clockScale ?? this.clockScale,
       showSystemStatus: showSystemStatus ?? this.showSystemStatus,
       fingerprintUnlock: fingerprintUnlock ?? this.fingerprintUnlock,
+      fingerprintRipple: fingerprintRipple ?? this.fingerprintRipple,
+      fingerprintSuccessVibrate:
+          fingerprintSuccessVibrate ?? this.fingerprintSuccessVibrate,
+      fingerprintErrorVibrate:
+          fingerprintErrorVibrate ?? this.fingerprintErrorVibrate,
+      screenOffFingerprintUnlock:
+          screenOffFingerprintUnlock ?? this.screenOffFingerprintUnlock,
+      udfpsIcon: udfpsIcon ?? this.udfpsIcon,
+      udfpsAnimation: udfpsAnimation ?? this.udfpsAnimation,
       autoPinConfirm: autoPinConfirm ?? this.autoPinConfirm,
       enhancedPinPrivacy: enhancedPinPrivacy ?? this.enhancedPinPrivacy,
       scramblePinLayout: scramblePinLayout ?? this.scramblePinLayout,
@@ -937,6 +978,12 @@ class ShellLockScreenSettings {
         other.clockScale == clockScale &&
         other.showSystemStatus == showSystemStatus &&
         other.fingerprintUnlock == fingerprintUnlock &&
+        other.fingerprintRipple == fingerprintRipple &&
+        other.fingerprintSuccessVibrate == fingerprintSuccessVibrate &&
+        other.fingerprintErrorVibrate == fingerprintErrorVibrate &&
+        other.screenOffFingerprintUnlock == screenOffFingerprintUnlock &&
+        other.udfpsIcon == udfpsIcon &&
+        other.udfpsAnimation == udfpsAnimation &&
         other.autoPinConfirm == autoPinConfirm &&
         other.enhancedPinPrivacy == enhancedPinPrivacy &&
         other.scramblePinLayout == scramblePinLayout &&
@@ -983,6 +1030,12 @@ class ShellLockScreenSettings {
     clockScale,
     showSystemStatus,
     fingerprintUnlock,
+    fingerprintRipple,
+    fingerprintSuccessVibrate,
+    fingerprintErrorVibrate,
+    screenOffFingerprintUnlock,
+    udfpsIcon,
+    udfpsAnimation,
     autoPinConfirm,
     enhancedPinPrivacy,
     scramblePinLayout,
@@ -2214,6 +2267,29 @@ class ShellSettings {
       if (lockScreen.fingerprintUnlock != before.fingerprintUnlock) {
         section['fingerprintUnlock'] = lockScreen.fingerprintUnlock;
       }
+      if (lockScreen.fingerprintRipple != before.fingerprintRipple) {
+        section['fingerprintRipple'] = lockScreen.fingerprintRipple;
+      }
+      if (lockScreen.fingerprintSuccessVibrate !=
+          before.fingerprintSuccessVibrate) {
+        section['fingerprintSuccessVibrate'] =
+            lockScreen.fingerprintSuccessVibrate;
+      }
+      if (lockScreen.fingerprintErrorVibrate !=
+          before.fingerprintErrorVibrate) {
+        section['fingerprintErrorVibrate'] = lockScreen.fingerprintErrorVibrate;
+      }
+      if (lockScreen.screenOffFingerprintUnlock !=
+          before.screenOffFingerprintUnlock) {
+        section['screenOffFingerprintUnlock'] =
+            lockScreen.screenOffFingerprintUnlock;
+      }
+      if (lockScreen.udfpsIcon != before.udfpsIcon) {
+        section['udfpsIcon'] = lockScreen.udfpsIcon;
+      }
+      if (lockScreen.udfpsAnimation != before.udfpsAnimation) {
+        section['udfpsAnimation'] = lockScreen.udfpsAnimation;
+      }
       if (lockScreen.autoPinConfirm != before.autoPinConfirm) {
         section['autoPinConfirm'] = lockScreen.autoPinConfirm;
       }
@@ -2467,6 +2543,12 @@ class ShellSettings {
         'clockScale': lockScreen.clockScale,
         'showSystemStatus': lockScreen.showSystemStatus,
         'fingerprintUnlock': lockScreen.fingerprintUnlock,
+        'fingerprintRipple': lockScreen.fingerprintRipple,
+        'fingerprintSuccessVibrate': lockScreen.fingerprintSuccessVibrate,
+        'fingerprintErrorVibrate': lockScreen.fingerprintErrorVibrate,
+        'screenOffFingerprintUnlock': lockScreen.screenOffFingerprintUnlock,
+        'udfpsIcon': lockScreen.udfpsIcon,
+        'udfpsAnimation': lockScreen.udfpsAnimation,
         'autoPinConfirm': lockScreen.autoPinConfirm,
         'enhancedPinPrivacy': lockScreen.enhancedPinPrivacy,
         'scramblePinLayout': lockScreen.scramblePinLayout,
@@ -2942,6 +3024,28 @@ class ShellSettings {
         fingerprintUnlock: lockJson['fingerprintUnlock'] is bool
             ? lockJson['fingerprintUnlock'] as bool
             : defaults.lockScreen.fingerprintUnlock,
+        fingerprintRipple: lockJson['fingerprintRipple'] is bool
+            ? lockJson['fingerprintRipple'] as bool
+            : defaults.lockScreen.fingerprintRipple,
+        fingerprintSuccessVibrate:
+            lockJson['fingerprintSuccessVibrate'] is bool
+            ? lockJson['fingerprintSuccessVibrate'] as bool
+            : defaults.lockScreen.fingerprintSuccessVibrate,
+        fingerprintErrorVibrate: lockJson['fingerprintErrorVibrate'] is bool
+            ? lockJson['fingerprintErrorVibrate'] as bool
+            : defaults.lockScreen.fingerprintErrorVibrate,
+        screenOffFingerprintUnlock:
+            lockJson['screenOffFingerprintUnlock'] is bool
+            ? lockJson['screenOffFingerprintUnlock'] as bool
+            : defaults.lockScreen.screenOffFingerprintUnlock,
+        udfpsIcon: lockJson['udfpsIcon'] is String &&
+                (lockJson['udfpsIcon'] as String).isNotEmpty
+            ? lockJson['udfpsIcon'] as String
+            : defaults.lockScreen.udfpsIcon,
+        udfpsAnimation: lockJson['udfpsAnimation'] is String &&
+                (lockJson['udfpsAnimation'] as String).isNotEmpty
+            ? lockJson['udfpsAnimation'] as String
+            : defaults.lockScreen.udfpsAnimation,
         autoPinConfirm: lockJson['autoPinConfirm'] is bool
             ? lockJson['autoPinConfirm'] as bool
             : defaults.lockScreen.autoPinConfirm,

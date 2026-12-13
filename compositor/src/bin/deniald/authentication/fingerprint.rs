@@ -21,6 +21,10 @@ const MAX_UNAVAILABLE_RETRY: Duration = Duration::from_secs(30);
 const WAKE_SETTLE_DELAY: Duration = Duration::ZERO;
 /// A reader that listened this long before failing worked; it was the scan.
 const HEALTHY_ARMED: Duration = Duration::from_millis(500);
+/// Consecutive failed fingerprint attempts before temporary lockout (Android: 5).
+const MAX_FINGERPRINT_FAILURES: u32 = 5;
+/// Temporary lockout duration after too many failed fingerprint attempts (Android: 30 s).
+const FINGERPRINT_LOCKOUT_DURATION: Duration = Duration::from_secs(30);
 
 #[derive(Clone, Copy)]
 pub(super) enum PendingUnlock {
@@ -45,6 +49,7 @@ pub(super) trait FingerprintBackend {
         &mut self,
         armed: &dyn Fn(),
         scanning: &dyn Fn(bool),
+        retry: &dyn Fn(),
         cancelled: &dyn Fn() -> bool,
         changed: &Wakeup,
     ) -> Verification;
@@ -63,6 +68,7 @@ impl FingerprintBackend for FprintBackend {
         &mut self,
         armed: &dyn Fn(),
         scanning: &dyn Fn(bool),
+        retry: &dyn Fn(),
         cancelled: &dyn Fn() -> bool,
         changed: &Wakeup,
     ) -> Verification {
@@ -72,7 +78,7 @@ impl FingerprintBackend for FprintBackend {
         }
         let result = (|| {
             let connection = Builder::system()?.method_timeout(CALL_TIMEOUT).build()?;
-            let result = verify_connection(&connection, armed, scanning, cancelled, changed);
+            let result = verify_connection(&connection, armed, scanning, retry, cancelled, changed);
             // A separate connection per operation prevents old signals from
             // crossing a retry and ensures any abandoned claim is released.
             match result {
@@ -117,6 +123,7 @@ fn verify_connection(
     connection: &Connection,
     armed: &dyn Fn(),
     scanning: &dyn Fn(bool),
+    retry: &dyn Fn(),
     cancelled: &dyn Fn() -> bool,
     changed: &Wakeup,
 ) -> zbus::Result<(Verification, Option<Proxy<'static>>)> {
@@ -160,7 +167,7 @@ fn verify_connection(
         device.call::<_, _, ()>("Claim", &("",))?;
         // Always stop/release, including cancellation, no-match, malformed
         // signals and VerifyStart failure. Connection close is the fallback.
-        return match verify_claimed_device(&device, armed, scanning, cancelled, changed) {
+        return match verify_claimed_device(&device, armed, scanning, retry, cancelled, changed) {
             Ok(verification) => Ok((verification, Some(device))),
             Err(error) => {
                 stop_and_release(&device);
@@ -180,6 +187,7 @@ fn verify_claimed_device(
     device: &Proxy<'_>,
     armed: &dyn Fn(),
     scanning: &dyn Fn(bool),
+    retry: &dyn Fn(),
     cancelled: &dyn Fn() -> bool,
     changed: &Wakeup,
 ) -> zbus::Result<Verification> {
@@ -236,6 +244,7 @@ fn verify_claimed_device(
                 if let Some(result) = classify_status(&status, done) {
                     return Ok(result);
                 }
+                retry();
             }
             ScanEvent::Status(None) | ScanEvent::Owner | ScanEvent::Finger(None) => {
                 return Ok(Verification::Unavailable);
@@ -296,6 +305,23 @@ pub(super) fn run_worker(
             if state.stopping {
                 return;
             }
+            if let Some(until) = state.fingerprint_lockout_until {
+                let now = Instant::now();
+                if now < until {
+                    let _ = shared
+                        .condition
+                        .wait_timeout_while(state, until - now, |s| {
+                            !s.stopping
+                                && shared.locked.load(Ordering::Acquire)
+                                && s.fingerprint_lockout_until.is_some()
+                        })
+                        .unwrap_or_else(|error| error.into_inner());
+                    continue;
+                }
+                state.fingerprint_lockout_until = None;
+                state.fingerprint_failures = 0;
+                shared.push_event(credential_event(shared, &state));
+            }
             state.lock_epoch
         };
         if previous_epoch != Some(epoch) {
@@ -315,6 +341,7 @@ pub(super) fn run_worker(
                 }
                 publish_scanning(shared, active && !cancelled(shared, epoch));
             },
+            &|| publish_retry(shared, epoch),
             &|| cancelled(shared, epoch),
             &shared.fingerprint_changed,
         );
@@ -343,6 +370,14 @@ pub(super) fn run_worker(
         let delay = match result {
             Verification::NoMatch => {
                 publish_no_match(shared, epoch);
+                unavailable_attempts = 0;
+                continue;
+            }
+            _ if touch_at.get().is_some() => {
+                // Finger touched and lifted early before capture finished:
+                // give retry vibration/shake feedback without counting toward
+                // lockout, then re-arm immediately.
+                publish_retry(shared, epoch);
                 unavailable_attempts = 0;
                 continue;
             }
@@ -438,21 +473,55 @@ fn unavailable_retry(attempts: u32) -> Duration {
     Duration::from_secs(1u64 << attempts.saturating_sub(2).min(5)).min(MAX_UNAVAILABLE_RETRY)
 }
 
-fn publish_no_match(shared: &SharedAuthentication, epoch: u64) {
+/// Tactile + visual feedback for a retryable scan (partial print / early lift)
+/// without incrementing the lockout failure counter.
+fn publish_retry(shared: &SharedAuthentication, epoch: u64) {
     let state = lock_unpoisoned(&shared.state);
+    if state.stopping || state.lock_epoch != epoch || !shared.locked.load(Ordering::Acquire) {
+        return;
+    }
+    if state.fingerprint_error_vibrate
+        && let Some(haptics) = shared.haptics.get()
+    {
+        haptics.fingerprint_rejected();
+    }
+    shared.push_event(AuthenticationEvent {
+        kind: AuthenticationEventKind::FingerprintFeedback,
+        state: snapshot_locked(shared, &state, Instant::now()),
+        message: "no-match".into(),
+    });
+}
+
+fn publish_no_match(shared: &SharedAuthentication, epoch: u64) {
+    let mut state = lock_unpoisoned(&shared.state);
     if state.stopping || state.lock_epoch != epoch || !shared.locked.load(Ordering::Acquire) {
         return;
     }
     // Queue the haptic at the trusted, epoch-checked result boundary. This
     // also works while the screen is off and never waits for D-Bus here.
-    if let Some(haptics) = shared.haptics.get() {
+    if state.fingerprint_error_vibrate
+        && let Some(haptics) = shared.haptics.get()
+    {
         haptics.fingerprint_rejected();
+    }
+    state.fingerprint_failures = state.fingerprint_failures.saturating_add(1);
+    let locked_out = state.fingerprint_failures >= MAX_FINGERPRINT_FAILURES;
+    if locked_out {
+        state.fingerprint_lockout_until = Some(Instant::now() + FINGERPRINT_LOCKOUT_DURATION);
+        info!("Denial fingerprint locked out after too many failed attempts");
+        shared.push_event(credential_event(shared, &state));
+        if !state.display_powered {
+            shared
+                .fingerprint_lockout_wake_pending
+                .store(true, Ordering::Release);
+            crate::loop_wake::wake();
+        }
     }
     // Advisory feedback must not end or replace a concurrent PAM conversation.
     shared.push_event(AuthenticationEvent {
         kind: AuthenticationEventKind::FingerprintFeedback,
         state: snapshot_locked(shared, &state, Instant::now()),
-        message: "no-match".into(),
+        message: if locked_out { "lockout" } else { "no-match" }.into(),
     });
 }
 
@@ -470,7 +539,14 @@ fn complete_match(shared: &SharedAuthentication, epoch: u64) -> bool {
     state.response = None;
     state.failure_count = 0;
     state.cooldown_until = None;
+    state.fingerprint_failures = 0;
+    state.fingerprint_lockout_until = None;
     state.fingerprint_unlock = Some(PendingUnlock::Validated);
+    if state.fingerprint_success_vibrate
+        && let Some(haptics) = shared.haptics.get()
+    {
+        haptics.feedback(crate::haptics::Kind::Unlock);
+    }
     shared
         .fingerprint_unlock_pending
         .store(true, Ordering::Release);

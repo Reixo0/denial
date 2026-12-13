@@ -55,6 +55,9 @@ class AuthenticationState {
     required this.resultMessage,
     required this.resultIsError,
     this.fingerprintRejected = false,
+    this.fingerprintRejectCount = 0,
+    this.fingerprintLockedOut = false,
+    this.unlockedByFingerprint = false,
     this.pinLength = 0,
     this.fingerprintReader = false,
     this.fingerprintAvailable = false,
@@ -74,6 +77,9 @@ class AuthenticationState {
       resultMessage = null,
       resultIsError = false,
       fingerprintRejected = false,
+      fingerprintRejectCount = 0,
+      fingerprintLockedOut = false,
+      unlockedByFingerprint = false,
       pinLength = 0,
       fingerprintReader = false,
       fingerprintAvailable = false,
@@ -91,6 +97,9 @@ class AuthenticationState {
   final String? resultMessage;
   final bool resultIsError;
   final bool fingerprintRejected;
+  final int fingerprintRejectCount;
+  final bool fingerprintLockedOut;
+  final bool unlockedByFingerprint;
 
   /// Digits in the configured lock PIN, or 0 when the password is the only
   /// typed credential. It sizes the PIN UI before deniald's prompt arrives;
@@ -130,6 +139,9 @@ class AuthenticationState {
     bool clearResultMessage = false,
     bool? resultIsError,
     bool? fingerprintRejected,
+    int? fingerprintRejectCount,
+    bool? fingerprintLockedOut,
+    bool? unlockedByFingerprint,
     int? pinLength,
     bool? fingerprintReader,
     bool? fingerprintAvailable,
@@ -153,6 +165,11 @@ class AuthenticationState {
           : (resultMessage ?? this.resultMessage),
       resultIsError: resultIsError ?? this.resultIsError,
       fingerprintRejected: fingerprintRejected ?? this.fingerprintRejected,
+      fingerprintRejectCount:
+          fingerprintRejectCount ?? this.fingerprintRejectCount,
+      fingerprintLockedOut: fingerprintLockedOut ?? this.fingerprintLockedOut,
+      unlockedByFingerprint:
+          unlockedByFingerprint ?? this.unlockedByFingerprint,
       pinLength: pinLength ?? this.pinLength,
       fingerprintReader: fingerprintReader ?? this.fingerprintReader,
       fingerprintAvailable: fingerprintAvailable ?? this.fingerprintAvailable,
@@ -240,9 +257,19 @@ class AuthenticationController extends Notifier<AuthenticationState>
     }
     if (packet.kind == AuthenticationPacketKind.fingerprintFeedback) {
       // Feedback is advisory: never alter lock state, PAM prompts or cooldowns.
-      if (state.locked && packet.locked && packet.payload == 'no-match') {
+      if (state.locked && packet.locked && packet.payload == 'lockout') {
         _fingerprintFeedbackTimer?.cancel();
-        state = state.copyWith(fingerprintRejected: true);
+        state = state.copyWith(
+          fingerprintRejected: false,
+          fingerprintRejectCount: state.fingerprintRejectCount + 1,
+          fingerprintLockedOut: true,
+        );
+      } else if (state.locked && packet.locked && packet.payload == 'no-match') {
+        _fingerprintFeedbackTimer?.cancel();
+        state = state.copyWith(
+          fingerprintRejected: true,
+          fingerprintRejectCount: state.fingerprintRejectCount + 1,
+        );
         _fingerprintFeedbackTimer = Timer(const Duration(seconds: 4), () {
           if (isBuildGenerationActive(generation)) {
             state = state.copyWith(fingerprintRejected: false);
@@ -258,6 +285,7 @@ class AuthenticationController extends Notifier<AuthenticationState>
         fingerprintReader: fingerprint != null,
         fingerprintAvailable: fingerprint?.ready ?? false,
         fingerprintScanning: fingerprint?.scanning ?? false,
+        fingerprintLockedOut: fingerprint?.lockedOut ?? false,
         fingerprintSensor: fingerprint?.sensor,
         clearFingerprintSensor: fingerprint?.sensor == null,
       );
@@ -278,6 +306,9 @@ class AuthenticationController extends Notifier<AuthenticationState>
     var clearResult = false;
     var resultIsError = state.resultIsError;
 
+    var unlockedByFingerprint = packet.locked
+        ? false
+        : state.unlockedByFingerprint;
     if (packet.kind == AuthenticationPacketKind.prompt) {
       prompt = AuthenticationPrompt(
         attemptId: packet.attemptId,
@@ -295,11 +326,16 @@ class AuthenticationController extends Notifier<AuthenticationState>
       resultMessage = packet.cancelled ? null : packet.payload;
       clearResult = packet.cancelled || packet.success;
       resultIsError = !packet.success && !packet.cancelled;
+      if (packet.success) {
+        unlockedByFingerprint = packet.payload == 'Fingerprint recognized';
+      }
     }
 
     state = state.copyWith(
       synchronized: true,
       fingerprintRejected: packet.locked && state.fingerprintRejected,
+      fingerprintLockedOut: packet.locked && state.fingerprintLockedOut,
+      unlockedByFingerprint: unlockedByFingerprint,
       locked: packet.locked,
       available: packet.available,
       busy: packet.busy,
@@ -324,25 +360,35 @@ class AuthenticationController extends Notifier<AuthenticationState>
 
   /// Null without a reader; deniald sends an empty payload then. A payload
   /// without `ready` comes from a deniald that reported only armed readers.
-  static ({Rect? sensor, bool ready, bool scanning})? _credentialFingerprint(
-    String payload,
-  ) {
+  static ({Rect? sensor, bool ready, bool scanning, bool lockedOut})?
+  _credentialFingerprint(String payload) {
     if (payload.isEmpty) return null;
     try {
       final fingerprint = (jsonDecode(payload) as Map)['fingerprint'];
       if (fingerprint is! Map) return null;
       final ready = fingerprint['ready'] != false;
       final scanning = fingerprint['scanning'] == true;
+      final lockedOut = fingerprint['locked_out'] == true;
       final sensor = fingerprint['sensor'];
       if (sensor is! Map) {
-        return (sensor: null, ready: ready, scanning: scanning);
+        return (
+          sensor: null,
+          ready: ready,
+          scanning: scanning,
+          lockedOut: lockedOut,
+        );
       }
       final values = [
         for (final key in const ['x', 'y', 'width', 'height'])
           (sensor[key] as num?)?.toDouble(),
       ];
       if (values.any((value) => value == null || !value.isFinite)) {
-        return (sensor: null, ready: ready, scanning: scanning);
+        return (
+          sensor: null,
+          ready: ready,
+          scanning: scanning,
+          lockedOut: lockedOut,
+        );
       }
       final rect = Rect.fromLTWH(
         values[0]!,
@@ -357,7 +403,12 @@ class AuthenticationController extends Notifier<AuthenticationState>
           rect.top >= 0 &&
           rect.right <= 1 &&
           rect.bottom <= 1;
-      return (sensor: valid ? rect : null, ready: ready, scanning: scanning);
+      return (
+        sensor: valid ? rect : null,
+        ready: ready,
+        scanning: scanning,
+        lockedOut: lockedOut,
+      );
     } on Object {
       return null;
     }

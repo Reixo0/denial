@@ -17,6 +17,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import 'package:denial_flutter_sdk/input.dart';
 import 'package:denial_flutter_sdk/applications.dart';
@@ -55,6 +56,7 @@ import '../notifications/notification_banner.dart';
 import '../notifications/notification_media.dart'
     show NotificationAppIcon, NotificationSmallIcon;
 import '../gestures/back_gesture_layer.dart' show MobileBackGestureLayer;
+import '../gestures/home_handle.dart' show AndroidHomeHandle;
 import '../theme/phone_scheme.dart'
     show phoneSchemeOf, phoneShadePanel, phoneShadeScrim;
 import '../shade/pixel_media_card.dart'

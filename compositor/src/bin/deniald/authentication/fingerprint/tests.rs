@@ -220,6 +220,7 @@ impl FingerprintBackend for ControlledBackend {
         &mut self,
         _armed: &dyn Fn(),
         _scanning: &dyn Fn(bool),
+        _retry: &dyn Fn(),
         cancelled: &dyn Fn() -> bool,
         _changed: &Wakeup,
     ) -> Verification {

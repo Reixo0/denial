@@ -429,14 +429,16 @@ class _PinKeyState extends State<_PinKey> with SingleTickerProviderStateMixin {
       button: true,
       enabled: widget.enabled,
       label: widget.semanticsLabel,
-      child: GestureDetector(
+      child: Listener(
         behavior: HitTestBehavior.opaque,
-        onTapDown: (_) => _down(),
-        onTapUp: (_) => _up(),
-        onTapCancel: _up,
-        onTap: widget.enabled ? widget.onTap : null,
-        onLongPress: widget.enabled ? widget.onLongPress : null,
-        child: AnimatedBuilder(
+        onPointerDown: (_) => _down(),
+        onPointerUp: (_) => _up(),
+        onPointerCancel: (_) => _up(),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.enabled ? widget.onTap : null,
+          onLongPress: widget.enabled ? widget.onLongPress : null,
+          child: AnimatedBuilder(
           animation: Listenable.merge([_press, widget.appear]),
           builder: (context, _) {
             final pressed = _press.value;
@@ -464,6 +466,7 @@ class _PinKeyState extends State<_PinKey> with SingleTickerProviderStateMixin {
               child: Center(child: widget.builder(color, 1 + 0.35 * pressed)),
             );
           },
+        ),
         ),
       ),
     );

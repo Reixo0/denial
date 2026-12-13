@@ -848,6 +848,10 @@ struct AuthenticationState {
     fingerprint_ready: bool,
     /// A finger is on the sensor and a verification is in progress.
     fingerprint_scanning: bool,
+    /// Consecutive failed fingerprint scans since the last unlock or lockout.
+    fingerprint_failures: u32,
+    /// Temporary lockout deadline after too many failed fingerprint attempts.
+    fingerprint_lockout_until: Option<Instant>,
     /// The reader has armed since deniald started, so the lock screen keeps
     /// marking the sensor while it re-arms between scans.
     fingerprint_known: bool,
@@ -856,6 +860,10 @@ struct AuthenticationState {
     fingerprint_offered: bool,
     /// The user's switch in Settings; off keeps the reader unarmed.
     fingerprint_enabled: bool,
+    fingerprint_success_vibrate: bool,
+    fingerprint_error_vibrate: bool,
+    screen_off_fingerprint_unlock: bool,
+    display_powered: bool,
     /// Under-display sensor as panel fractions: x, y, width, height.
     fingerprint_sensor: Option<[f64; 4]>,
     /// Asks the worker to re-read the PIN record, which Settings may have
@@ -871,8 +879,17 @@ struct AuthenticationState {
 
 impl AuthenticationState {
     /// Fingerprints unlock only behind a PIN: the switch alone is not enough.
+    /// When `screen_off_fingerprint_unlock` is off, the reader disarms while
+    /// the display is powered off.
     fn fingerprint_allowed(&self) -> bool {
-        self.fingerprint_enabled && self.pin_length > 0
+        self.fingerprint_enabled
+            && self.pin_length > 0
+            && (self.display_powered || self.screen_off_fingerprint_unlock)
+    }
+
+    fn fingerprint_locked_out(&self, now: Instant) -> bool {
+        self.fingerprint_lockout_until
+            .is_some_and(|until| now < until)
     }
 }
 
@@ -882,6 +899,7 @@ struct SharedAuthentication {
     security_gate_locked: AtomicBool,
     events_pending: AtomicBool,
     fingerprint_unlock_pending: AtomicBool,
+    fingerprint_lockout_wake_pending: AtomicBool,
     state: Mutex<AuthenticationState>,
     condition: Condvar,
     /// Wakes the logind worker when the lock state changes or it must stop.
@@ -975,6 +993,7 @@ impl AuthenticationController {
             security_gate_locked: AtomicBool::new(start_locked),
             events_pending: AtomicBool::new(false),
             fingerprint_unlock_pending: AtomicBool::new(false),
+            fingerprint_lockout_wake_pending: AtomicBool::new(false),
             changed: crate::wakeup::Wakeup::new()?,
             capability_stop: crate::wakeup::Wakeup::new()?,
             fingerprint_changed: crate::wakeup::Wakeup::new()?,
@@ -996,9 +1015,15 @@ impl AuthenticationController {
                 pin_length: 0,
                 fingerprint_ready: false,
                 fingerprint_scanning: false,
+                fingerprint_failures: 0,
+                fingerprint_lockout_until: None,
                 fingerprint_known: false,
                 fingerprint_offered: true,
                 fingerprint_enabled: true,
+                fingerprint_success_vibrate: true,
+                fingerprint_error_vibrate: true,
+                screen_off_fingerprint_unlock: true,
+                display_powered: true,
                 fingerprint_sensor: None,
                 credential_refresh: true,
                 available,
@@ -1069,6 +1094,18 @@ impl AuthenticationController {
             .load(Ordering::Acquire)
     }
 
+    pub(super) fn fingerprint_lockout_wake_pending(&self) -> bool {
+        self.shared
+            .fingerprint_lockout_wake_pending
+            .load(Ordering::Acquire)
+    }
+
+    pub(super) fn take_fingerprint_lockout_wake(&self) -> bool {
+        self.shared
+            .fingerprint_lockout_wake_pending
+            .swap(false, Ordering::AcqRel)
+    }
+
     pub(super) fn security_gate_locked(&self) -> bool {
         self.locked() || self.shared.security_gate_locked.load(Ordering::Acquire)
     }
@@ -1126,20 +1163,48 @@ impl AuthenticationController {
         self.shared.notify();
     }
 
-    /// Turns fingerprint unlock on or off; the lock screen learns at once
-    /// whether to show the sensor.
-    pub(super) fn enable_fingerprint(&self, enabled: bool) {
+    /// Updates fingerprint unlock, haptic, and screen-off settings from
+    /// Settings; the lock screen learns at once whether to show the sensor.
+    pub(super) fn set_fingerprint_options(
+        &self,
+        enabled: bool,
+        success_vibrate: bool,
+        error_vibrate: bool,
+        screen_off_unlock: bool,
+    ) {
         let mut state = lock_unpoisoned(&self.shared.state);
-        if state.fingerprint_enabled == enabled {
-            return;
-        }
+        let changed_enabled = state.fingerprint_enabled != enabled;
+        let changed_screen_off = state.screen_off_fingerprint_unlock != screen_off_unlock;
         state.fingerprint_enabled = enabled;
-        if self.locked() {
+        state.fingerprint_success_vibrate = success_vibrate;
+        state.fingerprint_error_vibrate = error_vibrate;
+        state.screen_off_fingerprint_unlock = screen_off_unlock;
+        if (changed_enabled || changed_screen_off) && self.locked() {
             self.shared
                 .push_event(credential_event(&self.shared, &state));
         }
         drop(state);
-        self.shared.notify();
+        if changed_enabled || changed_screen_off {
+            self.shared.notify();
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn enable_fingerprint(&self, enabled: bool) {
+        self.set_fingerprint_options(enabled, true, true, true);
+    }
+
+    pub(super) fn set_display_powered(&self, powered: bool) {
+        let mut state = lock_unpoisoned(&self.shared.state);
+        if state.display_powered == powered {
+            return;
+        }
+        state.display_powered = powered;
+        let needs_wake = !state.screen_off_fingerprint_unlock && self.locked();
+        drop(state);
+        if needs_wake {
+            self.shared.notify();
+        }
     }
 
     /// Explicit locks remain unconditional. An account without any credential
@@ -1473,9 +1538,12 @@ fn run_authentication_worker(
             let message = if success {
                 shared.locked.store(false, Ordering::Release);
                 state.lock_epoch = state.lock_epoch.wrapping_add(1);
-                shared.notify();
                 state.failure_count = 0;
                 state.cooldown_until = None;
+                state.fingerprint_failures = 0;
+                state.fingerprint_lockout_until = None;
+                shared.push_event(credential_event(shared, &state));
+                shared.notify();
                 "Authentication successful".into()
             } else if was_cancelled {
                 "Authentication cancelled".into()
@@ -1550,8 +1618,9 @@ fn credential_event(
                 serde_json::json!({"x": x, "y": y, "width": width, "height": height})
             },
         );
+        let locked_out = state.fingerprint_locked_out(Instant::now());
         serde_json::json!({
-            "fingerprint": {"sensor": sensor, "ready": state.fingerprint_ready, "scanning": state.fingerprint_scanning}
+            "fingerprint": {"sensor": sensor, "ready": state.fingerprint_ready, "scanning": state.fingerprint_scanning, "locked_out": locked_out}
         })
         .to_string()
     } else {

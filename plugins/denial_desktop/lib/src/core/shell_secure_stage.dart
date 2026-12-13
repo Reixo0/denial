@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
 import 'package:denial_desktop/src/core/state/reference_shell_controller.dart';
 import 'package:denial_desktop/src/core/state/reference_shell_profile.dart';
 
@@ -9,6 +12,7 @@ import 'package:denial_flutter_sdk/state.dart';
 
 import 'state/over_lock_window.dart';
 import '../phone/lock/sim_pin_lock.dart';
+import '../phone/theme/phone_scheme.dart' show phoneSchemeOf;
 
 import 'package:denial_flutter_sdk/motion.dart';
 
@@ -191,7 +195,7 @@ class _UnlockTransitionHostState extends State<UnlockTransitionHost>
                     !_preparedLockFrame && !widget.animateLock,
               )
         : null;
-    return AnimatedBuilder(
+    final stage = AnimatedBuilder(
       animation: _controller,
       child: lockLayer,
       builder: (context, child) {
@@ -208,6 +212,7 @@ class _UnlockTransitionHostState extends State<UnlockTransitionHost>
         );
       },
     );
+    return stage;
   }
 
   void _startLock() {
@@ -412,4 +417,117 @@ class _UnlockVerticalStack extends StatelessWidget {
       },
     );
   }
+}
+
+/// EvolutionX / Android 16 AuthRipple: luminous radial wave expanding from the
+/// under-display fingerprint sensor when unlocking with a fingerprint.
+class FingerprintUnlockRipple extends ConsumerStatefulWidget {
+  const FingerprintUnlockRipple({super.key});
+
+  @override
+  ConsumerState<FingerprintUnlockRipple> createState() =>
+      _FingerprintUnlockRippleState();
+}
+
+class _FingerprintUnlockRippleState
+    extends ConsumerState<FingerprintUnlockRipple>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ripple = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 620),
+  );
+  Offset _originFraction = const Offset(0.5, 0.753);
+
+  @override
+  void dispose() {
+    _ripple.dispose();
+    super.dispose();
+  }
+
+  void _trigger(Rect? sensor) {
+    if (!mounted || MediaQuery.disableAnimationsOf(context)) return;
+    if (!ref.read(shellSettingsProvider).lockScreen.fingerprintRipple) return;
+    _originFraction = sensor?.center ?? const Offset(0.5, 0.753);
+    _ripple.forward(from: 0.0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen<AuthenticationState>(authenticationProvider, (previous, next) {
+      if ((previous?.locked ?? false) &&
+          !next.locked &&
+          next.unlockedByFingerprint) {
+        _trigger(next.fingerprintSensor ?? previous?.fingerprintSensor);
+      }
+    });
+    final scheme = phoneSchemeOf(context);
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: _ripple,
+        builder: (context, _) {
+          if (!_ripple.isAnimating) return const SizedBox.shrink();
+          return CustomPaint(
+            painter: _AuthRipplePainter(
+              progress: Curves.easeOutCubic.transform(_ripple.value),
+              originFraction: _originFraction,
+              color: scheme.primaryContainer,
+              accent: scheme.primary,
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _AuthRipplePainter extends CustomPainter {
+  const _AuthRipplePainter({
+    required this.progress,
+    required this.originFraction,
+    required this.color,
+    required this.accent,
+  });
+
+  final double progress;
+  final Offset originFraction;
+  final Color color;
+  final Color accent;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (progress <= 0.0 || progress >= 1.0) return;
+    final origin = Offset(
+      originFraction.dx * size.width,
+      originFraction.dy * size.height,
+    );
+    final dx = math.max(origin.dx, size.width - origin.dx);
+    final dy = math.max(origin.dy, size.height - origin.dy);
+    final maxRadius = math.sqrt(dx * dx + dy * dy) * 1.15;
+    final radius = maxRadius * progress;
+    final fade = (1.0 - progress) * (1.0 - progress * 0.45);
+    if (fade <= 0.001 || radius <= 1.0) return;
+
+    // Luminous expanding ring band (Android AuthRippleView).
+    final innerStop = (1.0 - 0.38 * (1.0 - progress * 0.35)).clamp(0.0, 0.92);
+    final midStop = (innerStop + (1.0 - innerStop) * 0.55).clamp(0.0, 0.98);
+    final shader = ui.Gradient.radial(
+      origin,
+      radius,
+      [
+        color.withValues(alpha: 0.0),
+        color.withValues(alpha: 0.50 * fade),
+        accent.withValues(alpha: 0.68 * fade),
+        accent.withValues(alpha: 0.0),
+      ],
+      [0.0, innerStop, midStop, 1.0],
+    );
+    canvas.drawCircle(origin, radius, Paint()..shader = shader);
+  }
+
+  @override
+  bool shouldRepaint(covariant _AuthRipplePainter old) =>
+      old.progress != progress ||
+      old.originFraction != originFraction ||
+      old.color != color ||
+      old.accent != accent;
 }

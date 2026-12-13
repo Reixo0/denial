@@ -314,6 +314,10 @@ pub(super) fn synchronize_idle_dpms(scanouts: &[Scanout], events: &mut RuntimeSt
             info!("turned the phone's idle panel off beside the desk");
         }
     }
+    let any_powered = scanouts.iter().any(|scanout| scanout.powered);
+    if let Some(authentication) = events.authentication.as_ref() {
+        authentication.set_display_powered(any_powered);
+    }
     let locked_screen = events
         .wayland
         .as_ref()

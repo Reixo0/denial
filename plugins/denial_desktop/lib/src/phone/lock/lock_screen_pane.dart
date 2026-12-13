@@ -101,7 +101,7 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
   static const double _bouncerFlingDistance = 160;
   static const double _bouncerFlingVelocity = 250;
   static const Duration _snapDuration = Duration(milliseconds: 210);
-  static const Duration _revealDuration = Duration(milliseconds: 340);
+  static const Duration _revealDuration = Duration(milliseconds: 250);
 
   /// Mobile: the clock, notifications and swipe pill move as one face. The
   /// finger drags it, and it slides off the top while a credential is asked
@@ -147,21 +147,16 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
   /// A credential switch waits for the cancelled attempt to end.
   bool _beginWhenIdle = false;
 
-  /// Mobile: the PIN keypad or the password panel comes up as the face
-  /// slides away.
+  /// Mobile: the PIN keypad or the password panel comes up as the lock screen
+  /// blurs and fades (verified on Android 16/17 emulator: once the upward swipe
+  /// crosses 5 % of screen height, the blur and staggered KeyguardPINView
+  /// appear cascade trigger immediately at a constant speed independent of
+  /// finger velocity).
   late final AnimationController _credentialReveal = AnimationController(
     vsync: this,
     duration: _revealDuration,
   )..addStatusListener(_credentialRevealStatusChanged);
-  late final Animation<double> _pinStageReveal = CurvedAnimation(
-    parent: _credentialReveal,
-    curve: const Interval(0.18, 1.0, curve: Motion.standard),
-    reverseCurve: Interval(
-      0.0,
-      0.72,
-      curve: AndroidInterpolators.standardAccelerate,
-    ),
-  );
+  late final Animation<double> _pinStageReveal = _credentialReveal;
   bool _credentialShown = false;
 
   /// True while the user's finger is directly driving `_credentialReveal`
@@ -226,10 +221,15 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
 
   /// When the screen wakes after powering off, any PIN/password bouncer that
   /// was open or mid-animation before sleep is dismissed immediately so the
-  /// user returns to the clean lock screen face.
+  /// user returns to the clean lock screen face—unless the wake was triggered
+  /// by fingerprint lockout, in which case the bouncer stays open.
   void _screenPowerOffChanged(bool off) {
     if (!off) {
-      _resetBouncerImmediately();
+      if (ref.read(authenticationProvider).fingerprintLockedOut) {
+        _showAuthentication();
+      } else {
+        _resetBouncerImmediately();
+      }
     }
   }
 
@@ -339,23 +339,42 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
         return;
       }
       if (shown) {
-        _credentialReveal.forward();
+        if (_credentialReveal.value < 1.0 &&
+            _credentialReveal.status != AnimationStatus.forward) {
+          _credentialReveal.animateTo(
+            1.0,
+            duration: androidDuration(150),
+            curve: AndroidInterpolators.standardDecelerate,
+          );
+        }
       } else {
-        _credentialReveal.reverse();
-      }
-      // Android 17 leaves the lock screen in place: it fades under the
-      // bouncer and back when it goes.
-      if (hideFace) {
-        _lockContent.animateTo(
-          0,
-          duration: androidDuration(100),
-          curve: Curves.linear,
+        _credentialReveal.animateBack(
+          0.0,
+          duration: androidDuration(200),
+          curve: AndroidInterpolators.standardAccelerate,
         );
+      }
+      // Android leaves the lock screen in place: it fades out fast (~100 ms)
+      // as the bouncer triggers, and back in after the bouncer starts fading
+      // out so the two never overlap.
+      if (hideFace) {
+        if (_lockContent.value > 0.0 &&
+            _lockContent.status != AnimationStatus.reverse) {
+          _lockContent.animateBack(
+            0,
+            duration: androidDuration(100),
+            curve: Curves.linear,
+          );
+        }
       } else {
         _lockContent.animateTo(
           1,
-          duration: androidDuration(200),
-          curve: const Cubic(0, 0, 0.2, 1),
+          duration: androidDuration(250),
+          curve: Interval(
+            0.35,
+            1.0,
+            curve: AndroidInterpolators.standardDecelerate,
+          ),
         );
       }
       if (!_dragging && _face.value.dy != 0) {
@@ -414,6 +433,11 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
         if (next.locked && !(previous?.locked ?? false)) {
           _fingerprintOffered = null;
         }
+        if (next.locked &&
+            next.fingerprintLockedOut &&
+            !(previous?.fingerprintLockedOut ?? false)) {
+          _showAuthentication();
+        }
         _beginIfIdle(next);
       });
     }
@@ -445,7 +469,7 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
         (!widget.desktop &&
             widget.authenticationEnabled &&
             _authenticationVisible);
-    if (credentialShown) {
+    if (credentialShown || _peeked || _bouncerDragging) {
       _revealed = simPending
           ? _LockCredential.sim
           : pinMode
@@ -514,7 +538,8 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
             !widget.desktop &&
             (!credentialShown || _dragging);
         final devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
-        final revealed = credentialShown || _credentialReveal.value > 0.0
+        final revealed =
+            credentialShown || _peeked || _credentialReveal.value > 0.0
             ? _revealed
             : null;
 
@@ -648,13 +673,20 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                       ),
                     ),
                     _LockFingerprintRing(
-                      present: authentication.fingerprintReader,
+                      present:
+                          authentication.fingerprintReader &&
+                          !authentication.fingerprintLockedOut,
                       ready: authentication.fingerprintAvailable,
                       scanning: authentication.fingerprintScanning,
+                      rejectCount: authentication.fingerprintRejectCount,
                       sensor: authentication.fingerprintSensor,
                       face: _face,
                       fadeDistance:
                           _dragDistance(size.height) * _unlockThreshold,
+                      ambient: widget.ambient,
+                      iconStyle: lockSettings.udfpsIcon,
+                      animStyle: lockSettings.udfpsAnimation,
+                      scheme: phoneSchemeOf(context),
                     ),
                   ]),
                 _fadeLockContent([
@@ -770,7 +802,7 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                   Positioned.fill(
                     child: IgnorePointer(
                       child: _BouncerBackdrop(
-                        reveal: _pinStageReveal,
+                        reveal: _credentialReveal,
                         scheme: phoneSchemeOf(context),
                         // The shade's blur radius, 34 dp (max_window_blur_radius),
                         // as a Gaussian sigma.
@@ -801,8 +833,12 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                     onBegin: () =>
                         ref.read(authenticationProvider.notifier).begin(),
                     onCancel: _cancelAuthentication,
+                    onDismissDragStart: _beginDismissDrag,
+                    onDismissDragUpdate: (dy) =>
+                        _updateDismissDrag(dy, size.height),
+                    onDismissDragEnd: (v) => _endDismissDrag(size.height, v),
                   ),
-                if (widget.authenticationEnabled)
+                if (widget.authenticationEnabled && widget.desktop)
                   _LockFingerprintFeedback(
                     visible: authentication.fingerprintRejected,
                   ),
@@ -892,14 +928,44 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
     }
 
     _swipeOffset += delta.dy;
-    if (!_authenticationVisible && -_swipeOffset > 0) {
-      final t = (-_swipeOffset / _dragDistance(height)).clamp(0.0, 1.0);
-      final wasDragging = _bouncerDragging;
-      _bouncerDragging = true;
-      _peeked = true;
-      _credentialReveal.value = t;
-      _lockContent.value = (1.0 - t * 1.4).clamp(0.0, 1.0);
-      if (!wasDragging) {
+    if (!_authenticationVisible) {
+      final peekThreshold = height * _bouncerPeekFraction;
+      if (!_peeked && -_swipeOffset >= peekThreshold) {
+        // Emulator-verified Android behavior: once the upward swipe crosses 5 %
+        // of screen height, trigger the blur, lock-screen fade, and staggered
+        // KeyguardPINView appear cascade immediately at constant speed, even
+        // while the finger is still dragging.
+        _peeked = true;
+        _bouncerDragging = true;
+        _credentialReveal.animateTo(
+          1.0,
+          duration: androidDuration(150),
+          curve: AndroidInterpolators.standardDecelerate,
+        );
+        _lockContent.animateBack(
+          0.0,
+          duration: androidDuration(100),
+          curve: Curves.linear,
+        );
+        setState(() {});
+      } else if (_peeked && -_swipeOffset < peekThreshold) {
+        // Finger pulled back down below the trigger threshold without lifting:
+        // dismiss the bouncer and restore the lock screen immediately.
+        _peeked = false;
+        _credentialReveal.animateBack(
+          0.0,
+          duration: androidDuration(200),
+          curve: AndroidInterpolators.standardAccelerate,
+        );
+        _lockContent.animateTo(
+          1.0,
+          duration: androidDuration(250),
+          curve: Interval(
+            0.35,
+            1.0,
+            curve: AndroidInterpolators.standardDecelerate,
+          ),
+        );
         setState(() {});
       }
     }
@@ -921,30 +987,35 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
     final dp = _KeyguardGeometry(MediaQuery.sizeOf(context)).dp;
     final travel = -_swipeOffset;
     final bool opens;
-    if (travel < _bouncerFlingDistance * dp) {
+    if (!_peeked) {
       opens = false;
-    } else if (velocity.abs() >= _bouncerFlingVelocity * dp) {
-      opens = velocity < 0;
+    } else if (velocity >= _bouncerFlingVelocity * dp) {
+      // Explicit downward fling cancels the peeked bouncer.
+      opens = false;
     } else {
-      opens = travel > _bouncerOpenFraction * height;
+      opens =
+          velocity <= -_bouncerFlingVelocity * dp ||
+          travel >= height * 0.14;
     }
-    final wasDragging = _bouncerDragging;
+    final wasPeeked = _peeked;
     _bouncerDragging = false;
     _peeked = false;
     if (opens) {
-      _credentialReveal.forward();
-      _lockContent.animateTo(
-        0,
-        duration: androidDuration(100),
-        curve: Curves.linear,
-      );
       _showAuthentication();
-    } else if (wasDragging) {
-      _credentialReveal.reverse();
+    } else if (wasPeeked) {
+      _credentialReveal.animateBack(
+        0.0,
+        duration: androidDuration(200),
+        curve: AndroidInterpolators.standardAccelerate,
+      );
       _lockContent.animateTo(
         1,
-        duration: androidDuration(200),
-        curve: const Cubic(0, 0, 0.2, 1),
+        duration: androidDuration(250),
+        curve: Interval(
+          0.35,
+          1.0,
+          curve: AndroidInterpolators.standardDecelerate,
+        ),
       );
       setState(() {});
     }
@@ -956,6 +1027,7 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
     _dismissDragOffset = 0.0;
     _credentialReveal.stop();
     _lockContent.stop();
+    setState(() {});
   }
 
   void _updateDismissDrag(double dy, double height) {
@@ -966,7 +1038,9 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
       1.0,
     );
     _credentialReveal.value = t;
-    _lockContent.value = (1.0 - t * 1.4).clamp(0.0, 1.0);
+    _lockContent.value = t <= 0.08
+        ? 1.0
+        : (1.0 - (t - 0.08) / 0.40).clamp(0.0, 1.0);
   }
 
   void _endDismissDrag(double height, double velocity) {
@@ -978,18 +1052,30 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
         _dismissDragOffset > _dragDistance(height) * 0.28;
     _dismissDragOffset = 0.0;
     if (dismisses) {
-      _credentialReveal.reverse();
+      _credentialReveal.animateBack(
+        0.0,
+        duration: androidDuration(200),
+        curve: AndroidInterpolators.standardAccelerate,
+      );
       _lockContent.animateTo(
         1,
-        duration: androidDuration(200),
-        curve: const Cubic(0, 0, 0.2, 1),
+        duration: androidDuration(250),
+        curve: Interval(
+          0.35,
+          1.0,
+          curve: AndroidInterpolators.standardDecelerate,
+        ),
       );
       _cancelAuthentication();
     } else {
-      _credentialReveal.forward();
-      _lockContent.animateTo(
+      _credentialReveal.animateTo(
+        1.0,
+        duration: androidDuration(220),
+        curve: AndroidInterpolators.standardDecelerate,
+      );
+      _lockContent.animateBack(
         0,
-        duration: androidDuration(120),
+        duration: androidDuration(150),
         curve: Curves.linear,
       );
     }
@@ -1091,8 +1177,23 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
       LockShadeHandover.held.value = false;
       return;
     }
+    _bouncerDragging = false;
     if (_peeked) {
       _peeked = false;
+      _credentialReveal.animateBack(
+        0.0,
+        duration: androidDuration(200),
+        curve: AndroidInterpolators.standardAccelerate,
+      );
+      _lockContent.animateTo(
+        1.0,
+        duration: androidDuration(250),
+        curve: Interval(
+          0.35,
+          1.0,
+          curve: AndroidInterpolators.standardDecelerate,
+        ),
+      );
       _cancelAuthentication();
     }
   }

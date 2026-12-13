@@ -8,6 +8,16 @@ pub(super) fn synchronize_fingerprint_display_wake(
     scheduler: &output_scheduler::OutputScheduler,
     events: &mut RuntimeState,
 ) {
+    if events
+        .authentication
+        .as_ref()
+        .is_some_and(|auth| auth.take_fingerprint_lockout_wake())
+    {
+        events.note_user_activity();
+        for scanout in scanouts {
+            events.output_power_requests.insert(scanout.output.id, true);
+        }
+    }
     // Do not scan outputs or acquire the authentication mutex on unrelated
     // client/KMS wakes. Keep servicing every active unlock until it settles.
     if !events

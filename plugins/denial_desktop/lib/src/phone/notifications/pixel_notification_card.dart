@@ -112,6 +112,7 @@ class PixelNotificationCard extends StatefulWidget {
     this.roundBottom = true,
     this.headsUp = false,
     this.opaque = false,
+    this.blurred = false,
     this.groupLines = 3,
     this.group,
     this.onExpandGroup,
@@ -149,6 +150,10 @@ class PixelNotificationCard extends StatefulWidget {
   /// On the opaque surfaceContainer without being a heads-up: the lock
   /// screen's rows (on the emulator #17191f over a bright wallpaper).
   final bool opaque;
+
+  /// Frosted translucent backdrop blur behind the card (lock screen rows
+  /// over the wallpaper, matching Android 16 / EvolutionX).
+  final bool blurred;
 
   /// How many of a folded group's notifications show as lines; the lock
   /// screen shows NotificationChildrenContainer's
@@ -316,7 +321,9 @@ class _PixelNotificationCardState extends State<PixelNotificationCard>
     // (measured on the owner's EvolutionX: 14/16/16 sp, #e0e6ee).
     final island = widget.island;
     final info = TextStyle(
-      color: island ? scheme.onSurface : scheme.onSurfaceVariant,
+      color: island
+          ? scheme.onSurface
+          : scheme.onSurface.withValues(alpha: 0.78),
       fontSize: island ? 14 : PixelNotificationMetrics.infoSize,
       fontVariations: PixelNotificationMetrics.axes(
         island ? 14 : PixelNotificationMetrics.infoSize,
@@ -334,7 +341,9 @@ class _PixelNotificationCardState extends State<PixelNotificationCard>
       height: 1.3,
     );
     final plain = TextStyle(
-      color: island ? scheme.onSurface : scheme.onSurfaceVariant,
+      color: island
+          ? scheme.onSurface
+          : scheme.onSurface.withValues(alpha: 0.88),
       fontSize: island ? 16 : PixelNotificationMetrics.textSize,
       fontVariations: PixelNotificationMetrics.axes(
         island ? 16 : PixelNotificationMetrics.textSize,
@@ -564,14 +573,22 @@ class _PixelNotificationCardState extends State<PixelNotificationCard>
       );
     }
 
+    final shellTheme = ShellTheme.of(context);
+    final blurEnabled =
+        !widget.embedded &&
+        widget.blurred &&
+        shellTheme.backdropBlurEnabled &&
+        shellTheme.backdropBlurSigma > 0;
     // Android 17 with row transparency paints surfaceEffect1 over the
     // shade's blur: on EvolutionX #8a111417, the surfaceContainerLow tone at
     // 54 % (`cmd overlay lookup android android:color/
     // system_surface_effect_1_dark`).
     var background = widget.embedded
         ? const Color(0x00000000)
-        : widget.headsUp || widget.opaque
+        : widget.headsUp || widget.opaque || (widget.blurred && !blurEnabled)
         ? scheme.surfaceContainer
+        : blurEnabled
+        ? scheme.surfaceContainerHigh.withValues(alpha: 0.42)
         : scheme.surfaceEffect1;
     if (_pressed) {
       background = Color.alphaBlend(
@@ -613,6 +630,39 @@ class _PixelNotificationCardState extends State<PixelNotificationCard>
         full &&
         !_expanded &&
         !_guts;
+    Widget card = AnimatedContainer(
+      duration: androidDuration(120),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: radius,
+      ),
+      child: AnimatedSize(
+        // Opening and closing move the height themselves.
+        duration: _sizing ? androidDuration(360) : Duration.zero,
+        curve: Curves.fastOutSlowIn,
+        alignment: Alignment.topCenter,
+        child: _buildGutsTransition(
+          notification: notification,
+          appName: appName,
+          pullable: pullable,
+          layout: layout,
+        ),
+      ),
+    );
+    if (blurEnabled) {
+      final sigma = shellTheme.backdropBlurSigma;
+      card = ClipRRect(
+        borderRadius: radius,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(
+            sigmaX: sigma,
+            sigmaY: sigma,
+            tileMode: TileMode.clamp,
+          ),
+          child: card,
+        ),
+      );
+    }
     return _AndroidNotificationType(
       child: Semantics(
         container: true,
@@ -635,25 +685,7 @@ class _PixelNotificationCardState extends State<PixelNotificationCard>
             // The row grows around its content (ExpandableNotificationRow's
             // launch): it keeps its size.
             scales: false,
-            child: AnimatedContainer(
-              duration: androidDuration(120),
-              decoration: BoxDecoration(
-                color: background,
-                borderRadius: radius,
-              ),
-              child: AnimatedSize(
-                // Opening and closing move the height themselves.
-                duration: _sizing ? androidDuration(360) : Duration.zero,
-                curve: Curves.fastOutSlowIn,
-                alignment: Alignment.topCenter,
-                child: _buildGutsTransition(
-                  notification: notification,
-                  appName: appName,
-                  pullable: pullable,
-                  layout: layout,
-                ),
-              ),
-            ),
+            child: card,
           ),
         ),
       ),
@@ -1186,7 +1218,11 @@ class _PixelExpandPill extends StatelessWidget {
             ),
             padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
             decoration: BoxDecoration(
-              color: scheme.surfaceContainerHighest,
+              // Measured on EvolutionX reference lock screen/shade: dark
+              // translucent capsule over the card (~(34, 44, 51) over (76, 94, 110)).
+              color: scheme.brightness == Brightness.dark
+                  ? const Color(0xFF000000).withValues(alpha: 0.52)
+                  : scheme.onSurface.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(
                 PixelNotificationMetrics.pillHeight / 2,
               ),

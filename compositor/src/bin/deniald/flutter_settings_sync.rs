@@ -684,7 +684,13 @@ fn publish_settings_document(events: &mut RuntimeState) -> Result<(), Box<dyn Er
 #[cfg(feature = "flutter")]
 pub(super) fn synchronize_fingerprint_unlock(events: &RuntimeState) {
     if let Some(authentication) = events.authentication.as_ref() {
-        authentication.enable_fingerprint(events.frontend().settings.fingerprint_unlock());
+        let settings = &events.frontend().settings;
+        authentication.set_fingerprint_options(
+            settings.fingerprint_unlock(),
+            settings.fingerprint_success_vibrate(),
+            settings.fingerprint_error_vibrate(),
+            settings.screen_off_fingerprint_unlock(),
+        );
     }
 }
 

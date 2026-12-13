@@ -519,25 +519,23 @@ class _LockSwipePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // BottomGestureHandle centres the navigation pill below the top 20 px of
-    // its hit area.
+    final dp = MediaQuery.sizeOf(context).width / (1216 / 2.925);
     return Positioned(
       left: 0,
       right: 0,
-      bottom: ReferenceShellMetrics.gestureBottomInset,
-      height: ReferenceShellMetrics.gestureHitHeight,
-      child: Padding(
-        padding: const EdgeInsets.only(top: 20),
-        child: Center(
-          child: IgnorePointer(
-            child: CustomPaint(
-              size: const Size(180, 5),
-              painter: _LockSwipePillPainter(
-                face: face,
-                fadeDistance: fadeDistance,
-                color: context.shellColors.gesturePill,
-                radius: context.shellTheme.borderRadius(3),
-              ),
+      bottom: AndroidHomeHandle.bottomDp * dp,
+      child: Center(
+        child: IgnorePointer(
+          child: CustomPaint(
+            size: Size(
+              AndroidHomeHandle.widthDp * dp,
+              AndroidHomeHandle.heightDp * dp,
+            ),
+            painter: _LockSwipePillPainter(
+              face: face,
+              fadeDistance: fadeDistance,
+              color: AndroidHomeHandle.lightColor,
+              radius: BorderRadius.circular(AndroidHomeHandle.radiusDp * dp),
             ),
           ),
         ),
@@ -587,30 +585,42 @@ double _swiped(ValueListenable<Offset> face, double fadeDistance) =>
     fadeDistance > 0.0 ? (-face.value.dy / fadeDistance).clamp(0.0, 1.0) : 0.0;
 
 /// Marks the fingerprint sensor: on an under-display sensor the ring sits on
-/// the sensor, otherwise near the bottom edge. It stays on the sensor and
-/// fades out as the face is swiped away. Red while the reader is not
-/// listening, after a rejected scan or while it re-arms, so the user waits
-/// for white.
+/// Android 16 / EvolutionX under-display fingerprint icon (UDFPS):
+/// on the lock screen a 64 dp dark translucent circle with white fingerprint
+/// ridges; on AOD the backing circle fades away and the ridges turn dashed
+/// (matching EvolutionX's `16-lockscreen-art.png` and `15-aod-pulse-1.png`).
+/// Supports EvolutionX's `udfpsIcon` and `udfpsAnimation` styles plus a
+/// damped horizontal shake on rejection.
 class _LockFingerprintRing extends StatefulWidget {
   const _LockFingerprintRing({
     required this.present,
     required this.ready,
     required this.scanning,
+    required this.rejectCount,
     required this.sensor,
     required this.face,
     required this.fadeDistance,
+    required this.ambient,
+    required this.iconStyle,
+    required this.animStyle,
+    required this.scheme,
   });
 
   final bool present;
   final bool ready;
   final bool scanning;
+  final int rejectCount;
 
   /// Panel fractions in the panel's native orientation.
   final Rect? sensor;
 
-  /// The face's offset; the ring is gone once it has moved [fadeDistance] up.
+  /// The face's offset; the icon is gone once it has moved [fadeDistance] up.
   final ValueListenable<Offset> face;
   final double fadeDistance;
+  final Animation<double> ambient;
+  final String iconStyle;
+  final String animStyle;
+  final ColorScheme scheme;
 
   @override
   State<_LockFingerprintRing> createState() => _LockFingerprintRingState();
@@ -624,20 +634,32 @@ class _LockFingerprintRingState extends State<_LockFingerprintRing>
     value: widget.present ? 1.0 : 0.0,
   );
 
-  /// 1 white, 0 red: it turns red at once and back to white gently.
-  late final AnimationController _ready = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 260),
-    reverseDuration: const Duration(milliseconds: 90),
-    value: widget.ready ? 1.0 : 0.0,
-  );
-
   late final AnimationController _scanning = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 180),
     reverseDuration: const Duration(milliseconds: 220),
     value: widget.scanning ? 1.0 : 0.0,
   );
+
+  /// Repeating phase for UDFPS scanning animations while a finger is down.
+  late final AnimationController _scanLoop = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+
+  /// Damped horizontal shake + brief error tint on rejected scan.
+  late final AnimationController _rejectShake = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 340),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.scanning && widget.animStyle != 'none') {
+      _scanLoop.repeat();
+    }
+  }
 
   @override
   void didUpdateWidget(covariant _LockFingerprintRing oldWidget) {
@@ -652,70 +674,215 @@ class _LockFingerprintRingState extends State<_LockFingerprintRing>
         _present.reverse();
       }
     }
-    if (oldWidget.scanning != widget.scanning) {
+    if (oldWidget.scanning != widget.scanning ||
+        oldWidget.animStyle != widget.animStyle) {
       if (still) {
         _scanning.value = widget.scanning ? 1.0 : 0.0;
+        _scanLoop.stop();
       } else if (widget.scanning) {
         _scanning.forward();
+        if (widget.animStyle != 'none') {
+          _scanLoop.repeat();
+        } else {
+          _scanLoop.stop();
+        }
       } else {
         _scanning.reverse();
+        _scanLoop.stop();
       }
     }
-    if (oldWidget.ready != widget.ready) {
-      if (still) {
-        _ready.value = widget.ready ? 1.0 : 0.0;
-      } else if (widget.ready) {
-        _ready.forward();
-      } else {
-        _ready.reverse();
-      }
+    if (widget.rejectCount != oldWidget.rejectCount && !still) {
+      _rejectShake.forward(from: 0.0);
     }
   }
 
   @override
   void dispose() {
     _present.dispose();
-    _ready.dispose();
     _scanning.dispose();
+    _scanLoop.dispose();
+    _rejectShake.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final dp = MediaQuery.sizeOf(context).width / (1216 / 2.925);
     return IgnorePointer(
-      child: CustomPaint(
-        painter: _LockFingerprintRingPainter(
-          present: _present,
-          ready: _ready,
-          scanning: _scanning,
-          face: widget.face,
-          fadeDistance: widget.fadeDistance,
-          sensor: widget.sensor,
-        ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final size = constraints.biggest;
+          final sensor = widget.sensor;
+          final baseCenter = sensor != null && size.height >= size.width
+              ? Offset(
+                  sensor.center.dx * size.width,
+                  sensor.center.dy * size.height,
+                )
+              : Offset(size.width / 2, size.height * 0.753);
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              CustomPaint(
+                painter: _LockFingerprintRingPainter(
+                  present: _present,
+                  scanning: _scanning,
+                  scanLoop: _scanLoop,
+                  rejectShake: _rejectShake,
+                  ambient: widget.ambient,
+                  face: widget.face,
+                  fadeDistance: widget.fadeDistance,
+                  sensor: widget.sensor,
+                  iconStyle: widget.iconStyle,
+                  animStyle: widget.animStyle,
+                  scheme: widget.scheme,
+                ),
+              ),
+              AnimatedBuilder(
+                animation: Listenable.merge([
+                  _present,
+                  _rejectShake,
+                  widget.ambient,
+                  widget.face,
+                ]),
+                builder: (context, _) {
+                  final alpha =
+                      _present.value *
+                      (1.0 - _swiped(widget.face, widget.fadeDistance));
+                  if (alpha <= 0.001) return const SizedBox.shrink();
+                  final shakeT = _rejectShake.value;
+                  final shakeDx = shakeT > 0.0 && shakeT < 1.0
+                      ? math.sin(shakeT * 4.0 * math.pi) *
+                            (1.0 - shakeT) *
+                            9.0 *
+                            dp
+                      : 0.0;
+                  final errorFlash = shakeT > 0.0 && shakeT < 1.0
+                      ? math.sin(shakeT * math.pi)
+                      : 0.0;
+                  final aod = widget.ambient.value.clamp(0.0, 1.0);
+                  final glyphColor = Color.lerp(
+                    widget.iconStyle == 'outline'
+                        ? Color.lerp(
+                            widget.scheme.primary,
+                            ShellMediaColors.lightForeground,
+                            aod,
+                          )!
+                        : ShellMediaColors.lightForeground,
+                    ShellTelemetryColors.danger,
+                    errorFlash,
+                  )!.withValues(alpha: (0.95 - 0.12 * aod) * alpha);
+                  final h = (widget.iconStyle == 'ring' ? 38.0 : 48.0) * dp;
+                  final w = h * (46.0 / 65.0);
+                  return Positioned(
+                    left: baseCenter.dx + shakeDx - w / 2,
+                    top: baseCenter.dy - h / 2,
+                    width: w,
+                    height: h,
+                    child: SvgPicture.string(
+                      aod > 0.5 ? _aodFingerprintSvg : _lockFingerprintSvg,
+                      width: w,
+                      height: h,
+                      colorFilter: ColorFilter.mode(
+                        glyphColor,
+                        BlendMode.srcIn,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
+          );
+        },
       ),
     );
   }
 }
 
+// Exact AOSP SystemUI ic_fingerprint.xml (46x65 viewport, translate 3.75,8.25).
+const String _lockFingerprintSvg =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 46 65">'
+    '<g transform="translate(3.75,8.25)" fill="none" stroke="#ffffff" '
+    'stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M27.52 38.98 C26.49,39.95 25.29,40.73 23.98,41.29 '
+    'C23.17,41.65 22.31,41.91 21.41,42.07 C20.74,42.19 20.05,42.25 19.34,42.25 '
+    'C18.44,42.25 17.56,42.15 16.72,41.96 C15.93,41.77 15.16,41.51 14.43,41.18 '
+    'C13.23,40.63 12.13,39.88 11.16,38.98"/>'
+    '<path d="M8.64 34.07 C7.89,31.97 7.89,29.85 7.89,29.85 '
+    'C7.89,24.05 12.81,19.34 19.34,19.34 C25.87,19.34 30.8,24.05 30.8,29.85 '
+    'C30.8,29.85 30.8,30.16 30.8,30.16 C30.8,32.32 29.04,34.07 26.89,34.07 '
+    'C25.28,34.07 23.86,33.1 23.27,31.61 C23.27,31.61 21.96,28.34 21.96,28.34 '
+    'C21.37,26.85 19.93,25.89 18.34,25.89 C16.18,25.89 14.43,27.64 14.43,29.8 '
+    'C14.43,31.42 14.87,32.99 15.68,34.36 C16.22,35.26 16.93,36.08 17.77,36.75 '
+    'C17.77,36.75 18.52,37.34 18.52,37.34"/>'
+    '<path d="M6.25 19.34 C7.48,17.3 9.46,15.58 11.9,14.42 '
+    'C12.93,13.94 14.03,13.55 15.2,13.27 C16.51,12.96 17.9,12.8 19.34,12.8 '
+    'C20.77,12.8 22.14,12.96 23.45,13.26 C24.9,13.6 26.26,14.12 27.48,14.78 '
+    'C29.6,15.92 31.32,17.5 32.43,19.34"/>'
+    '<path d="M9.52 8.7 C10.98,7.91 12.58,7.28 14.28,6.86 '
+    'C15.89,6.46 17.58,6.25 19.34,6.25 C21.06,6.25 22.72,6.45 24.3,6.83 '
+    'C26.04,7.25 27.67,7.89 29.16,8.7"/>'
+    '</g></svg>';
+
+const String _aodFingerprintSvg =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 46 65">'
+    '<g transform="translate(3.75,8.25)" fill="none" stroke="#ffffff" '
+    'stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" '
+    'stroke-dasharray="3.2 2.4">'
+    '<path d="M27.52 38.98 C26.49,39.95 25.29,40.73 23.98,41.29 '
+    'C23.17,41.65 22.31,41.91 21.41,42.07 C20.74,42.19 20.05,42.25 19.34,42.25 '
+    'C18.44,42.25 17.56,42.15 16.72,41.96 C15.93,41.77 15.16,41.51 14.43,41.18 '
+    'C13.23,40.63 12.13,39.88 11.16,38.98"/>'
+    '<path d="M8.64 34.07 C7.89,31.97 7.89,29.85 7.89,29.85 '
+    'C7.89,24.05 12.81,19.34 19.34,19.34 C25.87,19.34 30.8,24.05 30.8,29.85 '
+    'C30.8,29.85 30.8,30.16 30.8,30.16 C30.8,32.32 29.04,34.07 26.89,34.07 '
+    'C25.28,34.07 23.86,33.1 23.27,31.61 C23.27,31.61 21.96,28.34 21.96,28.34 '
+    'C21.37,26.85 19.93,25.89 18.34,25.89 C16.18,25.89 14.43,27.64 14.43,29.8 '
+    'C14.43,31.42 14.87,32.99 15.68,34.36 C16.22,35.26 16.93,36.08 17.77,36.75 '
+    'C17.77,36.75 18.52,37.34 18.52,37.34"/>'
+    '<path d="M6.25 19.34 C7.48,17.3 9.46,15.58 11.9,14.42 '
+    'C12.93,13.94 14.03,13.55 15.2,13.27 C16.51,12.96 17.9,12.8 19.34,12.8 '
+    'C20.77,12.8 22.14,12.96 23.45,13.26 C24.9,13.6 26.26,14.12 27.48,14.78 '
+    'C29.6,15.92 31.32,17.5 32.43,19.34"/>'
+    '<path d="M9.52 8.7 C10.98,7.91 12.58,7.28 14.28,6.86 '
+    'C15.89,6.46 17.58,6.25 19.34,6.25 C21.06,6.25 22.72,6.45 24.3,6.83 '
+    'C26.04,7.25 27.67,7.89 29.16,8.7"/>'
+    '</g></svg>';
+
 class _LockFingerprintRingPainter extends CustomPainter {
   _LockFingerprintRingPainter({
     required this.present,
-    required this.ready,
     required this.scanning,
+    required this.scanLoop,
+    required this.rejectShake,
+    required this.ambient,
     required this.face,
     required this.fadeDistance,
     required this.sensor,
-  }) : super(repaint: Listenable.merge([present, ready, scanning, face]));
+    required this.iconStyle,
+    required this.animStyle,
+    required this.scheme,
+  }) : super(
+         repaint: Listenable.merge([
+           present,
+           scanning,
+           scanLoop,
+           rejectShake,
+           ambient,
+           face,
+         ]),
+       );
 
   final Animation<double> present;
-  final Animation<double> ready;
   final Animation<double> scanning;
+  final Animation<double> scanLoop;
+  final Animation<double> rejectShake;
+  final Animation<double> ambient;
   final ValueListenable<Offset> face;
   final double fadeDistance;
   final Rect? sensor;
-
-  static const double _radius = 13.0;
-  static const double _stroke = 2.0;
+  final String iconStyle;
+  final String animStyle;
+  final ColorScheme scheme;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -723,35 +890,163 @@ class _LockFingerprintRingPainter extends CustomPainter {
     if (alpha <= 0.0) {
       return;
     }
+    final dp = size.width / (1216 / 2.925);
     final sensor = this.sensor;
-    // Sensor fractions follow the panel's native portrait orientation; a
-    // landscape lock screen falls back to the bottom edge.
-    final center = sensor != null && size.height >= size.width
+    final baseCenter = sensor != null && size.height >= size.width
         ? Offset(sensor.center.dx * size.width, sensor.center.dy * size.height)
-        : Offset(size.width / 2, size.height * 0.88);
-    final ink = Color.lerp(
-      ShellTelemetryColors.danger,
-      ShellMediaColors.lightForeground,
-      ready.value,
-    )!;
-    canvas.drawCircle(
-      center,
-      _radius * (1.0 + 0.35 * scanning.value),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = _stroke
-        ..color = ink.withValues(alpha: 0.92 * alpha),
-    );
+        : Offset(size.width / 2, size.height * 0.753);
+
+    // Damped horizontal shake on rejected scan.
+    final shakeT = rejectShake.value;
+    final shakeDx = shakeT > 0.0 && shakeT < 1.0
+        ? math.sin(shakeT * 4.0 * math.pi) * (1.0 - shakeT) * 9.0 * dp
+        : 0.0;
+    final center = Offset(baseCenter.dx + shakeDx, baseCenter.dy);
+
+    final aod = ambient.value.clamp(0.0, 1.0);
+    final scan = scanning.value.clamp(0.0, 1.0);
+    final loop = scanLoop.value;
+    final errorFlash = shakeT > 0.0 && shakeT < 1.0
+        ? math.sin(shakeT * math.pi)
+        : 0.0;
+    final discRadius = 32.0 * dp;
+    final accent = scheme.primary;
+
+    // 1. Scanning animation behind/around the UDFPS icon.
+    if (scan > 0.0 && animStyle != 'none') {
+      _paintScanAnimation(
+        canvas,
+        center,
+        discRadius,
+        dp,
+        scan * alpha,
+        loop,
+        accent,
+      );
+    }
+
+    // 2. Backing circle (fades out on AOD).
+    final lockAlpha = alpha * (1.0 - aod);
+    if (lockAlpha > 0.001) {
+      if (iconStyle == 'default') {
+        final discColor = Color.lerp(
+          const Color(0xA8202225),
+          scheme.surfaceContainerHighest.withValues(alpha: 0.72),
+          0.25,
+        )!;
+        canvas.drawCircle(
+          center,
+          discRadius,
+          Paint()
+            ..color = Color.lerp(
+              discColor,
+              ShellTelemetryColors.danger.withValues(alpha: 0.55),
+              errorFlash * 0.6,
+            )!.withValues(alpha: discColor.a * lockAlpha),
+        );
+      } else if (iconStyle == 'outline') {
+        canvas.drawCircle(
+          center,
+          discRadius,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.0 * dp
+            ..color = Color.lerp(
+              accent,
+              ShellTelemetryColors.danger,
+              errorFlash,
+            )!.withValues(alpha: 0.85 * lockAlpha),
+        );
+      } else if (iconStyle == 'ring') {
+        canvas.drawCircle(
+          center,
+          discRadius * 0.86,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.4 * dp
+            ..color = Color.lerp(
+              ShellMediaColors.lightForeground,
+              ShellTelemetryColors.danger,
+              errorFlash,
+            )!.withValues(alpha: 0.9 * lockAlpha),
+        );
+      }
+    }
+  }
+
+  void _paintScanAnimation(
+    Canvas canvas,
+    Offset center,
+    double discRadius,
+    double dp,
+    double intensity,
+    double phase,
+    Color accent,
+  ) {
+    switch (animStyle) {
+      case 'ripple':
+        for (var i = 0; i < 2; i++) {
+          final p = (phase + i * 0.5) % 1.0;
+          final r = discRadius * (0.95 + 1.15 * p);
+          final a = (1.0 - p) * 0.65 * intensity;
+          canvas.drawCircle(
+            center,
+            r,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = (2.8 - 1.6 * p) * dp
+              ..color = accent.withValues(alpha: a),
+          );
+        }
+      case 'orbit':
+        final angle = phase * 2.0 * math.pi;
+        final rect = Rect.fromCircle(center: center, radius: discRadius * 1.18);
+        final paint = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = 3.0 * dp
+          ..color = accent.withValues(alpha: 0.85 * intensity);
+        canvas.drawArc(rect, angle, math.pi * 0.55, false, paint);
+        canvas.drawArc(rect, angle + math.pi, math.pi * 0.55, false, paint);
+      case 'glow':
+        final glowR = discRadius * (1.8 + 0.35 * math.sin(phase * 2.0 * math.pi));
+        final shader = ui.Gradient.radial(
+          center,
+          glowR,
+          [
+            accent.withValues(alpha: 0.55 * intensity),
+            accent.withValues(alpha: 0.0),
+          ],
+        );
+        canvas.drawCircle(center, glowR, Paint()..shader = shader);
+      case 'pulse':
+      default:
+        final pulse = 0.5 - 0.5 * math.cos(phase * 2.0 * math.pi);
+        final r = discRadius * (1.05 + 0.42 * pulse);
+        canvas.drawCircle(
+          center,
+          r,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = (2.6 - 0.8 * pulse) * dp
+            ..color = accent.withValues(alpha: (0.75 - 0.35 * pulse) * intensity),
+        );
+    }
   }
 
   @override
   bool shouldRepaint(covariant _LockFingerprintRingPainter oldDelegate) =>
       oldDelegate.present != present ||
-      oldDelegate.ready != ready ||
       oldDelegate.scanning != scanning ||
+      oldDelegate.scanLoop != scanLoop ||
+      oldDelegate.rejectShake != rejectShake ||
+      oldDelegate.ambient != ambient ||
       oldDelegate.face != face ||
       oldDelegate.fadeDistance != fadeDistance ||
-      oldDelegate.sensor != sensor;
+      oldDelegate.sensor != sensor ||
+      oldDelegate.iconStyle != iconStyle ||
+      oldDelegate.animStyle != animStyle ||
+      oldDelegate.scheme != scheme;
 }
 
 /// Depth effect: the subject cut out of the lock wallpaper, drawn over the
@@ -1289,7 +1584,7 @@ class _LockNotificationStackState
             notification: group.newest.notification,
             group: group,
             interactive: false,
-            opaque: true,
+            blurred: true,
             groupLines: 2,
             previewMode: widget.preview,
             roundTop: roundTop,
@@ -1335,7 +1630,7 @@ class _LockNotificationShelf extends StatelessWidget {
               height: height,
               padding: const EdgeInsets.symmetric(horizontal: padding),
               decoration: ShapeDecoration(
-                color: scheme.surfaceContainer,
+                color: scheme.surfaceContainerHigh.withValues(alpha: 0.82),
                 shape: const StadiumBorder(),
               ),
               child: Row(
