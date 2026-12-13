@@ -169,3 +169,25 @@ final activeAppsProvider = StreamProvider<List<ActiveApp>>((ref) async* {
   yield service.current;
   yield* service.changes;
 });
+
+/// Whether Droidloom runs: its display bridge owns `org.droidloom.ActiveApps`
+/// while Android's apps can show, and nothing does when Droidloom is not
+/// installed. Android-only actions (the share sheet) hide without it.
+final droidloomRunningProvider = StreamProvider<bool>((ref) async* {
+  final client = DBusClient.session();
+  ref.onDispose(() => unawaited(client.close()));
+  const name = 'org.droidloom.ActiveApps';
+  final changes = client.nameOwnerChanged
+      .where((event) => event.name == name)
+      .map((event) => event.newOwner != null);
+  bool running;
+  try {
+    running = await client
+        .nameHasOwner(name)
+        .timeout(const Duration(seconds: 3));
+  } on Object {
+    running = false;
+  }
+  yield running;
+  yield* changes;
+});

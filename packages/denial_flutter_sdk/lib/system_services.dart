@@ -31,7 +31,11 @@ export 'src/models/upower.dart'
         UPowerSnapshot,
         UPowerWarningLevel;
 export 'src/services/active_apps_service.dart'
-    show ActiveApp, activeAppsProvider, activeAppsServiceProvider;
+    show
+        ActiveApp,
+        activeAppsProvider,
+        activeAppsServiceProvider,
+        droidloomRunningProvider;
 export 'src/services/audio_service.dart'
     show AudioService, audioServiceProvider;
 export 'src/services/next_alarm_service.dart'

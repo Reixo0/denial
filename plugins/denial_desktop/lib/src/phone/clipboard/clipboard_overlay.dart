@@ -436,8 +436,10 @@ class _ClipboardOverlayState extends ConsumerState<ClipboardOverlay>
       actionPreview = null;
       shareChip = null;
       _chipRight = left + 64 * dp;
-    } else if (entry.kind == ClipboardHistoryContentKind.text) {
-      // showShareChip: actions_container_background shows, 6 dp above the
+    } else if (entry.kind == ClipboardHistoryContentKind.text &&
+        (ref.watch(droidloomRunningProvider).value ?? false)) {
+      // showShareChip (Android's share sheet, so only while Droidloom runs):
+      // actions_container_background shows, 6 dp above the
       // inset from the 12 dp edge guideline; preview_border sits 8 dp
       // above its bottom.
       left = 12 * dp;

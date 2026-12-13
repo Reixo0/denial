@@ -405,6 +405,7 @@ class _MobileScreenshotFlashState extends ConsumerState<MobileScreenshotFlash>
     final bottomInset = padding.bottom;
     final scheme = phoneSchemeOf(context);
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
+    final sharing = ref.watch(droidloomRunningProvider).value ?? false;
 
     // Android ScreenshotShelfView dimens: overlay_x_scale = 80 dp,
     // overlay_border_width = 4 dp, corner radii 16 dp / 12 dp.
@@ -557,13 +558,17 @@ class _MobileScreenshotFlashState extends ConsumerState<MobileScreenshotFlash>
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              _ShelfChip(
-                                icon: _shareIcon,
-                                scheme: scheme,
-                                dp: dp,
-                                onTap: _shareScreenshot,
-                              ),
-                              SizedBox(width: 12.0 * dp),
+                              // Android's share sheet: only while Droidloom
+                              // runs.
+                              if (sharing) ...[
+                                _ShelfChip(
+                                  icon: _shareIcon,
+                                  scheme: scheme,
+                                  dp: dp,
+                                  onTap: _shareScreenshot,
+                                ),
+                                SizedBox(width: 12.0 * dp),
+                              ],
                               _ShelfChip(
                                 icon: _editIcon,
                                 scheme: scheme,
