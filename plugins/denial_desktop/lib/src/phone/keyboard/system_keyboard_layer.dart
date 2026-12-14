@@ -616,6 +616,21 @@ class _EdgePanelContent extends ConsumerWidget {
               onPasteClipboardText: (text) {
                 if (text.isNotEmpty) bridge.sendKeyboardText(text);
               },
+              onPasteClipboardImage: (entry) async {
+                await ref
+                    .read(clipboardHistoryProvider.notifier)
+                    .activate(entry.id);
+              },
+              onLoadClipboardImage: (entry) async {
+                try {
+                  final data = await ref
+                      .read(clipboardHistoryServiceProvider)
+                      .readData(entry.id, entry.primaryMimeType);
+                  return data.bytes;
+                } on Object {
+                  return null;
+                }
+              },
               onPinClipboardEntry: (entry) {
                 ref
                     .read(clipboardHistoryProvider.notifier)

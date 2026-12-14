@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' show Icons;
@@ -140,6 +141,8 @@ class ShellOskPanel extends StatefulWidget {
     this.terminal = false,
     this.clipboardEntries = const [],
     this.onPasteClipboardText,
+    this.onPasteClipboardImage,
+    this.onLoadClipboardImage,
     this.onPinClipboardEntry,
     this.onEditClipboardEntry,
     this.onDeleteClipboardEntry,
@@ -189,6 +192,14 @@ class ShellOskPanel extends StatefulWidget {
 
   /// Inserts a chosen clipboard text entry into the focused editor.
   final ValueChanged<String>? onPasteClipboardText;
+
+  /// Activates and pastes a chosen clipboard image entry into the focused app.
+  final Future<void> Function(ClipboardHistoryEntry entry)?
+  onPasteClipboardImage;
+
+  /// Loads image bytes for a clipboard history image entry thumbnail.
+  final Future<Uint8List?> Function(ClipboardHistoryEntry entry)?
+  onLoadClipboardImage;
 
   /// Toggles pinned state on a clipboard entry.
   final ValueChanged<ClipboardHistoryEntry>? onPinClipboardEntry;
@@ -1597,7 +1608,25 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
               dp: dp,
               entries: widget.clipboardEntries,
               bottomPadding: padding.bottom,
-              onSelect: _insertClipboardText,
+              onSelect: (entry) {
+                if (entry.isImage) {
+                  widget.onKeyDown?.call();
+                  setState(() => _drawer = _OskDrawer.none);
+                  final pasteImage = widget.onPasteClipboardImage;
+                  if (pasteImage != null) {
+                    unawaited(
+                      pasteImage(entry).then((_) {
+                        if (mounted) _sendEdit(_OskEdit.paste);
+                      }),
+                    );
+                  } else {
+                    _sendEdit(_OskEdit.paste);
+                  }
+                } else {
+                  _insertClipboardText(entry.preview);
+                }
+              },
+              onLoadImage: widget.onLoadClipboardImage,
               onPin: (entry) {
                 widget.onKeyDown?.call();
                 widget.onPinClipboardEntry?.call(entry);
@@ -2744,6 +2773,7 @@ class _ClipboardDrawer extends StatefulWidget {
     required this.entries,
     required this.bottomPadding,
     required this.onSelect,
+    required this.onLoadImage,
     required this.onPin,
     required this.onEdit,
     required this.onDelete,
@@ -2753,7 +2783,8 @@ class _ClipboardDrawer extends StatefulWidget {
   final double dp;
   final List<ClipboardHistoryEntry> entries;
   final double bottomPadding;
-  final ValueChanged<String> onSelect;
+  final ValueChanged<ClipboardHistoryEntry> onSelect;
+  final Future<Uint8List?> Function(ClipboardHistoryEntry entry)? onLoadImage;
   final ValueChanged<ClipboardHistoryEntry> onPin;
   final ValueChanged<ClipboardHistoryEntry> onEdit;
   final ValueChanged<ClipboardHistoryEntry> onDelete;
@@ -2765,17 +2796,25 @@ class _ClipboardDrawer extends StatefulWidget {
 
 class _ClipboardDrawerState extends State<_ClipboardDrawer> {
   int? _selectedId;
+  final Map<int, Future<Uint8List?>> _imageFutures = {};
+
+  Future<Uint8List?> _imageFor(ClipboardHistoryEntry entry) {
+    return _imageFutures.putIfAbsent(
+      entry.id,
+      () => widget.onLoadImage?.call(entry) ?? Future<Uint8List?>.value(null),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final dp = widget.dp;
     final scheme = phoneSchemeOf(context);
     final isDark = scheme.brightness == Brightness.dark;
-    final textEntries = widget.entries
-        .where((e) => !e.isImage && e.preview.trim().isNotEmpty)
+    final visibleEntries = widget.entries
+        .where((e) => e.isImage || e.preview.trim().isNotEmpty)
         .take(24)
         .toList(growable: false);
-    if (textEntries.isEmpty) {
+    if (visibleEntries.isEmpty) {
       return Center(
         child: Padding(
           padding: EdgeInsets.only(bottom: widget.bottomPadding),
@@ -2789,7 +2828,7 @@ class _ClipboardDrawerState extends State<_ClipboardDrawer> {
               ),
               SizedBox(height: 8 * dp),
               Text(
-                'No copied text yet',
+                'Nothing copied yet',
                 style: ShellText.cardTitle.copyWith(
                   color: scheme.onSurfaceVariant,
                   fontSize: 15 * dp,
@@ -2828,22 +2867,24 @@ class _ClipboardDrawerState extends State<_ClipboardDrawer> {
 
     final selectedEntry = _selectedId == null
         ? null
-        : textEntries.cast<ClipboardHistoryEntry?>().firstWhere(
+        : visibleEntries.cast<ClipboardHistoryEntry?>().firstWhere(
             (e) => e?.id == _selectedId,
             orElse: () => null,
           );
 
     // Pinned entries first, then recent; balanced into 2 masonry columns.
     final ordered = [
-      ...textEntries.where((e) => e.pinned),
-      ...textEntries.where((e) => !e.pinned),
+      ...visibleEntries.where((e) => e.pinned),
+      ...visibleEntries.where((e) => !e.pinned),
     ];
     final left = <ClipboardHistoryEntry>[];
     final right = <ClipboardHistoryEntry>[];
     var leftWeight = 0;
     var rightWeight = 0;
     for (final entry in ordered) {
-      final weight = (entry.preview.length ~/ 22).clamp(1, 6) + 2;
+      final weight = entry.isImage
+          ? 6
+          : (entry.preview.length ~/ 22).clamp(1, 6) + 2;
       if (leftWeight <= rightWeight) {
         left.add(entry);
         leftWeight += weight;
@@ -2862,7 +2903,7 @@ class _ClipboardDrawerState extends State<_ClipboardDrawer> {
             if (_selectedId != null) {
               setState(() => _selectedId = null);
             } else {
-              widget.onSelect(entry.preview);
+              widget.onSelect(entry);
             }
           },
           onLongPress: () => setState(() => _selectedId = entry.id),
@@ -2889,39 +2930,99 @@ class _ClipboardDrawerState extends State<_ClipboardDrawer> {
                       ]
                     : null,
               ),
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: 12 * dp,
-                  vertical: 10 * dp,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      entry.preview,
-                      maxLines: 6,
-                      overflow: TextOverflow.ellipsis,
-                      style: ShellText.cardTitle.copyWith(
-                        color: scheme.onSurface,
-                        fontSize: 14.5 * dp,
-                        fontWeight: FontWeight.w400,
-                        height: 1.3,
-                      ),
-                    ),
-                    if (entry.pinned) ...[
-                      SizedBox(height: 4 * dp),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: Icon(
-                          Icons.push_pin_rounded,
-                          size: 13 * dp,
-                          color: scheme.primary,
+              child: entry.isImage
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(12 * dp),
+                      child: SizedBox(
+                        height: 112 * dp,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            FutureBuilder<Uint8List?>(
+                              future: _imageFor(entry),
+                              builder: (context, snapshot) {
+                                final bytes = snapshot.data;
+                                if (bytes != null && bytes.isNotEmpty) {
+                                  return Image.memory(
+                                    bytes,
+                                    fit: BoxFit.cover,
+                                    gaplessPlayback: true,
+                                    errorBuilder: (_, _, _) => Center(
+                                      child: Icon(
+                                        Icons.image_outlined,
+                                        size: 28 * dp,
+                                        color: scheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  );
+                                }
+                                return Center(
+                                  child: Icon(
+                                    Icons.image_outlined,
+                                    size: 28 * dp,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                );
+                              },
+                            ),
+                            if (entry.pinned)
+                              Positioned(
+                                right: 6 * dp,
+                                bottom: 6 * dp,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: scheme.surface.withValues(
+                                      alpha: 0.78,
+                                    ),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Padding(
+                                    padding: EdgeInsets.all(4 * dp),
+                                    child: Icon(
+                                      Icons.push_pin_rounded,
+                                      size: 13 * dp,
+                                      color: scheme.primary,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
-                    ],
-                  ],
-                ),
-              ),
+                    )
+                  : Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 12 * dp,
+                        vertical: 10 * dp,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            entry.preview,
+                            maxLines: 6,
+                            overflow: TextOverflow.ellipsis,
+                            style: ShellText.cardTitle.copyWith(
+                              color: scheme.onSurface,
+                              fontSize: 14.5 * dp,
+                              fontWeight: FontWeight.w400,
+                              height: 1.3,
+                            ),
+                          ),
+                          if (entry.pinned) ...[
+                            SizedBox(height: 4 * dp),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: Icon(
+                                Icons.push_pin_rounded,
+                                size: 13 * dp,
+                                color: scheme.primary,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
             ),
           ),
         ),
@@ -2994,7 +3095,7 @@ class _ClipboardDrawerState extends State<_ClipboardDrawer> {
                       color: scheme.onSecondaryContainer,
                       onTap: () {
                         setState(() => _selectedId = null);
-                        widget.onSelect(selectedEntry.preview);
+                        widget.onSelect(selectedEntry);
                       },
                     ),
                     _ClipboardActionPill(
@@ -3009,16 +3110,17 @@ class _ClipboardDrawerState extends State<_ClipboardDrawer> {
                         widget.onPin(selectedEntry);
                       },
                     ),
-                    _ClipboardActionPill(
-                      dp: dp,
-                      icon: Icons.edit_outlined,
-                      label: 'Edit',
-                      color: scheme.onSecondaryContainer,
-                      onTap: () {
-                        setState(() => _selectedId = null);
-                        widget.onEdit(selectedEntry);
-                      },
-                    ),
+                    if (!selectedEntry.isImage)
+                      _ClipboardActionPill(
+                        dp: dp,
+                        icon: Icons.edit_outlined,
+                        label: 'Edit',
+                        color: scheme.onSecondaryContainer,
+                        onTap: () {
+                          setState(() => _selectedId = null);
+                          widget.onEdit(selectedEntry);
+                        },
+                      ),
                     _ClipboardActionPill(
                       dp: dp,
                       icon: Icons.delete_outline_rounded,

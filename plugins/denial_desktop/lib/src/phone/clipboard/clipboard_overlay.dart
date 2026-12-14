@@ -264,13 +264,53 @@ class _ClipboardOverlayState extends ConsumerState<ClipboardOverlay>
   void _previewTapped() {
     final entry = _entry;
     if (entry == null || _exiting || _dismissing) return;
+    _finish();
+    if (entry.isImage) {
+      unawaited(_editImage(entry));
+      return;
+    }
     if (entry.kind != ClipboardHistoryContentKind.text) return;
     // CLIPBOARD_OVERLAY_EDIT_TAPPED: the editor opens as the overlay leaves.
-    _finish();
     ref.read(clipboardEditorProvider.notifier).open(entry);
   }
 
-  /// onShareButtonTapped for TEXT: finish, then the chooser.
+  Future<String?> _saveImageToSharedDir(ClipboardHistoryEntry entry) async {
+    try {
+      final data = await ref
+          .read(clipboardHistoryServiceProvider)
+          .readData(entry.id, entry.primaryMimeType);
+      if (data.bytes.isEmpty) return null;
+      final home = Platform.environment['HOME'] ?? '/home/alarm';
+      final dir = Directory('$home/Pictures/Clipboard');
+      if (!dir.existsSync()) {
+        dir.createSync(recursive: true);
+      }
+      final ext = switch (data.mimeType.toLowerCase()) {
+        'image/jpeg' || 'image/jpg' => 'jpg',
+        'image/webp' => 'webp',
+        'image/gif' => 'gif',
+        _ => 'png',
+      };
+      final path =
+          '${dir.path}/clipboard-${DateTime.now().millisecondsSinceEpoch}.$ext';
+      await File(path).writeAsBytes(data.bytes, flush: true);
+      return path;
+    } on Object catch (error) {
+      debugPrint('clipboard image save failed: $error');
+      return null;
+    }
+  }
+
+  Future<void> _editImage(ClipboardHistoryEntry entry) async {
+    final path = await _saveImageToSharedDir(entry);
+    if (path == null || !mounted) return;
+    await ref.read(denialBridgeProvider).launchApplication(<String>[
+      'denial-markup',
+      path,
+    ]);
+  }
+
+  /// onShareButtonTapped: finish, then open Android's share sheet.
   void _shareTapped() {
     final entry = _entry;
     if (entry == null || _exiting || _dismissing) return;
@@ -279,6 +319,26 @@ class _ClipboardOverlayState extends ConsumerState<ClipboardOverlay>
   }
 
   Future<void> _share(ClipboardHistoryEntry entry) async {
+    if (entry.isImage) {
+      final path = await _saveImageToSharedDir(entry);
+      if (path == null) return;
+      try {
+        final result = await Process.run(
+          'droidloomctl',
+          ['share', '--image', path],
+          stdoutEncoding: utf8,
+          stderrEncoding: utf8,
+        );
+        if (result.exitCode != 0) {
+          debugPrint(
+            'clipboard image share failed (${result.exitCode}): ${result.stderr}',
+          );
+        }
+      } on Object catch (error) {
+        debugPrint('clipboard image share failed: $error');
+      }
+      return;
+    }
     var text = entry.preview;
     try {
       final data = await ref
@@ -436,12 +496,10 @@ class _ClipboardOverlayState extends ConsumerState<ClipboardOverlay>
       actionPreview = null;
       shareChip = null;
       _chipRight = left + 64 * dp;
-    } else if (entry.kind == ClipboardHistoryContentKind.text &&
-        (ref.watch(droidloomRunningProvider).value ?? false)) {
-      // showShareChip (Android's share sheet, so only while Droidloom runs):
-      // actions_container_background shows, 6 dp above the
-      // inset from the 12 dp edge guideline; preview_border sits 8 dp
-      // above its bottom.
+    } else if (ref.watch(droidloomRunningProvider).value ?? false) {
+      // showShareChip (Android's share sheet for text & images while Droidloom
+      // runs): actions_container_background shows, 6 dp above the inset from
+      // the 12 dp edge guideline; preview_border sits 8 dp above its bottom.
       left = 12 * dp;
       bottom = bottomInset + 6 * dp;
       content = null;

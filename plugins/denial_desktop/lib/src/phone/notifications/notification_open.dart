@@ -20,7 +20,18 @@ bool openNotification(WidgetRef ref, int notificationId) {
       .active[notificationId];
   if (notification == null) return false;
   if (notification.actions.any((action) => action.key == 'default')) {
-    return notifications.invokeDefaultAction(notificationId);
+    final ok = notifications.invokeDefaultAction(notificationId);
+    unawaited(
+      _focusRunningNotificationApp(
+        desktopEntry: notification.desktopEntry,
+        appPackage: notification.appPackage,
+        repository: ref.read(desktopAppsRepositoryProvider),
+        launcher: ref.read(appLauncherProvider),
+        shell: ref.read(referenceShellProvider.notifier),
+        windows: ref.read(referenceShellProvider).allOpenAppWindows,
+      ),
+    );
+    return ok;
   }
   if (notification.desktopEntry.isEmpty) return false;
   unawaited(
@@ -59,7 +70,24 @@ Future<void> openNotificationFromShade(WidgetRef ref, int notificationId) {
     ref,
     desktopEntry: notification.desktopEntry,
     start: (requestId, running) async {
-      if (hasDefault) return notifications.invokeDefaultAction(notificationId);
+      if (hasDefault) {
+        final ok = notifications.invokeDefaultAction(notificationId);
+        if (running != null) {
+          shell.focusWindow(running);
+        } else {
+          unawaited(
+            _focusRunningNotificationApp(
+              desktopEntry: notification.desktopEntry,
+              appPackage: notification.appPackage,
+              repository: repository,
+              launcher: launcher,
+              shell: shell,
+              windows: shell.state.allOpenAppWindows,
+            ),
+          );
+        }
+        return ok;
+      }
       if (notification.desktopEntry.isEmpty) return false;
       final bool started;
       if (requestId != null) {
@@ -123,6 +151,36 @@ void openLockNotification(WidgetRef ref) {
     ref.read(referenceShellProvider.notifier).openNotificationShade();
   } else {
     openNotification(ref, group.newest.notification.id);
+  }
+}
+
+Future<void> _focusRunningNotificationApp({
+  required String desktopEntry,
+  required String appPackage,
+  required DesktopAppsRepository repository,
+  required AppLauncher launcher,
+  required ReferenceShellController shell,
+  required Iterable<DenialWindow> windows,
+}) async {
+  if (desktopEntry.isNotEmpty) {
+    final app = await repository.loadApplication(desktopEntry);
+    if (app != null) {
+      final running = launcher.findOpenWindow(app, windows);
+      if (running != null) {
+        shell.focusWindow(running);
+        return;
+      }
+    }
+  }
+  final pkg = appPackage.trim().toLowerCase();
+  if (pkg.isEmpty) return;
+  for (final window in windows) {
+    if (!window.isUserApp) continue;
+    final id = window.appId.trim().toLowerCase();
+    if (id == pkg || id == 'droidloom.$pkg' || id == 'droidloom-$pkg') {
+      shell.focusWindow(window);
+      return;
+    }
   }
 }
 

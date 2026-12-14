@@ -8,6 +8,8 @@ import 'package:denial_flutter_sdk/models.dart';
 import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/state.dart';
 
+import '../state/reference_shell_controller.dart';
+
 /// Puts the RGB lights back as the Lights settings page left them when the
 /// shell starts, and plays the light effects set for events over them: an
 /// incoming call or a ringing alarm while it goes on, charging while the
@@ -69,6 +71,25 @@ class _RgbLightsBindingState extends ConsumerState<RgbLightsBinding> {
     super.initState();
     _lifecycle = AppLifecycleListener(
       onStateChange: (lifecycle) => _screenChanged(_visible(lifecycle)),
+    );
+    _subscriptions.add(
+      ref.read(denialBridgeProvider).ambientDisplay.listen((ambient) {
+        if (!ambient && _visible(WidgetsBinding.instance.lifecycleState)) {
+          _screenChanged(true);
+        }
+      }),
+    );
+    ref.listenManual(
+      referenceShellProvider.select((state) => state.quickSettingsEngaged),
+      (_, engaged) {
+        if (engaged) _markSeen();
+      },
+    );
+    ref.listenManual(
+      authenticationProvider.select((state) => state.locked),
+      (_, locked) {
+        if (!locked) _markSeen();
+      },
     );
     ref.listenManual(
       desktopNotificationsProvider.select((state) => state.lastEvent),
@@ -145,6 +166,15 @@ class _RgbLightsBindingState extends ConsumerState<RgbLightsBinding> {
     if (on && ref.read(denialBridgeProvider).ambientDisplayActive) return;
     _screenOn = on;
     if (on && _unseen.isNotEmpty) {
+      _unseen.clear();
+      _unseenChanged();
+    }
+  }
+
+  /// Pulling down the shade or unlocking clears any pending notification light.
+  void _markSeen() {
+    _screenOn = true;
+    if (_unseen.isNotEmpty) {
       _unseen.clear();
       _unseenChanged();
     }
