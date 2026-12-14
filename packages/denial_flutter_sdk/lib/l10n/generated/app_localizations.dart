@@ -9583,7 +9583,7 @@ abstract class AppLocalizations {
   /// Helper text under the new PIN field.
   ///
   /// In en, this message translates to:
-  /// **'4 to 12 digits'**
+  /// **'4 to 16 digits'**
   String get settingsLockPinLengthHint;
 
   /// Error when the confirmation differs from the new PIN.

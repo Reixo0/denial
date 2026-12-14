@@ -21,10 +21,9 @@ use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
 use std::path::PathBuf;
 
 pub(super) const MIN_LENGTH: usize = 4;
-pub(super) const MAX_LENGTH: usize = 12;
-/// A new PIN has six digits. Records of other lengths made before still
-/// unlock until the PIN is changed.
-pub(super) const NEW_LENGTH: usize = 6;
+/// Android's bounds: 4 (LockPatternUtils.MIN_LOCK_PASSWORD_SIZE) to 16
+/// digits (DevicePolicyManager.MAX_PASSWORD_LENGTH), for new PINs too.
+pub(super) const MAX_LENGTH: usize = 16;
 const RECORD_VERSION: u64 = 1;
 const MAX_RECORD_BYTES: u64 = 32768;
 const SALT_BYTES: usize = 16;
@@ -37,7 +36,7 @@ pub(super) fn valid_pin(pin: &[u8]) -> bool {
 }
 
 pub(super) fn valid_new_pin(pin: &[u8]) -> bool {
-    pin.len() == NEW_LENGTH && valid_pin(pin)
+    valid_pin(pin)
 }
 
 #[derive(Clone, Debug)]

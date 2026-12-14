@@ -5148,7 +5148,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsLockPinConfirm => '确认 PIN 码';
 
   @override
-  String get settingsLockPinLengthHint => '4 到 12 位数字';
+  String get settingsLockPinLengthHint => '4 到 16 位数字';
 
   @override
   String get settingsLockPinMismatch => '两次输入的 PIN 码不一致';

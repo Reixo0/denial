@@ -6,9 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utf8_size.dart';
 
-/// Digits a lock PIN may have; deniald enforces the same bounds.
+/// Digits a lock PIN may have, as on Android; deniald enforces the same.
 const int lockPinMinLength = 4;
-const int lockPinMaxLength = 12;
+const int lockPinMaxLength = 16;
 
 bool isValidLockPin(String pin) =>
     pin.length >= lockPinMinLength &&

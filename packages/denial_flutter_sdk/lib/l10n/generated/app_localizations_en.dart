@@ -5403,7 +5403,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsLockPinConfirm => 'Confirm PIN';
 
   @override
-  String get settingsLockPinLengthHint => '4 to 12 digits';
+  String get settingsLockPinLengthHint => '4 to 16 digits';
 
   @override
   String get settingsLockPinMismatch => 'The PINs don’t match';

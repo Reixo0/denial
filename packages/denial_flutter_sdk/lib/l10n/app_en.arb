@@ -7236,7 +7236,7 @@
   "@settingsLockPinConfirm": {
     "description": "Field that repeats the new unlock PIN."
   },
-  "settingsLockPinLengthHint": "4 to 12 digits",
+  "settingsLockPinLengthHint": "4 to 16 digits",
   "@settingsLockPinLengthHint": {
     "description": "Helper text under the new PIN field."
   },

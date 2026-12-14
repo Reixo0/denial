@@ -1608,7 +1608,7 @@
   "settingsLockPinPassword": "账户密码",
   "settingsLockPinNew": "新 PIN 码",
   "settingsLockPinConfirm": "确认 PIN 码",
-  "settingsLockPinLengthHint": "4 到 12 位数字",
+  "settingsLockPinLengthHint": "4 到 16 位数字",
   "settingsLockPinMismatch": "两次输入的 PIN 码不一致",
   "settingsLockPinWrongPassword": "密码错误",
   "settingsLockPinUnavailable": "无法更改 PIN 码，请重试。",
