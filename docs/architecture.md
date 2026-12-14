@@ -1,6 +1,6 @@
-# Denial architecture
+# Larks architecture
 
-Denial is a Flutter-native Wayland compositor. The native compositor is Rust;
+Larks is a Flutter-native Wayland compositor. The native compositor is Rust;
 Smithay supplies the Wayland, DRM/KMS, libinput, libseat and udev foundations,
 plus an optional Xwayland integration. Flutter owns the shell scene that
 combines client surfaces with native UI.
@@ -8,7 +8,7 @@ combines client surfaces with native UI.
 ## Runtime shape
 
 ```text
-deniald
+larksd
   Rust compositor
     Smithay Wayland frontend and optional Xwayland
     libseat/libinput/udev session and input
@@ -26,13 +26,13 @@ deniald
     one logical desktop scene
     imported Wayland surfaces as external textures
 
-denial-portal
+larks-portal
   D-Bus-activated Settings portal backend
   read-only cache of committed appearance state
   no settings-file access and no compositor event-loop work
 ```
 
-The Flutter engine and Dart isolate run inside `deniald`; the shell is not a
+The Flutter engine and Dart isolate run inside `larksd`; the shell is not a
 Wayland client or a second compositor. The binary loads the engine, AOT
 library, ICU data and assets from one Flutter bundle.
 
@@ -60,7 +60,7 @@ a Wayland resource, file descriptor, EGL image, fence or KMS buffer.
 
 Dart builds one logical scene spanning every output. Each output has its own
 pool of GBM scanout buffers at that connector's physical mode size: three
-buffers, or four when the output renders ahead (`DENIAL_RENDER_AHEAD`). The
+buffers, or four when the output renders ahead (`LARKS_RENDER_AHEAD`). The
 pools prefer XRGB2101010 and keep XRGB8888 for planes or renderers without it;
 cross-device transfers stay 8-bit. Flutter renders each output's part of the
 scene into that output's own buffer, so outputs are clocked and
@@ -70,28 +70,28 @@ backpressured independently. Output views are composed from retained slices
 A build without the Flutter feature allocates one desktop-wide atlas instead,
 with each CRTC scanning a distinct source rectangle of it.
 
-Denial's Flutter engine is a Slimpeller build: it runs Impeller GLES, while
+Larks's Flutter engine is a Slimpeller build: it runs Impeller GLES, while
 Skia's Ganesh and Graphite renderers are disabled at engine-generation time.
 The locked engine fork connects Impeller directly to the rotating
 compositor-owned FBOs, preserves each buffer's damage, and keeps external
 client textures alive through native GPU fences.
 
 Atomic presentation synchronization lives in the in-tree
-`denial_core::volition` library module at `compositor/src/volition/`. Volition
+`larks_core::volition` library module at `compositor/src/volition/`. Volition
 owns the DRM file descriptor, reusable plane commits, and alternating KMS
-lookahead lanes. Denial's output scheduler remains the caller: it chooses the
+lookahead lanes. Larks's output scheduler remains the caller: it chooses the
 frame, retains buffer ownership through page-flip completion, and handles
 Flutter, Wayland, DPMS, and screenshot policy.
 
 Topology changes are validated atomically before allocation. Scanout axes
 above 16,384 pixels and pools above 1 GiB in total are rejected; unsupported
 layouts fail explicitly instead of presenting corrupt state. The compositor
-captures and pins the pre-Denial KMS state before the first modeset and restores
+captures and pins the pre-Larks KMS state before the first modeset and restores
 it on normal finite or session teardown.
 
 ## Client surfaces
 
-Smithay owns Wayland buffer admission and protocol state. Denial imports
+Smithay owns Wayland buffer admission and protocol state. Larks imports
 DMA-BUF or SHM content into EGL textures, publishes a complete ordered surface
 tree to Flutter, and keeps sampled generations alive until GPU and presentation
 ownership permit release. Intermediate metadata may be coalesced, but client
@@ -117,24 +117,24 @@ mapped (perceptual intent) or clipped (relative intent) and encoded again. The
 deprecated `srgb` transfer function is read as gamma 2.2, which is what sRGB
 displays show; `compound_power_2_4` keeps its piecewise curve.
 
-A display whose EDID offers PQ can show HDR (`denialctl color hdr OUTPUT on
+A display whose EDID offers PQ can show HDR (`larksctl color hdr OUTPUT on
 [WHITE]`). Its connector then receives BT.2020 colorimetry and HDR static
 metadata with the display's own primaries and luminance, and its scene is half
 float. The scene becomes extended: SDR white stays 1.0 and highlights reach
 the display's peak over the chosen SDR white, so tagged HDR content is mapped
 to that headroom instead of SDR. Impeller's layers and filters turn half float
-with it (`--denial-float-color`), and the copy to scanout encodes BT.2100 PQ.
+with it (`--larks-float-color`), and the copy to scanout encodes BT.2100 PQ.
 That output advertises BT.2020 and PQ, with the SDR white as reference
 luminance. Some displays show a PQ signal stated as BT.2020 with sRGB primaries;
 `srgb` after the white sends them sRGB values, and the output advertises sRGB
 and PQ. The connector's
-previous colorimetry and metadata return when Denial exits.
+previous colorimetry and metadata return when Larks exits.
 
 Synchronized surface trees preserve per-surface `wp_alpha_modifier_v1` state
 and all eight Wayland buffer orientations. Opacity changes publish with the
 parent transaction even when the child keeps its buffer. Flutter applies
 orientation after buffer-coordinate cropping and swaps layout dimensions for
-quarter turns. Droidloom can therefore supply original Android layers as
+quarter turns. LarksDroid can therefore supply original Android layers as
 ordinary subsurfaces instead of flattening every supported task in Android.
 
 ## Input
@@ -161,7 +161,7 @@ four fingers toward a window's center does not count as closing it.
 - client hits are transformed and delivered through the Wayland seat;
 - clients that bind `zwp_input_timestamps_manager_v1` receive libinput's
   microsecond time before each key, pointer motion, button and axis, and touch
-  down, motion and up; events Denial makes itself carry the current monotonic
+  down, motion and up; events Larks makes itself carry the current monotonic
   time at millisecond precision;
 - graphics tablets are advertised through `zwp_tablet_manager_v2`; tool
   proximity, motion, pressure, distance, tilt, rotation, wheel, tip and button
@@ -201,8 +201,8 @@ v3](protocol/text-input-v3.md).
 ## Settings
 
 Rust is the persistence authority for the versioned, pretty-printed settings
-document at `$XDG_CONFIG_HOME/denial/settings.json` (or
-`$HOME/.config/denial/settings.json`). It migrates older documents, protects
+document at `$XDG_CONFIG_HOME/larks/settings.json` (or
+`$HOME/.config/larks/settings.json`). It migrates older documents, protects
 native-owned sections, revision-checks every mutation, and persists through a
 mode-`0600` temporary file plus atomic rename. It watches the containing
 directory so editors that replace the file atomically are supported. A valid
@@ -211,8 +211,8 @@ runtime state, and published like a Settings application change. Invalid edits
 remain on disk while the last known-good configuration stays active; deleting
 the file restores and recreates the defaults.
 
-Settings runs as a separate Flutter Wayland process (`denial-settings`). It
-owns only its application widget tree and talks to `deniald` through control
+Settings runs as a separate Flutter Wayland process (`larks-settings`). It
+owns only its application widget tree and talks to `larksd` through control
 protocol v1 for settings, outputs, keyboard, touchpad, shortcuts, audio,
 brightness, and UI-development state. It therefore has its own UI/raster
 threads and cannot add build, layout, paint, or raster work to the compositor's
@@ -222,7 +222,7 @@ Settings window. Settings launch actions always target the standalone Linux
 application; there is no embedded Settings registration or environment fallback.
 
 Appearance intent lives beside the other shell-owned appearance settings. The
-same committed value selects Denial's semantic light/dark palette and is
+same committed value selects Larks's semantic light/dark palette and is
 published to ordinary applications through the desktop Settings portal:
 
 ```json
@@ -235,7 +235,7 @@ published to ordinary applications through the desktop Settings portal:
 ```
 
 `preferDark` and `preferLight` map to portal values 1 and 2. `noPreference`
-maps to 0 while Denial itself retains its canonical dark fallback, because a
+maps to 0 while Larks itself retains its canonical dark fallback, because a
 rendered shell always needs a concrete palette. Fresh and migrated documents
 use `preferDark`, preserving the established shell and giving applications an
 explicit dark preference.
@@ -292,7 +292,7 @@ Touchpad preferences live in the native-owned `touchpad` section:
 }
 ```
 
-Denial applies the device preferences through libinput when a touchpad appears
+Larks applies the device preferences through libinput when a touchpad appears
 and on every live update. The scrolling-layout swipe factor instead scales only
 the compositor-owned continuous three-finger gesture, including its release
 projection; it does not affect two-finger content scrolling or shortcut swipes.
@@ -301,37 +301,37 @@ no suitable hardware is connected.
 
 ## Desktop portal
 
-`denial-portal` owns
-`org.freedesktop.impl.portal.desktop.denial` and implements
+`larks-portal` owns
+`org.freedesktop.impl.portal.desktop.larks` and implements
 `org.freedesktop.impl.portal.Settings` and
 `org.freedesktop.impl.portal.Access` at
 `/org/freedesktop/portal/desktop`. Its authoritative appearance keys are
 `org.freedesktop.appearance/color-scheme` and `accent-color`; unknown keys
 return the standard portal `NotFound` error. Portal routing selects
-`denial;gtk` for Settings, so GTK remains the fallback for namespaces Denial
+`larks;gtk` for Settings, so GTK remains the fallback for namespaces Larks
 does not own.
 
 Access asks the user whether an app may have something and returns the
 answer; callers keep it. Each request starts the Polkit dialog bundle in its
 access mode as a centered overlay, over a private socket described in
-`compositor/denial-portal/src/access.rs`. A boolean choice named `remember`
+`compositor/larks-portal/src/access.rs`. A boolean choice named `remember`
 becomes once-or-always buttons for both answers: "Always allow", "Allow once",
-"Never allow" and "Decline once". Its value is reported with a denial too,
+"Never allow" and "Decline once". Its value is reported with a larks too,
 where `true` means "never". The request handle exports
 `org.freedesktop.impl.portal.Request`, whose `Close` withdraws the dialog.
 
 ### Keyboard shortcuts inhibition
 
-deniald serves `zwp_keyboard_shortcuts_inhibit_manager_v1`. An inhibitor is
+larksd serves `zwp_keyboard_shortcuts_inhibit_manager_v1`. An inhibitor is
 active only while its surface has keyboard focus and its app is allowed. The
-first time an app asks, deniald calls Access off the compositor thread. The
-portal permission store keeps each app's answer in table `denial`, entry
+first time an app asks, larksd calls Access off the compositor thread. The
+portal permission store keeps each app's answer in table `larks`, entry
 `shortcuts-inhibit`, by app ID: `yes` for "Always allow", `no` for "Never
 allow", and `ask` for an app that was asked. "Allow once" and "Decline once"
 last while the app stays connected. Settings > Permissions lists the asked apps
-and changes their stored answers; deniald follows the store's `Changed` signal
+and changes their stored answers; larksd follows the store's `Changed` signal
 and asks again an app whose stored answer changed. While an inhibitor is
-active, keys go to the app even when they would trigger a Denial shortcut,
+active, keys go to the app even when they would trigger a Larks shortcut,
 except the pointer release shortcut, VT switching, the emergency exit and the
 volume and brightness keys. The shortcut engine still observes every key, and
 each release goes where its press went. The pointer release shortcut also
@@ -339,25 +339,25 @@ deactivates the inhibitor until the app is focused again.
 
 The compositor publishes complete, revisioned `DesktopThemeSnapshot` records
 over a mode-`0600`, same-user `SOCK_SEQPACKET` endpoint at
-`$XDG_RUNTIME_DIR/denial/portal.sock`. This is a private bounded protocol, not
+`$XDG_RUNTIME_DIR/larks/portal.sock`. This is a private bounded protocol, not
 the public control socket. The compositor's event loop only replaces a cached
 snapshot and wakes a worker; it never waits for D-Bus or the helper. The
 embedded Flutter shell is the sole source of resolved accent state because it
 owns wallpaper extraction. The portal worker atomically caches the last
-resolved accent under `$XDG_STATE_HOME/denial`, avoiding a fallback-color flash
+resolved accent under `$XDG_STATE_HOME/larks`, avoiding a fallback-color flash
 on restart without adding frame-loop I/O. The helper connects and receives its
 initial snapshot before claiming its bus name, ignores stale revisions, and
-emits `SettingChanged` only for values that changed. It exits when `deniald`
+emits `SettingChanged` only for values that changed. It exits when `larksd`
 disconnects.
 
-Neither Flutter nor `denial-portal` reads or writes the settings file. That
+Neither Flutter nor `larks-portal` reads or writes the settings file. That
 keeps validation, migration, persistence, effective brightness, and portal
 publication under one native settings authority.
 
 ## Platform bridge
 
 Structured compositor traffic uses the checked-in FlatBuffers schema in
-`protocol/denial.fbs`. Generated Dart and Rust code is versioned in the
+`protocol/larks.fbs`. Generated Dart and Rust code is versioned in the
 repository. Small high-frequency or service commands use bounded binary
 packets. The versioned settings JSON is carried only as a bounded string
 inside revisioned FlatBuffers transactions; it is never an unframed channel
@@ -373,8 +373,8 @@ native connections rather than command-line utilities.
 
 ## External control
 
-`deniald` exposes one mode-`0600` Unix socket below the user's runtime
-directory. `denialctl` uses its versioned request/response protocol for native
+`larksd` exposes one mode-`0600` Unix socket below the user's runtime
+directory. `larksctl` uses its versioned request/response protocol for native
 status, output inspection, Flutter runtime changes, and packaged-shell
 recovery. Display clients use the same transport for complete transactional
 output configurations.
@@ -384,24 +384,24 @@ request, queues mutations onto the compositor event loop, and returns the
 authoritative result. UI lifecycle commands enter the native controller
 directly, so restoring the packaged shell does not require the current Flutter
 code to render or answer a platform message. See the
-[control protocol](protocol/control-v1.md) and [`denialctl`](DENIALCTL.md)
+[control protocol](protocol/control-v1.md) and [`larksctl`](LARKSCTL.md)
 reference.
 
 ## Source and build boundaries
 
 Project-owned native code lives in `compositor/`; the shell lives in
 `dart_shell/`; and the shared ABI lives in `protocol/`. Flutter and Skia
-changes required by Denial live in the exact fork commits recorded by
+changes required by Larks live in the exact fork commits recorded by
 `prebuilt/flutter-engine/SOURCE_LOCK.json`.
 
 The canonical editable local forks are
-`/mnt/exty/denial-flutter-fork-3.44.7` and
-`/mnt/exty/denial-skia-fork-3.44.7`; the Flutter tree's nested Skia path
+`/mnt/exty/larks-flutter-fork-3.44.7` and
+`/mnt/exty/larks-skia-fork-3.44.7`; the Flutter tree's nested Skia path
 resolves to the latter. Cache-managed Flutter or Skia checkouts are build-only
 projections of the immutable source lock and must never receive source edits.
 CI validates or provisions the exact locked sources without inheriting a
 developer checkout. Build output, verified caches, and fetched toolchains live
-outside the Denial checkout when using `tools/denial-pc`.
+outside the Larks checkout when using `tools/larks-pc`.
 
 ## Invariants
 

@@ -1,11 +1,11 @@
-//! Denial environment-variable compatibility helpers.
+//! Larks environment-variable compatibility helpers.
 
 use std::env::{self, VarError};
 
-const CANONICAL_PREFIX: &str = "DENIAL_";
+const CANONICAL_PREFIX: &str = "LARKS_";
 const LEGACY_PREFIX: &str = "DENIA_";
 
-/// Read a canonical `DENIAL_*` variable with its transitional `DENIA_*`
+/// Read a canonical `LARKS_*` variable with its transitional `DENIA_*`
 /// spelling as a fallback.
 pub fn var(name: &str) -> Result<String, VarError> {
     match env::var(name) {
@@ -16,7 +16,7 @@ pub fn var(name: &str) -> Result<String, VarError> {
     }
 }
 
-/// Read a Denial boolean flag. The canonical spelling takes precedence.
+/// Read a Larks boolean flag. The canonical spelling takes precedence.
 pub fn flag(name: &str) -> bool {
     var(name).is_ok_and(|value| parse_flag(&value))
 }

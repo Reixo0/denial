@@ -91,25 +91,25 @@
       "source": "hosted",
       "version": "0.7.15"
     },
-    "denial_flutter_sdk": {
+    "larks_flutter_sdk": {
       "dependency": "direct main",
       "description": {
-        "path": "../packages/denial_flutter_sdk",
+        "path": "../packages/larks_flutter_sdk",
         "relative": true
       },
       "source": "path",
       "version": "0.0.0"
     },
-    "denial_sdk": {
+    "larks_sdk": {
       "dependency": "direct main",
       "description": {
-        "path": "../packages/denial_sdk",
+        "path": "../packages/larks_sdk",
         "relative": true
       },
       "source": "path",
       "version": "0.0.0"
     },
-    "denial_wire_protocol": {
+    "larks_wire_protocol": {
       "dependency": "transitive",
       "description": {
         "path": "../protocol/generated/dart",

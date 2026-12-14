@@ -1,4 +1,4 @@
-import 'package:denial_flutter_sdk/src/state/display_brightness_model.dart'
+import 'package:larks_flutter_sdk/src/state/display_brightness_model.dart'
     show DisplayBrightnessModel;
 
 // Compile with the pinned SDK, then run the resulting AOT executable:
@@ -6,7 +6,7 @@ import 'package:denial_flutter_sdk/src/state/display_brightness_model.dart'
 // /tmp/brightness-bench
 import 'dart:io';
 
-import 'package:denial_flutter_sdk/state.dart';
+import 'package:larks_flutter_sdk/state.dart';
 
 int _checksum = 0;
 void main() {

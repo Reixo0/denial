@@ -43,7 +43,7 @@ class AgentNotice {
   final String text;
 }
 
-/// Schema-1 client of `denial-polkit-agent`.
+/// Schema-1 client of `larks-polkit-agent`.
 ///
 /// Deliberately thin: authentication policy, attempts and the conversation are
 /// owned by Rust. This relays replies and exposes state for presentation only.
@@ -81,10 +81,10 @@ class AgentSession extends ChangeNotifier {
 
   Future<void> connect() async {
     try {
-      final path = Platform.environment['DENIAL_POLKIT_SOCKET'];
-      final token = Platform.environment['DENIAL_POLKIT_TOKEN'];
+      final path = Platform.environment['LARKS_POLKIT_SOCKET'];
+      final token = Platform.environment['LARKS_POLKIT_TOKEN'];
       if (path == null || token == null) {
-        throw StateError('Start this dialog through denial-polkit-agent.');
+        throw StateError('Start this dialog through larks-polkit-agent.');
       }
       final connection = await Socket.connect(
         InternetAddress(path, type: InternetAddressType.unix),

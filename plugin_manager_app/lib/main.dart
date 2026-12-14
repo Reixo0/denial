@@ -1,12 +1,12 @@
-import 'package:denial_flutter_sdk/localization.dart';
-import 'package:denial_flutter_sdk/settings.dart';
-import 'package:denial_flutter_sdk/materials.dart';
+import 'package:larks_flutter_sdk/localization.dart';
+import 'package:larks_flutter_sdk/settings.dart';
+import 'package:larks_flutter_sdk/materials.dart';
 
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:denial_flutter_sdk/theme.dart';
+import 'package:larks_flutter_sdk/theme.dart';
 import 'package:flutter/material.dart';
 
 import 'manager.dart';
@@ -39,7 +39,7 @@ class _PluginManagerAppState extends State<PluginManagerApp> {
     final config =
         Platform.environment['XDG_CONFIG_HOME'] ??
         '${Platform.environment['HOME']}/.config';
-    preferences = File('$config/denial/settings.json');
+    preferences = File('$config/larks/settings.json');
     unawaited(readAppearance());
     // Watch the directory: Settings publishes updates by replacing the file.
     if (preferences.parent.existsSync()) {
@@ -67,7 +67,7 @@ class _PluginManagerAppState extends State<PluginManagerApp> {
         orElse: () => ShellTransparencyMode.glass,
       );
       // Application materials resolve content and sidebar appearances according
-      // to the background they sample, using Denial's shared SDK policy.
+      // to the background they sample, using Larks's shared SDK policy.
       final light = appearance['colorSchemePreference'] == 'preferLight';
       final colors = light ? ShellColorScheme.light : ShellColorScheme.dark;
       final custom = appearance['customAccentColor'];
@@ -114,7 +114,7 @@ class _PluginManagerAppState extends State<PluginManagerApp> {
   }
 
   ThemeData get materialTheme =>
-      DenialApplicationTheme.fromShell(theme).materialTheme;
+      LarksApplicationTheme.fromShell(theme).materialTheme;
 
   @override
   Widget build(BuildContext context) => ShellTheme(

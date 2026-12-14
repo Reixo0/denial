@@ -49,12 +49,12 @@ int main(int argc, char **argv) {
   void *library = dlopen(argv[1], RTLD_NOW | RTLD_LOCAL);
   if (library == NULL) fail(dlerror());
   const char *extensions[] = {
-      "DenialFlutterEngineRequestFrameForExternalTextures",
-      "DenialFlutterEngineScheduleFrameForExternalTextures",
-      "DenialFlutterEngineRenderOutputs",
-      "DenialFlutterEngineSetRenderOutputs",
-      "DenialFlutterEngineSetExternalTextureGlStateCallback",
-      "DenialFlutterEngineSetExternalTexturePresentationCallback",
+      "LarksFlutterEngineRequestFrameForExternalTextures",
+      "LarksFlutterEngineScheduleFrameForExternalTextures",
+      "LarksFlutterEngineRenderOutputs",
+      "LarksFlutterEngineSetRenderOutputs",
+      "LarksFlutterEngineSetExternalTextureGlStateCallback",
+      "LarksFlutterEngineSetExternalTexturePresentationCallback",
   };
   for (size_t i = 0; i < sizeof(extensions) / sizeof(extensions[0]); ++i)
     symbol(library, extensions[i]);
@@ -91,7 +91,7 @@ int main(int argc, char **argv) {
   FlutterEngineAOTData aot = NULL;
   if (table.CreateAOTData(&source, &aot) != kSuccess || aot == NULL)
     fail("AOT data loading failed");
-  puts("Flutter and Denial ABI and AOT data loading: passed");
+  puts("Flutter and Larks ABI and AOT data loading: passed");
 
   if (argc == 5) {
     void *driver = dlopen(argv[4], RTLD_NOW | RTLD_LOCAL);

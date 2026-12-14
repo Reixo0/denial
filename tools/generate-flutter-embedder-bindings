@@ -42,8 +42,8 @@ trap 'rm -rf -- "$TMP"' EXIT
 HEADER="$TMP/embedder.h"
 GENERATED="$TMP/sys.rs"
 
-if [[ -n "${DENIAL_FLUTTER_EMBEDDER_HEADER:-}" ]]; then
-    cp -- "$DENIAL_FLUTTER_EMBEDDER_HEADER" "$HEADER"
+if [[ -n "${LARKS_FLUTTER_EMBEDDER_HEADER:-}" ]]; then
+    cp -- "$LARKS_FLUTTER_EMBEDDER_HEADER" "$HEADER"
 else
     HEADER_URL="https://raw.githubusercontent.com/flutter/flutter/$FLUTTER_REVISION/engine/src/flutter/shell/platform/embedder/embedder.h"
     curl -fsSL -o "$HEADER" "$HEADER_URL"

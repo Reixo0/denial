@@ -50,7 +50,7 @@ class JobFeedback {
 }
 
 String failureCause(String error) {
-  const prefix = 'denial-plugins: ';
+  const prefix = 'larks-plugins: ';
   final marker = error.lastIndexOf(prefix);
   if (marker >= 0) return error.substring(marker + prefix.length).trim();
   return error
@@ -59,7 +59,7 @@ String failureCause(String error) {
 }
 
 String legacyBuildLog(String error) {
-  final marker = error.lastIndexOf('denial-plugins: ');
+  final marker = error.lastIndexOf('larks-plugins: ');
   return marker < 0
       ? ''
       : error
@@ -90,7 +90,7 @@ FailureKind failureKind(String error) {
   if (error.contains('plugin bundle needs a different engine')) {
     return FailureKind.engine;
   }
-  if (error.contains('plugin bundle source does not match installed Denial')) {
+  if (error.contains('plugin bundle source does not match installed Larks')) {
     return FailureKind.version;
   }
   if (error.contains("before applying.") ||

@@ -1,5 +1,5 @@
 // Reference implementation retained for differential tests and benchmarks.
-import 'package:denial_flutter_sdk/system_services.dart';
+import 'package:larks_flutter_sdk/system_services.dart';
 
 WifiNetwork legacyCopyWifiNetwork(
   WifiNetwork source, {

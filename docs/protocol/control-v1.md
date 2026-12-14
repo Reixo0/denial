@@ -1,18 +1,18 @@
-# Denial control protocol v1
+# Larks control protocol v1
 
-Denial exposes a compositor-owned API for display settings clients and
-shell-independent runtime control. It is intentionally a Denial protocol:
+Larks exposes a compositor-owned API for display settings clients and
+shell-independent runtime control. It is intentionally a Larks protocol:
 clients must not pretend that the compositor is Sway, Hyprland, or Niri.
 
 ## Discovery and transport
 
-`deniald` creates a Unix stream socket at:
+`larksd` creates a Unix stream socket at:
 
 ```text
-$XDG_RUNTIME_DIR/denial/control.sock
+$XDG_RUNTIME_DIR/larks/control.sock
 ```
 
-It exports the absolute path as `DENIAL_SOCKET` both to applications launched
+It exports the absolute path as `LARKS_SOCKET` both to applications launched
 by the Flutter shell and to the systemd/D-Bus activation environments.
 The socket directory and socket are mode `0700` and `0600`, respectively.
 
@@ -96,7 +96,7 @@ available for presenting a useful re-enable configuration.
 `serial` changes whenever the public connector or output state changes. It is
 local to the running compositor and must be treated as opaque.
 
-`monitor_id` is the stable numeric identity used by Denial's display-layout
+`monitor_id` is the stable numeric identity used by Larks's display-layout
 and brightness APIs for that connector during the compositor lifetime.
 
 ## Apply a complete configuration
@@ -197,7 +197,7 @@ changes therefore do not depend on the primary plane's DRM rotation property,
 do not change the modeset, and retain the existing buffer pool and modifier.
 
 Mode, position, scale, enable state, and adaptive sync are staged through
-Denial's topology transaction. If connector identities, modes, and adaptive
+Larks's topology transaction. If connector identities, modes, and adaptive
 sync are unchanged, logical geometry is updated in place and the resident
 Flutter output pools are reused. Hardware changes allocate candidate output
 pools, render them, perform KMS `TEST_ONLY`, commit all active CRTCs, wait for
@@ -206,13 +206,13 @@ success. Failures before finalization restore the previous scanout. DPMS
 changes follow that topology commit; the returned `powered` fields are the
 authoritative result.
 
-The `persistent` capability is true when `deniald` was started with
+The `persistent` capability is true when `larksd` was started with
 `--output-config PATH`. A request with `persistent: false` changes only the
-running compositor. With `persistent: true`, Denial prepares and syncs a
+running compositor. With `persistent: true`, Larks prepares and syncs a
 replacement for that file before touching KMS, then atomically renames it over
 the unchanged original only after the runtime transaction succeeds. For a
 timed transaction, the rename is deferred until `outputs.confirm`; rollback
-drops the prepared replacement. Denial owns this write; clients must not edit
+drops the prepared replacement. Larks owns this write; clients must not edit
 the file themselves.
 
 The persistent form stores position, exact mode and millihertz refresh, scale,
@@ -228,15 +228,15 @@ mode=NAME,WIDTH,HEIGHT,REFRESH_MILLIHZ
 scale=NAME,SCALE
 ```
 
-For example, `mode=eDP-1,1920,1080,60000` selects 1920×1080 at 60 Hz. Denial
+For example, `mode=eDP-1,1920,1080,60000` selects 1920×1080 at 60 Hz. Larks
 writes and documents exact-mode refresh rates in millihertz, but accepts values
 below `10000` as hertz when reading hand-written configurations. If the exact
-requested refresh is unavailable, Denial uses the closest refresh advertised
+requested refresh is unavailable, Larks uses the closest refresh advertised
 for the requested resolution. The legacy combined `NAME=X,Y[,REFRESH_HZ]`
 syntax remains accepted for existing configurations; its optional refresh
 field is expressed in integer hertz.
 
-Denial rejects symlinked or concurrently edited targets. If the final
+Larks rejects symlinked or concurrently edited targets. If the final
 filesystem commit fails after the KMS transaction has already succeeded, the
 request returns `persistence_failed`; the runtime state is still published and
 the client should query it again.
@@ -251,7 +251,7 @@ for mutations, after the native live update and persistent commit succeed.
 
 | Method | Parameters | Result or effect |
 | --- | --- | --- |
-| `denial.version` | none | `{"version":"…","build":"…"}`: the installed release version, or the build identity for source and candidate builds, and that build identity |
+| `larks.version` | none | `{"version":"…","build":"…"}`: the installed release version, or the build identity for source and candidate builds, and that build identity |
 | `settings.document.get` | none | Current document string and revision |
 | `settings.document.apply` | `{"expected_revision":3,"document":"{...}"}` | Replace shell-owned settings and return the committed document |
 | `settings.keyboard.get` | none | Layouts, XKB options, repeat settings, active layout, and revision |
@@ -272,10 +272,10 @@ to the embedded shell so desktop policy changes take effect without coupling
 the Settings process to the shell render tree. For schema 10,
 `appearance.colorSchemePreference` is `preferDark`, `preferLight`, or
 `noPreference`. Only the authoritative committed value is published to the
-private `denial-portal` snapshot channel; an optimistic Settings preview never
+private `larks-portal` snapshot channel; an optimistic Settings preview never
 changes the application portal preference.
 
-`deniald` also watches `settings.json` for direct editor saves. A valid external
+`larksd` also watches `settings.json` for direct editor saves. A valid external
 document is normalized to the next authoritative revision and enters the same
 publication path, so subscribed clients receive it and any pending client
 revision becomes stale. Invalid external documents remain on disk for
@@ -296,7 +296,7 @@ locked.
 
 ## Audio and brightness
 
-System controls remain owned by Denial's persistent native PulseAudio and
+System controls remain owned by Larks's persistent native PulseAudio and
 brightness workers. Socket requests enqueue bounded worker commands; reads
 wait for the matching worker event while compositor frame dispatch continues.
 
@@ -315,10 +315,10 @@ Percent values are integers from 0 through 100. System-control methods are
 rejected while the secure session is locked.
 
 Software dimming multiplies the output's DRM CRTC gamma ramp, after any
-external gamma-control ramp, and therefore does not modify pixels in Denial's
+external gamma-control ramp, and therefore does not modify pixels in Larks's
 capture buffers. A read returns `supported: false` when the active CRTC has no
 usable `GAMMA_LUT`; a set then returns `unavailable`. The setting is runtime
-state and Denial restores the inherited CRTC gamma blob during shutdown.
+state and Larks restores the inherited CRTC gamma blob during shutdown.
 
 ## Flutter UI lifecycle and recovery
 
@@ -354,7 +354,7 @@ distinguish an accepted transition from an older state snapshot.
 
 `ui.get` also returns query-only `output_frame_delivery` telemetry. It is
 `{"enabled": false}` by default. Starting the compositor with
-`DENIAL_OUTPUT_FRAME_TRACE=1` enables a bounded history of 4096 terminal native
+`LARKS_OUTPUT_FRAME_TRACE=1` enables a bounded history of 4096 terminal native
 output generations and separate pending generations. Rows carry a unique
 ready-fence-token ID, output/pool/slot and logical tick identity, raster broker
 transaction, output-ready and observed GPU-fence times, queue/submission times,
@@ -374,11 +374,11 @@ observation by the main loop, and repeated KMS sequences remain ambiguous.
 Runtime replacement methods acknowledge the requested transition before the
 engine replacement completes. Clients which need completion semantics should
 poll `ui.get` until `operation` is `idle` and `active_mode` matches the
-requested mode. `denialctl` does this by default.
+requested mode. `larksctl` does this by default.
 
 Unsupported actions and invalid workspaces return the `rejected` error. A
 failure while starting JIT or a custom shell is represented in `ui.get`;
-Denial attempts to restore `official_optimized` without ending the Wayland
+Larks attempts to restore `official_optimized` without ending the Wayland
 session.
 
 ## Errors
@@ -407,11 +407,11 @@ replay edits against the new hardware state.
 
 ## `nwg-displays` backend mapping
 
-An upstream Denial backend can use Python's standard `socket` and `json`
+An upstream Larks backend can use Python's standard `socket` and `json`
 modules; it needs no i3 IPC dependency and should select this backend when
-`DENIAL_SOCKET` is present.
+`LARKS_SOCKET` is present.
 
-| `nwg-displays` field | Denial v1 source |
+| `nwg-displays` field | Larks v1 source |
 | --- | --- |
 | `active` | `enabled` |
 | `dpms` | `powered` |
@@ -421,16 +421,16 @@ modules; it needs no i3 IPC dependency and should select this backend when
 | `physical-width`, `physical-height` | `current_mode.width`, `.height`; use the first advertised mode while disabled |
 | `transform` | `transform` |
 | `scale` | `scale` |
-| `scale_filter` | `None` (Denial exposes no selectable filter) |
+| `scale_filter` | `None` (Larks exposes no selectable filter) |
 | `refresh` | `current_mode.refresh_millihz / 1000.0` |
 | `modes` | `modes`, preserving millihertz internally |
 | `adaptive_sync_status` | `"enabled"` when `adaptive_sync`, otherwise `"disabled"` |
-| `focused` | false; it is not used by the Denial backend |
+| `focused` | false; it is not used by the Larks backend |
 | `mirror` | empty string; capability is false |
 | `ten_bit` | false; capability is false |
 | `monitor` | match `Gdk.Monitor` by logical position |
 
-`list_outputs_activity()` maps connector names to `enabled`. The Denial apply
+`list_outputs_activity()` maps connector names to `enabled`. The Larks apply
 branch should send one `outputs.apply` transaction rather than write a Sway,
 Hyprland, or Niri configuration file. Position-based GDK monitor matching,
 already used by the Niri backend, avoids relying on connector enumeration
@@ -497,7 +497,7 @@ editor sends false while a control moves and true on release.
 `color.tune.prepare` readies the desktop for live grading: it gives the desktop
 a look that stays until the compositor restarts, so later grades only repaint.
 It answers `{"ready":true}`, or `{"ready":false}` when that rebuilt the outputs
-and restarts the shell; the compositor then runs the `denial_desktop.colorTuning`
+and restarts the shell; the compositor then runs the `larks_desktop.colorTuning`
 plugin action once the new shell publishes it. `color.tune.open` runs that
 action now.
 
@@ -514,6 +514,6 @@ inside the normal binding `target`. Add/update/validate retain a valid ID even
 when its provider is unavailable; unavailable targets are not dispatched.
 
 Native `supported_actions` no longer advertises legacy `openApplications`.
-Schema 11 migrates saved uses to `denial_launcher.openApplications`; new default
+Schema 11 migrates saved uses to `larks_launcher.openApplications`; new default
 bindings use that plugin target. `ui status` advertises the generic bridge as
 `pluginActionsV1` in `capabilities`.

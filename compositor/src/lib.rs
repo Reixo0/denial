@@ -14,22 +14,22 @@ pub mod volition;
 
 /// The identity compiled into a candidate binary.
 ///
-/// Public release versions are deliberately not compiled into Denial. A
+/// Public release versions are deliberately not compiled into Larks. A
 /// production candidate is built on `main` before its version tag exists, then
 /// promotion installs the tag-derived version beside the unchanged binaries.
-pub const BUILD_IDENTITY: &str = match option_env!("DENIAL_BUILD_VERSION") {
+pub const BUILD_IDENTITY: &str = match option_env!("LARKS_BUILD_VERSION") {
     Some(version) => version,
     None => "development",
 };
 
 /// Flutter Engine generation accepted by this compositor build.
-pub const FLUTTER_ENGINE_ABI: &str = "3.47.5.denial1";
+pub const FLUTTER_ENGINE_ABI: &str = "3.47.5.larks1";
 
 static RUNTIME_VERSION: OnceLock<String> = OnceLock::new();
 
-/// Return the externally visible Denial version.
+/// Return the externally visible Larks version.
 ///
-/// Installed packages carry `share/denial/version` below the executable's
+/// Installed packages carry `share/larks/version` below the executable's
 /// prefix. Source and candidate binaries have no such file and report their
 /// compiled build identity instead.
 pub fn version() -> &'static str {
@@ -47,7 +47,7 @@ pub fn version() -> &'static str {
 fn installed_version_path() -> Option<PathBuf> {
     let executable = std::env::current_exe().ok()?;
     let prefix = executable.parent()?.parent()?;
-    Some(prefix.join("share/denial/version"))
+    Some(prefix.join("share/larks/version"))
 }
 
 fn valid_release_version(value: &str) -> bool {

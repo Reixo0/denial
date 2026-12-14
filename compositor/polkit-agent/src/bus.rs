@@ -337,7 +337,7 @@ pub fn run(
             && message.contains("An authentication agent already exists"))
         {
             eprintln!(
-                "denial-polkit-agent: warning: another PolicyKit authentication agent is already \
+                "larks-polkit-agent: warning: another PolicyKit authentication agent is already \
                  registered for this session; leaving it in charge"
             );
             let _ = events.send(Event::Exit(None));
@@ -345,7 +345,7 @@ pub fn run(
         }
         return Err(error.into());
     }
-    eprintln!("denial-polkit-agent: registered for the current login session");
+    eprintln!("larks-polkit-agent: registered for the current login session");
     // Check again only when the authority's owner or the session's lock or
     // activity changes. Subscribe before the first check so no change is missed.
     let (wake, woken) = channel();

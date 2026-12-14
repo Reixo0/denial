@@ -1,5 +1,5 @@
-import 'package:denial_flutter_sdk/localization.dart';
-import 'package:denial_flutter_sdk/materials.dart';
+import 'package:larks_flutter_sdk/localization.dart';
+import 'package:larks_flutter_sdk/materials.dart';
 import 'package:flutter/material.dart';
 
 import 'localized_feedback.dart';
@@ -501,7 +501,7 @@ class ApplyBar extends StatelessWidget {
                 const SizedBox(height: 14),
                 LinearProgressIndicator(
                   minHeight: 4,
-                  borderRadius: DenialSurfaceGeometry.borderRadiusOf(
+                  borderRadius: LarksSurfaceGeometry.borderRadiusOf(
                     context,
                     inset: 24,
                   ),
@@ -709,7 +709,7 @@ class PluginCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       official
-                          ? context.l10n.pluginsByDenial
+                          ? context.l10n.pluginsByLarks
                           : context.l10n.pluginsCommunityPlugin,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: context.applicationColors.secondary,

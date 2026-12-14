@@ -42,7 +42,7 @@ measurements. `clip-records.json`, `first-pass-records.json`, their summaries,
 and `summarize-clip-scissors.py` retain the rounded-clip and preparation-pass
 evidence. Raw perf data, probe scripts and the matching unstripped engine are
 kept outside the checkout in
-`/home/logix/.cache/denial/benchmarks/no-effects-56628c5d/`. The first clip attempt
+`/home/logix/.cache/larks/benchmarks/no-effects-56628c5d/`. The first clip attempt
 stalled when the panel slept and is excluded; the completed capture followed
 the user's wake confirmation. No visual validation was performed by the agent.
 
@@ -55,10 +55,10 @@ Each sample creates, reads and deletes two query objects. Matching audit setting
 control this variable between experiments, but draw reduction also reduces audit
 work. The production benefit with auditing off has not yet been measured.
 
-At the user's request, `/etc/denial/session.conf` was changed to
+At the user's request, `/etc/larks/session.conf` was changed to
 `export DENIA_RENDER_AUDIT=0` on `.188`. Its previous configuration is saved as
-`/etc/denial/session.conf.before-audit-off-20260905-005305`. After restarting
-`greetd.service`, the replacement Denial process is PID **27244**, started at
+`/etc/larks/session.conf.before-audit-off-20260905-005305`. After restarting
+`greetd.service`, the replacement Larks process is PID **27244**, started at
 00:56:50 CEST on September 5. Its actual process environment contains `0`, its
 compositor/engine/AOT hashes match the baseline, and its benchmark status endpoint
 is available and idle. No render-audit entries were present in its journal at

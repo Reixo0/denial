@@ -44,7 +44,7 @@ def main():
         (instance / 'buffer_size_kb').write_text(str(args.buffer_kib))
         (instance / 'trace_clock').write_text('mono')
         assert '[mono]' in (instance / 'trace_clock').read_text()
-        predicates = ['comm ~ "denial*"', 'comm ~ "io.flutter*"',
+        predicates = ['comm ~ "larks*"', 'comm ~ "io.flutter*"',
                       'comm == "volition-kms"', 'comm == "healthd"']
         switching = ' || '.join(p.replace('comm', prefix + '_comm')
                                  for prefix in ('prev', 'next') for p in predicates)

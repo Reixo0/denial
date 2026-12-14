@@ -6,7 +6,7 @@ import 'package:dbus/dbus.dart';
 const _interface = 'org.freedesktop.Notifications';
 const _serviceName = 'org.freedesktop.Notifications';
 const _objectPath = '/org/freedesktop/Notifications';
-const _appName = 'Denial Notification Test';
+const _appName = 'Larks Notification Test';
 
 Future<void> main(List<String> arguments) async {
   final command = arguments.isEmpty ? 'help' : arguments.first;
@@ -82,7 +82,7 @@ Usage: tools/notification-test-client COMMAND [OPTION]
 Commands:
   info                 Print server identity and capabilities
   basic                Send a plain notification
-  battery [PERCENT]    Send a Denial low-battery warning (default: 15)
+  battery [PERCENT]    Send a Larks low-battery warning (default: 15)
   stack                Send three staggered, expiring notifications
   markup               Send body markup and a themed icon
   urgency              Send low, normal, and critical notifications
@@ -210,13 +210,13 @@ class NotificationTestClient {
     return notify(
       NotificationRequest(
         summary: 'A normal desktop notification',
-        body: 'Plain UTF-8 body text from the Denial test client. ✓',
+        body: 'Plain UTF-8 body text from the Larks test client. ✓',
         appIcon: 'dialog-information',
         expireTimeoutMs: 6000,
         hints: const {
           'urgency': DBusByte(1),
           'category': DBusString('device'),
-          'desktop-entry': DBusString('denial-notification-test'),
+          'desktop-entry': DBusString('larks-notification-test'),
         },
       ),
     );
@@ -226,7 +226,7 @@ class NotificationTestClient {
     final critical = capacity <= 10;
     return notify(
       NotificationRequest(
-        appName: 'Denial',
+        appName: 'Larks',
         summary: critical ? 'Critical battery' : 'Low battery',
         body: 'Battery is at $capacity%. Connect a charger.',
         appIcon: 'battery-caution-symbolic',
@@ -234,7 +234,7 @@ class NotificationTestClient {
         hints: <String, DBusValue>{
           'urgency': DBusByte(critical ? 2 : 1),
           'category': const DBusString('device.battery'),
-          'desktop-entry': const DBusString('denial'),
+          'desktop-entry': const DBusString('larks'),
         },
       ),
     );
@@ -259,7 +259,7 @@ class NotificationTestClient {
             hints: const {
               'urgency': DBusByte(1),
               'category': DBusString('test.stack'),
-              'desktop-entry': DBusString('denial-notification-test'),
+              'desktop-entry': DBusString('larks-notification-test'),
             },
           ),
         ),
@@ -370,7 +370,7 @@ class NotificationTestClient {
           'urgency': DBusByte(0),
           'category': DBusString('transfer'),
           'value': DBusInt32(0),
-          'x-canonical-private-synchronous': DBusString('denial-copy'),
+          'x-canonical-private-synchronous': DBusString('larks-copy'),
         },
       ),
     );
@@ -388,7 +388,7 @@ class NotificationTestClient {
             'urgency': const DBusByte(0),
             'category': const DBusString('transfer'),
             'value': DBusInt32(progress),
-            'x-canonical-private-synchronous': const DBusString('denial-copy'),
+            'x-canonical-private-synchronous': const DBusString('larks-copy'),
           },
         ),
       );
@@ -410,7 +410,7 @@ class NotificationTestClient {
           'urgency': DBusByte(1),
           'category': DBusString('transfer.complete'),
           'value': DBusInt32(100),
-          'x-canonical-private-synchronous': DBusString('denial-copy'),
+          'x-canonical-private-synchronous': DBusString('larks-copy'),
         },
       ),
     );
@@ -447,7 +447,7 @@ class NotificationTestClient {
           'category': DBusString('im.received'),
           'resident': DBusBoolean(true),
           'action-icons': DBusBoolean(false),
-          'desktop-entry': DBusString('denial-notification-test'),
+          'desktop-entry': DBusString('larks-notification-test'),
         },
       ),
     );

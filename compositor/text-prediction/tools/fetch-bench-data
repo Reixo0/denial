@@ -5,15 +5,15 @@
 #   tools/fetch-bench-data --force    fetch everything again
 #
 # prose/LANG/*.txt  Project Gutenberg books (public domain), headers
-#                 stripped, English and Italian: input for `denial-predict bench`.
+#                 stripped, English and Italian: input for `larks-predict bench`.
 # pairs/*.txt     known misspellings as typo->right lines: input for
-#                 `denial-predict pairs`. Wikipedia's list (CC BY-SA 4.0) and
+#                 `larks-predict pairs`. Wikipedia's list (CC BY-SA 4.0) and
 #                 Peter Norvig's spell-testset1/2 (from Roger Mitton's
 #                 Birkbeck corpus).
 # None of it is committed; the folder prints at the end.
 set -euo pipefail
 
-DATA=${DENIAL_PREDICTION_DATA:-${XDG_CACHE_HOME:-$HOME/.cache}/denial/text-prediction}
+DATA=${LARKS_PREDICTION_DATA:-${XDG_CACHE_HOME:-$HOME/.cache}/larks/text-prediction}
 FORCE=${1:-}
 mkdir -p -- "$DATA/prose/en" "$DATA/prose/it" "$DATA/pairs"
 

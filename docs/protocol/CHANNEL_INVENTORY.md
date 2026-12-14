@@ -1,31 +1,31 @@
-# Denial platform-channel inventory
+# Larks platform-channel inventory
 
-Custom `denial/*` channels use the encodings listed below. Framework-owned
+Custom `larks/*` channels use the encodings listed below. Framework-owned
 Flutter channels are outside this inventory.
 
 | Channel | Direction | Encoding | Purpose |
 | --- | --- | --- | --- |
-| `denial/wire/to_native` | Dart → native | FlatBuffers `DENW` | Input layout, window requests, OSK keys, notification commands, revisioned settings requests |
-| `denial/wire/to_flutter` | Native → Dart | FlatBuffers `DENW` or fixed `DENP` | Window/display state, actions, cursor state, notifications, settings state, ordered placement |
-| `denial/input_deck` | Dart → native | UTF-8 JSON, at most 1 KiB | Embedded-shell input display selection, raw evdev keys, relative motion, buttons, finger axes and touch-cancellation acknowledgements |
-| `denial/input_deck_state` | Native → Dart | UTF-8 JSON | Mapped touch outputs, availability, active reservation and current XKB key legends |
-| `denial/haptics` | Dart → native | 1 byte | Prewarm or tap through the optional hapticd system D-Bus service |
-| `denial/audio` | Dart → native | bounded fixed packet | Read/set default output and enumerate/control application streams |
-| `denial/audio_state` | Native → Dart | 5 bytes | Level and request serial |
-| `denial/audio_streams_state` | Native → Dart | bounded length-prefixed packet | Application stream identities, names, level, and mute state |
-| `denial/authentication` | Dart → native | bounded `DAUT` packet | Synchronize, lock, begin, respond to, or cancel a native PAM attempt |
-| `denial/authentication_state` | Native → Dart | bounded `DAUT` packet | Authoritative lock state, PAM prompts, results, retry cooldown, and advisory fingerprint feedback |
-| `denial/lock_frame` | Bidirectional | UTF-8 decimal token (`StringCodec`); `sync` query | Prepare a settled lock layout while KMS remains off, then acknowledge the current wake token after layout |
-| `denial/clipboard` | Dart → native → reply | bounded `DCLP` request / `DCLS` response | Search/read clipboard history and activate, pin, delete, clear, or pause it |
-| `denial/clipboard_state` | Native → Dart | bounded `DCLS` snapshot | Authoritative, lock-redacted clipboard-history metadata |
-| `denial/brightness` | Dart → native | little-endian `float64` | Absolute level for the output under the cursor |
-| `denial/brightness_state` | Native → Dart | monitor ID + level | Authoritative native brightness update |
-| `denial/idle_policy` | Dart → native | 32 bytes, version 4: flags (lock, display off, suspend, lock after screen off), suspend mode, power button action, `uint32` screen-off lock delay ms, then `uint64` lock, display-off and suspend timeouts ms (little-endian); versions 1–3 and a bare `uint64` display-off timeout still decode | Configure native idle locking, display power-off and suspend, and how long a dark screen stays unlocked |
-| `denial/display_power` | Dart → native | one byte: 1 off, 2 on | Turn the screen off as the power button does until the next input, or light the dark displays as an input would |
-| `denial/ui_development/control` | Dart → native | bounded versioned packet | Query or change the Flutter workspace/runtime and request development or recovery actions |
-| `denial/ui_development/state` | Native → Dart | bounded versioned packet | Active/desired runtime, capabilities, operation progress, VM-service URI, errors, and source diagnostics |
-| `denial/system_command` | Dart → native | bounded length-prefixed packet | Launch application, toggle OSK, take screenshot, or log out |
-| `denial/window_close_complete` | Dart → native | little-endian nonzero `uint64` window ID | Release native texture leases after Flutter's close animation |
+| `larks/wire/to_native` | Dart → native | FlatBuffers `DENW` | Input layout, window requests, OSK keys, notification commands, revisioned settings requests |
+| `larks/wire/to_flutter` | Native → Dart | FlatBuffers `DENW` or fixed `DENP` | Window/display state, actions, cursor state, notifications, settings state, ordered placement |
+| `larks/input_deck` | Dart → native | UTF-8 JSON, at most 1 KiB | Embedded-shell input display selection, raw evdev keys, relative motion, buttons, finger axes and touch-cancellation acknowledgements |
+| `larks/input_deck_state` | Native → Dart | UTF-8 JSON | Mapped touch outputs, availability, active reservation and current XKB key legends |
+| `larks/haptics` | Dart → native | 1 byte | Prewarm or tap through the optional hapticd system D-Bus service |
+| `larks/audio` | Dart → native | bounded fixed packet | Read/set default output and enumerate/control application streams |
+| `larks/audio_state` | Native → Dart | 5 bytes | Level and request serial |
+| `larks/audio_streams_state` | Native → Dart | bounded length-prefixed packet | Application stream identities, names, level, and mute state |
+| `larks/authentication` | Dart → native | bounded `DAUT` packet | Synchronize, lock, begin, respond to, or cancel a native PAM attempt |
+| `larks/authentication_state` | Native → Dart | bounded `DAUT` packet | Authoritative lock state, PAM prompts, results, retry cooldown, and advisory fingerprint feedback |
+| `larks/lock_frame` | Bidirectional | UTF-8 decimal token (`StringCodec`); `sync` query | Prepare a settled lock layout while KMS remains off, then acknowledge the current wake token after layout |
+| `larks/clipboard` | Dart → native → reply | bounded `DCLP` request / `DCLS` response | Search/read clipboard history and activate, pin, delete, clear, or pause it |
+| `larks/clipboard_state` | Native → Dart | bounded `DCLS` snapshot | Authoritative, lock-redacted clipboard-history metadata |
+| `larks/brightness` | Dart → native | little-endian `float64` | Absolute level for the output under the cursor |
+| `larks/brightness_state` | Native → Dart | monitor ID + level | Authoritative native brightness update |
+| `larks/idle_policy` | Dart → native | 32 bytes, version 4: flags (lock, display off, suspend, lock after screen off), suspend mode, power button action, `uint32` screen-off lock delay ms, then `uint64` lock, display-off and suspend timeouts ms (little-endian); versions 1–3 and a bare `uint64` display-off timeout still decode | Configure native idle locking, display power-off and suspend, and how long a dark screen stays unlocked |
+| `larks/display_power` | Dart → native | one byte: 1 off, 2 on | Turn the screen off as the power button does until the next input, or light the dark displays as an input would |
+| `larks/ui_development/control` | Dart → native | bounded versioned packet | Query or change the Flutter workspace/runtime and request development or recovery actions |
+| `larks/ui_development/state` | Native → Dart | bounded versioned packet | Active/desired runtime, capabilities, operation progress, VM-service URI, errors, and source diagnostics |
+| `larks/system_command` | Dart → native | bounded length-prefixed packet | Launch application, toggle OSK, take screenshot, or log out |
+| `larks/window_close_complete` | Dart → native | little-endian nonzero `uint64` window ID | Release native texture leases after Flutter's close animation |
 
 Structured messages are limited to 1 MiB, 4,096 windows, 8,192 input regions,
 32,768 visible surfaces, and 4,096 bytes per string. Native verifies schema,
@@ -40,7 +40,7 @@ the settings file.
 
 ## Haptic feedback
 
-The `denial/haptics` byte is `0` to prewarm or `1` for a keyboard tap.
+The `larks/haptics` byte is `0` to prewarm or `1` for a keyboard tap.
 Native uses a persistent system D-Bus connection to `org.hapticd`, object
 `/org/hapticd/Haptics`, interface `org.hapticd.Haptics1`. Install and configure
 hapticd separately; its default actuator handles 15 ms taps at 30% intensity.
@@ -111,7 +111,7 @@ payloads.
 
 The VM service binds to IPv4 loopback, keeps Flutter's authentication code,
 and disables mDNS publication. Native also writes its URI to a mode-`0600`
-file below `$XDG_RUNTIME_DIR/denial/` for same-user editor tooling, and removes
+file below `$XDG_RUNTIME_DIR/larks/` for same-user editor tooling, and removes
 it when the live runtime ends.
 
 ### Fingerprint feedback
@@ -124,7 +124,7 @@ this unknown event kind; the existing success result still unlocks them.
 
 ### Fingerprint presentation scene
 
-`denial/fingerprint_scene` is an internal StringCodec channel carrying a JSON
+`larks/fingerprint_scene` is an internal StringCodec channel carrying a JSON
 scene snapshot (epoch, logical output/target rectangles, external texture ID,
 black background, authenticated black-scene reveal and target fade flags). Flutter replies with the
 current epoch after layout and schedules a replacement frame after native

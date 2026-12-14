@@ -10,16 +10,16 @@ can reinforce the message; actions live below the content. Heads-up notification
 briefly peek over the current activity. The drawer retains notifications, and
 users can swipe a heads-up upward or dismiss a notification sideways. Android
 also supports expansion and grouping; those are separate features from this
-Denial change.
+Larks change.
 
 The inspected [AOSP StackStateAnimator revision](https://android.googlesource.com/platform/frameworks/base.git/+/ae9ca52c9da54c6253a1fba318de816fdb0f79df/packages/SystemUI/src/com/android/systemui/statusbar/notification/stack/StackStateAnimator.java)
 sets heads-up entrance and exit durations to 400 ms. Its improved animation path
 translates the notification from above the screen using FAST_OUT_SLOW_IN, with
 the reverse curve for departure. It does not require shrinking the notification
 card's layout height. AOSP implementations vary across versions and flags; this
-is a reference for Denial's motion, rather than a claim of exact Android parity.
+is a reference for Larks's motion, rather than a claim of exact Android parity.
 
-## Denial behavior
+## Larks behavior
 
 Mobile uses one top-centered heads-up slot with safe-area and status-bar
 clearance. Heads-up and history use the same `MobileNotificationCard`, full
@@ -39,12 +39,12 @@ sideways swipe requests the existing notification dismissal operation. Locked
 previews retain the existing content privacy policy and disable interaction.
 
 Persistent notifications are history-only on both mobile and desktop, including
-updates to existing notifications and critical notifications. Denial identifies
+updates to existing notifications and critical notifications. Larks identifies
 them through the resident hint or an explicit zero expiration timeout. The
 [freedesktop notification protocol](https://specifications.freedesktop.org/notification/latest/protocol.html)
 defines zero as never expiring; minus one requests the server default. For
 conflicting persistent and transient flags, the requested history-only policy
-takes precedence. This suppression is Denial product policy, not a claim that
+takes precedence. This suppression is Larks product policy, not a claim that
 AOSP universally suppresses every ongoing notification.
 
 The desktop banner layout and motion retain their existing configuration.

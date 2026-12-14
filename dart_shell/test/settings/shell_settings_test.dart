@@ -1,6 +1,6 @@
-import 'package:denial_flutter_sdk/models.dart';
-import 'package:denial_flutter_sdk/settings.dart';
-import 'package:denial_flutter_sdk/theme.dart';
+import 'package:larks_flutter_sdk/models.dart';
+import 'package:larks_flutter_sdk/settings.dart';
+import 'package:larks_flutter_sdk/theme.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 

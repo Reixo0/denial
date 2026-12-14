@@ -15,15 +15,15 @@
     },
     {
       "name": "settings",
-      "argv": ["/opt/denial/pad4-settings-wallpaper-dedup-20261015/settings/denial-settings"],
+      "argv": ["/opt/larks/pad4-settings-wallpaper-dedup-20261015/settings/larks-settings"],
       "app_id_contains": "settings",
       "workspace": 2
     }
   ],
   "render_workload": {
     "name": "render-workload",
-    "argv": ["/home/logix/denial-benchmark/denial-render-workload-eventloop01", "180"],
-    "app_id_contains": "dev.denial.RenderWorkload",
+    "argv": ["/home/logix/larks-benchmark/larks-render-workload-eventloop01", "180"],
+    "app_id_contains": "dev.larks.RenderWorkload",
     "workspace": 3,
     "log": "render-workload.jsonl"
   },

@@ -32,7 +32,7 @@ confirmation rollback carries the current sensor offset, so it cannot revert loc
 policy or newly observed unlocked rotation.
 
 The public Flutter SDK exports `rotationLockProvider` and its controller/state
-from `package:denial_flutter_sdk/settings.dart`. The provider uses the existing
+from `package:larks_flutter_sdk/settings.dart`. The provider uses the existing
 revision-checked native settings-document bridge, merges only this policy,
 observes native document updates, retries one concurrent revision conflict, and
 never optimistically reports a lock. Pending requests disable repeated taps;

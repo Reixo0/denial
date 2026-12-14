@@ -1,6 +1,6 @@
 # Distribution support
 
-Denial targets Linux rather than one distribution. Arch Linux, CachyOS,
+Larks targets Linux rather than one distribution. Arch Linux, CachyOS,
 Omarchy 4.0, Alpine Linux 3.24, Fedora 44, Debian 13, NixOS 26.05, Void Linux,
 Ubuntu 24.04 LTS, and openSUSE Tumbleweed have completed runtime validation.
 
@@ -37,16 +37,16 @@ GitHub Release. Arch Linux, CachyOS, and Omarchy use the signed Pacman
 repository. Alpine packages are retained as signed direct GitHub Release
 downloads; a native RSA-signed APK repository is not published yet.
 NixOS has a first-party source flake and NixOS module. Its packages are served
-from the public [`denial.cachix.org`](https://denial.cachix.org) binary cache;
+from the public [`larks.cachix.org`](https://denial.cachix.org) binary cache;
 there is no conventional Nix binary repository to configure separately. Void
 does not yet have a first-party binary repository. The packaging boundary
 remains reusable for other distributions.
 
-Omarchy 4.0 was validated with Denial owning DRM/KMS and the Wayland session,
+Omarchy 4.0 was validated with Larks owning DRM/KMS and the Wayland session,
 including the optimized Flutter shell, a native Wayland client, Xwayland, and
 SDDM session persistence. This validates Omarchy as a host distribution for
-Denial; it does not claim that Omarchy's Hyprland-specific Quickshell runs on
-Denial.
+Larks; it does not claim that Omarchy's Hyprland-specific Quickshell runs on
+Larks.
 
 The first real GDM port and the compatibility requirements it exposed are
 recorded in the [Fedora 44 validation](../packaging/fedora/VALIDATION.md).
@@ -70,7 +70,7 @@ by the seventh port are recorded in the
 ## Current limitations
 
 - First-party packages and the public release CI lane are currently x86-64
-  only. This is a binary-delivery limitation, not a Denial runtime support
+  only. This is a binary-delivery limitation, not a Larks runtime support
   limitation; ARM64 is fully supported from source.
 - The Rust compositor is built against the builder's host libraries. The
   current first-party x86-64 binary requires glibc 2.39, so it cannot run on Debian 12;
@@ -78,26 +78,26 @@ by the seventh port are recorded in the
   that requirement again. The Flutter engine itself currently requires glibc
   2.18 and Fontconfig for distribution-native system-font discovery.
 - Alpine uses musl rather than glibc. Its package adapter runs the same
-  x86-64 payload through Alpine's `gcompat`, with two Denial-process-only
+  x86-64 payload through Alpine's `gcompat`, with two Larks-process-only
   bridges for Flutter's resolver symbol and Dart's required thread-stack
   headroom. The first-party APK is currently a direct download authenticated
   by its adjacent OpenPGP signature rather than by a native APKINDEX.
-- Denial pins Rust 1.98, newer than Debian 13's packaged Rust compiler. A
+- Larks pins Rust 1.98, newer than Debian 13's packaged Rust compiler. A
   Debian builder must provision the pinned toolchain, while the resulting
   runtime package must not depend on a Rust installation.
 - The graphical session requires a logind-compatible seat and session API and
-  a user D-Bus. Denial always publishes its discovered Wayland, X11, and
+  a user D-Bus. Larks always publishes its discovered Wayland, X11, and
   control endpoints to D-Bus activation. When a systemd user manager owns its
-  standard bus name, Denial additionally publishes there and manages the
+  standard bus name, Larks additionally publishes there and manages the
   packaged graphical-session target. That target opts into systemd's XDG
-  desktop-autostart target after Denial is ready. Otherwise Denial's launcher
+  desktop-autostart target after Larks is ready. Otherwise Larks's launcher
   process owns the compositor lifecycle directly and XDG desktop autostart is
   unavailable; this keeps elogind-based sessions supported without making UWSM
   or systemd a compositor runtime requirement.
 - Native DDC brightness loads libddcutil ABI 5 and resolves both display
   metadata and VCP setter APIs by symbol capability. Newer releases publish a
   DRM connector directly. With the stable metadata API in libddcutil 2.2.0,
-  Denial correlates the reported I2C bus with DRM sysfs and accepts an EDID
+  Larks correlates the reported I2C bus with DRM sysfs and accepts an EDID
   fallback only when it is unambiguous. The setter similarly supports the
   verification-free entry point added in libddcutil 2.2.6 and the
   ABI-compatible legacy entry point. Debian 13 provides ABI 5; Debian 12
@@ -113,7 +113,7 @@ by the seventh port are recorded in the
 
 ## Native package delivery
 
-One version-neutral x86-64 build supplies the locked Flutter engine and Denial
+One version-neutral x86-64 build supplies the locked Flutter engine and Larks
 payload. The shared staging pass enforces the oldest supported ABI baseline,
 currently glibc 2.39 from Ubuntu 24.04, before thin adapters add Debian or
 distribution-specific RPM metadata. Package assembly does not require booting
@@ -123,7 +123,7 @@ file and mode with the staging manifest.
 
 The packages install a complete usable compositor: binaries and Flutter
 bundle, session launcher and Wayland session entry, default configuration,
-portal routing and the `denial-portal` Settings backend, licenses, and declared
+portal routing and the `larks-portal` Settings backend, licenses, and declared
 runtime dependencies. The portal payload includes its binary, backend
 descriptor, D-Bus activation file, and systemd user unit; non-systemd adapters
 retain D-Bus `Exec` activation and may omit the unit. Essential session
@@ -137,7 +137,7 @@ portal screenshot and screencast, all three
 `org.freedesktop.appearance/color-scheme` values, and live
 `org.freedesktop.appearance/accent-color` updates without changing a GNOME
 schema key. Package validation must also inspect ELF dependencies, verify the
-Denial-with-GTK-fallback Settings route, and reject a glibc requirement newer
+Larks-with-GTK-fallback Settings route, and reject a glibc requirement newer
 than the declared Debian baseline.
 
 ## Extensible packaging boundary

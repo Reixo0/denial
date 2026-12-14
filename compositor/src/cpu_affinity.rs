@@ -1,4 +1,4 @@
-//! Linux CPU-mask backend, independent of Denial's thread classification.
+//! Linux CPU-mask backend, independent of Larks's thread classification.
 //!
 //! Priority and utilization clamps are deliberately outside this interface.
 use std::io;
@@ -6,7 +6,7 @@ use std::io;
 pub use rustix::thread::{CpuSet, Pid, sched_getaffinity, sched_setaffinity};
 
 /// Passed only to compositor-owned tool children that bypass native app launch.
-pub const APPLICATION_CPUS_ENV: &str = "DENIAL_APPLICATION_CPUS";
+pub const APPLICATION_CPUS_ENV: &str = "LARKS_APPLICATION_CPUS";
 
 pub fn parse_list(value: &str) -> io::Result<CpuSet> {
     let invalid = || io::Error::new(io::ErrorKind::InvalidInput, "invalid CPU list");

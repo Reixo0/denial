@@ -1,13 +1,13 @@
 use std::{env, ffi::CString, path::PathBuf, sync::Arc};
 
-use denial_flutter_engine::{DartRuntimeMode, EngineLibrary, EngineProject};
+use larks_flutter_engine::{DartRuntimeMode, EngineLibrary, EngineProject};
 
-pub const HELP: &str = "denial-app --bundle DIR --engine FILE [--app-id ID] [--title TITLE]
+pub const HELP: &str = "larks-app --bundle DIR --engine FILE [--app-id ID] [--title TITLE]
            [--width PIXELS] [--height PIXELS] [--overlay]
            [--check] [-- DART_ARGS...]
 
 Runs one existing release Flutter AOT bundle as a native Wayland application.
---engine defaults to $DENIAL_FLUTTER_BUNDLE/lib/libflutter_engine.so.
+--engine defaults to $LARKS_FLUTTER_BUNDLE/lib/libflutter_engine.so.
 --overlay presents a centered, undecorated layer-shell overlay that takes
 exclusive keyboard focus, instead of a window. Its namespace is the app ID.
 --check validates the bundle and raw engine ABI without opening a window.
@@ -32,17 +32,17 @@ impl Config {
             .and_then(|s| s.to_str())
             .unwrap_or("");
         let installed_app = match app_name {
-            "denial-settings" => Some(("dev.denial.Settings", "Settings", 900, 620)),
-            "denial-plugin-manager" => {
-                Some(("dev.denial.PluginManager", "Denial Plugins", 980, 700))
+            "larks-settings" => Some(("dev.larks.Settings", "Settings", 900, 620)),
+            "larks-plugin-manager" => {
+                Some(("dev.larks.PluginManager", "Larks Plugins", 980, 700))
             }
             _ => None,
         };
         let mut bundle = installed_app.map(|_| executable.parent().unwrap().to_path_buf());
-        let mut engine = env::var_os("DENIAL_FLUTTER_BUNDLE")
+        let mut engine = env::var_os("LARKS_FLUTTER_BUNDLE")
             .map(|p| PathBuf::from(p).join("lib/libflutter_engine.so"));
-        let mut app_id = "org.denial.NativeApp".to_owned();
-        let mut title = "Denial app".to_owned();
+        let mut app_id = "org.larks.NativeApp".to_owned();
+        let mut title = "Larks app".to_owned();
         let (mut width, mut height) = (1000, 700);
         let mut overlay = false;
         let mut check = false;
@@ -71,12 +71,12 @@ impl Config {
                 }
                 break;
             }
-            if app_name == "denial-settings"
+            if app_name == "larks-settings"
                 && (matches!(arg, "--welcome" | "--autostart") || arg.starts_with("--page="))
             {
                 if arg == "--welcome" {
-                    title = "Welcome to Denial".into();
-                    app_id = "dev.denial.Welcome".into();
+                    title = "Welcome to Larks".into();
+                    app_id = "dev.larks.Welcome".into();
                 }
                 dart_arguments.push(CString::new(arg).map_err(|_| "Dart argument contains NUL")?);
                 continue;
@@ -133,7 +133,7 @@ impl Config {
                 .map(PathBuf::from)
                 .filter(|p| p.is_absolute())
                 .or_else(|| env::var_os("HOME").map(|p| PathBuf::from(p).join(".config")));
-            if config.is_some_and(|p| p.join("denial/welcome").is_file()) {
+            if config.is_some_and(|p| p.join("larks/welcome").is_file()) {
                 return Ok(None);
             }
         }
@@ -142,7 +142,7 @@ impl Config {
             .canonicalize()
             .map_err(|e| e.to_string())?;
         let engine_library = engine
-            .ok_or("--engine or DENIAL_FLUTTER_BUNDLE is required")?
+            .ok_or("--engine or LARKS_FLUTTER_BUNDLE is required")?
             .canonicalize()
             .map_err(|e| e.to_string())?;
         let project = EngineProject {
@@ -176,7 +176,7 @@ impl Config {
     }
 
     pub fn check(&self) -> Result<(), Box<dyn std::error::Error>> {
-        // Loading checks the raw embedder proc table and Denial extension ABI.
+        // Loading checks the raw embedder proc table and Larks extension ABI.
         // It starts no engine, connects to no display and creates no UI state.
         let library = Arc::new(EngineLibrary::load(&self.project.engine_library)?);
         if !library.runs_aot_compiled_dart_code() {

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Larks (development)
+Comment=Larks Rust compositor from the local development checkout
+Exec=@LAUNCHER@ session
+# SDDM evaluates TryExec as its unprivileged greeter user before login. The
+# checkout commonly lives below a mode-0700 home directory, so checking the
+# launcher itself would incorrectly hide this development session at boot.
+TryExec=/usr/bin/bash
+Type=Application
+DesktopNames=Larks
+Keywords=wayland;compositor;flutter;rust;
+X-Larks-Launcher=@LAUNCHER@

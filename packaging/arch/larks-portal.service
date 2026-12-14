@@ -1,0 +1,17 @@
+[Unit]
+Description=Larks desktop portal backend
+Documentation=https://github.com/Reixo0/larks
+PartOf=larks-session.target
+After=larks-session.target
+
+[Service]
+Type=dbus
+BusName=org.freedesktop.impl.portal.desktop.larks
+ExecStart=/usr/bin/larks-portal
+Restart=on-failure
+RestartSec=250ms
+
+# Started with the session, not only on first use: its geoclue agent has to
+# be registered before an app asks for location.
+[Install]
+WantedBy=larks-session.target

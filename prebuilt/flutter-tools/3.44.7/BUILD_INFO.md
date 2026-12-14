@@ -1,17 +1,17 @@
 # Flutter tool snapshot — 3.44.7
 
-`denial-ui-development` runs Flutter's own tool snapshot for project
+`larks-ui-development` runs Flutter's own tool snapshot for project
 resolution, kernel assembly, debug-adapter integration, and `flutter attach`.
 The snapshot is rebuilt from the pinned Flutter SDK rather than committed as a
-binary. The SDK is the exact Denial Flutter fork commit recorded in
+binary. The SDK is the exact Larks Flutter fork commit recorded in
 `prebuilt/flutter-engine/SOURCE_LOCK.json`. Its tool commits permit an explicit
 VM-service attach to a raw-embedder Flutter project without fabricating a
-generated Linux runner and make Denial's supported editor connection
+generated Linux runner and make Larks's supported editor connection
 non-pausing. Hot reload and DevTools remain available, while DAP cannot freeze
 the complete desktop with a breakpoint or step operation.
 
 - Flutter: `3.44.7`
-- Denial Flutter revision:
+- Larks Flutter revision:
   `5b799268a6757b03e8621d8835bab0d353ef3872`
 - Upstream compatibility revision:
   `84fc5cbb223bc12f83d65b647ff8a56caf779ffd`
@@ -27,7 +27,7 @@ the complete desktop with a breakpoint or step operation.
 Flutter's ordinary bootstrap artifact is an app-JIT image of a warmed Dart VM
 heap. Even after paths, environment, package inputs, and CPU targeting were
 fixed, that heap produced stable but different bytes on two x86-64 hosts.
-Denial therefore does not package the warmed heap.
+Larks therefore does not package the warmed heap.
 
 The Rust `xtask` first runs the pinned `gen_kernel_aot.dart.snapshot` frontend
 against a canonical package map, then gives that kernel to the pinned
@@ -38,31 +38,31 @@ timestamps, and selects Dart's generic x86-64 CPU target.
 
 Both stages run inside an unprivileged Bubblewrap mount namespace. Flutter and
 every locked Pub package appear below the stable virtual root
-`/opt/denial-build/ui-development`. The namespace clears the ambient
+`/opt/larks-build/ui-development`. The namespace clears the ambient
 environment, then supplies fixed `HOME`, XDG, `PATH`, locale, timezone, CI,
 Git, temporary-directory, and `SOURCE_DATE_EPOCH` values. The canonical
 package map fixes `flutterRoot`, `pubCache`, and the optional `flutterVersion`
 metadata to the pinned SDK values. Flutter may omit `flutterVersion` in a
-fresh tool bootstrap while retaining it in an already initialized SDK; Denial
+fresh tool bootstrap while retaining it in an already initialized SDK; Larks
 normalizes both forms. The resulting diagnostic source URIs contain no
 builder identity or home directory.
 
 The optional Pacman package records all 102 package roots resolved by this
 Flutter tool lockfile in a generated runtime package map using only relative
-paths below `/usr/lib/denial/ui-development`. For those tool dependencies it
+paths below `/usr/lib/larks/ui-development`. For those tool dependencies it
 retains the root package metadata and license/notice files needed by Flutter's
-startup and attribution paths, while omitting source bodies that Denial's
+startup and attribution paths, while omitting source bodies that Larks's
 assembly and attach workflows never open. It neither records the builder's Pub
 cache nor depends on a user's existing cache.
 
 The package also carries the `lib/` sources and hosted-cache hash records for
-the exact Pub packages resolved by Denial's own `dart_shell/pubspec.lock`.
-Those packages seed a Denial-scoped writable user cache, allowing the packaged
+the exact Pub packages resolved by Larks's own `dart_shell/pubspec.lock`.
+Those packages seed a Larks-scoped writable user cache, allowing the packaged
 source snapshot to run `pub get --offline` without consulting the network or a
 pre-existing user cache.
 
 The package separately stages the small Flutter and Dart runtime slice
-exercised by Denial: the Flutter framework, localization, test API, and tool
+exercised by Larks: the Flutter framework, localization, test API, and tool
 sources; Dart executables and compiler/service snapshots; material assets;
 shader tools and libraries; and engine inputs for `copy_flutter_bundle`.
 It includes Dart's standard-library sources and both pinned analysis-server
@@ -72,11 +72,11 @@ It also includes Flutter's generated `sky_engine/lib` sources and embedder map,
 which teach the analyzer about Flutter-only libraries such as `dart:ui`. This
 provides diagnostics, completion, and navigation without a system Flutter
 installation. An isolated validation copies the version-matched source
-snapshot, prepares Denial's real shell offline, and analyzes a probe using
+snapshot, prepares Larks's real shell offline, and analyzes a probe using
 `Color` and `VoidCallback` from the finished archive. Browser DevTools, the GTK
 runner, SDK test trees, and unused Pub source trees are rejected.
 
-Build and validate the complete development package from the Denial
+Build and validate the complete development package from the Larks
 repository root:
 
 ```sh

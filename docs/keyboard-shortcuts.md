@@ -14,14 +14,14 @@ scrolling layouts:
 
 Change bindings or assign **Reset window height** / **Reset window width** in Settings → Shortcuts.
 Holding a grow/shrink shortcut repeats at the configured keyboard repeat rate.
-The key names refer to physical keys, as with Denial's other native shortcuts.
+The key names refer to physical keys, as with Larks's other native shortcuts.
 Shortcut schema version 10 adds these defaults to older configurations without
 replacing custom bindings on the same keys. Removing a binding after migration
 keeps it removed.
 
 The default step is **2% of the focused window's output work area**, along the
 axis being resized. To choose a different step, set `layout.keyboardResizeStep`
-in `~/.config/denial/settings.json` (or `$XDG_CONFIG_HOME/denial/settings.json`):
+in `~/.config/larks/settings.json` (or `$XDG_CONFIG_HOME/larks/settings.json`):
 
 ```json
 {

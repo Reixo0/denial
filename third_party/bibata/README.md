@@ -1,6 +1,6 @@
 # Bibata source snapshot
 
-`Bibata_Cursor-v2.0.7-source.tar.gz` is the corresponding source for Denial's
+`Bibata_Cursor-v2.0.7-source.tar.gz` is the corresponding source for Larks's
 bundled Bibata Modern Ice cursor frames.
 
 - Upstream: <https://github.com/ful1e5/Bibata_Cursor>
@@ -13,4 +13,4 @@ bundled Bibata Modern Ice cursor frames.
 The source snapshot is retained so binary packages remain accompanied by the
 preferred form for modifying the cursor artwork, independently of upstream
 availability. Import details and release-artifact checksums are recorded in
-`packages/denial_flutter_sdk/assets/cursors/BIBATA_MODERN_ICE.md`.
+`packages/larks_flutter_sdk/assets/cursors/BIBATA_MODERN_ICE.md`.

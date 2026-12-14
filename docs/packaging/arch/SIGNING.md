@@ -1,10 +1,10 @@
-# Denial release-signing identity
+# Larks release-signing identity
 
-Denial uses one dedicated OpenPGP identity for release tags, Arch packages,
+Larks uses one dedicated OpenPGP identity for release tags, Arch packages,
 Pacman databases, and signed checksum manifests.
 
 ```text
-UID:         Doctor Logix (Denial Repository Signing) <doctor.logix@gmail.com>
+UID:         Doctor Logix (Larks Repository Signing) <doctor.logix@gmail.com>
 Fingerprint: AE4108FA5E91E26BE0EE331E0F5B3AD16E023091
 Signing subkey:
              0B0565B0240D83C6BBE558236BE21CAACDD0CCB7
@@ -33,10 +33,10 @@ file on the system drive. These two files are necessary together.
 
 GitHub receives only:
 
-- `DENIAL_RELEASE_SIGNING_KEY`, the encrypted secret-subkey export;
-- `DENIAL_RELEASE_SIGNING_PASSPHRASE`, inside the `release-signing`
+- `LARKS_RELEASE_SIGNING_KEY`, the encrypted secret-subkey export;
+- `LARKS_RELEASE_SIGNING_PASSPHRASE`, inside the `release-signing`
   environment;
-- `DENIAL_RELEASE_SIGNING_FINGERPRINT`, a non-secret repository variable.
+- `LARKS_RELEASE_SIGNING_FINGERPRINT`, a non-secret repository variable.
 
 The builder laptop receives none of them. The hosted signing job imports the
 subkey into a temporary keyring and erases that keyring after use.
@@ -46,24 +46,24 @@ subkey into a temporary keyring and erases that keyring after use.
 Inspect the public key and GitHub configuration:
 
 ```sh
-tools/denial-release-key status
+tools/larks-release-key status
 ```
 
 Verify the encrypted recovery archive without retaining a decrypted copy:
 
 ```sh
-tools/denial-release-key verify-backup \
-  /mnt/exty/denial-release-key-backups/denial-release-key-AE4108FA5E91E26BE0EE331E0F5B3AD16E023091.tar.zst.gpg \
-  /home/logix/.local/share/denial-release-key/recovery.conf
+tools/larks-release-key verify-backup \
+  /mnt/exty/larks-release-key-backups/larks-release-key-AE4108FA5E91E26BE0EE331E0F5B3AD16E023091.tar.zst.gpg \
+  /home/logix/.local/share/larks-release-key/recovery.conf
 ```
 
 From the reviewed clean root, create one signed tag at clean local `main`:
 
 ```sh
-tools/denial-release-key sign-tag \
+tools/larks-release-key sign-tag \
   v0.2.0 \
-  /mnt/exty/denial-release-key-backups/denial-release-key-AE4108FA5E91E26BE0EE331E0F5B3AD16E023091.tar.zst.gpg \
-  /home/logix/.local/share/denial-release-key/recovery.conf
+  /mnt/exty/larks-release-key-backups/larks-release-key-AE4108FA5E91E26BE0EE331E0F5B3AD16E023091.tar.zst.gpg \
+  /home/logix/.local/share/larks-release-key/recovery.conf
 ```
 
 The command temporarily decrypts the archive, imports only the signing
@@ -72,7 +72,7 @@ It deliberately does not push. Review the tag before:
 
 ```sh
 git push origin v0.2.0
-tools/denial-builder release v0.2.0
+tools/larks-builder release v0.2.0
 ```
 
 ## Backup and pre-release checks

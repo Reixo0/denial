@@ -1,41 +1,41 @@
 # Arch Linux packaging
 
-Build Denial and create its two required desktop packages plus the optional
+Build Larks and create its two required desktop packages plus the optional
 Plugin Manager package from the current
 working tree:
 
 ```sh
-tools/denial-pc arch-package
+tools/larks-pc arch-package
 ```
 
 The packages are written below
-`$XDG_CACHE_HOME/denial/pc-build/packages/` by default:
+`$XDG_CACHE_HOME/larks/pc-build/packages/` by default:
 
-- `denial-flutter-engine` owns the pinned engine, ICU data, generation
+- `larks-flutter-engine` owns the pinned engine, ICU data, generation
   manifest, build metadata, and Flutter licenses;
-- `denial` owns the compositor, AOT application, Flutter assets, session
+- `larks` owns the compositor, AOT application, Flutter assets, session
   launcher, portals, and machine configuration;
-- `denial-plugin-manager` owns the plugin app, backend, and release compiler
-  kit. It depends on the matching `denial` package and the system `dart` package.
+- `larks-plugin-manager` owns the plugin app, backend, and release compiler
+  kit. It depends on the matching `larks` package and the system `dart` package.
 
 Install both in one transaction, with the engine package first:
 
 ```sh
 sudo pacman -U \
-  /path/to/denial-flutter-engine-1:*-1-x86_64.pkg.tar.zst \
-  /path/to/denial-*.pkg.tar.zst
+  /path/to/larks-flutter-engine-1:*-1-x86_64.pkg.tar.zst \
+  /path/to/larks-*.pkg.tar.zst
 ```
 
 Install the optional Plugin Manager in the same transaction or later:
 
 ```sh
-sudo pacman -U /path/to/denial-plugin-manager-*.pkg.tar.zst
+sudo pacman -U /path/to/larks-plugin-manager-*.pkg.tar.zst
 ```
 
 All public archives take their version directly from the verified signed
-Denial tag. The engine uses a one-time epoch so tag-derived versions upgrade
+Larks tag. The engine uses a one-time epoch so tag-derived versions upgrade
 from the former Flutter-numbered package. Its independent virtual capability,
-`denial-flutter-engine-abi=3.47.5.denial1`, still enforces runtime
+`larks-flutter-engine-abi=3.47.5.larks1`, still enforces runtime
 compatibility.
 
 Live Flutter UI editing tooling remains separate so normal installations do
@@ -47,18 +47,18 @@ can build it with:
 cargo xtask ui-development-package
 ```
 
-This writes `denial-ui-development` to the same package directory. Install it
+This writes `larks-ui-development` to the same package directory. Install it
 only after the matching required pair:
 
 ```sh
 sudo pacman -U \
-  /path/to/denial-ui-development-*.pkg.tar.zst
+  /path/to/larks-ui-development-*.pkg.tar.zst
 ```
 
 The legacy package requires its exact Flutter generation and contains the pinned
-JIT and optimized AOT profile engines, Dart and Flutter tools, Denial's locked
+JIT and optimized AOT profile engines, Dart and Flutter tools, Larks's locked
 UI dependency sources, a version-matched editable source snapshot and revision
-metadata, native `denial-ui` client, browser DevTools for Inspector and
+metadata, native `larks-ui` client, browser DevTools for Inspector and
 performance profiling, metadata, and licenses. Its build and validation
 workflow is documented in [UI development](../../UI_DEVELOPMENT.md).
 
@@ -70,30 +70,30 @@ from the tag, emits `pkgrel=1`, and verifies that repackaging did not alter any
 compiled file.
 
 Pacman owns the compositor, native control client, Flutter bundle, Wayland
-session, and portal configuration. `/etc/denial/outputs.conf` is the
-administrator-controlled output template. On first launch, `denial-session`
-copies it to `$XDG_CONFIG_HOME/denial/outputs.conf` (or
-`$HOME/.config/denial/outputs.conf`) with user-only permissions. Denial and
+session, and portal configuration. `/etc/larks/outputs.conf` is the
+administrator-controlled output template. On first launch, `larks-session`
+copies it to `$XDG_CONFIG_HOME/larks/outputs.conf` (or
+`$HOME/.config/larks/outputs.conf`) with user-only permissions. Larks and
 display-control clients such as `nwg-displays` persist changes to that
-per-user file through Denial's atomic output-control transaction.
+per-user file through Larks's atomic output-control transaction.
 
-`/etc/denial/session.conf` remains machine configuration. Both files below
-`/etc/denial/` are package backup files and survive upgrades. An explicit
-`DENIAL_OUTPUT_CONFIG` override must name a readable regular file in a
+`/etc/larks/session.conf` remains machine configuration. Both files below
+`/etc/larks/` are package backup files and survive upgrades. An explicit
+`LARKS_OUTPUT_CONFIG` override must name a readable regular file in a
 directory writable by the session user; this is required for persistent
 display changes. The package launcher selects the desktop shell by default.
-Set `DENIAL_SHELL_PROFILE=mobile` in `session.conf` only for an explicit
+Set `LARKS_SHELL_PROFILE=mobile` in `session.conf` only for an explicit
 mobile-shell development session.
 
-Run `denial-session --check` from an existing desktop for an installation and
+Run `larks-session --check` from an existing desktop for an installation and
 hardware preflight. It initializes the per-user output configuration when it
-does not exist. To start Denial, log out, choose **Denial** in the display
-manager, and sign in. Once the session is running, use `denialctl status` for
+does not exist. To start Larks, log out, choose **Larks** in the display
+manager, and sign in. Once the session is running, use `larksctl status` for
 a native compositor and Flutter UI health summary.
 
 The packaged display-manager entry starts unlocked because that path already
 authenticated the user. Direct or autologin startup must opt into the native
-startup lock with `denial-session --start-locked`; the complete policy and
+startup lock with `larks-session --start-locked`; the complete policy and
 launcher examples are documented in
 [Session startup and locking](../../SESSION_STARTUP.md).
 
@@ -106,8 +106,8 @@ https://denialwm.github.io/denial/x86_64
 ```
 
 The repository is active. Each release contains the two required runtime
-packages and the optional `denial-plugin-manager` package. A compatible future
-generation may also restore the optional `denial-ui-development` package. The exact user setup is in
+packages and the optional `larks-plugin-manager` package. A compatible future
+generation may also restore the optional `larks-ui-development` package. The exact user setup is in
 [INSTALL.md](INSTALL.md). The operator key boundary, backup, tag-signing,
 rotation, and revocation procedure is in [SIGNING.md](SIGNING.md).
 

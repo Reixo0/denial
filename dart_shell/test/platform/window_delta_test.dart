@@ -1,4 +1,4 @@
-import 'package:denial_flutter_sdk/wire.dart';
+import 'package:larks_flutter_sdk/wire.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 WindowObjectBuilder window(int id, {String title = ''}) => WindowObjectBuilder(
@@ -31,7 +31,7 @@ void main() {
   test(
     'deltas retain unchanged windows across edits, reorders and removals',
     () {
-      final codec = DenialWireCodec();
+      final codec = LarksWireCodec();
       final first = codec.decodeWindows(snapshot([window(1), window(2)]))!;
       final updated = codec.decodeWindows(
         snapshot([window(2, title: 'new')], delta: true, order: [1, 2]),
@@ -56,7 +56,7 @@ void main() {
   );
 
   test('late full responses cannot roll back the delta base', () {
-    final codec = DenialWireCodec();
+    final codec = LarksWireCodec();
     codec.decodeWindows(snapshot([window(1)]), sequence: 10);
     final current = codec.decodeWindows(
       snapshot([window(1, title: 'new')], delta: true, order: [1]),
@@ -72,7 +72,7 @@ void main() {
   });
 
   test('invalid deltas cannot damage the accepted snapshot', () {
-    final codec = DenialWireCodec();
+    final codec = LarksWireCodec();
     expect(codec.decodeWindows(snapshot([], delta: true, order: [])), isNull);
     final first = codec.decodeWindows(snapshot([window(1)]))!;
     for (final invalid in [

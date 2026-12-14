@@ -5,7 +5,7 @@ use std::{
     time::Duration,
 };
 
-use denial_flutter_engine::{EngineEvent, EngineHost, ScheduledTask, sys};
+use larks_flutter_engine::{EngineEvent, EngineHost, ScheduledTask, sys};
 use smithay_client_toolkit::{
     compositor::{CompositorHandler, CompositorState},
     delegate_compositor, delegate_keyboard, delegate_layer, delegate_output, delegate_pointer,
@@ -55,7 +55,7 @@ pub enum Event {
     Engine(EngineEvent),
     Presented,
     Error(String),
-    PlatformReply(denial_flutter_engine::PlatformMessage, Vec<u8>),
+    PlatformReply(larks_flutter_engine::PlatformMessage, Vec<u8>),
     TextureAvailable(i64),
 }
 
@@ -275,7 +275,7 @@ impl App {
         )?;
         self.lifecycle()?;
         eprintln!(
-            "denial-app: started {} using {}",
+            "larks-app: started {} using {}",
             self.config.app_id,
             self.config.project.engine_library.display()
         );
@@ -297,7 +297,7 @@ impl App {
         (self.width * self.scale, self.height * self.scale)
     }
 
-    fn metrics(&self) -> Result<(), denial_flutter_engine::EngineError> {
+    fn metrics(&self) -> Result<(), larks_flutter_engine::EngineError> {
         let Some(host) = &self.host else {
             return Ok(());
         };
@@ -315,7 +315,7 @@ impl App {
             })
     }
 
-    fn lifecycle(&self) -> Result<(), denial_flutter_engine::EngineError> {
+    fn lifecycle(&self) -> Result<(), larks_flutter_engine::EngineError> {
         if let Some(host) = &self.host {
             host.engine().send_platform_message(
                 c"flutter/lifecycle",
@@ -364,7 +364,7 @@ impl App {
                     });
                     return;
                 }
-                if message.channel == "denial/overlay" {
+                if message.channel == "larks/overlay" {
                     let reply = self.overlay_call(&message.data);
                     if let Some(host) = &self.host
                         && let Err(error) = host.respond(&mut message, reply)

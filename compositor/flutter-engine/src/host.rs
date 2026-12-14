@@ -13,7 +13,7 @@ use std::thread::{self, ThreadId};
 
 use crate::{EngineError, EngineLibrary, LoadError, RunningEngine, sys};
 
-// These values are deliberately far above Denial's normal traffic. They are
+// These values are deliberately far above Larks's normal traffic. They are
 // boundary guards, not protocol limits: a corrupt/pathological engine message
 // must not turn one callback into an effectively unbounded allocation or
 // `from_raw_parts` length.
@@ -76,7 +76,7 @@ pub struct PresentFrame<'a> {
 ///
 /// The handler owns the OpenGL object and any value encoded in `user_data`.
 /// Flutter borrows both until the matching collect callback. The embedder host
-/// deliberately exposes only framebuffer backing stores: Denial composites
+/// deliberately exposes only framebuffer backing stores: Larks composites
 /// Wayland clients as Flutter external textures and never publishes platform
 /// view layers.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -129,7 +129,7 @@ pub trait OpenGlHandler: Send + Sync + 'static {
     }
 
     /// Publishes the single Flutter backing-store layer for one render view.
-    /// Denial has no embedder platform views, so the host rejects mixed or
+    /// Larks has no embedder platform views, so the host rejects mixed or
     /// multi-layer compositions before this method is called.
     fn present_view(&self, _view: PresentView<'_>) -> bool {
         false
@@ -229,7 +229,7 @@ pub struct EngineProject {
     /// Upper bound for Flutter's viewport-derived Ganesh resource cache.
     /// Zero leaves the engine's calculated limit unchanged.
     pub resource_cache_max_bytes_threshold: usize,
-    /// Denial engines only: Impeller's offscreen targets are half float, so
+    /// Larks engines only: Impeller's offscreen targets are half float, so
     /// HDR content brighter than SDR white survives layers and filters.
     pub float_color: bool,
 }
@@ -418,17 +418,17 @@ thread_local! {
 }
 
 fn engine_command_line(project: &EngineProject) -> Vec<CString> {
-    let mut arguments = vec![CString::new("deniald").expect("static argv has no NUL")];
-    // Denial engines are Slimpeller builds. The handoff switch makes a frame
+    let mut arguments = vec![CString::new("larksd").expect("static argv has no NUL")];
+    // Larks engines are Slimpeller builds. The handoff switch makes a frame
     // without a target a skipped frame instead of a failed one.
     for argument in [
         "--enable-impeller=true",
-        "--denial-gl-fbo-zero-is-no-target",
+        "--larks-gl-fbo-zero-is-no-target",
     ] {
         arguments.push(CString::new(argument).expect("static argv has no NUL"));
     }
     if project.float_color {
-        arguments.push(CString::new("--denial-float-color").expect("static argv has no NUL"));
+        arguments.push(CString::new("--larks-float-color").expect("static argv has no NUL"));
     }
     if project.resource_cache_max_bytes_threshold != 0 {
         arguments.push(
@@ -611,7 +611,7 @@ impl EngineHost {
             create_backing_store_callback: Some(create_backing_store),
             collect_backing_store_callback: Some(collect_backing_store),
             present_layers_callback: None,
-            // Denial owns rotating scanout pools and chooses a free target for
+            // Larks owns rotating scanout pools and chooses a free target for
             // every raster pass. Engine-side caching would pin one FBO to a
             // render view and bypass that ownership decision on later frames.
             avoid_backing_store_cache: true,
@@ -622,7 +622,7 @@ impl EngineHost {
             assets_path: assets.as_ptr(),
             icu_data_path: icu_data.as_ptr(),
             // AOT data is owned by this host and collected after shutdown.
-            // A full Dart VM shutdown is also required before Denial swaps an
+            // A full Dart VM shutdown is also required before Larks swaps an
             // AOT engine library for a JIT one (or vice versa); process-global
             // VM workers must not outlive either library or AOT mapping.
             shutdown_dart_vm_when_done: true,
@@ -922,7 +922,7 @@ unsafe extern "C" fn create_backing_store(
             name: store.framebuffer,
             user_data: store.user_data as *mut c_void,
             // Both Skia and Impeller require a callable release hook. Native
-            // allocation ownership stays with Denial and is returned through
+            // allocation ownership stays with Larks and is returned through
             // collect_backing_store instead of this render-target borrow.
             destruction_callback: Some(backing_store_released),
         };

@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:denial_plugin_manager_app/backend.dart';
-import 'package:denial_plugin_manager_app/backend_installation.dart';
+import 'package:larks_plugin_manager_app/backend.dart';
+import 'package:larks_plugin_manager_app/backend_installation.dart';
 
 Future<void> main() async {
   void check(String name, bool result) {
@@ -10,18 +10,18 @@ Future<void> main() async {
     stdout.writeln('PASS $name');
   }
 
-  final root = Directory.systemTemp.createTempSync('denial-backend-');
+  final root = Directory.systemTemp.createTempSync('larks-backend-');
   try {
     var bundle = Directory('${root.path}/bundle')..createSync();
     final backend = File('${root.path}/tools/backend #1')
       ..parent.createSync()
       ..writeAsStringSync('fixture');
-    var beside = File('${bundle.path}/denial-plugin-manager.installation.json');
+    var beside = File('${bundle.path}/larks-plugin-manager.installation.json');
     beside.writeAsStringSync(
       jsonEncode({'schema': 1, 'backend': '../tools/backend #1'}),
     );
     final installation = BackendInstallation(
-      applicationExecutable: () => '${bundle.path}/denial-plugin-manager',
+      applicationExecutable: () => '${bundle.path}/larks-plugin-manager',
     );
     check(
       'packaged relative paths are resolved literally',
@@ -33,16 +33,16 @@ Future<void> main() async {
       installation.resolve() == backend.path,
     );
 
-    final stable = File('${root.path}/denial-plugin-manager.installation.json');
+    final stable = File('${root.path}/larks-plugin-manager.installation.json');
     stable.writeAsStringSync(
       jsonEncode({
         'schema': 1,
-        'application': 'denial-plugin-manager',
+        'application': 'larks-plugin-manager',
         'backend': backend.path,
       }),
     );
     BackendInstallation fresh() => BackendInstallation(
-      applicationExecutable: () => '${bundle.path}/denial-plugin-manager',
+      applicationExecutable: () => '${bundle.path}/larks-plugin-manager',
     );
     check(
       'fresh process recovers through installed stable descriptor',
@@ -53,7 +53,7 @@ Future<void> main() async {
       'retained executable still finds stable installation',
       fresh().resolve() == backend.path,
     );
-    beside = File('${bundle.path}/denial-plugin-manager.installation.json')
+    beside = File('${bundle.path}/larks-plugin-manager.installation.json')
       ..writeAsStringSync('{');
     check(
       'incomplete sidecar recovers through independent descriptor',
@@ -77,7 +77,7 @@ Future<void> main() async {
     stable.writeAsStringSync(
       jsonEncode({
         'schema': 1,
-        'application': 'denial-plugin-manager',
+        'application': 'larks-plugin-manager',
         'backend': backend.path,
       }),
     );

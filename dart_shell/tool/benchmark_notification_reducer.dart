@@ -1,10 +1,10 @@
-import 'package:denial_flutter_sdk/src/state/desktop_notification_reducer.dart'
+import 'package:larks_flutter_sdk/src/state/desktop_notification_reducer.dart'
     show DesktopNotificationReducer;
 
 import 'dart:io';
 
-import 'package:denial_flutter_sdk/models.dart';
-import 'package:denial_flutter_sdk/state.dart';
+import 'package:larks_flutter_sdk/models.dart';
+import 'package:larks_flutter_sdk/state.dart';
 
 import '../test/support/legacy_notification_reducer.dart';
 import '../test/support/notification_event_fixtures.dart';

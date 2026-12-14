@@ -7,7 +7,7 @@
   pluginCollection,
 }:
 
-runCommand "denial-nix-lock-consistency"
+runCommand "larks-nix-lock-consistency"
   {
     nativeBuildInputs = [
       yq-go
@@ -29,10 +29,10 @@ runCommand "denial-nix-lock-consistency"
     source_lock_hash="$(sha256sum \
       ${source}/prebuilt/flutter-engine/SOURCE_LOCK.json | cut -d ' ' -f 1)"
     # Pub and Nix must select the same package and commit from the collection.
-    test "$(jq -er '.packages.denial_taskbar.description."resolved-ref"' \
+    test "$(jq -er '.packages.larks_taskbar.description."resolved-ref"' \
       ${source}/nix/dart_shell-pubspec-lock.json)" = '${pluginCollection.rev}'
-    test "$(jq -er '.packages.denial_taskbar.description.path' \
-      ${source}/nix/dart_shell-pubspec-lock.json)" = 'plugins/denial_taskbar'
+    test "$(jq -er '.packages.larks_taskbar.description.path' \
+      ${source}/nix/dart_shell-pubspec-lock.json)" = 'plugins/larks_taskbar'
     engine_revision="$(tr -d '\n' < \
       ${source}/prebuilt/flutter-engine/linux-x64-release/ENGINE_REVISION)"
     jq -e \
@@ -58,16 +58,16 @@ runCommand "denial-nix-lock-consistency"
 
     jq -e '
       .schema_version == 1
-      and .name == "denial"
+      and .name == "larks"
       and .uri == "https://denial.cachix.org"
       and .public_key ==
-        "denial.cachix.org-1:wd8YTnvPmugFrtdMJWtR1XdVknR3/g2nmBJkT+vAruo="
+        "larks.cachix.org-1:wd8YTnvPmugFrtdMJWtR1XdVknR3/g2nmBJkT+vAruo="
     ' ${source}/nix/cachix-cache.json >/dev/null
     grep --fixed-strings \
       'extra-substituters = [ "https://denial.cachix.org" ];' \
       ${source}/flake.nix >/dev/null
     grep --fixed-strings \
-      '"denial.cachix.org-1:wd8YTnvPmugFrtdMJWtR1XdVknR3/g2nmBJkT+vAruo="' \
+      '"larks.cachix.org-1:wd8YTnvPmugFrtdMJWtR1XdVknR3/g2nmBJkT+vAruo="' \
       ${source}/flake.nix >/dev/null
 
     check_pub_lock \
@@ -80,7 +80,7 @@ runCommand "denial-nix-lock-consistency"
       ${source}/plugin_manager_app/pubspec.lock \
       ${source}/nix/plugin_manager_app-pubspec-lock.json
     check_pub_lock \
-      ${source}/packages/denial_plugin_manager/pubspec.lock \
+      ${source}/packages/larks_plugin_manager/pubspec.lock \
       ${source}/nix/plugin_manager_backend-pubspec-lock.json
     flutter_pubspec_hash="$(sha256sum \
       ${flutterSource}/packages/flutter_tools/pubspec.yaml | cut -d ' ' -f 1)"

@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
-import 'package:denial_flutter_sdk/glass_configuration.dart';
-import 'package:denial_flutter_sdk/shell_theme.dart';
+import 'package:larks_flutter_sdk/glass_configuration.dart';
+import 'package:larks_flutter_sdk/shell_theme.dart';
 import 'package:flutter/material.dart';
 
 /// Colors and material budgets of the prompt, resolved from the shell theme.

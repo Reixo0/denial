@@ -1,5 +1,5 @@
-import 'package:denial_flutter_sdk/localization.dart';
-import 'package:denial_flutter_sdk/materials.dart';
+import 'package:larks_flutter_sdk/localization.dart';
+import 'package:larks_flutter_sdk/materials.dart';
 import 'package:flutter/material.dart';
 
 List<(IconData, String)> destinations(BuildContext context) => [
@@ -36,7 +36,7 @@ class PluginNavigation extends StatelessWidget {
           minimumSize: const Size(44, 44),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           shape: RoundedRectangleBorder(
-            borderRadius: DenialSurfaceGeometry.borderRadiusOf(
+            borderRadius: LarksSurfaceGeometry.borderRadiusOf(
               context,
               inset: 12,
             ),
@@ -62,8 +62,8 @@ class PluginNavigation extends StatelessWidget {
   );
 
   @override
-  Widget build(BuildContext context) => DenialMaterial(
-    role: DenialMaterialRole.sidebar,
+  Widget build(BuildContext context) => LarksMaterial(
+    role: LarksMaterialRole.sidebar,
     floating: true,
     child: Builder(
       builder: (context) {
@@ -181,20 +181,20 @@ class PluginToolbar extends StatelessWidget {
       filled: false,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       border: OutlineInputBorder(
-        borderRadius: DenialSurfaceGeometry.borderRadiusOf(context),
+        borderRadius: LarksSurfaceGeometry.borderRadiusOf(context),
         borderSide: BorderSide.none,
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: DenialSurfaceGeometry.borderRadiusOf(context),
+        borderRadius: LarksSurfaceGeometry.borderRadiusOf(context),
         borderSide: BorderSide.none,
       ),
     ),
   );
 
-  Widget actionGroup(BuildContext context) => DenialMaterial(
-    role: DenialMaterialRole.toolbar,
+  Widget actionGroup(BuildContext context) => LarksMaterial(
+    role: LarksMaterialRole.toolbar,
     floating: true,
-    inset: DenialApplicationFrame.defaultInset,
+    inset: LarksApplicationFrame.defaultInset,
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       child: Row(
@@ -257,16 +257,16 @@ class PluginToolbar extends StatelessWidget {
     ),
   );
 
-  Widget searchGroup(BuildContext context) => DenialMaterial(
-    role: DenialMaterialRole.toolbar,
+  Widget searchGroup(BuildContext context) => LarksMaterial(
+    role: LarksMaterialRole.toolbar,
     floating: true,
-    inset: DenialApplicationFrame.defaultInset,
+    inset: LarksApplicationFrame.defaultInset,
     child: Builder(builder: searchField),
   );
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(DenialApplicationFrame.defaultInset),
+    padding: const EdgeInsets.all(LarksApplicationFrame.defaultInset),
     child: LayoutBuilder(
       builder: (context, constraints) {
         final scaledText = MediaQuery.textScalerOf(context).scale(14) / 14;

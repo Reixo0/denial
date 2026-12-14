@@ -41,7 +41,7 @@ transparency mode, blur, glass, opacity and roundness follow Appearance.
   Printable legends come from the active seat XKB layout and modifier state,
   including changes made with physical keyboards.
 
-The embedded shell sends bounded commands through `denial/input_deck`. Rust
+The embedded shell sends bounded commands through `larks/input_deck`. Rust
 validates the selected output, excludes it from pointer travel and ordinary
 application output selection, and moves its application windows onto a desktop
 output. Visible source windows join the destination’s active workspace; other
@@ -96,7 +96,7 @@ actions.
 
 ## Touch association and current limits
 
-libinput's explicit output association takes priority. Without one, Denial
+libinput's explicit output association takes priority. Without one, Larks
 prefers an internal DSI/eDP/LVDS panel, then its existing default touch output.
 Devices without trustworthy associations need a correct udev/libinput output
 association, particularly when multiple external touch screens are attached.
@@ -112,10 +112,10 @@ future extensions. Ordinary XKB compose and input-method routing are retained.
 
 [uinput](https://docs.kernel.org/input/uinput.html) creates kernel input devices
 and sends their events back to userspace consumers. That is useful for a device
-that must exist outside Denial, but introduces kernel-device access and another
+that must exist outside Larks, but introduces kernel-device access and another
 round trip for this embedded UI.
 [libei](https://libinput.pages.freedesktop.org/libei/) provides a distinct emulated
-input channel for external clients. Denial can add that as a platform feature
+input channel for external clients. Larks can add that as a platform feature
 independently. Its embedded Flutter shell already has a trusted native boundary,
 so using the existing seat routers keeps focus, shortcuts and input lifetimes
 under the compositor's control without either additional dependency.
@@ -125,8 +125,8 @@ virtual-device implementation.
 
 ## Validation
 
-Nonvisual validation uses `tools/denial-pc compositor-test`,
-`tools/denial-pc sdk-test`, Dart analysis of the Flutter SDK/reference plugin,
+Nonvisual validation uses `tools/larks-pc compositor-test`,
+`tools/larks-pc sdk-test`, Dart analysis of the Flutter SDK/reference plugin,
 and the pure-Dart input-deck preference, key-lifecycle and touchpad tests. It requires no development
 engine, application launch or session restart.
 

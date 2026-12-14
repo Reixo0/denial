@@ -1,8 +1,8 @@
 //! Keyboard language packs: everything one language brings to the keyboard,
-//! in one gzipped text file (`<id>.dkl`, "Denial keyboard language").
+//! in one gzipped text file (`<id>.dkl`, "Larks keyboard language").
 //!
 //! ```text
-//! denial-keyboard-language	1
+//! larks-keyboard-language	1
 //! id	de
 //! name	Deutsch
 //! english	German
@@ -38,7 +38,7 @@
 use crate::lexicon::{LoadError, decode};
 
 /// The first line of every pack, then its format version.
-pub const MAGIC: &str = "denial-keyboard-language";
+pub const MAGIC: &str = "larks-keyboard-language";
 pub const FORMAT: u32 = 1;
 /// A pack's file name ends in this.
 pub const SUFFIX: &str = ".dkl";
@@ -245,7 +245,7 @@ pub fn read_header(path: &std::path::Path) -> Result<Header, LoadError> {
 mod tests {
     use super::*;
 
-    const SAMPLE: &str = "denial-keyboard-language\t1\nid\tde\nname\tDeutsch\n\
+    const SAMPLE: &str = "larks-keyboard-language\t1\nid\tde\nname\tDeutsch\n\
         english\tGerman\nversion\t1\nrows\tqwertzuiopü\tasdfghjklöä\tyxcvbnm\n\
         accents\ts\tß\ntuning\tauto_min_score\t55\nfallback\tund\tich\n\
         future\tkey\n[words]\nder\t240\nstraße\t150\n[next]\nich\tbin\thabe\n\

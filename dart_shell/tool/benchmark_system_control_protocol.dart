@@ -1,4 +1,4 @@
-import 'package:denial_flutter_sdk/wire.dart' show SystemControlProtocol;
+import 'package:larks_flutter_sdk/wire.dart' show SystemControlProtocol;
 
 // Compile and run with the pinned Dart SDK:
 // dart compile exe tool/benchmark_system_control_protocol.dart -o /tmp/control-bench
@@ -7,7 +7,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:denial_flutter_sdk/platform.dart';
+import 'package:larks_flutter_sdk/platform.dart';
 
 int _checksum = 0;
 void main() {
@@ -53,7 +53,7 @@ void main() {
 }
 
 double _measure(
-  List<DenialAudioDevice>? Function(ByteData?) decode,
+  List<LarksAudioDevice>? Function(ByteData?) decode,
   ByteData packet,
   int n,
 ) {
@@ -91,10 +91,10 @@ ByteData _devices(int count) {
 
 // Previous decoder: a byte view per string and a copied immutable list.
 abstract final class _PreviousProtocol {
-  static List<DenialAudioDevice>? decodeAudioDevices(ByteData? data) {
+  static List<LarksAudioDevice>? decodeAudioDevices(ByteData? data) {
     if (data == null || data.lengthInBytes < 4) return null;
     final count = data.getUint32(0, Endian.little);
-    final devices = <DenialAudioDevice>[];
+    final devices = <LarksAudioDevice>[];
     var offset = 4;
     for (var i = 0; i < count; i++) {
       if (offset + 6 > data.lengthInBytes) return null;
@@ -107,7 +107,7 @@ abstract final class _PreviousProtocol {
         return null;
       }
       devices.add(
-        DenialAudioDevice(
+        LarksAudioDevice(
           name: _text(data, offset, nameLength),
           description: _text(data, offset + nameLength, descriptionLength),
           active: active,
@@ -116,7 +116,7 @@ abstract final class _PreviousProtocol {
       );
       offset += nameLength + descriptionLength;
     }
-    return List<DenialAudioDevice>.unmodifiable(devices);
+    return List<LarksAudioDevice>.unmodifiable(devices);
   }
 
   static String _text(ByteData data, int offset, int length) => utf8.decode(

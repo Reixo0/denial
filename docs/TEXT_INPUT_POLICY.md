@@ -35,9 +35,9 @@ empty commits, idempotence, dismissal, surface changes, and editor transitions.
 
 ## Optional host-dismissal feedback
 
-`compositor/protocol/denial-text-input-panel-v1.xml` defines an optional feedback
+`compositor/protocol/larks-text-input-panel-v1.xml` defines an optional feedback
 object associated with an ordinary text-input-v3 object. It was added for
-Droidloom: Android needs to reset its requested IME visibility after the host
+LarksDroid: Android needs to reset its requested IME visibility after the host
 keyboard is dismissed, so another tap on the same focused editor can show it.
 The contract is generic and does not alter window, focus, or key routing.
 
@@ -50,12 +50,12 @@ that does not invalidate dismissal of the still-active matching editor.
 
 The client must reject a stale commit serial. This event requests neither
 submission nor focus loss. Clients without the optional global keep using
-ordinary text-input-v3. Protocol copies in Denial and Droidloom are identical
+ordinary text-input-v3. Protocol copies in Larks and LarksDroid are identical
 and must be updated together when this version's contract is changed.
 
 The user validated the matched Aston deployment on 2026-09-05: compositor
 `ca32662684ae`, shell `cfa57ebed125`, preserved Impeller engine `f66112e57ae4`.
 All 94 compositor tests passed. The ARM64 shell compiled successfully; the
 Flutter test runner was blocked by a missing Abseil dependency in its debug
-build graph. `tools/denial-aston-policy-install.py` checkpoints the installer
+build graph. `tools/larks-aston-policy-install.py` checkpoints the installer
 used for these updates; it stages a matched set and never restarts the session.

@@ -1,4 +1,4 @@
-import 'package:denial_flutter_sdk/wire.dart' show SystemControlProtocol;
+import 'package:larks_flutter_sdk/wire.dart' show SystemControlProtocol;
 
 import 'dart:convert';
 import 'dart:math';

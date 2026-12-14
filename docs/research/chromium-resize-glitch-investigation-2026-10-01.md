@@ -40,7 +40,7 @@ explains why that experiment could not have had an effect.
 
 ## Instrumentation and evidence
 
-A targeted `DENIAL_RESIZE_AUDIT` trace was added for Chromium/Electron windows.
+A targeted `LARKS_RESIZE_AUDIT` trace was added for Chromium/Electron windows.
 It records configure and commit state, native scene metadata, Dart layout and
 paint geometry, external-texture queue/advance/sample state, and pointer focus
 transitions. It is gated and disabled during normal sessions. Wallpaper and
@@ -48,7 +48,7 @@ unrelated application activity are excluded because the first logs contained
 too much unrelated wallpaper output.
 
 The focused reproduction log was saved as
-`/tmp/denial-focused-reproduction.txt`. One suspicious interval showed:
+`/tmp/larks-focused-reproduction.txt`. One suspicious interval showed:
 
 - at `18:58:45.374`, Flutter requested texture 20 with dimensions
   `1454 x 1792` while the current Chromium DMA-BUF was `1454 x 1318`;
@@ -124,7 +124,7 @@ can be one built from metadata older than the buffer it samples.
 
 ### Niri-style configure pacing
 
-Denial's interactive resize path was changed to keep only the newest requested
+Larks's interactive resize path was changed to keep only the newest requested
 size while a previous size request was still waiting for a matching client
 commit. State changes and the end of an interactive resize bypass the
 size-only throttle.
@@ -225,7 +225,7 @@ The compositor side has since been removed from the working tree: with real
 crop presentations it would start firing, and its rebuild requirement is
 cleared only by a Flutter tick that a reallocation no longer triggers, which
 could stall a window's texture-only updates. The engine side remains a local
-commit in the canonical Flutter fork; Denial's `SOURCE_LOCK.json` was
+commit in the canonical Flutter fork; Larks's `SOURCE_LOCK.json` was
 deliberately not advanced to it and it should not be promoted.
 
 ## Build and validation record
@@ -235,7 +235,7 @@ The final experiment passed mechanical validation despite failing visually:
 - all 368 compositor tests passed, with one unrelated ignored test;
 - the release compositor built successfully;
 - the experimental release engine built successfully;
-- Denial's engine ABI and AOT bundle check passed;
+- Larks's engine ABI and AOT bundle check passed;
 - the corrected shell candidate was
   `1790888002011912-367085`;
 - the compositor classification and scheduler barrier unit tests passed.
@@ -249,10 +249,10 @@ production engine target was not affected by those test-only failures.
 Crop canvas fix (the user confirmed it visually on 2026-10-01; mechanical
 validation below):
 
-- `tools/denial-pc compositor-test`: 370 passed, 1 ignored, including the five
+- `tools/larks-pc compositor-test`: 370 passed, 1 ignored, including the five
   `cropped_canvas_tests`;
-- `tools/denial-pc compositor`: the release compositor built successfully; it
-  takes effect at the next normal `Denial (development)` login, which uses the
+- `tools/larks-pc compositor`: the release compositor built successfully; it
+  takes effect at the next normal `Larks (development)` login, which uses the
   active plugin candidate with the pinned engine.
 
 ## Current negative conclusions
@@ -279,7 +279,7 @@ over-allocated buffer with an exact-size one.
 ## Fix: crop canvas presentation
 
 The engine already supports a per-texture virtual canvas
-(`DenialFlutterExternalTexturePresentation`). It maps a source rectangle of
+(`LarksFlutterExternalTexturePresentation`). It maps a source rectangle of
 the resolved image onto a canvas, and it is read once alongside each resolved
 image, so the crop is atomic with the buffer it describes. The compositor's
 texture slots already advance each presentation together with its buffer
@@ -325,24 +325,24 @@ backing strip and remains a composed input. The compositor needs no change.
 
 Status: the user validated it on `.188`. Its pushed form is fork commit
 `6b561e66412` (identical apart from one clang-format line wrap), and
-Denial's source lock pins it.
+Larks's source lock pins it.
 
 ## Current code state
 
 - The Chromium-only forced-composition diagnostic is reverted.
 - The lag-producing external-texture cleanup/retirement attempt is reverted.
-- The `DENIAL_RESIZE_AUDIT` trace used during this investigation has been
+- The `LARKS_RESIZE_AUDIT` trace used during this investigation has been
   removed.
 - Niri-style configure pacing remains but is not considered a fix.
 - The compositor-side scene transaction barrier is removed (see above); the
   pre-removal working tree was preserved as a patch before editing.
 - The crop canvas presentation is implemented in
-  `compositor/src/bin/deniald/wayland_frontend/surface_pipeline.rs` and
+  `compositor/src/bin/larksd/wayland_frontend/surface_pipeline.rs` and
   `insets.rs`, with unit tests in `cropped_canvas_tests`. It needs no Dart
   bundle change.
 - The failed engine-side scene texture deferral exists only in local Flutter
   commit `caef8836139` (branch `experiment/scene-texture-deferral-20261001`);
   it is not an ancestor of `denia/3.47.5`.
 - The crop-only direct-path engine change is Flutter fork commit
-  `6b561e66412`, pinned by Denial's source lock.
+  `6b561e66412`, pinned by Larks's source lock.
 

@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:denial_flutter_sdk/localization.dart';
-import 'package:denial_flutter_sdk/materials.dart';
-import 'package:denial_flutter_sdk/shell_theme.dart';
+import 'package:larks_flutter_sdk/localization.dart';
+import 'package:larks_flutter_sdk/materials.dart';
+import 'package:larks_flutter_sdk/shell_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -258,16 +258,16 @@ class _SecretFieldState extends State<SecretField> {
           onTapDown: (_) {
             if (widget.enabled) widget.focusNode.requestFocus();
           },
-          child: DenialMaterial(
-            role: DenialMaterialRole.toolbar,
+          child: LarksMaterial(
+            role: LarksMaterialRole.toolbar,
             floating: true,
-            inset: DenialApplicationFrame.defaultInset,
+            inset: LarksApplicationFrame.defaultInset,
             child: Builder(
               // A rejected reply outlines the field until typing resumes.
               builder: (context) => CustomPaint(
                 foregroundPainter: widget.error && empty
                     ? OutlinePainter(
-                        borderRadius: DenialSurfaceGeometry.borderRadiusOf(
+                        borderRadius: LarksSurfaceGeometry.borderRadiusOf(
                           context,
                         ),
                         color: palette.danger,

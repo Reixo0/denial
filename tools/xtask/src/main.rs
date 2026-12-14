@@ -14,23 +14,23 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde_json::{Value, json};
 
-const FLUTTER_ENGINE_ABI: &str = "3.47.5.denial1";
+const FLUTTER_ENGINE_ABI: &str = "3.47.5.larks1";
 const FLUTTER_SDK_VERSION: &str = "3.47.5";
-const CANONICAL_FLUTTER_SOURCE: &str = "/mnt/exty/denial-flutter-fork-3.44.7";
-const UI_PACKAGE_NAME: &str = "denial-ui-development";
-const UI_DENIAL_MINIMUM_VERSION: &str = "0.2.1";
-const UI_DENIAL_VERSION_BEFORE: &str = "0.3.0";
-const CANONICAL_TOOLCHAIN_ROOT: &str = "/opt/denial-build/ui-development";
-const DENIAL_GIT_REMOTE: &str = "https://github.com/denialwm/denial.git";
-const UI_SOURCE_MARKER: &str = ".denial-ui-source.json";
-const PUB_CACHE_GENERATION_MARKER: &str = ".denial-generation";
+const CANONICAL_FLUTTER_SOURCE: &str = "/mnt/exty/larks-flutter-fork-3.44.7";
+const UI_PACKAGE_NAME: &str = "larks-ui-development";
+const UI_LARKS_MINIMUM_VERSION: &str = "0.2.1";
+const UI_LARKS_VERSION_BEFORE: &str = "0.3.0";
+const CANONICAL_TOOLCHAIN_ROOT: &str = "/opt/larks-build/ui-development";
+const LARKS_GIT_REMOTE: &str = "https://github.com/Reixo0/larks.git";
+const UI_SOURCE_MARKER: &str = ".larks-ui-source.json";
+const PUB_CACHE_GENERATION_MARKER: &str = ".larks-generation";
 static TEMPORARY_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 fn main() -> ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("denial-xtask: {error}");
+            eprintln!("larks-xtask: {error}");
             ExitCode::FAILURE
         }
     }
@@ -75,22 +75,22 @@ Usage: cargo xtask COMMAND
 
 Commands:
   flutter-tool-snapshot  Build and verify the packaged Flutter tool snapshot
-  ui-development-package  Build and validate denial-ui-development
+  ui-development-package  Build and validate larks-ui-development
 
 Environment:
-  DENIAL_PC_BUILD_ROOT
-  DENIAL_PC_RUST_TARGET
-  DENIAL_PC_DEPENDENCY_ROOT
-  DENIAL_FLUTTER_ENGINE_CACHE_ROOT
-  DENIAL_FLUTTER_SOURCE_ROOT
-  DENIAL_FLUTTER_SDK_ROOT
-  DENIAL_PC_PACKAGE_ROOT
-  DENIAL_PC_MAKEPKG_ROOT
-  DENIAL_BUILD_JOBS
-  DENIAL_PC_DEDICATED_BUILDER
-  DENIAL_PACKAGE_RELEASE
-  DENIAL_PACKAGE_PACKAGER
-  DENIAL_RELEASE_TAG"
+  LARKS_PC_BUILD_ROOT
+  LARKS_PC_RUST_TARGET
+  LARKS_PC_DEPENDENCY_ROOT
+  LARKS_FLUTTER_ENGINE_CACHE_ROOT
+  LARKS_FLUTTER_SOURCE_ROOT
+  LARKS_FLUTTER_SDK_ROOT
+  LARKS_PC_PACKAGE_ROOT
+  LARKS_PC_MAKEPKG_ROOT
+  LARKS_BUILD_JOBS
+  LARKS_PC_DEDICATED_BUILDER
+  LARKS_PACKAGE_RELEASE
+  LARKS_PACKAGE_PACKAGER
+  LARKS_RELEASE_TAG"
     );
 }
 
@@ -190,27 +190,27 @@ impl BuildPaths {
         let cache_home = xdg_cache_home
             .or_else(|| home.as_ref().map(|path| path.join(".cache")))
             .ok_or_else(|| ToolError::new("HOME or an absolute XDG_CACHE_HOME is required"))?;
-        let build_root = absolute_environment_path("DENIAL_PC_BUILD_ROOT")?
-            .unwrap_or_else(|| cache_home.join("denial/pc-build"));
-        let dependency_root = absolute_environment_path("DENIAL_PC_DEPENDENCY_ROOT")?
-            .unwrap_or_else(|| cache_home.join("denial/pc-dependencies"));
+        let build_root = absolute_environment_path("LARKS_PC_BUILD_ROOT")?
+            .unwrap_or_else(|| cache_home.join("larks/pc-build"));
+        let dependency_root = absolute_environment_path("LARKS_PC_DEPENDENCY_ROOT")?
+            .unwrap_or_else(|| cache_home.join("larks/pc-dependencies"));
         let flutter_engine_cache_root =
-            absolute_environment_path("DENIAL_FLUTTER_ENGINE_CACHE_ROOT")?
-                .unwrap_or_else(|| cache_home.join("denial/flutter-engine"));
-        let rust_target = absolute_environment_path("DENIAL_PC_RUST_TARGET")?
+            absolute_environment_path("LARKS_FLUTTER_ENGINE_CACHE_ROOT")?
+                .unwrap_or_else(|| cache_home.join("larks/flutter-engine"));
+        let rust_target = absolute_environment_path("LARKS_PC_RUST_TARGET")?
             .unwrap_or_else(|| build_root.join("rust"));
-        let package_root = absolute_environment_path("DENIAL_PC_PACKAGE_ROOT")?
+        let package_root = absolute_environment_path("LARKS_PC_PACKAGE_ROOT")?
             .unwrap_or_else(|| build_root.join("packages"));
-        let makepkg_root = absolute_environment_path("DENIAL_PC_MAKEPKG_ROOT")?
+        let makepkg_root = absolute_environment_path("LARKS_PC_MAKEPKG_ROOT")?
             .unwrap_or_else(|| build_root.join("makepkg"));
-        let flutter_source = absolute_environment_path("DENIAL_FLUTTER_SOURCE_ROOT")?;
-        let flutter_sdk_alias = absolute_environment_path("DENIAL_FLUTTER_SDK_ROOT")?;
+        let flutter_source = absolute_environment_path("LARKS_FLUTTER_SOURCE_ROOT")?;
+        let flutter_sdk_alias = absolute_environment_path("LARKS_FLUTTER_SDK_ROOT")?;
         if flutter_source.is_some()
             && flutter_sdk_alias.is_some()
             && flutter_source != flutter_sdk_alias
         {
             return Err(ToolError::new(
-                "DENIAL_FLUTTER_SOURCE_ROOT conflicts with DENIAL_FLUTTER_SDK_ROOT",
+                "LARKS_FLUTTER_SOURCE_ROOT conflicts with LARKS_FLUTTER_SDK_ROOT",
             ));
         }
         let flutter_sdk = flutter_source
@@ -224,18 +224,18 @@ impl BuildPaths {
         let pub_cache = absolute_environment_path("PUB_CACHE")?
             .or_else(|| home.map(|path| path.join(".pub-cache")))
             .ok_or_else(|| ToolError::new("HOME or an absolute PUB_CACHE is required"))?;
-        let development_binary = absolute_environment_path("DENIAL_PACKAGE_UI_BINARY")?
-            .unwrap_or_else(|| rust_target.join("release/denial-ui"));
+        let development_binary = absolute_environment_path("LARKS_PACKAGE_UI_BINARY")?
+            .unwrap_or_else(|| rust_target.join("release/larks-ui"));
         let flutter_tool_snapshot =
             build_root.join("ui-development/flutter-tools/flutter_tools.snapshot");
         let flutter_tool_runtime = build_root.join("ui-development/flutter-tools/runtime");
         let flutter_sdk_runtime = build_root.join("ui-development/flutter-sdk-runtime");
         let ui_workspace_template = build_root.join("ui-development/workspace-template");
-        let debug_engine = absolute_environment_path("DENIAL_PACKAGE_DEBUG_ENGINE_SOURCE")?
+        let debug_engine = absolute_environment_path("LARKS_PACKAGE_DEBUG_ENGINE_SOURCE")?
             .unwrap_or_else(|| {
                 repository.join("prebuilt/flutter-engine/linux-x64-debug/libflutter_engine.so")
             });
-        let profile_engine = absolute_environment_path("DENIAL_PACKAGE_PROFILE_ENGINE_SOURCE")?
+        let profile_engine = absolute_environment_path("LARKS_PACKAGE_PROFILE_ENGINE_SOURCE")?
             .unwrap_or_else(|| {
                 repository.join("prebuilt/flutter-engine/linux-x64-profile/libflutter_engine.so")
             });
@@ -262,15 +262,15 @@ impl BuildPaths {
             profile_engine,
             profile_engine_checksum: repository
                 .join("prebuilt/flutter-engine/linux-x64-profile/libflutter_engine.so.sha256"),
-            debug_sdk_output: flutter_engine_cache_root.join("build/out/denial_host_debug"),
-            profile_sdk_output: flutter_engine_cache_root.join("build/out/denial_host_profile"),
+            debug_sdk_output: flutter_engine_cache_root.join("build/out/larks_host_debug"),
+            profile_sdk_output: flutter_engine_cache_root.join("build/out/larks_host_profile"),
             repository,
         })
     }
 }
 
 fn prepare_locked_development_sdk(paths: &BuildPaths) -> Result<(), ToolError> {
-    let mut command = Command::new(paths.repository.join("tools/denial-flutter-engine"));
+    let mut command = Command::new(paths.repository.join("tools/larks-flutter-engine"));
     command.arg("prepare-development-sdk");
     checked_status(
         &mut command,
@@ -303,7 +303,7 @@ fn prepare_flutter_version_metadata(paths: &BuildPaths) -> Result<(), ToolError>
 
     // Engine preparation can regenerate this ignored cache file from the fork's
     // distance from upstream. Package resolution uses the release's explicit
-    // compatibility version instead, as does tools/denial-pc.
+    // compatibility version instead, as does tools/larks-pc.
     let flutter = paths.flutter_sdk.join("bin/flutter");
     let mut bootstrap = Command::new(&flutter);
     bootstrap
@@ -366,10 +366,10 @@ struct PackageIdentity {
 
 impl PackageIdentity {
     fn resolve(repository: &Path) -> Result<Self, ToolError> {
-        let release = env::var("DENIAL_PACKAGE_RELEASE").unwrap_or_else(|_| String::from("1"));
+        let release = env::var("LARKS_PACKAGE_RELEASE").unwrap_or_else(|_| String::from("1"));
         if release.is_empty() || !release.bytes().all(|byte| byte.is_ascii_digit()) {
             return Err(ToolError::new(
-                "DENIAL_PACKAGE_RELEASE must contain only decimal digits",
+                "LARKS_PACKAGE_RELEASE must contain only decimal digits",
             ));
         }
 
@@ -382,7 +382,7 @@ impl PackageIdentity {
             ));
         }
 
-        if let Ok(tag) = env::var("DENIAL_RELEASE_TAG")
+        if let Ok(tag) = env::var("LARKS_RELEASE_TAG")
             && !tag.is_empty()
         {
             let version = release_version_from_tag(&tag)?;
@@ -471,14 +471,14 @@ fn build_development_client(
     let jobs = build_parallelism()?.to_string();
     let rustflags = package_rustflags(&paths.repository)?;
     let build_identity =
-        env::var("DENIAL_BUILD_IDENTITY").unwrap_or_else(|_| identity.version.clone());
+        env::var("LARKS_BUILD_IDENTITY").unwrap_or_else(|_| identity.version.clone());
     let mut cargo = Command::new("cargo");
     cargo
         .current_dir(&paths.compositor)
         .env("CARGO_TARGET_DIR", &paths.rust_target)
         .env("CARGO_INCREMENTAL", "0")
         .env("CARGO_PROFILE_RELEASE_STRIP", "symbols")
-        .env("DENIAL_BUILD_VERSION", build_identity)
+        .env("LARKS_BUILD_VERSION", build_identity)
         .env_remove("RUSTFLAGS")
         .env("CARGO_ENCODED_RUSTFLAGS", rustflags)
         .args([
@@ -490,20 +490,20 @@ fn build_development_client(
             "--features",
             "ui-development",
             "--bin",
-            "denial-ui",
+            "larks-ui",
         ]);
-    checked_status(&mut cargo, "could not build denial-ui")?;
+    checked_status(&mut cargo, "could not build larks-ui")?;
     require_executable(&paths.development_binary)
 }
 
 fn build_parallelism() -> Result<usize, ToolError> {
-    if let Ok(value) = env::var("DENIAL_BUILD_JOBS") {
+    if let Ok(value) = env::var("LARKS_BUILD_JOBS") {
         let jobs = value
             .parse::<usize>()
-            .map_err(|_| ToolError::new("DENIAL_BUILD_JOBS must be a positive integer"))?;
+            .map_err(|_| ToolError::new("LARKS_BUILD_JOBS must be a positive integer"))?;
         if jobs == 0 {
             return Err(ToolError::new(
-                "DENIAL_BUILD_JOBS must be a positive integer",
+                "LARKS_BUILD_JOBS must be a positive integer",
             ));
         }
         return Ok(jobs);
@@ -513,7 +513,7 @@ fn build_parallelism() -> Result<usize, ToolError> {
         .map(usize::from)
         .unwrap_or(1);
     let dedicated = env::var("GITHUB_ACTIONS").as_deref() == Ok("true")
-        || env::var("DENIAL_PC_DEDICATED_BUILDER").as_deref() == Ok("1");
+        || env::var("LARKS_PC_DEDICATED_BUILDER").as_deref() == Ok("1");
     if dedicated {
         Ok(available)
     } else {
@@ -695,7 +695,7 @@ fn flutter_tool_build_sandbox(paths: &BuildPaths, output: &Path) -> Command {
             "--dir",
             "/tmp/home",
             "--dir",
-            "/opt/denial-build",
+            "/opt/larks-build",
             "--dir",
             CANONICAL_TOOLCHAIN_ROOT,
             "--ro-bind",
@@ -870,7 +870,7 @@ fn resolve_ui_dependencies(paths: &BuildPaths) -> Result<(), ToolError> {
         ]);
     checked_status(
         &mut command,
-        "could not resolve the locked Denial UI dependencies offline",
+        "could not resolve the locked Larks UI dependencies offline",
     )
 }
 
@@ -961,7 +961,7 @@ fn build_flutter_tool_runtime(paths: &BuildPaths) -> Result<(), ToolError> {
     object.insert(
         String::from("flutterRoot"),
         Value::String(String::from(
-            "file:///usr/lib/denial/ui-development/flutter",
+            "file:///usr/lib/larks/ui-development/flutter",
         )),
     );
 
@@ -985,7 +985,7 @@ fn build_flutter_tool_runtime(paths: &BuildPaths) -> Result<(), ToolError> {
     }
     fs::rename(temporary.path(), &paths.flutter_tool_runtime).map_err(ToolError::io)?;
     println!(
-        "Prepared metadata for {dependency_count} Flutter tool dependencies and source for {ui_dependency_count} Denial UI dependencies"
+        "Prepared metadata for {dependency_count} Flutter tool dependencies and source for {ui_dependency_count} Larks UI dependencies"
     );
     Ok(())
 }
@@ -1000,36 +1000,36 @@ fn copy_ui_dependency_sources(
     let document: Value = serde_json::from_reader(File::open(&config).map_err(ToolError::io)?)
         .map_err(|error| {
             ToolError::new(format!(
-                "invalid Denial UI package config {}: {error}",
+                "invalid Larks UI package config {}: {error}",
                 config.display()
             ))
         })?;
     let original_pub_cache = document
         .get("pubCache")
         .and_then(Value::as_str)
-        .ok_or_else(|| ToolError::new("Denial UI package config has no Pub cache URI"))?;
+        .ok_or_else(|| ToolError::new("Larks UI package config has no Pub cache URI"))?;
     if !original_pub_cache.starts_with("file:///") {
         return Err(ToolError::new(
-            "Denial UI package config Pub cache is not an absolute file URI",
+            "Larks UI package config Pub cache is not an absolute file URI",
         ));
     }
     let packages = document
         .get("packages")
         .and_then(Value::as_array)
-        .ok_or_else(|| ToolError::new("Denial UI package config has no package list"))?;
+        .ok_or_else(|| ToolError::new("Larks UI package config has no package list"))?;
     let canonical_pub_cache = fs::canonicalize(&paths.pub_cache).map_err(ToolError::io)?;
     let mut dependency_count = 0_usize;
 
     for package in packages {
         // The locked Git taskbar is vendored into the editable workspace below,
         // rather than shipping a Git checkout as part of the hosted Pub cache.
-        if package.get("name").and_then(Value::as_str) == Some("denial_taskbar") {
+        if package.get("name").and_then(Value::as_str) == Some("larks_taskbar") {
             continue;
         }
         let root = package
             .get("rootUri")
             .and_then(Value::as_str)
-            .ok_or_else(|| ToolError::new("Denial UI package entry has no rootUri"))?;
+            .ok_or_else(|| ToolError::new("Larks UI package entry has no rootUri"))?;
         let Some(suffix) = root.strip_prefix(original_pub_cache) else {
             continue;
         };
@@ -1045,19 +1045,19 @@ fn copy_ui_dependency_sources(
                 != Some("pub.dev")
         {
             return Err(ToolError::new(format!(
-                "Denial UI dependency is outside the supported hosted cache: {root}"
+                "Larks UI dependency is outside the supported hosted cache: {root}"
             )));
         }
         let package_directory = components
             .next()
             .filter(|_| components.next().is_none())
-            .ok_or_else(|| ToolError::new(format!("unexpected Denial UI dependency path: {root}")))?
+            .ok_or_else(|| ToolError::new(format!("unexpected Larks UI dependency path: {root}")))?
             .as_os_str()
             .to_owned();
         let source = fs::canonicalize(paths.pub_cache.join(&relative)).map_err(ToolError::io)?;
         if !source.starts_with(&canonical_pub_cache) {
             return Err(ToolError::new(format!(
-                "Denial UI dependency escapes the pinned Pub cache: {}",
+                "Larks UI dependency escapes the pinned Pub cache: {}",
                 source.display()
             )));
         }
@@ -1080,7 +1080,7 @@ fn copy_ui_dependency_sources(
 
     if dependency_count == 0 {
         return Err(ToolError::new(
-            "Denial UI package config did not identify any hosted dependencies",
+            "Larks UI package config did not identify any hosted dependencies",
         ));
     }
     Ok(dependency_count)
@@ -1234,7 +1234,7 @@ fn build_flutter_sdk_runtime(paths: &BuildPaths) -> Result<(), ToolError> {
     fs::rename(temporary.path(), &paths.flutter_sdk_runtime).map_err(ToolError::io)?;
     let bytes = tree_bytes(&paths.flutter_sdk_runtime)?;
     println!(
-        "Prepared Denial-scoped Flutter SDK runtime ({})",
+        "Prepared Larks-scoped Flutter SDK runtime ({})",
         human_size(bytes)
     );
     Ok(())
@@ -1333,20 +1333,20 @@ fn build_ui_workspace_template(
         "LICENSE",
         "README.md",
         "dart_shell",
-        "packages/denial_sdk",
-        "packages/denial_flutter_sdk",
-        "plugins/denial_top_bar",
-        "plugins/denial_desktop",
-        "plugins/denial_launcher",
-        "plugins/denial_clock",
-        "plugins/denial_pets",
+        "packages/larks_sdk",
+        "packages/larks_flutter_sdk",
+        "plugins/larks_top_bar",
+        "plugins/larks_desktop",
+        "plugins/larks_launcher",
+        "plugins/larks_clock",
+        "plugins/larks_pets",
         "docs/UI_DEVELOPMENT.md",
         "protocol/generated/dart",
     ]);
     let output = git.output().map_err(ToolError::io)?;
     if !output.status.success() {
         return Err(ToolError::new(format!(
-            "could not enumerate the Denial UI source snapshot: {}\n{}",
+            "could not enumerate the Larks UI source snapshot: {}\n{}",
             output.status,
             String::from_utf8_lossy(&output.stderr).trim()
         )));
@@ -1382,7 +1382,7 @@ fn build_ui_workspace_template(
     }
     if copied == 0 {
         return Err(ToolError::new(
-            "Git returned no files for the Denial UI source snapshot",
+            "Git returned no files for the Larks UI source snapshot",
         ));
     }
 
@@ -1402,7 +1402,7 @@ fn build_ui_workspace_template(
         .and_then(Value::as_array)
         .and_then(|packages| {
             packages.iter().find(|package| {
-                package.get("name").and_then(Value::as_str) == Some("denial_taskbar")
+                package.get("name").and_then(Value::as_str) == Some("larks_taskbar")
             })
         })
         .and_then(|package| package.get("rootUri"))
@@ -1416,7 +1416,7 @@ fn build_ui_workspace_template(
             "locked taskbar is outside the resolved Git cache",
         ));
     }
-    let taskbar_destination = destination.join("plugins/denial_taskbar");
+    let taskbar_destination = destination.join("plugins/larks_taskbar");
     copy_package_source(&taskbar_source, &taskbar_destination)?;
     copy_runtime_tree(
         &taskbar_source.join("README.md"),
@@ -1438,11 +1438,11 @@ void main(List<String> args) {
       jsonDecode(jsonEncode(loadYaml(File(path).readAsStringSync())))
           as Map<String, dynamic>;
   final manifest = read(args[0]);
-  manifest['dev_dependencies']['denial_taskbar'] = {'path': '../plugins/denial_taskbar'};
+  manifest['dev_dependencies']['larks_taskbar'] = {'path': '../plugins/larks_taskbar'};
   final lock = read(args[1]);
-  final taskbar = lock['packages']['denial_taskbar'];
+  final taskbar = lock['packages']['larks_taskbar'];
   taskbar['source'] = 'path';
-  taskbar['description'] = {'path': '../plugins/denial_taskbar', 'relative': true};
+  taskbar['description'] = {'path': '../plugins/larks_taskbar', 'relative': true};
   const encoder = JsonEncoder.withIndent('  ');
   File(args[0]).writeAsStringSync('${encoder.convert(manifest)}\n');
   File(args[1]).writeAsStringSync('${encoder.convert(lock)}\n');
@@ -1471,14 +1471,14 @@ void main(List<String> args) {
     for required in [
         destination.join("dart_shell/pubspec.yaml"),
         destination.join("dart_shell/lib/main.dart"),
-        destination.join("packages/denial_sdk/pubspec.yaml"),
-        destination.join("packages/denial_sdk/lib/denial_sdk.dart"),
-        destination.join("packages/denial_flutter_sdk/pubspec.yaml"),
-        destination.join("packages/denial_flutter_sdk/lib/panels.dart"),
-        destination.join("plugins/denial_top_bar/pubspec.yaml"),
-        destination.join("plugins/denial_taskbar/pubspec.yaml"),
-        destination.join("plugins/denial_top_bar/lib/denial_top_bar.dart"),
-        destination.join("plugins/denial_taskbar/lib/denial_taskbar.dart"),
+        destination.join("packages/larks_sdk/pubspec.yaml"),
+        destination.join("packages/larks_sdk/lib/larks_sdk.dart"),
+        destination.join("packages/larks_flutter_sdk/pubspec.yaml"),
+        destination.join("packages/larks_flutter_sdk/lib/panels.dart"),
+        destination.join("plugins/larks_top_bar/pubspec.yaml"),
+        destination.join("plugins/larks_taskbar/pubspec.yaml"),
+        destination.join("plugins/larks_top_bar/lib/larks_top_bar.dart"),
+        destination.join("plugins/larks_taskbar/lib/larks_taskbar.dart"),
         destination.join("protocol/generated/dart/pubspec.yaml"),
         destination.join("dart_shell/.vscode/launch.json"),
         destination.join("dart_shell/.vscode/settings.json"),
@@ -1489,7 +1489,7 @@ void main(List<String> args) {
     let marker = json!({
         "schema_version": 1,
         "ui_development_api": 1,
-        "denial_version": &identity.version,
+        "larks_version": &identity.version,
         "flutter_generation": FLUTTER_ENGINE_ABI,
         "source_ref": &identity.source_ref,
         "source_revision": source_revision,
@@ -1525,7 +1525,7 @@ void main(List<String> args) {
     fs::rename(temporary.path(), &paths.ui_workspace_template).map_err(ToolError::io)?;
     let bytes = tree_bytes(&paths.ui_workspace_template)?;
     println!(
-        "Prepared version-matched Denial UI source snapshot ({copied} files, {})",
+        "Prepared version-matched Larks UI source snapshot ({copied} files, {})",
         human_size(bytes)
     );
     Ok(())
@@ -1673,12 +1673,12 @@ fn package_rustflags(repository: &Path) -> Result<OsString, ToolError> {
     let repository = repository.to_str().ok_or_else(|| {
         ToolError::new("the repository path must be valid UTF-8 for Rust path remapping")
     })?;
-    let mut flags = vec![format!("--remap-path-prefix={repository}=/usr/src/denial")];
+    let mut flags = vec![format!("--remap-path-prefix={repository}=/usr/src/larks")];
     if let Some(home) = absolute_environment_path("HOME")? {
         let home = home
             .to_str()
             .ok_or_else(|| ToolError::new("HOME must be valid UTF-8 for Rust path remapping"))?;
-        flags.push(format!("--remap-path-prefix={home}=/usr/src/denial-build"));
+        flags.push(format!("--remap-path-prefix={home}=/usr/src/larks-build"));
     }
     Ok(OsString::from(flags.join("\u{1f}")))
 }
@@ -1686,7 +1686,7 @@ fn package_rustflags(repository: &Path) -> Result<OsString, ToolError> {
 fn validate_host(paths: &BuildPaths) -> Result<(), ToolError> {
     if env::consts::OS != "linux" || env::consts::ARCH != "x86_64" {
         return Err(ToolError::new(
-            "the denial-ui-development binary package currently ships for Linux x86-64 only",
+            "the larks-ui-development binary package currently ships for Linux x86-64 only",
         ));
     }
     for command in ["bsdtar", "bwrap", "cargo", "git", "makepkg", "sha256sum"] {
@@ -1723,16 +1723,16 @@ fn validate_package_inputs(paths: &BuildPaths) -> Result<(), ToolError> {
         paths.ui_workspace_template.join("dart_shell/pubspec.yaml"),
         paths
             .ui_workspace_template
-            .join("packages/denial_sdk/pubspec.yaml"),
+            .join("packages/larks_sdk/pubspec.yaml"),
         paths
             .ui_workspace_template
-            .join("packages/denial_flutter_sdk/pubspec.yaml"),
+            .join("packages/larks_flutter_sdk/pubspec.yaml"),
         paths
             .ui_workspace_template
-            .join("plugins/denial_top_bar/pubspec.yaml"),
+            .join("plugins/larks_top_bar/pubspec.yaml"),
         paths
             .ui_workspace_template
-            .join("plugins/denial_taskbar/pubspec.yaml"),
+            .join("plugins/larks_taskbar/pubspec.yaml"),
         paths
             .ui_workspace_template
             .join("protocol/generated/dart/pubspec.yaml"),
@@ -1809,39 +1809,39 @@ fn validate_package_inputs(paths: &BuildPaths) -> Result<(), ToolError> {
 }
 
 fn makepkg_command(paths: &BuildPaths, identity: &PackageIdentity) -> Command {
-    let packager = env::var_os("DENIAL_PACKAGE_PACKAGER")
+    let packager = env::var_os("LARKS_PACKAGE_PACKAGER")
         .unwrap_or_else(|| OsString::from("Doctor Logix <doctor.logix@gmail.com>"));
     let mut command = Command::new("makepkg");
     command
         .current_dir(&paths.package_directory)
         .env("LC_ALL", "C")
         .env("SOURCE_DATE_EPOCH", &identity.source_date_epoch)
-        .env("DENIAL_PACKAGE_SOURCE_ROOT", &paths.repository)
-        .env("DENIAL_PACKAGE_UI_BINARY", &paths.development_binary)
-        .env("DENIAL_PACKAGE_FLUTTER_SDK", &paths.flutter_sdk)
+        .env("LARKS_PACKAGE_SOURCE_ROOT", &paths.repository)
+        .env("LARKS_PACKAGE_UI_BINARY", &paths.development_binary)
+        .env("LARKS_PACKAGE_FLUTTER_SDK", &paths.flutter_sdk)
         .env(
-            "DENIAL_PACKAGE_FLUTTER_TOOL_SNAPSHOT",
+            "LARKS_PACKAGE_FLUTTER_TOOL_SNAPSHOT",
             &paths.flutter_tool_snapshot,
         )
         .env(
-            "DENIAL_PACKAGE_FLUTTER_TOOL_RUNTIME",
+            "LARKS_PACKAGE_FLUTTER_TOOL_RUNTIME",
             &paths.flutter_tool_runtime,
         )
         .env(
-            "DENIAL_PACKAGE_FLUTTER_SDK_RUNTIME",
+            "LARKS_PACKAGE_FLUTTER_SDK_RUNTIME",
             &paths.flutter_sdk_runtime,
         )
         .env(
-            "DENIAL_PACKAGE_UI_WORKSPACE_TEMPLATE",
+            "LARKS_PACKAGE_UI_WORKSPACE_TEMPLATE",
             &paths.ui_workspace_template,
         )
-        .env("DENIAL_PACKAGE_DEBUG_ENGINE_SOURCE", &paths.debug_engine)
+        .env("LARKS_PACKAGE_DEBUG_ENGINE_SOURCE", &paths.debug_engine)
         .env(
-            "DENIAL_PACKAGE_PROFILE_ENGINE_SOURCE",
+            "LARKS_PACKAGE_PROFILE_ENGINE_SOURCE",
             &paths.profile_engine,
         )
-        .env("DENIAL_PACKAGE_VERSION", &identity.version)
-        .env("DENIAL_PACKAGE_RELEASE", &identity.release)
+        .env("LARKS_PACKAGE_VERSION", &identity.version)
+        .env("LARKS_PACKAGE_RELEASE", &identity.release)
         .env("PKGDEST", &paths.package_root)
         .env("BUILDDIR", &paths.makepkg_root)
         .env("PACKAGER", packager);
@@ -1869,10 +1869,10 @@ fn validate_package(
         format!("pkgname = {UI_PACKAGE_NAME}"),
         format!("pkgver = {}-{}", identity.version, identity.release),
         String::from("arch = x86_64"),
-        format!("provides = denial-ui-development-engine={FLUTTER_ENGINE_ABI}"),
-        format!("depend = denial-flutter-engine-abi={FLUTTER_ENGINE_ABI}"),
-        format!("depend = denial>={}", identity.version),
-        format!("depend = denial<{UI_DENIAL_VERSION_BEFORE}"),
+        format!("provides = larks-ui-development-engine={FLUTTER_ENGINE_ABI}"),
+        format!("depend = larks-flutter-engine-abi={FLUTTER_ENGINE_ABI}"),
+        format!("depend = larks>={}", identity.version),
+        format!("depend = larks<{UI_LARKS_VERSION_BEFORE}"),
         String::from("depend = git"),
         String::from("depend = glibc"),
         String::from("depend = libgcc"),
@@ -1884,22 +1884,22 @@ fn validate_package(
         }
     }
 
-    require_mode(&root.join("usr/bin/denial-ui"), 0o755)?;
-    let flutter_link = root.join("usr/bin/denial-flutter");
-    if fs::read_link(&flutter_link).map_err(ToolError::io)? != Path::new("denial-ui") {
+    require_mode(&root.join("usr/bin/larks-ui"), 0o755)?;
+    let flutter_link = root.join("usr/bin/larks-flutter");
+    if fs::read_link(&flutter_link).map_err(ToolError::io)? != Path::new("larks-ui") {
         return Err(ToolError::new(
-            "usr/bin/denial-flutter does not target denial-ui",
+            "usr/bin/larks-flutter does not target larks-ui",
         ));
     }
-    let sdk_flutter_launcher = root.join("usr/lib/denial/ui-development/flutter/bin/flutter");
+    let sdk_flutter_launcher = root.join("usr/lib/larks/ui-development/flutter/bin/flutter");
     require_mode(&sdk_flutter_launcher, 0o755)?;
-    if sha256(&sdk_flutter_launcher)? != sha256(&root.join("usr/bin/denial-ui"))? {
+    if sha256(&sdk_flutter_launcher)? != sha256(&root.join("usr/bin/larks-ui"))? {
         return Err(ToolError::new(
-            "packaged Flutter SDK launcher does not match the native denial-ui client",
+            "packaged Flutter SDK launcher does not match the native larks-ui client",
         ));
     }
 
-    let packaged_engine = root.join("usr/lib/denial/ui-development/lib/libflutter_engine.so");
+    let packaged_engine = root.join("usr/lib/larks/ui-development/lib/libflutter_engine.so");
     require_mode(&packaged_engine, 0o755)?;
     let expected_engine_sha256 = checksum_record(&paths.debug_engine_checksum)?;
     let packaged_engine_sha256 = sha256(&packaged_engine)?;
@@ -1909,7 +1909,7 @@ fn validate_package(
         )));
     }
     let packaged_profile_engine =
-        root.join("usr/lib/denial/ui-development/profile/lib/libflutter_engine.so");
+        root.join("usr/lib/larks/ui-development/profile/lib/libflutter_engine.so");
     require_mode(&packaged_profile_engine, 0o755)?;
     let expected_profile_engine_sha256 = checksum_record(&paths.profile_engine_checksum)?;
     let packaged_profile_engine_sha256 = sha256(&packaged_profile_engine)?;
@@ -1919,7 +1919,7 @@ fn validate_package(
         )));
     }
     let packaged_flutter_tool =
-        root.join("usr/lib/denial/ui-development/flutter/bin/cache/flutter_tools.snapshot");
+        root.join("usr/lib/larks/ui-development/flutter/bin/cache/flutter_tools.snapshot");
     require_x86_64_aot_elf(&packaged_flutter_tool)?;
     let expected_flutter_tool_sha256 = checksum_record(&paths.flutter_tool_checksum)?;
     let packaged_flutter_tool_sha256 = sha256(&packaged_flutter_tool)?;
@@ -1931,7 +1931,7 @@ fn validate_package(
     let expected_flutter_tool_runtime_sha256 =
         sha256(&paths.debug_sdk_output.join("dart-sdk/bin/dartaotruntime"))?;
     let packaged_flutter_tool_runtime =
-        root.join("usr/lib/denial/ui-development/flutter/bin/cache/dart-sdk/bin/dartaotruntime");
+        root.join("usr/lib/larks/ui-development/flutter/bin/cache/dart-sdk/bin/dartaotruntime");
     let packaged_flutter_tool_runtime_sha256 = sha256(&packaged_flutter_tool_runtime)?;
     if packaged_flutter_tool_runtime_sha256 != expected_flutter_tool_runtime_sha256 {
         return Err(ToolError::new(format!(
@@ -1942,36 +1942,36 @@ fn validate_package(
     for (label, packaged, source) in [
         (
             "Dart SDK launcher",
-            root.join("usr/lib/denial/ui-development/flutter/bin/cache/dart-sdk/bin/dart"),
+            root.join("usr/lib/larks/ui-development/flutter/bin/cache/dart-sdk/bin/dart"),
             paths.debug_sdk_output.join("dart-sdk/bin/dart"),
         ),
         (
             "Flutter platform dill",
-            root.join("usr/lib/denial/ui-development/flutter/bin/cache/artifacts/engine/common/flutter_patched_sdk/platform_strong.dill"),
+            root.join("usr/lib/larks/ui-development/flutter/bin/cache/artifacts/engine/common/flutter_patched_sdk/platform_strong.dill"),
             paths
                 .debug_sdk_output
                 .join("flutter_patched_sdk/platform_strong.dill"),
         ),
         (
             "dart:ui analyzer source",
-            root.join("usr/lib/denial/ui-development/flutter/bin/cache/pkg/sky_engine/lib/ui/painting.dart"),
+            root.join("usr/lib/larks/ui-development/flutter/bin/cache/pkg/sky_engine/lib/ui/painting.dart"),
             paths
                 .flutter_sdk
                 .join("engine/src/flutter/lib/ui/painting.dart"),
         ),
         (
             "Impeller compiler",
-            root.join("usr/lib/denial/ui-development/flutter/bin/cache/artifacts/engine/linux-x64/impellerc"),
+            root.join("usr/lib/larks/ui-development/flutter/bin/cache/artifacts/engine/linux-x64/impellerc"),
             paths.debug_sdk_output.join("impellerc"),
         ),
         (
             "profile snapshot compiler",
-            root.join("usr/lib/denial/ui-development/flutter/bin/cache/artifacts/engine/linux-x64-profile/gen_snapshot"),
+            root.join("usr/lib/larks/ui-development/flutter/bin/cache/artifacts/engine/linux-x64-profile/gen_snapshot"),
             paths.profile_sdk_output.join("gen_snapshot"),
         ),
         (
             "profile Linux GTK engine",
-            root.join("usr/lib/denial/ui-development/flutter/bin/cache/artifacts/engine/linux-x64-profile/libflutter_linux_gtk.so"),
+            root.join("usr/lib/larks/ui-development/flutter/bin/cache/artifacts/engine/linux-x64-profile/libflutter_linux_gtk.so"),
             paths.profile_sdk_output.join("libflutter_linux_gtk.so"),
         ),
     ] {
@@ -1985,70 +1985,70 @@ fn validate_package(
     }
 
     for required in [
-        "usr/lib/denial/ui-development/data/icudtl.dat",
-        "usr/lib/denial/ui-development/flutter/bin/cache/flutter_tools.snapshot",
-        "usr/lib/denial/ui-development/flutter/bin/cache/dart-sdk/bin/dart",
-        "usr/lib/denial/ui-development/flutter/bin/cache/dart-sdk/bin/dartvm",
-        "usr/lib/denial/ui-development/flutter/bin/cache/dart-sdk/bin/dartaotruntime",
-        "usr/lib/denial/ui-development/flutter/bin/cache/dart-sdk/lib/core/core.dart",
-        "usr/lib/denial/ui-development/flutter/bin/cache/dart-sdk/bin/snapshots/analysis_server.dart.snapshot",
-        "usr/lib/denial/ui-development/flutter/bin/cache/dart-sdk/bin/snapshots/analysis_server_aot.dart.snapshot",
-        "usr/lib/denial/ui-development/flutter/bin/cache/dart-sdk/bin/snapshots/dds_aot.dart.snapshot",
-        "usr/lib/denial/ui-development/flutter/bin/cache/dart-sdk/bin/snapshots/dart_tooling_daemon_aot.dart.snapshot",
-        "usr/lib/denial/ui-development/flutter/bin/cache/dart-sdk/bin/snapshots/frontend_server_aot.dart.snapshot",
-        "usr/lib/denial/ui-development/flutter/bin/cache/dart-sdk/bin/resources/devtools/assets/NOTICES",
-        "usr/lib/denial/ui-development/flutter/bin/cache/dart-sdk/bin/resources/devtools/index.html",
-        "usr/lib/denial/ui-development/flutter/bin/cache/dart-sdk/bin/resources/devtools/main.dart.js",
-        "usr/lib/denial/ui-development/flutter/bin/cache/dart-sdk/bin/resources/devtools/version.json",
-        "usr/lib/denial/ui-development/flutter/bin/cache/artifacts/engine/linux-x64/flutter_linux/flutter_linux.h",
-        "usr/lib/denial/ui-development/flutter/bin/cache/artifacts/engine/linux-x64/const_finder.dart.snapshot",
-        "usr/lib/denial/ui-development/flutter/bin/cache/artifacts/engine/linux-x64/font-subset",
-        "usr/lib/denial/ui-development/flutter/bin/cache/artifacts/engine/linux-x64/icudtl.dat",
-        "usr/lib/denial/ui-development/flutter/bin/cache/artifacts/engine/linux-x64/impellerc",
-        "usr/lib/denial/ui-development/flutter/bin/cache/artifacts/engine/linux-x64-profile/gen_snapshot",
-        "usr/lib/denial/ui-development/flutter/bin/cache/artifacts/engine/linux-x64-profile/libflutter_linux_gtk.so",
-        "usr/lib/denial/ui-development/flutter/bin/cache/pkg/sky_engine/lib/_embedder.yaml",
-        "usr/lib/denial/ui-development/flutter/bin/cache/pkg/sky_engine/lib/ui/painting.dart",
-        "usr/lib/denial/ui-development/flutter/bin/cache/pkg/sky_engine/lib/ui/ui.dart",
-        "usr/lib/denial/ui-development/flutter/packages/flutter/lib/src/gestures/binding.dart",
-        "usr/lib/denial/ui-development/flutter/packages/flutter_tools/.dart_tool/package_config.json",
-        "usr/lib/denial/ui-development/pub-cache/hosted/pub.dev/args-2.7.0/pubspec.yaml",
-        "usr/lib/denial/ui-development/pub-cache/hosted/pub.dev/args-2.7.0/LICENSE",
-        "usr/lib/denial/ui-development/pub-cache/hosted/pub.dev/args-2.7.0/lib/args.dart",
-        "usr/lib/denial/ui-development/pub-cache/hosted-hashes/pub.dev/args-2.7.0.sha256",
-        "usr/lib/denial/ui-development/pub-cache/.denial-generation",
-        "usr/share/denial/ui-development/manifest.json",
-        "usr/share/denial/ui-development/flutter_tools.snapshot.sha256",
-        "usr/share/denial/ui-development/profile/libflutter_engine.so.sha256",
-        "usr/share/denial/ui-development/profile/ENGINE_REVISION",
-        "usr/share/denial/ui-development/profile/FLUTTER_REVISION",
-        "usr/share/denial/ui-development/profile/args.gn",
-        "usr/share/denial/ui-development/workspace/.denial-ui-source.json",
-        "usr/share/denial/ui-development/workspace/dart_shell/.vscode/launch.json",
-        "usr/share/denial/ui-development/workspace/dart_shell/.vscode/settings.json",
-        "usr/share/denial/ui-development/workspace/dart_shell/pubspec.yaml",
-        "usr/share/denial/ui-development/workspace/dart_shell/lib/main.dart",
-        "usr/share/denial/ui-development/workspace/packages/denial_sdk/pubspec.yaml",
-        "usr/share/denial/ui-development/workspace/packages/denial_sdk/lib/denial_sdk.dart",
-        "usr/share/denial/ui-development/workspace/packages/denial_flutter_sdk/pubspec.yaml",
-        "usr/share/denial/ui-development/workspace/packages/denial_flutter_sdk/lib/panels.dart",
-        "usr/share/denial/ui-development/workspace/plugins/denial_top_bar/pubspec.yaml",
-        "usr/share/denial/ui-development/workspace/plugins/denial_taskbar/pubspec.yaml",
-        "usr/share/denial/ui-development/workspace/plugins/denial_top_bar/lib/denial_top_bar.dart",
-        "usr/share/denial/ui-development/workspace/plugins/denial_taskbar/lib/denial_taskbar.dart",
-        "usr/share/denial/ui-development/workspace/protocol/generated/dart/pubspec.yaml",
-        "usr/share/doc/denial-ui-development/BUILD_INFO.md",
-        "usr/share/doc/denial-ui-development/FLUTTER_TOOL_BUILD_INFO.md",
-        "usr/share/doc/denial-ui-development/PROFILE_ENGINE_BUILD_INFO.md",
-        "usr/share/licenses/denial-ui-development/LICENSE.flutter",
-        "usr/share/licenses/denial-ui-development/LICENSE.flutter-third-party",
-        "usr/share/licenses/denial-ui-development/LICENSE.dart",
-        "usr/share/licenses/denial-ui-development/LICENSE.denial",
+        "usr/lib/larks/ui-development/data/icudtl.dat",
+        "usr/lib/larks/ui-development/flutter/bin/cache/flutter_tools.snapshot",
+        "usr/lib/larks/ui-development/flutter/bin/cache/dart-sdk/bin/dart",
+        "usr/lib/larks/ui-development/flutter/bin/cache/dart-sdk/bin/dartvm",
+        "usr/lib/larks/ui-development/flutter/bin/cache/dart-sdk/bin/dartaotruntime",
+        "usr/lib/larks/ui-development/flutter/bin/cache/dart-sdk/lib/core/core.dart",
+        "usr/lib/larks/ui-development/flutter/bin/cache/dart-sdk/bin/snapshots/analysis_server.dart.snapshot",
+        "usr/lib/larks/ui-development/flutter/bin/cache/dart-sdk/bin/snapshots/analysis_server_aot.dart.snapshot",
+        "usr/lib/larks/ui-development/flutter/bin/cache/dart-sdk/bin/snapshots/dds_aot.dart.snapshot",
+        "usr/lib/larks/ui-development/flutter/bin/cache/dart-sdk/bin/snapshots/dart_tooling_daemon_aot.dart.snapshot",
+        "usr/lib/larks/ui-development/flutter/bin/cache/dart-sdk/bin/snapshots/frontend_server_aot.dart.snapshot",
+        "usr/lib/larks/ui-development/flutter/bin/cache/dart-sdk/bin/resources/devtools/assets/NOTICES",
+        "usr/lib/larks/ui-development/flutter/bin/cache/dart-sdk/bin/resources/devtools/index.html",
+        "usr/lib/larks/ui-development/flutter/bin/cache/dart-sdk/bin/resources/devtools/main.dart.js",
+        "usr/lib/larks/ui-development/flutter/bin/cache/dart-sdk/bin/resources/devtools/version.json",
+        "usr/lib/larks/ui-development/flutter/bin/cache/artifacts/engine/linux-x64/flutter_linux/flutter_linux.h",
+        "usr/lib/larks/ui-development/flutter/bin/cache/artifacts/engine/linux-x64/const_finder.dart.snapshot",
+        "usr/lib/larks/ui-development/flutter/bin/cache/artifacts/engine/linux-x64/font-subset",
+        "usr/lib/larks/ui-development/flutter/bin/cache/artifacts/engine/linux-x64/icudtl.dat",
+        "usr/lib/larks/ui-development/flutter/bin/cache/artifacts/engine/linux-x64/impellerc",
+        "usr/lib/larks/ui-development/flutter/bin/cache/artifacts/engine/linux-x64-profile/gen_snapshot",
+        "usr/lib/larks/ui-development/flutter/bin/cache/artifacts/engine/linux-x64-profile/libflutter_linux_gtk.so",
+        "usr/lib/larks/ui-development/flutter/bin/cache/pkg/sky_engine/lib/_embedder.yaml",
+        "usr/lib/larks/ui-development/flutter/bin/cache/pkg/sky_engine/lib/ui/painting.dart",
+        "usr/lib/larks/ui-development/flutter/bin/cache/pkg/sky_engine/lib/ui/ui.dart",
+        "usr/lib/larks/ui-development/flutter/packages/flutter/lib/src/gestures/binding.dart",
+        "usr/lib/larks/ui-development/flutter/packages/flutter_tools/.dart_tool/package_config.json",
+        "usr/lib/larks/ui-development/pub-cache/hosted/pub.dev/args-2.7.0/pubspec.yaml",
+        "usr/lib/larks/ui-development/pub-cache/hosted/pub.dev/args-2.7.0/LICENSE",
+        "usr/lib/larks/ui-development/pub-cache/hosted/pub.dev/args-2.7.0/lib/args.dart",
+        "usr/lib/larks/ui-development/pub-cache/hosted-hashes/pub.dev/args-2.7.0.sha256",
+        "usr/lib/larks/ui-development/pub-cache/.larks-generation",
+        "usr/share/larks/ui-development/manifest.json",
+        "usr/share/larks/ui-development/flutter_tools.snapshot.sha256",
+        "usr/share/larks/ui-development/profile/libflutter_engine.so.sha256",
+        "usr/share/larks/ui-development/profile/ENGINE_REVISION",
+        "usr/share/larks/ui-development/profile/FLUTTER_REVISION",
+        "usr/share/larks/ui-development/profile/args.gn",
+        "usr/share/larks/ui-development/workspace/.larks-ui-source.json",
+        "usr/share/larks/ui-development/workspace/dart_shell/.vscode/launch.json",
+        "usr/share/larks/ui-development/workspace/dart_shell/.vscode/settings.json",
+        "usr/share/larks/ui-development/workspace/dart_shell/pubspec.yaml",
+        "usr/share/larks/ui-development/workspace/dart_shell/lib/main.dart",
+        "usr/share/larks/ui-development/workspace/packages/larks_sdk/pubspec.yaml",
+        "usr/share/larks/ui-development/workspace/packages/larks_sdk/lib/larks_sdk.dart",
+        "usr/share/larks/ui-development/workspace/packages/larks_flutter_sdk/pubspec.yaml",
+        "usr/share/larks/ui-development/workspace/packages/larks_flutter_sdk/lib/panels.dart",
+        "usr/share/larks/ui-development/workspace/plugins/larks_top_bar/pubspec.yaml",
+        "usr/share/larks/ui-development/workspace/plugins/larks_taskbar/pubspec.yaml",
+        "usr/share/larks/ui-development/workspace/plugins/larks_top_bar/lib/larks_top_bar.dart",
+        "usr/share/larks/ui-development/workspace/plugins/larks_taskbar/lib/larks_taskbar.dart",
+        "usr/share/larks/ui-development/workspace/protocol/generated/dart/pubspec.yaml",
+        "usr/share/doc/larks-ui-development/BUILD_INFO.md",
+        "usr/share/doc/larks-ui-development/FLUTTER_TOOL_BUILD_INFO.md",
+        "usr/share/doc/larks-ui-development/PROFILE_ENGINE_BUILD_INFO.md",
+        "usr/share/licenses/larks-ui-development/LICENSE.flutter",
+        "usr/share/licenses/larks-ui-development/LICENSE.flutter-third-party",
+        "usr/share/licenses/larks-ui-development/LICENSE.dart",
+        "usr/share/licenses/larks-ui-development/LICENSE.larks",
     ] {
         require_regular_file(&root.join(required))?;
     }
     let editor_settings_path =
-        root.join("usr/share/denial/ui-development/workspace/dart_shell/.vscode/settings.json");
+        root.join("usr/share/larks/ui-development/workspace/dart_shell/.vscode/settings.json");
     let editor_settings: Value =
         serde_json::from_reader(File::open(&editor_settings_path).map_err(ToolError::io)?)
             .map_err(|error| {
@@ -2060,11 +2060,11 @@ fn validate_package(
     for (key, expected) in [
         (
             "dart.sdkPath",
-            "/usr/lib/denial/ui-development/flutter/bin/cache/dart-sdk",
+            "/usr/lib/larks/ui-development/flutter/bin/cache/dart-sdk",
         ),
         (
             "dart.flutterSdkPath",
-            "/usr/lib/denial/ui-development/flutter",
+            "/usr/lib/larks/ui-development/flutter",
         ),
         ("dart.flutterHotReloadOnSave", "allIfDirty"),
     ] {
@@ -2075,44 +2075,44 @@ fn validate_package(
         }
     }
     require_one_regular_file(&[
-        root.join("usr/share/man/man1/denial-ui.1"),
-        root.join("usr/share/man/man1/denial-ui.1.gz"),
+        root.join("usr/share/man/man1/larks-ui.1"),
+        root.join("usr/share/man/man1/larks-ui.1.gz"),
     ])?;
     require_executable(
-        &root.join("usr/lib/denial/ui-development/flutter/bin/cache/dart-sdk/bin/dart"),
+        &root.join("usr/lib/larks/ui-development/flutter/bin/cache/dart-sdk/bin/dart"),
     )?;
     require_executable(
-        &root.join("usr/lib/denial/ui-development/flutter/bin/cache/dart-sdk/bin/dartvm"),
+        &root.join("usr/lib/larks/ui-development/flutter/bin/cache/dart-sdk/bin/dartvm"),
     )?;
     require_executable(
-        &root.join("usr/lib/denial/ui-development/flutter/bin/cache/dart-sdk/bin/dartaotruntime"),
+        &root.join("usr/lib/larks/ui-development/flutter/bin/cache/dart-sdk/bin/dartaotruntime"),
     )?;
     require_executable(&root.join(
-        "usr/lib/denial/ui-development/flutter/bin/cache/artifacts/engine/linux-x64/impellerc",
+        "usr/lib/larks/ui-development/flutter/bin/cache/artifacts/engine/linux-x64/impellerc",
     ))?;
     require_executable(&root.join(
-        "usr/lib/denial/ui-development/flutter/bin/cache/artifacts/engine/linux-x64/font-subset",
+        "usr/lib/larks/ui-development/flutter/bin/cache/artifacts/engine/linux-x64/font-subset",
     ))?;
     require_executable(&root.join(
-        "usr/lib/denial/ui-development/flutter/bin/cache/artifacts/engine/linux-x64-profile/gen_snapshot",
+        "usr/lib/larks/ui-development/flutter/bin/cache/artifacts/engine/linux-x64-profile/gen_snapshot",
     ))?;
 
     for forbidden in [
-        "usr/lib/denial/ui-development/flutter/bin/cache/artifacts/engine/linux-x64/libflutter_linux_gtk.so",
-        "usr/lib/denial/ui-development/flutter/packages/flutter/test",
-        "usr/lib/denial/ui-development/flutter/packages/flutter_tools/test",
-        "usr/share/denial/ui-development/denial.git.bundle",
-        "usr/share/denial/ui-development/workspace/.git",
-        "usr/share/denial/ui-development/workspace/dart_shell/.dart_tool",
-        "usr/share/denial/ui-development/workspace/dart_shell/build",
-        "usr/share/denial/ui-development/workspace/packages/denial_sdk/.dart_tool",
-        "usr/share/denial/ui-development/workspace/packages/denial_sdk/build",
-        "usr/share/denial/ui-development/workspace/packages/denial_flutter_sdk/.dart_tool",
-        "usr/share/denial/ui-development/workspace/packages/denial_flutter_sdk/build",
-        "usr/share/denial/ui-development/workspace/plugins/denial_top_bar/.dart_tool",
-        "usr/share/denial/ui-development/workspace/plugins/denial_taskbar/.dart_tool",
-        "usr/share/denial/ui-development/workspace/plugins/denial_top_bar/build",
-        "usr/share/denial/ui-development/workspace/plugins/denial_taskbar/build",
+        "usr/lib/larks/ui-development/flutter/bin/cache/artifacts/engine/linux-x64/libflutter_linux_gtk.so",
+        "usr/lib/larks/ui-development/flutter/packages/flutter/test",
+        "usr/lib/larks/ui-development/flutter/packages/flutter_tools/test",
+        "usr/share/larks/ui-development/larks.git.bundle",
+        "usr/share/larks/ui-development/workspace/.git",
+        "usr/share/larks/ui-development/workspace/dart_shell/.dart_tool",
+        "usr/share/larks/ui-development/workspace/dart_shell/build",
+        "usr/share/larks/ui-development/workspace/packages/larks_sdk/.dart_tool",
+        "usr/share/larks/ui-development/workspace/packages/larks_sdk/build",
+        "usr/share/larks/ui-development/workspace/packages/larks_flutter_sdk/.dart_tool",
+        "usr/share/larks/ui-development/workspace/packages/larks_flutter_sdk/build",
+        "usr/share/larks/ui-development/workspace/plugins/larks_top_bar/.dart_tool",
+        "usr/share/larks/ui-development/workspace/plugins/larks_taskbar/.dart_tool",
+        "usr/share/larks/ui-development/workspace/plugins/larks_top_bar/build",
+        "usr/share/larks/ui-development/workspace/plugins/larks_taskbar/build",
     ] {
         let path = root.join(forbidden);
         if fs::symlink_metadata(&path).is_ok() {
@@ -2123,7 +2123,7 @@ fn validate_package(
         }
     }
 
-    let development_bytes = tree_bytes(&root.join("usr/lib/denial/ui-development"))?;
+    let development_bytes = tree_bytes(&root.join("usr/lib/larks/ui-development"))?;
     // The lock-matched 3.47.5 SDK and both development engines occupy 609.1 MiB.
     // Retain a narrow ceiling while allowing this verified source generation.
     const MAX_DEVELOPMENT_BYTES: u64 = 616 * 1024 * 1024;
@@ -2140,7 +2140,7 @@ fn validate_package(
     );
     let devtools_bytes =
         tree_bytes(&root.join(
-            "usr/lib/denial/ui-development/flutter/bin/cache/dart-sdk/bin/resources/devtools",
+            "usr/lib/larks/ui-development/flutter/bin/cache/dart-sdk/bin/resources/devtools",
         ))?;
     const MAX_DEVTOOLS_BYTES: u64 = 104 * 1024 * 1024;
     if devtools_bytes > MAX_DEVTOOLS_BYTES {
@@ -2154,7 +2154,7 @@ fn validate_package(
         "Validated browser DevTools assets size: {}",
         human_size(devtools_bytes)
     );
-    let workspace_bytes = tree_bytes(&root.join("usr/share/denial/ui-development/workspace"))?;
+    let workspace_bytes = tree_bytes(&root.join("usr/share/larks/ui-development/workspace"))?;
     const MAX_WORKSPACE_BYTES: u64 = 32 * 1024 * 1024;
     if workspace_bytes > MAX_WORKSPACE_BYTES {
         return Err(ToolError::new(format!(
@@ -2168,7 +2168,7 @@ fn validate_package(
         human_size(workspace_bytes)
     );
 
-    let manifest = fs::read_to_string(root.join("usr/share/denial/ui-development/manifest.json"))
+    let manifest = fs::read_to_string(root.join("usr/share/larks/ui-development/manifest.json"))
         .map_err(ToolError::io)?;
     let expected_source_lock_sha256 = sha256(
         &paths
@@ -2176,7 +2176,7 @@ fn validate_package(
             .join("prebuilt/flutter-engine/SOURCE_LOCK.json"),
     )?;
     let packaged_source_lock_sha256 =
-        sha256(&root.join("usr/share/denial/ui-development/SOURCE_LOCK.json"))?;
+        sha256(&root.join("usr/share/larks/ui-development/SOURCE_LOCK.json"))?;
     if packaged_source_lock_sha256 != expected_source_lock_sha256 {
         return Err(ToolError::new(
             "development package contains the wrong Flutter/Skia source lock",
@@ -2209,10 +2209,10 @@ fn validate_package(
             "\"profile_engine_args_sha256\": \"{expected_profile_engine_args_sha256}\""
         ))
         || !manifest.contains(&format!(
-            "\"denial_minimum_version\": \"{UI_DENIAL_MINIMUM_VERSION}\""
+            "\"larks_minimum_version\": \"{UI_LARKS_MINIMUM_VERSION}\""
         ))
         || !manifest.contains(&format!(
-            "\"denial_version_before\": \"{UI_DENIAL_VERSION_BEFORE}\""
+            "\"larks_version_before\": \"{UI_LARKS_VERSION_BEFORE}\""
         ))
         || !manifest.contains("\"engine_mode\": \"debug-jit\"")
         || !manifest.contains("\"profile_engine_mode\": \"profile-aot\"")
@@ -2226,7 +2226,7 @@ fn validate_package(
         || !manifest.contains("\"performance_profiling\": true")
         || !manifest.contains("\"aot_performance_profiling\": true")
         || !manifest.contains("\"version_matched_git_checkout\": true")
-        || !manifest.contains(&format!("\"origin\": \"{DENIAL_GIT_REMOTE}\""))
+        || !manifest.contains(&format!("\"origin\": \"{LARKS_GIT_REMOTE}\""))
         || !manifest.contains("\"github_access_required_for_initial_setup\": true")
         || !manifest.contains("\"exact_commit_verification\": true")
         || !manifest.contains("\"offline_shell_preparation_verified\": true")
@@ -2262,7 +2262,7 @@ fn validate_package(
 
 fn packaged_source_identity(package_root: &Path) -> Result<(String, String), ToolError> {
     let marker_path = package_root
-        .join("usr/share/denial/ui-development/workspace")
+        .join("usr/share/larks/ui-development/workspace")
         .join(UI_SOURCE_MARKER);
     let marker = fs::read_to_string(&marker_path).map_err(ToolError::io)?;
     let marker: Value = serde_json::from_str(&marker).map_err(|error| {
@@ -2292,7 +2292,7 @@ fn validate_packaged_flutter_tool(
     paths: &BuildPaths,
     package_root: &Path,
 ) -> Result<(), ToolError> {
-    const SANDBOX_SMOKE_ROOT: &str = "/tmp/denial-smoke";
+    const SANDBOX_SMOKE_ROOT: &str = "/tmp/larks-smoke";
 
     let smoke = TemporaryDirectory::create(&paths.makepkg_root, "smoke-ui-development")?;
     let source_root = smoke.path().join("source");
@@ -2315,7 +2315,7 @@ fn validate_packaged_flutter_tool(
         .arg(&source_root);
     checked_status(
         &mut clone,
-        "packaged Denial source metadata failed its local clone test",
+        "packaged Larks source metadata failed its local clone test",
     )?;
     let mut checkout = Command::new("git");
     checkout
@@ -2332,7 +2332,7 @@ fn validate_packaged_flutter_tool(
         ]);
     checked_status(
         &mut checkout,
-        "packaged Denial Git revision could not be checked out",
+        "packaged Larks Git revision could not be checked out",
     )?;
     let actual_revision = git_output(&source_root, &["rev-parse", "HEAD"])?;
     if actual_revision != source_revision {
@@ -2341,21 +2341,21 @@ fn validate_packaged_flutter_tool(
         )));
     }
     copy_runtime_tree(
-        &package_root.join("usr/share/denial/ui-development/workspace"),
+        &package_root.join("usr/share/larks/ui-development/workspace"),
         &source_root,
     )?;
     require_git_work_tree(&source_root)?;
 
-    let development_root = package_root.join("usr/lib/denial/ui-development");
-    let denial_ui = package_root.join("usr/bin/denial-ui");
+    let development_root = package_root.join("usr/lib/larks/ui-development");
+    let larks_ui = package_root.join("usr/bin/larks-ui");
     require_directory(&development_root)?;
-    require_regular_file(&denial_ui)?;
+    require_regular_file(&larks_ui)?;
     let sandbox_workspace = Path::new(SANDBOX_SMOKE_ROOT).join("source/dart_shell");
-    let mut prepare = packaged_denial_ui_command(smoke.path(), package_root, &sandbox_workspace);
+    let mut prepare = packaged_larks_ui_command(smoke.path(), package_root, &sandbox_workspace);
     prepare.args(["prepare"]).arg(&sandbox_workspace);
     checked_status(
         &mut prepare,
-        "packaged Denial UI workspace failed its immutable offline preparation test",
+        "packaged Larks UI workspace failed its immutable offline preparation test",
     )?;
     for required in [
         smoke
@@ -2367,19 +2367,19 @@ fn validate_packaged_flutter_tool(
         smoke
             .path()
             .join("build/debug/bundle/lib/libflutter_engine.so"),
-        smoke.path().join("build/pub-cache/.denial-generation"),
+        smoke.path().join("build/pub-cache/.larks-generation"),
     ] {
         require_regular_file(&required)?;
     }
 
     let mut prepare_profile =
-        packaged_denial_ui_command(smoke.path(), package_root, &sandbox_workspace);
+        packaged_larks_ui_command(smoke.path(), package_root, &sandbox_workspace);
     prepare_profile
         .args(["prepare-profile"])
         .arg(&sandbox_workspace);
     checked_status(
         &mut prepare_profile,
-        "packaged Denial UI workspace failed its immutable offline AOT profile preparation test",
+        "packaged Larks UI workspace failed its immutable offline AOT profile preparation test",
     )?;
     for required in [
         smoke
@@ -2393,21 +2393,21 @@ fn validate_packaged_flutter_tool(
         require_regular_file(&required)?;
     }
 
-    let analysis_probe = workspace.join("lib/denial_analyzer_smoke.dart");
+    let analysis_probe = workspace.join("lib/larks_analyzer_smoke.dart");
     fs::write(
         &analysis_probe,
         "\
 import 'package:flutter/material.dart';
 
-Color denialAnalyzerColor() => const Color(0xff000000);
-VoidCallback denialAnalyzerCallback(VoidCallback callback) => callback;
+Color larksAnalyzerColor() => const Color(0xff000000);
+VoidCallback larksAnalyzerCallback(VoidCallback callback) => callback;
 ",
     )
     .map_err(ToolError::io)?;
-    let mut analyze = packaged_denial_ui_command(smoke.path(), package_root, &sandbox_workspace);
+    let mut analyze = packaged_larks_ui_command(smoke.path(), package_root, &sandbox_workspace);
     analyze
         .args(["flutter", "analyze", "--no-pub"])
-        .arg(sandbox_workspace.join("lib/denial_analyzer_smoke.dart"));
+        .arg(sandbox_workspace.join("lib/larks_analyzer_smoke.dart"));
     checked_status(
         &mut analyze,
         "packaged Flutter analyzer could not resolve dart:ui through sky_engine",
@@ -2415,16 +2415,16 @@ VoidCallback denialAnalyzerCallback(VoidCallback callback) => callback;
     Ok(())
 }
 
-fn packaged_denial_ui_command(smoke: &Path, package_root: &Path, workspace: &Path) -> Command {
-    const SANDBOX_SMOKE_ROOT: &str = "/tmp/denial-smoke";
-    const SANDBOX_PACKAGE_ROOT: &str = "/tmp/denial-package";
+fn packaged_larks_ui_command(smoke: &Path, package_root: &Path, workspace: &Path) -> Command {
+    const SANDBOX_SMOKE_ROOT: &str = "/tmp/larks-smoke";
+    const SANDBOX_PACKAGE_ROOT: &str = "/tmp/larks-package";
 
     let sandbox_smoke = Path::new(SANDBOX_SMOKE_ROOT);
     let sandbox_package = Path::new(SANDBOX_PACKAGE_ROOT);
     let home = sandbox_smoke.join("home");
     let cache = sandbox_smoke.join("cache");
-    let development_root = sandbox_package.join("usr/lib/denial/ui-development");
-    let denial_ui = sandbox_package.join("usr/bin/denial-ui");
+    let development_root = sandbox_package.join("usr/lib/larks/ui-development");
+    let larks_ui = sandbox_package.join("usr/bin/larks-ui");
     let mut bwrap = Command::new("bwrap");
     bwrap
         .args([
@@ -2496,14 +2496,14 @@ fn packaged_denial_ui_command(smoke: &Path, package_root: &Path, workspace: &Pat
             "FLUTTER_SUPPRESS_ANALYTICS",
             "true",
             "--setenv",
-            "DENIAL_UI_DEVELOPMENT_ROOT",
+            "LARKS_UI_DEVELOPMENT_ROOT",
         ])
         .arg(&development_root)
-        .args(["--setenv", "DENIAL_UI_BUILD_ROOT"])
+        .args(["--setenv", "LARKS_UI_BUILD_ROOT"])
         .arg(sandbox_smoke.join("build"))
-        .args(["--setenv", "DENIAL_UI_DEBUG_BUNDLE"])
+        .args(["--setenv", "LARKS_UI_DEBUG_BUNDLE"])
         .arg(sandbox_smoke.join("build/debug/bundle"))
-        .arg(denial_ui)
+        .arg(larks_ui)
         .env_clear()
         .env("PATH", "/usr/local/bin:/usr/bin");
     bwrap
@@ -2784,7 +2784,7 @@ fn validate_sha256(value: &str) -> Result<(), ToolError> {
 fn validate_release_tag(tag: &str) -> Result<(), ToolError> {
     let Some(version) = tag.strip_prefix('v') else {
         return Err(ToolError::new(
-            "DENIAL_RELEASE_TAG must have the form vMAJOR.MINOR.PATCH",
+            "LARKS_RELEASE_TAG must have the form vMAJOR.MINOR.PATCH",
         ));
     };
     let components = version.split('.').collect::<Vec<_>>();
@@ -2796,7 +2796,7 @@ fn validate_release_tag(tag: &str) -> Result<(), ToolError> {
         Ok(())
     } else {
         Err(ToolError::new(
-            "DENIAL_RELEASE_TAG must have the form vMAJOR.MINOR.PATCH",
+            "LARKS_RELEASE_TAG must have the form vMAJOR.MINOR.PATCH",
         ))
     }
 }
@@ -2979,7 +2979,7 @@ mod tests {
     #[test]
     fn canonical_package_config_normalizes_optional_flutter_version() {
         let temporary =
-            TemporaryDirectory::create(&env::temp_dir(), "denial-package-config-test").unwrap();
+            TemporaryDirectory::create(&env::temp_dir(), "larks-package-config-test").unwrap();
         let first_source = temporary.path().join("first.json");
         let second_source = temporary.path().join("second.json");
         let first_output = temporary.path().join("first-canonical.json");

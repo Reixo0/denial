@@ -1,6 +1,6 @@
 # Owner-operated x86-64 builder
 
-This is the initial no-cost Denial builder: one dedicated laptop, one trusted
+This is the initial no-cost Larks builder: one dedicated laptop, one trusted
 job at a time, and no automatic pull-request execution. The machine is useful
 build capacity, not an independent trust domain.
 
@@ -23,7 +23,7 @@ The machine actually has:
 - the Nix store in its own Btrfs subvolume, `@nix` on `/nix`, so the snapper
   snapshots of `/` taken around pacman runs never hold store paths that
   garbage collection removed. Each branch's newest validated Nix build stays
-  a GC root under `/srv/denial-builder/cache/nix-roots/`, so collecting
+  a GC root under `/srv/larks-builder/cache/nix-roots/`, so collecting
   garbage keeps what the next run would otherwise rebuild;
 - synchronized time and an NVMe health log with no media errors.
 
@@ -36,14 +36,14 @@ not create native AArch64 release evidence.
 
 The versioned implementation is in
 [`packaging/arch/runner`](../../../packaging/arch/runner/README.md), operated through
-`tools/denial-builder`.
+`tools/larks-builder`.
 
 The installed boundary is:
 
-- a locked `denial-builder` system account with `/usr/bin/nologin`;
+- a locked `larks-builder` system account with `/usr/bin/nologin`;
 - no supplementary groups and no noninteractive sudo access;
 - root-owned runner parents and a fresh, user-writable `current` instance;
-- a root-owned Nix daemon configured with only Denial's public Cachix URL and
+- a root-owned Nix daemon configured with only Larks's public Cachix URL and
   signing key, and the shared engine compiler cache as a sandbox path; the
   runner remains an untrusted Nix user;
 - GitHub Actions runner `2.336.0`, downloaded from the official release and
@@ -51,7 +51,7 @@ The installed boundary is:
   `04cf0be1aff4c3ec3554466c39124ca250e3effd8873bb7e8d68535aa9505d5d`;
 - a static systemd service that cannot be enabled at boot;
 - an ephemeral, repository-scoped registration with the extra label
-  `denial-builder`;
+  `larks-builder`;
 - a service sandbox with no capabilities, no privilege escalation, no host
   home-directory access, a read-only host filesystem, private devices and
   temporary storage, one disposable writable runner directory, and one
@@ -63,7 +63,7 @@ Builds produce unsigned candidates, hashes, and evidence. Signing and
 publication are separate operations.
 
 The machine does not store a GitHub PAT or Cachix credential.
-`tools/denial-builder arm` requests a short-lived repository registration
+`tools/larks-builder arm` requests a short-lived repository registration
 token through the operator workstation's authenticated `gh` session, passes
 it over SSH, and starts one runner. GitHub supplies the cache-scoped
 `CACHIX_AUTH_TOKEN` repository secret to an authorized job. Both credentials
@@ -137,10 +137,10 @@ reviewed independently.
 Install or update the pinned host configuration:
 
 ```sh
-tools/denial-builder install
+tools/larks-builder install
 ```
 
-The installer creates `/srv/denial-builder/cache` for the locked builder
+The installer creates `/srv/larks-builder/cache` for the locked builder
 account and confines the service so this credential-free cache root is its
 only persistent writable state outside the disposable runner. Verified
 Flutter artifacts, Cargo/Pub dependencies, Rust targets, and compatible engine
@@ -149,12 +149,12 @@ from the exact commits in `SOURCE_LOCK.json`, validating any retained detached
 projection before use; no cached source checkout is editable or authoritative.
 A matching verified artifact entry skips the engine build entirely.
 A separately checksum-verified Alpine minirootfs archive may survive below
-`/srv/denial-builder/cache/alpine`; each job re-extracts it into disposable
+`/srv/larks-builder/cache/alpine`; each job re-extracts it into disposable
 storage and installs its declared APK build dependencies afresh.
 
 The installer also adds a root-owned Nix configuration fragment containing
-only Denial's public Cachix URL and signing key,
-`/var/cache/denial-nix-ccache` as a sandbox path, and `log-lines = 200`, so a
+only Larks's public Cachix URL and signing key,
+`/var/cache/larks-nix-ccache` as a sandbox path, and `log-lines = 200`, so a
 failed build shows enough of its log without streaming every build log. Nix builds share that
 directory (group `nixbld`, 40 GB): the engine derivation compiles through
 ccache when it is present, so a Flutter or Skia commit recompiles only what it
@@ -162,28 +162,28 @@ changed instead of the whole engine. The unprivileged runner cannot reach it;
 only the Nix build users can. The unprivileged runner can
 ask the Nix daemon to realize immutable store paths, but it cannot change the
 daemon configuration or install a post-build hook. CI uploads only the
-explicit Denial outputs recorded by the Nix build. The Cachix CLI itself is
+explicit Larks outputs recorded by the Nix build. The Cachix CLI itself is
 realized from the flake's locked Nixpkgs input and supplied directly to the
 pinned action, avoiding its remote installer expression.
 
 Audit the machine as the unprivileged runner account:
 
 ```sh
-tools/denial-builder doctor
+tools/larks-builder doctor
 ```
 
 Once `.github/workflows/builder-qualification.yml` exists on remote `main`,
 arm one runner, dispatch the workflow, and watch it to completion:
 
 ```sh
-tools/denial-builder qualify
+tools/larks-builder qualify
 ```
 
 Every trusted push starts the branch-validation workflow. Development work is
 proven first:
 
 ```sh
-tools/denial-builder arm
+tools/larks-builder arm
 git push origin dev
 ```
 
@@ -194,8 +194,8 @@ then the runner performs a fresh production build from `main`.
 Either branch build can also be dispatched and watched manually:
 
 ```sh
-tools/denial-builder validate-dev
-tools/denial-builder validate
+tools/larks-builder validate-dev
+tools/larks-builder validate
 ```
 
 Its unsigned artifact and independent verification boundary are documented in
@@ -205,7 +205,7 @@ Only after the `main` production candidate has passed may a version be chosen
 and signed. The public-beta release controller is:
 
 ```sh
-tools/denial-builder release v0.2.0
+tools/larks-builder release v0.2.0
 ```
 
 It refuses a missing tag, missing release-signing environment secret, or a
@@ -216,15 +216,15 @@ publishes it without compilation.
 The lower-level lifecycle commands are:
 
 ```sh
-tools/denial-builder arm
-tools/denial-builder status
-tools/denial-builder logs
-tools/denial-builder cancel
+tools/larks-builder arm
+tools/larks-builder status
+tools/larks-builder logs
+tools/larks-builder cancel
 ```
 
 `cancel` is the recovery path for an armed runner that has not completed its
 one job. It stops the listener, erases the local instance, resets the unit
-state, and deletes Denial runner registrations from this repository.
+state, and deletes Larks runner registrations from this repository.
 
 The arm helper requires the fresh listener to establish an authenticated
 GitHub broker session before it returns. The controller then prefers GitHub's
@@ -239,8 +239,8 @@ indefinitely if the status inconsistency masks a real scheduling failure.
 From a clean checkout, the qualification workflow executes:
 
 ```sh
-tools/denial-release source-audit
-tools/denial-release doctor --ci
+tools/larks-release source-audit
+tools/larks-release doctor --ci
 ```
 
 It checks the exact source revision, committed manifests and hashes, host
@@ -250,13 +250,13 @@ attest, or publish a package.
 
 ## Recurring release gate
 
-Run `tools/denial-builder qualify` after any material builder or workflow
-change. Run `tools/denial-builder validate-dev` for an explicit candidate
-build, or `tools/denial-builder validate` for an explicit `main` production
+Run `tools/larks-builder qualify` after any material builder or workflow
+change. Run `tools/larks-builder validate-dev` for an explicit candidate
+build, or `tools/larks-builder validate` for an explicit `main` production
 candidate build. Both validation commands arm a fresh runner. A failed
 production candidate is repaired and proven on `dev` before another merge.
 
-Neither command authorizes publication. `tools/denial-builder release` still
+Neither command authorizes publication. `tools/larks-builder release` still
 requires a clean signed version tag contained in `main` and the protected
 signing environment, but it consumes only the retained successful `main`
 candidate and never invokes the builder. Stage 2 and Stage 3 harden that same

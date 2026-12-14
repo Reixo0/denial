@@ -1,5 +1,5 @@
-import 'package:denial_desktop/src/desktop/desktop_input_layout_publisher.dart';
-import 'package:denial_flutter_sdk/models.dart';
+import 'package:larks_desktop/src/desktop/desktop_input_layout_publisher.dart';
+import 'package:larks_flutter_sdk/models.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -27,7 +27,7 @@ void main() {
   });
 
   test('layer roots and popups publish front-to-back native routes', () {
-    final regions = desktopLayerInputRegions(<DenialWindow>[
+    final regions = desktopLayerInputRegions(<LarksWindow>[
       _layerSurface(),
     ], zBand: 100);
 
@@ -43,7 +43,7 @@ void main() {
     expect(regions.every((region) => region.geometryLocked), isTrue);
     expect(
       desktopLayerInputRegions(
-        <DenialWindow>[_layerSurface()],
+        <LarksWindow>[_layerSurface()],
         zBand: 100,
         enabled: false,
       ),
@@ -52,7 +52,7 @@ void main() {
   });
 }
 
-DenialWindow _layerSurface() => const DenialWindow(
+LarksWindow _layerSurface() => const LarksWindow(
   objectId: 10,
   objectKind: 'layer_surface',
   surfaceId: 10,
@@ -81,13 +81,13 @@ DenialWindow _layerSurface() => const DenialWindow(
   contentY: 10,
   contentWidth: 100,
   contentHeight: 50,
-  contentKind: DenialWindowContentKind.layerShellTop,
-  surfaceLayers: <DenialSurfaceLayer>[
-    DenialSurfaceLayer(
+  contentKind: LarksWindowContentKind.layerShellTop,
+  surfaceLayers: <LarksSurfaceLayer>[
+    LarksSurfaceLayer(
       surfaceId: 10,
       parentSurfaceId: 0,
       popupRootSurfaceId: 0,
-      role: DenialSurfaceRole.root,
+      role: LarksSurfaceRole.root,
       textureId: 10,
       width: 100,
       height: 50,
@@ -103,11 +103,11 @@ DenialWindow _layerSurface() => const DenialWindow(
       scale120: 120,
       compositionOrder: 0,
     ),
-    DenialSurfaceLayer(
+    LarksSurfaceLayer(
       surfaceId: 11,
       parentSurfaceId: 10,
       popupRootSurfaceId: 11,
-      role: DenialSurfaceRole.popup,
+      role: LarksSurfaceRole.popup,
       textureId: 11,
       width: 30,
       height: 20,

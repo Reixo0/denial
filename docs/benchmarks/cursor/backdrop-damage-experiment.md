@@ -37,7 +37,7 @@ isolated virtual display. A broader backend selection stopped because the
 local machine lacks Vulkan validation layers; the lab workload uses OpenGLES.
 
 Deployed to `.188` as artifact `23bfb1e3ba97ddc9-fb2fc8b33f069c1b`.
-Restarted greetd and verified new `deniald` PID 8626 with the experimental
+Restarted greetd and verified new `larksd` PID 8626 with the experimental
 library mapped. The benchmark endpoint is healthy and idle; output geometry
 and refresh rate match the baseline. Shell AOT and compositor hashes are
 identical to the baseline. The engine SHA-256 is:
@@ -49,7 +49,7 @@ identical to the baseline. The engine SHA-256 is:
 The source lock remains unchanged. The user confirmed that glass renders
 correctly. The first comparison start was rejected because the shell cursor was
 unavailable; no animation or measurement ran. That rejected attempt is retained
-at `/tmp/denial-cursor-unavailable-1788554882`. The user then confirmed readiness
+at `/tmp/larks-cursor-unavailable-1788554882`. The user then confirmed readiness
 and the three comparison runs completed. See the
 [results](backdrop-damage-2026-09-04/README.md): full-output damage persisted,
 so the intended repaint reduction was not achieved.
@@ -62,7 +62,7 @@ all 778 planning lookups and 778 drawing lookups found a snapshot, yet each
 snapshot was rebuilt/stored 778 times. The successful bounds trace after the
 user woke the output collected 1209 samples; all probes were removed afterward.
 The raw traces and decoded bounds are retained under
-`~/.cache/denial/benchmarks/cursor-backdrop-23bfb1e3/`.
+`~/.cache/larks/benchmarks/cursor-backdrop-23bfb1e3/`.
 
 The follow-up carries the embedder's eventual root-to-target transform into
 snapshot pinning. It preserves the filter's fractional extent separately from
@@ -90,7 +90,7 @@ asserts dimensions/transforms; it performs no screenshot or pixel inspection.
 Logs are the `coverage-*.log` files in the trace directory above.
 
 Deployed to `.188` as `58d8036b4bce4b8a-ed26fe4f77abbd64`. The deployment
-restarted greetd; an independent check confirmed new `deniald` PID 14001 maps
+restarted greetd; an independent check confirmed new `larksd` PID 14001 maps
 that artifact's engine. Shell AOT and compositor SHA-256 hashes still match
 the baseline exactly. The engine SHA-256 is:
 

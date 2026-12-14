@@ -1,0 +1,144 @@
+.TH LARKS-SESSION 1 "August 2026" "Larks" "User Commands"
+.SH NAME
+larks-session \- start or validate an installed Larks desktop session
+.SH SYNOPSIS
+.B larks-session
+.RI [ \-\-check ]
+.br
+.B larks-session
+.RI [ larksd-options ]
+.SH DESCRIPTION
+.B larks-session
+is the supported entry point for an installed Larks graphical session. It
+resolves the display and optional render devices by capability, initializes
+and validates the user's output configuration, locates the packaged Flutter
+bundle, discovers an available user-session lifecycle, and starts
+.BR larksd (1).
+.PP
+Display-manager session entries invoke this command directly. On systems with
+an active systemd user manager, Larks activates its packaged
+.B larks-session.target
+after the compositor has published its endpoints and completed initial KMS
+presentation. That target also activates systemd's
+.B graphical-session-pre.target
+and waits for its session prerequisites before activating
+.BR graphical-session.target .
+It then activates
+.B xdg-desktop-autostart.target
+so standard XDG desktop autostart entries run only after Larks is ready. On
+other logind-compatible systems the launcher process owns the compositor
+lifecycle directly and Larks does not process XDG desktop autostart entries.
+.SH OPTIONS
+.TP
+.B \-\-check
+Validate the compositor, control client, session lifecycle, Flutter bundle,
+output configuration, DRM selection, renderer, Qt platform theme, and Xwayland
+without starting a compositor.
+.TP
+.B \-\-print-output-config
+Resolve and synchronize the effective writable output state, print its path,
+and exit. This diagnostic mode does not start a compositor.
+.TP
+.B \-\-start-locked
+Start with Larks's native authentication gate locked. Use this for direct or
+autologin sessions that were not authenticated by a display manager.
+.PP
+All other arguments are forwarded to
+.BR larksd (1).
+.SH CONFIGURATION
+.TP
+.I /etc/larks/session.conf
+Root-owned shell-compatible machine configuration. Supported overrides include
+.BR LARKS_DRM_DEVICE ,
+.BR LARKS_RENDER_DEVICE ,
+.BR LARKS_SHELL_PROFILE ,
+.BR LIBGL_ALWAYS_SOFTWARE ,
+.BR QT_QPA_PLATFORMTHEME ,
+and
+.BR LARKS_FLUTTER_BUNDLE .
+.PP
+The former
+.B DENIA_*
+spellings remain compatibility aliases. A
+.B LARKS_*
+value takes precedence when both forms are present.
+.PP
+Unless explicitly overridden, the launcher selects Qt's
+.B xdgdesktopportal
+platform theme provider so Qt applications receive Larks's colour-scheme
+preference from the Settings portal. Assigning an empty
+.B QT_QPA_PLATFORMTHEME
+value restores Qt's toolkit default.
+.PP
+When the effective render device uses the VMware
+.B vmwgfx
+kernel driver and
+.B LIBGL_ALWAYS_SOFTWARE
+is unset, the launcher automatically selects Larks's Mesa software-rendering
+compatibility path. An explicit value takes precedence; use 0 to retry VMware
+acceleration for diagnostics or 1 to force software rendering on another
+driver. The
+.B --check
+output reports the detected render driver and effective Mesa policy.
+.TP
+.I /etc/larks/outputs.conf
+Declarative system output configuration used when no per-user source exists.
+Larks writes display changes to the state file below. A later change to this
+source replaces that writable state.
+.TP
+.I $XDG_CONFIG_HOME/larks/outputs.conf
+Per-user output configuration. An ordinary writable file is used directly for
+backward compatibility. A symbolic link or read-only file, including a Home
+Manager link into the Nix store, is treated as declarative input and
+synchronized to the writable state below.
+.TP
+.I $XDG_STATE_HOME/larks/outputs.conf
+Writable display state derived from declarative per-user or system input. Live
+changes persist while the declarative source is unchanged. If
+.B XDG_STATE_HOME
+is unset, the default is
+.IR ~/.local/state .
+.TP
+.I $XDG_CONFIG_HOME/larks/settings.json
+Rust-managed per-user settings document. The Settings application submits
+application-environment changes through Larks's native settings bridge;
+larksd validates and atomically writes the document. Direct edits are watched
+and applied live after complete-document validation; invalid edits remain on
+disk while the last known-good settings stay active. The
+.B version
+and
+.B revision
+members are Larks-owned metadata. Deleting the file restores the defaults.
+String values in its
+.B applicationEnvironment
+default and per-application maps set variables and null values remove them.
+Per-application maps are keyed by standard desktop-file IDs and override the
+default map only when Larks launches that desktop entry. Native shortcuts
+using the Application target carry the same identity; raw Program and Shell
+command shortcuts receive only the default map. Changes apply to subsequent
+launches without restarting Larks. These overrides do not affect systemd or
+D-Bus activated applications, including XDG desktop autostart entries.
+.TP
+.I $XDG_CONFIG_HOME/autostart/*.desktop
+Per-user XDG desktop autostart entries. These are processed by the systemd user
+manager when available; use
+.B OnlyShowIn=Larks;
+to restrict an entry to Larks.
+.TP
+.I $XDG_CONFIG_DIRS/autostart/*.desktop
+System and administrator XDG desktop autostart entries processed by the
+systemd user manager.
+.TP
+.I /usr/lib/systemd/user/larks-session.target
+Packaged graphical-session target used when a systemd user manager is
+available.
+.SH EXIT STATUS
+Zero indicates that validation succeeded or that the compositor exited
+normally. Installation, configuration, device-discovery, and compositor
+failures return nonzero.
+For an actual session launch, status 1 is reported as status 2 so SDDM treats
+the failure as an ended session and restarts its greeter. The original status
+is recorded in the session log. Validation commands retain their exit status.
+.SH SEE ALSO
+.BR larksd (1),
+.BR larksctl (1)

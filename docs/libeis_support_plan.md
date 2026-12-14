@@ -1,6 +1,6 @@
 # libeis support plan
 
-Denial should treat EIS as another native input source feeding the existing
+Larks should treat EIS as another native input source feeding the existing
 input router. It must not bypass compositor policy by injecting events directly
 into `wl_keyboard`, `wl_pointer`, or Flutter.
 
@@ -14,7 +14,7 @@ per-session EIS file descriptor
 libeis protocol and lifecycle
         |
         v
-source-tagged Denial input events
+source-tagged Larks input events
         |
         +-- Flutter shell
         +-- Smithay Wayland seat / Xwayland
@@ -30,21 +30,21 @@ Implement support in stages:
 3. Absolute pointer and touch regions.
 4. Receiver contexts and the InputCapture portal.
 
-RemoteDesktop uses sender contexts: the application sends input to Denial.
-InputCapture is significantly larger because Denial must send captured physical
+RemoteDesktop uses sender contexts: the application sends input to Larks.
+InputCapture is significantly larger because Larks must send captured physical
 input outward, manage barriers, and decide when capture activates. The portal
 specifications treat these as separate workflows:
 [RemoteDesktop][remote-desktop-portal] and [InputCapture][input-capture-portal].
 
 ## 1. Refactor the input boundary first
 
-Denial currently hard-codes `LibinputInputBackend` at both important
+Larks currently hard-codes `LibinputInputBackend` at both important
 boundaries:
 
 - `process_input_event()` in
-  `compositor/src/bin/deniald/wayland_frontend/input.rs`;
+  `compositor/src/bin/larksd/wayland_frontend/input.rs`;
 - `InputQueue::handle()` in
-  `compositor/src/bin/deniald/flutter_runtime.rs`.
+  `compositor/src/bin/larksd/flutter_runtime.rs`.
 
 Introduce an owned, backend-neutral event type:
 
@@ -109,7 +109,7 @@ enum NativeInputEvent {
 Libinput and EIS then become adapters into this representation. The existing
 routing logic remains authoritative: lock capture, Flutter/client hit-testing,
 pointer constraints, grabs, focus, XKB, and idle behavior all continue through
-the path documented in [Denial architecture](architecture.md#input).
+the path documented in [Larks architecture](architecture.md#input).
 
 Source identity is essential. State currently stored as plain keycodes, buttons,
 and touch slots will collide when physical and virtual devices operate
@@ -123,7 +123,7 @@ Replace `InputQueue::handle()` with explicit backend-neutral methods such as
 
 ## 2. Use the official libeis engine for production
 
-Denial's pinned Smithay already contains a pure-Rust `backend::libei`, and
+Larks's pinned Smithay already contains a pure-Rust `backend::libei`, and
 `reis 0.7.0` is already present in `compositor/Cargo.lock`. That is useful for a
 prototype, but the current wrapper must not ship unchanged:
 
@@ -155,7 +155,7 @@ For each authorized remote-desktop session:
 - advertise only the capabilities the user approved;
 - create keyboard and relative-pointer devices when the client binds those
   capabilities;
-- advertise Denial's exact current XKB keymap;
+- advertise Larks's exact current XKB keymap;
 - wait for device-ready before resuming the device;
 - reset only that source on start-emulating;
 - release or cancel everything owned by that source on stop-emulating, pause,
@@ -173,7 +173,7 @@ because it synthesized the corresponding key combination.
 
 Pause devices and clear their state when:
 
-- Denial locks;
+- Larks locks;
 - libseat becomes inactive;
 - portal permission is revoked;
 - the session closes;
@@ -187,8 +187,8 @@ the remote-desktop session starts. Once connected, input for that session must
 flow exclusively through EIS. See the
 [RemoteDesktop portal contract][remote-desktop-portal].
 
-Keep `denial-portal` as a small D-Bus backend and keep all EIS and input state in
-`deniald`. They should exchange the EIS descriptor over a dedicated
+Keep `larks-portal` as a small D-Bus backend and keep all EIS and input state in
+`larksd`. They should exchange the EIS descriptor over a dedicated
 `SOCK_SEQPACKET` IPC using `SCM_RIGHTS`; do not graft descriptor passing onto the
 existing line-oriented JSON control protocol.
 
@@ -201,17 +201,17 @@ The backend handles:
 - `ConnectToEIS`;
 - session closure and revocation.
 
-Packaging then adds the following entry to `denial-portals.conf`:
+Packaging then adds the following entry to `larks-portals.conf`:
 
 ```ini
-org.freedesktop.impl.portal.RemoteDesktop=denial
+org.freedesktop.impl.portal.RemoteDesktop=larks
 ```
 
 It must also install the `.portal`, D-Bus activation, and systemd user-service
 metadata.
 
 Full remote desktop combined with screen capture will eventually require
-coordinating Denial's RemoteDesktop backend with ScreenCast so PipeWire stream
+coordinating Larks's RemoteDesktop backend with ScreenCast so PipeWire stream
 `mapping_id` values match EIS regions. The current wlr-only ScreenCast routing
 does not provide that coordination automatically.
 
@@ -221,11 +221,11 @@ Advertise one EIS region per enabled output. Normalize the EIS desktop to a
 non-negative origin:
 
 ```text
-eis_position    = denial_position - desktop_bounds.loc
-denial_position = eis_position + desktop_bounds.loc
+eis_position    = larks_position - desktop_bounds.loc
+larks_position = eis_position + desktop_bounds.loc
 ```
 
-This handles Denial layouts containing negative logical coordinates. Associate
+This handles Larks layouts containing negative logical coordinates. Associate
 every region with the matching PipeWire stream `mapping_id` and physical scale.
 
 Because EIS regions and keyboard keymaps are immutable after device creation,

@@ -1,13 +1,13 @@
-name: denial_polkit_app
-description: Authentication prompt for the Denial Rust Polkit agent.
+name: larks_polkit_app
+description: Authentication prompt for the Larks Rust Polkit agent.
 publish_to: none
 version: 0.0.0
 environment:
   sdk: ^3.13.0
   flutter: 3.47.5
 dependencies:
-  denial_flutter_sdk:
-    path: ../packages/denial_flutter_sdk
+  larks_flutter_sdk:
+    path: ../packages/larks_flutter_sdk
   flutter:
     sdk: flutter
   flutter_riverpod: ^3.3.2

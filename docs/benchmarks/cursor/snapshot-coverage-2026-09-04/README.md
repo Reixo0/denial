@@ -54,4 +54,4 @@ target-side CPU measurement interval. Raw benchmark events, request and per-run
 summaries are retained beside this file. Separate profiling runs are excluded.
 
 The source lock remains unchanged. The deployed artifact is
-`58d8036b4bce4b8a-ed26fe4f77abbd64`, running as `deniald` PID 14001 at capture.
+`58d8036b4bce4b8a-ed26fe4f77abbd64`, running as `larksd` PID 14001 at capture.

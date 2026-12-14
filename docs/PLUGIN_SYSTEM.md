@@ -1,8 +1,8 @@
-# Denial plugin system: agent implementation contract
+# Larks plugin system: agent implementation contract
 
 Status: accepted architecture; SDK/composition implementation present, manager integration validation underway.
 Decision date: 2026-09-27.
-Audience: agents designing, implementing, reviewing, or documenting Denial plugins.
+Audience: agents designing, implementing, reviewing, or documenting Larks plugins.
 
 Companion contract: [Plugin Manager distribution and backend](PLUGIN_MANAGER.md).
 Read both for manager work. The companion records Git-first plugin distribution,
@@ -29,7 +29,7 @@ names, and code examples illustrate contracts; they are not existing APIs.
 - Plugins may publish new contracts and depend on other plugins. The system must
   accommodate alternative desktop architectures, not just the current desktop.
 - An alternative shell composition can replace the complete reference desktop
-  while retaining Denial's platform services and compositor integration.
+  while retaining Larks's platform services and compositor integration.
 - Flutter remains embedded in the compositor and owns desktop composition.
 - Native resource lifetimes, Wayland correctness, authentication enforcement, and
   recovery remain platform responsibilities. Dart plugins do not gain unimplemented
@@ -75,14 +75,14 @@ build. Generated factory calls and static provider wiring are permitted.
 
 ## 3. Package boundaries
 
-The SDK is the sole public Denial platform API. `denial_sdk` owns pure Dart models
-and composition contracts; `denial_flutter_sdk` owns the Dart platform client,
+The SDK is the sole public Larks platform API. `larks_sdk` owns pure Dart models
+and composition contracts; `larks_flutter_sdk` owns the Dart platform client,
 bootstrap, reactive services/controllers, rendering/input primitives and shared
-assets. Neither SDK may depend on a UI plugin or `denial_dart_shell`.
+assets. Neither SDK may depend on a UI plugin or `larks_dart_shell`.
 
 ```text
 generated application
-  +-> denial_flutter_sdk -> denial_sdk
+  +-> larks_flutter_sdk -> larks_sdk
   +-> first-party plugins -> SDK
   +-> third-party plugins -> SDK
 
@@ -124,7 +124,7 @@ dependency graph.
 # Illustrative package names and versions, not existing packages.
 name: classic_taskbar
 dependencies:
-  denial_sdk: ^1.0.0
+  larks_sdk: ^1.0.0
   application_catalog: ^1.0.0
 ```
 
@@ -155,7 +155,7 @@ Use Dart source analysis to discover declarations and resolve actual types.
 The `analyzer` package is the proposed foundation. `build_runner`/`source_gen`
 are possible orchestration tools, not required architectural dependencies.
 
-Annotations such as `@Provides` are Denial-defined SDK APIs. They are
+Annotations such as `@Provides` are Larks-defined SDK APIs. They are
 not built-in Dart functionality. Dart annotations and type references supply
 metadata; the plugin manager supplies discovery and generation semantics.
 
@@ -177,7 +177,7 @@ Illustrative generated application:
 
 ```dart
 void main() {
-  runDenialShell(
+  runLarksShell(
     panels: [ClassicTaskbar()],
     windowFrame: ClassicWindowFrame(),
   );
@@ -257,7 +257,7 @@ implementation details must not become implicit permanent compatibility promises
 
 ## 8. Installer/build pipeline
 
-1. Determine the installed/running Denial source identity and engine compatibility
+1. Determine the installed/running Larks source identity and engine compatibility
    inputs from authoritative metadata. Do not fetch a moving branch or infer the
    release from Cargo/Dart manifest versions.
 2. Materialize the matching shell/platform source in a dedicated build workspace,
@@ -267,7 +267,7 @@ implementation details must not become implicit permanent compatibility promises
 4. Discover typed contributions and execute supported build-time composition logic.
 5. Validate requirements, selected providers, ordering, and compatibility.
 6. Generate the root application's dependencies, imports, factories, and composition.
-7. Analyze and compile an AOT bundle with Denial's matching pinned toolchain/engine.
+7. Analyze and compile an AOT bundle with Larks's matching pinned toolchain/engine.
 8. Stage the bundle in a new directory and validate it before activation.
 9. Invoke the existing native-controlled shell refresh path.
 
@@ -300,7 +300,7 @@ use. Custom composition builds require the compatible build tooling, which can b
 cached and reused.
 
 The planned manager installs plugin source packages from Git and lists built-ins
-alongside entries from a Denial-owned YAML catalog. SDK packages ship in the
+alongside entries from a Larks-owned YAML catalog. SDK packages ship in the
 matching installed compiler kit; SDK and plugin publication to pub.dev is optional.
 Authors manually configure local SDK overrides and editor paths as documented in
 [plugin development](PLUGIN_DEVELOPMENT.md). Multi-package repositories use
@@ -321,16 +321,16 @@ refresh support alone does not establish that these are all implemented.
 ## 10. Platform boundaries and source anchors
 
 - Public Dart platform services, controllers, surface/input primitives and
-  bootstrap live in `packages/denial_flutter_sdk`; pure contracts/models live
-  in `packages/denial_sdk`.
-- The full reference UI lives in `plugins/denial_desktop`. Panel, launcher and
+  bootstrap live in `packages/larks_flutter_sdk`; pure contracts/models live
+  in `packages/larks_sdk`.
+- The full reference UI lives in `plugins/larks_desktop`. Panel, launcher and
   action contributions are consumed there using public SDK contracts.
-- There is no reusable `denial_dart_shell` API. The generated composition does
+- There is no reusable `larks_dart_shell` API. The generated composition does
   not depend on or copy assets from that application.
 - Work-area modeling still includes one selected panel's reservation. General
   multi-panel geometry must keep native layout and Flutter presentation consistent.
 - Native decoration negotiation and configure/commit ownership remain in
-  `compositor/src/bin/deniald/wayland_frontend`.
+  `compositor/src/bin/larksd/wayland_frontend`.
 - Refresh, recovery and the trust boundary are documented in
   [UI development](UI_DEVELOPMENT.md).
 
@@ -397,11 +397,11 @@ The following boundaries still require design or publication work:
 - future persisted-schema migrations (current schemas reject unsupported versions);
 - store source provenance, package verification, and publication workflow.
 
-The initial SDK lives in [packages/denial_sdk](../packages/denial_sdk/README.md):
+The initial SDK lives in [packages/larks_sdk](../packages/larks_sdk/README.md):
 typed contribution metadata, shared application/window-action/system models, and
-analyzer tests. [packages/denial_flutter_sdk](../packages/denial_flutter_sdk/README.md)
+analyzer tests. [packages/larks_flutter_sdk](../packages/larks_flutter_sdk/README.md)
 adds typed surface contracts, service injection, theme, effects, and input-region
-primitives. [plugins/denial_top_bar](../plugins/denial_top_bar/README.md) owns bar
+primitives. [plugins/larks_top_bar](../plugins/larks_top_bar/README.md) owns bar
 presentation and uses those public APIs without importing shell internals.
 
 The handwritten development app and generated applications both instantiate the
@@ -431,27 +431,27 @@ The desktop clock is independently selectable. Its reusable clock face is an
 ordinary helper package without contribution annotations; mobile and lock UI can
 reuse it without implicitly selecting the desktop clock contribution.
 
-Collection distribution: `denial_taskbar` lives at
-`plugins/denial_taskbar` in the public `denialwm/denial-plugins` repository.
+Collection distribution: `larks_taskbar` lives at
+`plugins/larks_taskbar` in the public `denialwm/denial-plugins` repository.
 The collection root is a source container, not a Dart package. The shell pins
 that package by repository, path, and exact commit; generated offline workspaces
 vendor the resolved package. Plugin authors still use ignored local SDK overrides
 as documented in `PLUGIN_DEVELOPMENT.md`. Plugin installation receives the SDK
-and compiler kit from Denial and does not require publishing either SDK to pub.dev.
+and compiler kit from Larks and does not require publishing either SDK to pub.dev.
 
 
 ## Automatic manager setup
 
 Users select plugins and apply them; they MUST NOT configure compiler/runtime
-paths, backend flags, or development modes. The installed Denial payload supplies
+paths, backend flags, or development modes. The installed Larks payload supplies
 matching source templates, compiler inputs, SDKs, and native control. The app
-prepares its writable cache automatically. Only `DENIAL_SDK_PATH` may optionally
+prepares its writable cache automatically. Only `LARKS_SDK_PATH` may optionally
 substitute the SDK pair for development. See `PLUGIN_MANAGER.md` section 14 for
 the implementation and validation boundary.
 
 ## Advisory compatibility declarations
 
-Plugins may now declare `denial_plugin` schema 1 metadata in their Pub manifest
+Plugins may now declare `larks_plugin` schema 1 metadata in their Pub manifest
 for a fast selection preflight: a display name, provided contract counts, and
 required contract min/max counts. See `PLUGIN_MANAGER.md` section 16. These are
 serialized public Dart type identities and advisory author claims. Pub still
@@ -461,8 +461,8 @@ without introducing a hardcoded list of incompatible plugins.
 
 ## Desktop launcher extraction
 
-`plugins/denial_launcher` now supplies the optional exclusive `ShellLauncher`
-contract from `denial_flutter_sdk/launcher.dart`. `ReferenceDesktop` accepts a
+`plugins/larks_launcher` now supplies the optional exclusive `ShellLauncher`
+contract from `larks_flutter_sdk/launcher.dart`. `ReferenceDesktop` accepts a
 nullable launcher through generated constructor injection, independently of its
 panel. The built-in preset and manual development entry point select the launcher;
 existing saved plugin selections are not changed automatically.
@@ -477,7 +477,7 @@ before compilation. The mobile home grid remains part of the mobile composition.
 
 ## Plugin-provided shortcut actions
 
-`ShellAction` in `denial_flutter_sdk/actions.dart` is a `zeroOrMore` public
+`ShellAction` in `larks_flutter_sdk/actions.dart` is a `zeroOrMore` public
 contract. Plugins annotate implementations with `@Provides(ShellAction)`. The
 builder injects the selected implementations into the desktop's `actions` list;
 custom shells can mount the SDK's `ShellActionsBinding` with their generated
@@ -503,7 +503,7 @@ Removing a provider makes saved bindings unavailable without deleting them;
 restoring the same ID makes them usable again. Plugins do not override user
 shortcut choices or silently install suggested bindings.
 
-The Launcher plugin provides `denial_launcher.openApplications`. Shortcut schema
+The Launcher plugin provides `larks_launcher.openApplications`. Shortcut schema
 11 migrates legacy `openApplications` targets to that ID, preserving customized
 keys and removed bindings. The default SUPER binding uses this ID. Without the
 Launcher contribution, it cannot open the launcher.

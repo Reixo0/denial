@@ -131,16 +131,6 @@
       "source": "hosted",
       "version": "3.0.7"
     },
-    "cupertino_ui": {
-      "dependency": "transitive",
-      "description": {
-        "name": "cupertino_ui",
-        "sha256": "c23816577a1280cff409e989541767887011f8f1d8c1863a794ed308af46f2a9",
-        "url": "https://pub.dev"
-      },
-      "source": "hosted",
-      "version": "1.1.1"
-    },
     "dbus": {
       "dependency": "direct dev",
       "description": {
@@ -151,90 +141,79 @@
       "source": "hosted",
       "version": "0.7.14"
     },
-    "denial_clock": {
+    "larks_clock": {
       "dependency": "direct main",
       "description": {
-        "path": "../plugins/denial_clock",
+        "path": "../plugins/larks_clock",
         "relative": true
       },
       "source": "path",
       "version": "0.0.0"
     },
-    "denial_clock_ui": {
+    "larks_clock_ui": {
       "dependency": "transitive",
       "description": {
-        "path": "../plugins/denial_clock/ui",
+        "path": "../plugins/larks_clock/ui",
         "relative": true
       },
       "source": "path",
       "version": "0.0.0"
     },
-    "denial_desktop": {
+    "larks_desktop": {
       "dependency": "direct main",
       "description": {
-        "path": "../plugins/denial_desktop",
+        "path": "../plugins/larks_desktop",
         "relative": true
       },
       "source": "path",
       "version": "0.0.0"
     },
-    "denial_flutter_sdk": {
+    "larks_flutter_sdk": {
       "dependency": "direct main",
       "description": {
-        "path": "../packages/denial_flutter_sdk",
+        "path": "../packages/larks_flutter_sdk",
         "relative": true
       },
       "source": "path",
       "version": "0.0.0"
     },
-    "denial_launcher": {
+    "larks_launcher": {
       "dependency": "direct main",
       "description": {
-        "path": "../plugins/denial_launcher",
+        "path": "../plugins/larks_launcher",
         "relative": true
       },
       "source": "path",
       "version": "0.0.0"
     },
-    "denial_pets": {
+    "larks_pets": {
       "dependency": "direct main",
       "description": {
-        "path": "../plugins/denial_pets",
+        "path": "../plugins/larks_pets",
         "relative": true
       },
       "source": "path",
       "version": "0.0.0"
     },
-    "denial_sdk": {
+    "larks_sdk": {
       "dependency": "direct dev",
       "description": {
-        "path": "../packages/denial_sdk",
+        "path": "../packages/larks_sdk",
         "relative": true
       },
       "source": "path",
       "version": "0.0.0"
     },
-    "denial_taskbar": {
-      "dependency": "direct dev",
-      "description": {
-        "path": "plugins/denial_taskbar",
-        "ref": "4b7adf998852b09b9a91c1cfab48be58debf2e80",
-        "resolved-ref": "4b7adf998852b09b9a91c1cfab48be58debf2e80",
-        "url": "https://github.com/denialwm/denial-plugins.git"
-      },
-      "source": "git",
-      "version": "0.0.0"
-    },
-    "denial_top_bar": {
+    "larks_top_bar": {
       "dependency": "direct main",
       "description": {
-        "path": "../plugins/denial_top_bar",
+        "path": "../plugins/larks_top_bar",
         "relative": true
       },
       "source": "path",
       "version": "0.0.0"
     },
-    "denial_wire_protocol": {
+    "larks_wire_protocol": {
       "dependency": "direct dev",
       "description": {
         "path": "../protocol/generated/dart",
@@ -490,16 +469,6 @@
       },
       "source": "hosted",
       "version": "0.13.0"
-    },
-    "material_ui": {
-      "dependency": "transitive",
-      "description": {
-        "name": "material_ui",
-        "sha256": "134ab2f0843545c4e661e4ba2753fe1bcf0753cb690d5a9ee4870638a40411e9",
-        "url": "https://pub.dev"
-      },
-      "source": "hosted",
-      "version": "1.4.0"
     },
     "meta": {
       "dependency": "direct dev",

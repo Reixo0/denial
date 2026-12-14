@@ -1,7 +1,7 @@
-//! Word suggestions and autocorrection for Denial's software keyboard.
+//! Word suggestions and autocorrection for Larks's software keyboard.
 //!
-//! The library is the engine deniald hosts next to its text-input broker;
-//! `denial-predict` runs it on its own, and its `bench` command
+//! The library is the engine larksd hosts next to its text-input broker;
+//! `larks-predict` runs it on its own, and its `bench` command
 //! measures accuracy against a simulated typist, so tuning needs neither a
 //! compositor nor a device.
 

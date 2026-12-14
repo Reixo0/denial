@@ -1,17 +1,17 @@
-import 'package:denial_desktop/settings_app.dart';
-import 'package:denial_desktop/welcome_app.dart';
-import 'package:denial_flutter_sdk/environment.dart';
+import 'package:larks_desktop/settings_app.dart';
+import 'package:larks_desktop/welcome_app.dart';
+import 'package:larks_flutter_sdk/environment.dart';
 import 'package:flutter/material.dart';
 
 void main(List<String> arguments) {
   WidgetsFlutterBinding.ensureInitialized();
   if (arguments.contains('--welcome')) {
-    runApp(const DenialWelcomeStandaloneApp());
+    runApp(const LarksWelcomeStandaloneApp());
     return;
   }
   final environment = StartupEnvironment.capture();
   runApp(
-    DenialSettingsStandaloneApp(
+    LarksSettingsStandaloneApp(
       initialPage: _initialPage(arguments),
       startupEnvironment: environment,
     ),

@@ -6,7 +6,7 @@ This is the implementation design. Direct scanout is not implemented yet.
 
 ## Decision
 
-Denial will implement direct presentation as per-output hardware plane
+Larks will implement direct presentation as per-output hardware plane
 composition, not as exclusive fullscreen mode switching.
 
 On a promoted fullscreen output:
@@ -19,7 +19,7 @@ cursor plane:  hardware cursor
 
 Other outputs continue scanning their crops of the Flutter atlas at their own
 rates. A 240 Hz game therefore does not make Flutter render at 240 Hz when the
-only Flutter activity is a 60 Hz video on another output. Denial still brokers
+only Flutter activity is a 60 Hz video on another output. Larks still brokers
 the game's fences, mailbox, page flips, buffer releases, and presentation
 feedback; it bypasses Flutter and GPU composition, not the compositor.
 
@@ -41,7 +41,7 @@ feedback; it bypasses Flutter and GPU composition, not the compositor.
 ## Existing foundation and required changes
 
 - `output_scheduler.rs` already has independent per-CRTC mailboxes, while
-  `denial_core::volition` owns submission of primary-plane `FB_ID`, `SRC_*`,
+  `larks_core::volition` owns submission of primary-plane `FB_ID`, `SRC_*`,
   and optional `IN_FENCE_FD` properties without `ALLOW_MODESET`. Generalize
   the scheduler's atlas-only `OutputFrame` into a retained plane/frame lease
   that can own either an atlas slot or an imported client framebuffer.
@@ -51,7 +51,7 @@ feedback; it bypasses Flutter and GPU composition, not the compositor.
   a separate transparent overlay swapchain. Prefer a separate per-output
   overlay pool if intersecting primary, overlay, and renderer modifiers would
   force poor formats or layouts.
-- Denial currently clears inherited non-primary planes and then owns only the
+- Larks currently clears inherited non-primary planes and then owns only the
   primary selected by `DrmSurface`. Add plane discovery and allocation for
   compatible overlay and cursor planes, including possible CRTCs, formats,
   modifiers, `zpos`, pixel-blend mode, alpha, crop, and scaling limits. Validate

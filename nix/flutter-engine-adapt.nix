@@ -12,7 +12,7 @@
   rawEngine,
 }:
 stdenvNoCC.mkDerivation (finalAttrs: {
-  pname = "denial-flutter-engine";
+  pname = "larks-flutter-engine";
   version = rawEngine.sourceEngine.version;
   src = rawEngine;
   nativeBuildInputs = [
@@ -51,7 +51,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     isOptimized = true;
     dartSdkVersion = rawEngine.sourceEngine.dartSdkVersion;
     dart =
-      runCommand "denial-engine-dart-sdk-${rawEngine.sourceEngine.dartSdkVersion}"
+      runCommand "larks-engine-dart-sdk-${rawEngine.sourceEngine.dartSdkVersion}"
         {
           version = rawEngine.sourceEngine.dartSdkVersion;
           meta = {

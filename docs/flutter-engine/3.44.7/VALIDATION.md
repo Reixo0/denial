@@ -1,7 +1,7 @@
-# Denial Flutter Engine 3.44.7 validation
+# Larks Flutter Engine 3.44.7 validation
 
 > Historical note: this report records the temporary reconstruction series
-> used during initial validation. Denial no longer stores or applies those
+> used during initial validation. Larks no longer stores or applies those
 > files. Current builds use the exact Flutter and Skia fork commits in
 > `prebuilt/flutter-engine/SOURCE_LOCK.json`.
 
@@ -24,14 +24,14 @@ Temporary paths named below are diagnostic workspaces, not release artifacts.
 | Input | Revision |
 |---|---|
 | Flutter upstream base | `84fc5cbb223bc12f83d65b647ff8a56caf779ffd` |
-| Flutter Denial tip | `5498828ee023a05ae2c6677a1dee3eae7007eebc` |
+| Flutter Larks tip | `5498828ee023a05ae2c6677a1dee3eae7007eebc` |
 | Skia upstream base | `e9ed4fc9f1544c58d8a9347c1fc9471d8dd7c465` |
-| Skia Denial tip | `5097a648e9bbb1d4a7fdf06a2a6d7bef3c9dd414` |
+| Skia Larks tip | `5097a648e9bbb1d4a7fdf06a2a6d7bef3c9dd414` |
 | Dart | `d684a576a6aa954ae107a03b2b4e1d61c3bebe93` |
 | Engine artifact revision | `69c8c61792f04cc809dfef0c910414fb9afc06cd` |
 
 Both published histories are linear from their stated bases. The Flutter
-history contains eight Denial commits and the Skia history contains two.
+history contains eight Larks commits and the Skia history contains two.
 
 ## Candidate patch generation
 
@@ -71,7 +71,7 @@ below. The reconstruction proof applies to the fork-derived patches; the
 current complete manifest covers those patches plus 0007.
 
 The validation copy was generated in
-`/tmp/denial-engine-patches-3.44.7.Q2Q7vZ/combined`. After the build and
+`/tmp/larks-engine-patches-3.44.7.Q2Q7vZ/combined`. After the build and
 hardware gates passed, those exact patch files replaced the committed
 byte-exact recovery series.
 
@@ -81,7 +81,7 @@ A pristine Flutter checkout at the upstream base and a nested pristine Skia
 checkout at its upstream base were created below:
 
 ```text
-/tmp/denial-engine-verify-3.44.7.dYYRLR/
+/tmp/larks-engine-verify-3.44.7.dYYRLR/
 ```
 
 Every candidate patch passed `git apply --check` and applied in sequence. The
@@ -103,8 +103,8 @@ The patched pristine source tree was configured with:
 
 ```sh
 ./flutter/tools/gn --runtime-mode=release \
-  --target-dir=denial_host_release
-/usr/bin/ninja -C out/denial_host_release -j 8 \
+  --target-dir=larks_host_release
+/usr/bin/ninja -C out/larks_host_release -j 8 \
   libflutter_engine.so
 ```
 
@@ -136,7 +136,7 @@ Both libraries export:
 
 ```text
 FlutterEngineGetProcAddresses
-DenialFlutterEngineScheduleFrameForExternalTextures
+LarksFlutterEngineScheduleFrameForExternalTextures
 ```
 
 Their complete dynamic export tables, ELF section tables, SONAME, and dynamic
@@ -174,8 +174,8 @@ prerequisites, not product failures.
 
 ## Real-hardware validation
 
-At 2026-07-25 13:36:12 CEST, Denial was restarted from SDDM with the candidate
-engine installed in its development bundle. The new `deniald` process mapped
+At 2026-07-25 13:36:12 CEST, Larks was restarted from SDDM with the candidate
+engine installed in its development bundle. The new `larksd` process mapped
 the bundle file with SHA-256
 `acc47606f2c905b089a55cc8f1af6e52dfcbd4a7dc8c7133f462c2f0791bc0cc`.
 
@@ -204,7 +204,7 @@ After the hardware result:
 2. the exact tested engine replaced the former bootstrap engine;
 3. `libflutter_engine.so.sha256` was updated to the tested artifact hash;
 4. the ordinary development bundle retained that same tested artifact;
-5. strict pinned-engine validation was restored in `tools/denial-pc`.
+5. strict pinned-engine validation was restored in `tools/larks-pc`.
 
 The package prototype is complete through archive, transaction, upgrade,
 removal, installed-layout preflight, and a live Pacman-owned login. Signed
@@ -212,14 +212,14 @@ Flutter and Skia generation tags remain.
 
 ## Post-promotion integration
 
-After promotion, the ordinary `tools/denial-pc` workflow accepted the
+After promotion, the ordinary `tools/larks-pc` workflow accepted the
 source-built engine through its strict pinned checksum without a validation
 exception. It rebuilt the Flutter AOT bundle and release compositor, then
 passed all 306 Rust compositor and embedder tests, including dynamic loading
 of the bundled engine ABI.
 
 The engine was subsequently packaged as the independent
-`denial-flutter-engine=3.44.7.denial1-1` prototype. Its archive payload retains
+`larks-flutter-engine=3.44.7.larks1-1` prototype. Its archive payload retains
 the exact hardware-tested engine SHA-256. The
 [Arch package validation report](../../../docs/packaging/arch/VALIDATION.md)
 records the package split, transaction tests, and routine-engine-reuse proof.
@@ -229,14 +229,14 @@ engine.
 ## 2026-07-29 rotating-FBO cache addendum
 
 Patch 0007 fixes an additional performance defect found on NVIDIA hardware.
-Denial rotates a persistent pool of embedder-owned atlas FBOs, but
+Larks rotates a persistent pool of embedder-owned atlas FBOs, but
 `GPUSurfaceGLSkia` retained only the current `SkSurface`. Every present
 therefore destroyed the old wrapper and recreated its full-atlas stencil and
 dynamic-MSAA resources when the next FBO was selected. The patch retains one
 wrapper per stable FBO and clears the cache on a surface-size change or engine
 teardown.
 
-The ownership contract was audited against Denial's compositor:
+The ownership contract was audited against Larks's compositor:
 
 - atlas FBO IDs are nonzero and unique within a runtime;
 - the pool is fixed and bounded by `MAX_ATLAS_BUFFERS`;
@@ -258,7 +258,7 @@ GN arguments:
 The release artifact has GNU build ID
 `453bfc3429c171fbe36d71719dd71ddef05948bc`. Both artifacts retain
 `FlutterEngineGetProcAddresses` and
-`DenialFlutterEngineScheduleFrameForExternalTextures`. The rebuilt release
+`LarksFlutterEngineScheduleFrameForExternalTextures`. The rebuilt release
 `args.gn` is byte-identical to the tracked file with SHA-256
 `2510d311b93f02a6738cd129efae5d2d0ef15938b3b21c7cc318d43a1e4c228e`.
 

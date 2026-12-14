@@ -1,5 +1,5 @@
-import 'package:denial_flutter_sdk/wire.dart'
-    show DenialUiDevelopmentCommand, DenialUiDevelopmentProtocol;
+import 'package:larks_flutter_sdk/wire.dart'
+    show LarksUiDevelopmentCommand, LarksUiDevelopmentProtocol;
 
 import 'dart:io';
 
@@ -8,7 +8,7 @@ import '../test/support/ui_development_packet.dart';
 
 void main() {
   final before = LegacyUiDevelopmentProtocol();
-  final after = DenialUiDevelopmentProtocol();
+  final after = LarksUiDevelopmentProtocol();
   var checksum = 0;
   for (final count in [-1, 0, 8, 64]) {
     final packet = uiDevelopmentPacket(diagnostics: count < 0 ? 0 : count);
@@ -16,7 +16,7 @@ void main() {
     int oldRun() => count < 0
         ? before
               .encodeCommand(
-                command: DenialUiDevelopmentCommand.query,
+                command: LarksUiDevelopmentCommand.query,
                 requestId: 1,
               )!
               .length
@@ -24,7 +24,7 @@ void main() {
     int newRun() => count < 0
         ? after
               .encodeCommand(
-                command: DenialUiDevelopmentCommand.query,
+                command: LarksUiDevelopmentCommand.query,
                 requestId: 1,
               )!
               .length

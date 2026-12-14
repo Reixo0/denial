@@ -41,26 +41,26 @@ Rules:
 
 ## Seam
 
-Flutter's embedder compositor protocol inside the fork, not a new deniald
+Flutter's embedder compositor protocol inside the fork, not a new larksd
 protocol. Cuts are platform views registered during preroll
-(`ExternalViewEmbedder::DenialRegisterCut`); the layers between them are the
+(`ExternalViewEmbedder::LarksRegisterCut`); the layers between them are the
 existing `EmbedderExternalView` slices. Composition runs in
-`EmbedderExternalViewEmbedder::SubmitDenialLayered` on Impeller into the
-single Denial output target, so deniald keeps its one-layer `present_view`
+`EmbedderExternalViewEmbedder::SubmitLarksLayered` on Impeller into the
+single Larks output target, so larksd keeps its one-layer `present_view`
 path and all existing window, glass and texture shaders stay the visual
 oracle.
 
 No Dart change: `WindowSurfaceLayer`, `BackdropFilterLayer` and
-`TextureLayer` become cuts in the fork on Denial output views. Dart
+`TextureLayer` become cuts in the fork on Larks output views. Dart
 primitives (`WindowPlane`, `ShellBackdropBlur`, `Texture`) are unchanged.
 
 ## Fork implementation
 
-Always on for Denial output views (negative view ids), with no switch
+Always on for Larks output views (negative view ids), with no switch
 (2026-10-16). Other views keep the upstream path.
 
 The embedder chooses a mode for every output frame
-(`ExternalViewEmbedder::DenialBeginOutputFrame`):
+(`ExternalViewEmbedder::LarksBeginOutputFrame`):
 
 - **Direct**: a new layer tree paints inline into the root slice, clipped to
   the frame damage, exactly as the upstream path does. Animated frames change
@@ -78,16 +78,16 @@ Any direct frame drops the retained entries, so they always describe the
 target's current pixels. A tree whose build registers no cuts stays direct
 until it changes.
 
-- `flow/embedded_views.h`: `DenialCutEntry` (window surface, material
+- `flow/embedded_views.h`: `LarksCutEntry` (window surface, material
   begin/end, texture) and the embedder hooks.
 - `flow/layers/{window_surface,backdrop_filter,texture}_layer.cc`: register
   cuts in `Preroll`; `Paint` switches the slice canvas instead of drawing.
 - `shell/platform/embedder/embedder_external_view_embedder.cc`: renders each
-  slice to a retained `DenialSlice` texture when its display list changed,
+  slice to a retained `LarksSlice` texture when its display list changed,
   then draws entries in order with `PaintWindow`, `DrawImage` or a backdrop
   `SaveLayer`, and presents one backing store.
 - A slice renders as the output's root pass would draw it, with the output
-  target's sample count (single-sample on Denial outputs), so layered and
+  target's sample count (single-sample on Larks outputs), so layered and
   direct frames match. Its storage is only the color texture (4 bytes per
   pixel); depth/stencil, and MSAA color where the output uses it, are created
   for each render and released with it, as the root pass's are.
@@ -115,15 +115,15 @@ until it changes.
 - `flow/compositor_context.*`: `RasterPaintScope` lets a layered build paint
   the tree unclipped and a recomposition compute damage only.
 - `shell/common/rasterizer.cc`: asks the embedder for the mode and routes
-  recompositions to `ExternalViewEmbedder::DenialRecompose`.
+  recompositions to `ExternalViewEmbedder::LarksRecompose`.
 
 ## Telemetry
 
-With `DENIAL_RENDER_AUDIT=1` as well, the engine logs one line per output
-view and second, beside deniald's "Flutter per-output render audit":
+With `LARKS_RENDER_AUDIT=1` as well, the engine logs one line per output
+view and second, beside larksd's "Flutter per-output render audit":
 
 ```text
-Denial layered composition audit view=-1 interval_ms=… direct_frames=…
+Larks layered composition audit view=-1 interval_ms=… direct_frames=…
   layered_frames=… recomposed_frames=… single_slice_frames=… failed_frames=…
   composed_pixels=… window_cuts=… material_cuts=…
   texture_cuts=… max_cuts=… slices=… max_slices=… slices_reused=…
@@ -143,7 +143,7 @@ cleared and drawn; `rendered_slice_pixels` is the slices' own rounded extent,
 so the difference is the cost of storage kept larger than the slice.
 `slice_pool_reuses` counts storage a slot took over from another slice in the
 same build instead of allocating. Times are
-raster-thread CPU before the present callback, not GPU time. `tools/denial-benchmark --capture-audit` summarizes
+raster-thread CPU before the present callback, not GPU time. `tools/larks-benchmark --capture-audit` summarizes
 these lines per phase.
 
 ## Phases
@@ -156,7 +156,7 @@ these lines per phase.
 | 4 | Occlusion culling, move-only slice reuse, KMS overlay planes (`docs/direct_scanout.md`) | planned |
 
 Test device: OnePlus Pad 4 (`/mnt/development/onepluspad4`). Benchmarks:
-`tools/denial-benchmark`, records in `docs/benchmarks/desktop`.
+`tools/larks-benchmark`, records in `docs/benchmarks/desktop`.
 
 ## Known costs
 
@@ -178,7 +178,7 @@ Test device: OnePlus Pad 4 (`/mnt/development/onepluspad4`). Benchmarks:
 ## Results (Pad 4, 2026-10-16)
 
 Scenario `frame-delivery-off02` (Firefox, Settings and the native render
-workload; CPU clamped to 2.112 GHz, GPU to 646 MHz): deniald process CPU in
+workload; CPU clamped to 2.112 GHz, GPU to 646 MHz): larksd process CPU in
 % of one core from the runner summary, two runs each. "Before" is the
 2026-10-15 baseline.
 
@@ -196,8 +196,8 @@ noise (16, 17, 19 and 20 measured 6.2–6.7).
 
 Outside the fork, these changes count:
 
-- deniald releases an SHM buffer as soon as it has copied it. GTK 3 draws
-  into a released buffer again; while deniald held it, Firefox allocated and
+- larksd releases an SHM buffer as soon as it has copied it. GTK 3 draws
+  into a released buffer again; while larksd held it, Firefox allocated and
   mapped a new 32 MB pool per repaint (51 pools to 2 in the same trace).
 - The CPU-hint worker reuses a process's frame-thread list for a second
   instead of rescanning `/proc/PID/task` on every focus change.
@@ -229,12 +229,12 @@ Not adopted: `GALLIUM_THREAD=0` (the raster thread then spends more than
 the driver thread saved once the overview settles) and `FD_MESA_DEBUG=sysmem`
 (about 2 points less with 80 ms toggles, but 6–12 % fewer frames presented
 and the render client fell from about 110 to 106 fps; the clients inherited
-the variable, so the run does not isolate deniald).
+the variable, so the run does not isolate larksd).
 
 Firefox's GTK 3 toplevel repaints its whole 32 MB SHM surface in software on
 every keyboard leave or enter, about 93 % of it under its opaque content
-subsurface, and deniald copies it. The overview takes keyboard focus on every
-toggle, so deniald misses vblanks while animating: 505 doubled frame intervals
+subsurface, and larksd copies it. The overview takes keyboard focus on every
+toggle, so larksd misses vblanks while animating: 505 doubled frame intervals
 in the 500 ms phase and 258 with 80 ms toggles (candidate 21).
 
 With Chromium 153 (native Wayland, "use system title bar and borders") in
@@ -249,10 +249,10 @@ then Chromium, frames in parentheses:
 | Render client, texture only | 6.5 / 6.4 | 6.3 / 6.0 |
 | Render client + overview | 20.2 / 20.3 | 19.5 / 20.1 |
 
-With Chromium the 80 ms phase holds 120 Hz and the deniald main thread falls
+With Chromium the 80 ms phase holds 120 Hz and the larksd main thread falls
 from about 5.9 to 1.7 points; doubled frame intervals drop to 36 and 4. The
 500 ms phase costs more in total because it presents 30 % more frames.
 With its own frame, Chromium draws a client-side shadow margin into an ARGB
-buffer and clears its opaque region, so deniald composes the whole window as
+buffer and clears its opaque region, so larksd composes the whole window as
 translucent: the 80 ms phase then needed 8.8 instead of 4.2 ms of GPU per
 present at the 646 MHz clamp and presented about 30 % fewer frames.

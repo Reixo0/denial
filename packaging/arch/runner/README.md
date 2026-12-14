@@ -1,4 +1,4 @@
-# Denial one-job GitHub runner
+# Larks one-job GitHub runner
 
 These files define the owner-operated x86-64 runner host. They intentionally
 separate reusable host installation from per-job GitHub registration.
@@ -9,15 +9,15 @@ separate reusable host installation from per-job GitHub registration.
 - `install-host` creates the locked account, installs the root-owned runner
   release, creates the persistent engine build cache, installs the systemd
   unit and helpers, and validates the unit.
-- `denial-actions-runner-arm` creates a fresh writable instance, registers it
+- `larks-actions-runner-arm` creates a fresh writable instance, registers it
   for one repository job, and starts the static service.
-- `denial-actions-runner-cleanup` removes only the fixed disposable instance.
-- `denial-actions-runner.service` confines the unprivileged listener and
+- `larks-actions-runner-cleanup` removes only the fixed disposable instance.
+- `larks-actions-runner.service` confines the unprivileged listener and
   guarantees cleanup after exit. Its startup probe must successfully create
   the same private Bubblewrap network namespace used by package validation
   before the GitHub listener is allowed to start.
 
-Use these files through `tools/denial-builder`; do not run the remote helpers
+Use these files through `tools/larks-builder`; do not run the remote helpers
 manually during normal operation.
 
 ## Credential model
@@ -25,7 +25,7 @@ manually during normal operation.
 No long-lived GitHub credential is installed on the builder. The operator
 workstation requests a repository registration token, sends it over SSH on
 standard input, and discards it. GitHub runner credentials exist only inside
-`/srv/denial-builder/runner/current`, which is deleted after the job.
+`/srv/larks-builder/runner/current`, which is deleted after the job.
 
 The package-signing key is outside this design entirely.
 
@@ -45,12 +45,12 @@ temporary bind mount, the operator-side cleanup removes that directory after
 the service namespace has disappeared.
 
 The runner writes ordinary build caches only below
-`/srv/denial-builder/cache`. The unprivileged account can also ask the
+`/srv/larks-builder/cache`. The unprivileged account can also ask the
 root-owned Nix daemon to realize immutable paths in `/nix/store`, but it is not
 a trusted Nix user and cannot change daemon settings or post-build hooks. The
-installer configures only Denial's public Cachix substituter and signing key.
+installer configures only Larks's public Cachix substituter and signing key.
 The Cachix write token exists only in the disposable Actions environment and
-an explicit list of validated Denial paths is uploaded; credentials are never
+an explicit list of validated Larks paths is uploaded; credentials are never
 stored in either persistent cache.
 
 Engine entries are addressed by the committed source lock, GN arguments, and
@@ -64,8 +64,8 @@ reviewed release. To update it:
 1. review the official `actions/runner` release;
 2. update all four values in `runner.env`, including the checksum published on
    the release page;
-3. run `tools/denial-builder install`;
-4. run `tools/denial-builder doctor`;
+3. run `tools/larks-builder install`;
+4. run `tools/larks-builder doctor`;
 5. perform an `arm`, `status`, and `cancel` lifecycle test before dispatching a
    real job.
 

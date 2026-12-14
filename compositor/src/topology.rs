@@ -7,7 +7,7 @@ pub const SCALE_BASE: u32 = 120;
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct OutputId(pub u64);
 
-/// Flutter reserves non-negative view IDs for real Dart views. Denial maps a
+/// Flutter reserves non-negative view IDs for real Dart views. Larks maps a
 /// physical output into the disjoint negative namespace without depending on
 /// connector enumeration order.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]

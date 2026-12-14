@@ -91,4 +91,4 @@ if __name__ == "__main__":
     try:
         main()
     except (OSError, ValueError) as error:
-        raise SystemExit(f"denial engine verification failed: {error}") from error
+        raise SystemExit(f"larks engine verification failed: {error}") from error

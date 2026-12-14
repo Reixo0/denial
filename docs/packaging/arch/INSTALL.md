@@ -1,14 +1,14 @@
-# Install Denial from its Arch repository
+# Install Larks from its Arch repository
 
 The first-party repository currently supports Arch Linux on `x86_64`. It
 contains three packages:
 
-- `denial`, the compositor, Flutter application, session, and configuration;
-- `denial-flutter-engine`, the matching pinned Flutter runtime; and
-- `denial-ui-development`, an optional version-coupled live Flutter
+- `larks`, the compositor, Flutter application, session, and configuration;
+- `larks-flutter-engine`, the matching pinned Flutter runtime; and
+- `larks-ui-development`, an optional version-coupled live Flutter
   development environment.
 
-Installing `denial` pulls in the required engine automatically. The
+Installing `larks` pulls in the required engine automatically. The
 development package is installed only when requested.
 
 ## Guided repository setup
@@ -19,26 +19,26 @@ Review the repository-owned [`install.sh`](../../../install.sh), then run:
 curl -fsSL https://install.denialwm.org | sh
 ```
 
-The installer downloads the public key from the published Denial repository,
+The installer downloads the public key from the published Larks repository,
 derives its full fingerprint locally, and refuses to continue unless it equals
 `AE4108FA5E91E26BE0EE331E0F5B3AD16E023091`. It also rejects an existing
-`[denial]` section unless its signature policy and server exactly match the
+`[larks]` section unless its signature policy and server exactly match the
 configuration below. After showing its plan and receiving confirmation, it
 uses `sudo` only to trust the verified key and add the repository when
 necessary. It deliberately does not install packages. When setup completes,
-install Denial explicitly:
+install Larks explicitly:
 
 ```sh
-sudo pacman -Syu denial
+sudo pacman -Syu larks
 ```
 
-Pacman installs the matching `denial-flutter-engine` package as a required
+Pacman installs the matching `larks-flutter-engine` package as a required
 dependency.
 
 The following sections document the same process for users who prefer to
 perform every step manually.
 
-## 1. Import the Denial release key
+## 1. Import the Larks release key
 
 The permanent primary fingerprint is:
 
@@ -62,7 +62,7 @@ curl \
   --silent \
   --show-error \
   --location \
-  --output "$key_tmp/denial-repo-key.asc" \
+  --output "$key_tmp/larks-repo-key.asc" \
   https://denialwm.github.io/denial/denial-repo-key.asc
 
 downloaded_fingerprint="$(
@@ -71,13 +71,13 @@ downloaded_fingerprint="$(
     --show-keys \
     --with-colons \
     --fingerprint \
-    "$key_tmp/denial-repo-key.asc" \
+    "$key_tmp/larks-repo-key.asc" \
     | awk -F: '$1 == "fpr" { print toupper($10); exit }'
 )"
 test "$downloaded_fingerprint" = "$key_fingerprint"
 
-gpg --show-keys --with-fingerprint "$key_tmp/denial-repo-key.asc"
-sudo pacman-key --add "$key_tmp/denial-repo-key.asc"
+gpg --show-keys --with-fingerprint "$key_tmp/larks-repo-key.asc"
+sudo pacman-key --add "$key_tmp/larks-repo-key.asc"
 sudo pacman-key --lsign-key "$key_fingerprint"
 ```
 
@@ -86,7 +86,7 @@ If a newly installed Arch system has no initialized Pacman keyring, run
 
 The full fingerprint is also printed in the tagged GitHub Release, the signed
 repository metadata, and
-[`packaging/arch/denial-repo-key.asc`](../../../packaging/arch/denial-repo-key.asc).
+[`packaging/arch/larks-repo-key.asc`](../../../packaging/arch/larks-repo-key.asc).
 Do not substitute a short key ID.
 
 ## 2. Add the repository
@@ -100,7 +100,7 @@ sudoedit /etc/pacman.conf
 Add this block after the official Arch repositories:
 
 ```ini
-[denial]
+[larks]
 SigLevel = Required TrustedOnly
 Server = https://denialwm.github.io/denial/$arch
 ```
@@ -108,28 +108,28 @@ Server = https://denialwm.github.io/denial/$arch
 Do not use `TrustAll`, `Optional`, or `Never`. The configuration above
 requires trusted signatures for every package and repository database.
 
-## 3. Install Denial
+## 3. Install Larks
 
 Refresh all repositories, perform the normal system upgrade, and install
-Denial:
+Larks:
 
 ```sh
-sudo pacman -Syu denial
+sudo pacman -Syu larks
 ```
 
 Inspect the selected package source and version if desired:
 
 ```sh
-pacman -Si denial denial-flutter-engine denial-plugin-manager denial-ui-development
+pacman -Si larks larks-flutter-engine larks-plugin-manager larks-ui-development
 ```
 
-Then log out, choose **Denial** in the display manager, and sign in. From an
-existing graphical session, `denial-session --check` performs an installation
+Then log out, choose **Larks** in the display manager, and sign in. From an
+existing graphical session, `larks-session --check` performs an installation
 and hardware preflight without starting the compositor. Inside a running
-Denial session, `denialctl status` verifies the native control connection and
+Larks session, `larksctl status` verifies the native control connection and
 reports the compositor, output, and Flutter UI state.
 
-Denial renders through its compositor-integrated Impeller GLES backend. The
+Larks renders through its compositor-integrated Impeller GLES backend. The
 packaged Flutter engine is a Slimpeller build and does not include a
 Skia/Ganesh compatibility renderer.
 
@@ -137,37 +137,37 @@ Install the separate Plugin Manager only when you want to discover, install, or
 develop plugins. Pacman installs its Dart dependency with it:
 
 ```sh
-sudo pacman -S denial-plugin-manager
+sudo pacman -S larks-plugin-manager
 ```
 
-See [Developing Denial plugins](../../PLUGIN_DEVELOPMENT.md) for the manual
+See [Developing Larks plugins](../../PLUGIN_DEVELOPMENT.md) for the manual
 project and editor setup.
 
 The standard display-manager entry starts unlocked because the display manager
 has already authenticated the user. An autologin or other direct boot path
 which does not authenticate first should launch
-`denial-session --start-locked`. See
+`larks-session --start-locked`. See
 [Session startup and locking](../../SESSION_STARTUP.md) for the exact session and
 greetd forms and the supported launcher modes.
 
 ## Optional live Flutter development
 
-Install the development environment only when you want to edit Denial's
+Install the development environment only when you want to edit Larks's
 Flutter shell:
 
 ```sh
-sudo pacman -S denial-ui-development
-denialctl ui setup
+sudo pacman -S larks-ui-development
+larksctl ui setup
 ```
 
-The setup command creates a version-matched editable checkout in `~/DenialUI`,
+The setup command creates a version-matched editable checkout in `~/LarksUI`,
 prepares it with the packaged toolchain, and enters live development. Open
-`~/DenialUI/dart_shell` in VSCodium and run **Attach to Denial live UI** for
+`~/LarksUI/dart_shell` in VSCodium and run **Attach to Larks live UI** for
 hot reload on save, Flutter Inspector, and browser DevTools performance
 profiling. Return to the packaged optimized shell at any time with:
 
 ```sh
-denialctl ui restore
+larksctl ui restore
 ```
 
 See [Live Flutter UI development](../../UI_DEVELOPMENT.md) for the runtime,
@@ -175,14 +175,14 @@ security, and recovery model.
 
 ## Updates
 
-Denial uses the normal Arch upgrade path:
+Larks uses the normal Arch upgrade path:
 
 ```sh
 sudo pacman -Syu
 ```
 
 Pacman verifies the database and package signatures before installing an
-update. Flutter Engine updates are separate and less frequent; the `denial`
+update. Flutter Engine updates are separate and less frequent; the `larks`
 package requires the exact compatible engine ABI.
 
 ## Removal
@@ -190,24 +190,24 @@ package requires the exact compatible engine ABI.
 Remove the compositor and its now-unused dependencies with:
 
 ```sh
-sudo pacman -Rns denial
+sudo pacman -Rns larks
 ```
 
-If `denial-ui-development` is installed, remove it in the same transaction:
+If `larks-ui-development` is installed, remove it in the same transaction:
 
 ```sh
-sudo pacman -Rns denial-ui-development denial
+sudo pacman -Rns larks-ui-development larks
 ```
 
 Pacman preserves administrator-modified backup files according to its normal
-`.pacsave` behavior. Remove the `[denial]` block from `/etc/pacman.conf` if the
-repository is no longer wanted. An editable `~/DenialUI` checkout is user
+`.pacsave` behavior. Remove the `[larks]` block from `/etc/pacman.conf` if the
+repository is no longer wanted. An editable `~/LarksUI` checkout is user
 data and is not removed by Pacman.
 
 ## Release trust
 
-Public-beta packages are built on Denial's owner-operated x86-64 runner and
-signed in a separate GitHub-hosted job. The signature proves that Denial
+Public-beta packages are built on Larks's owner-operated x86-64 runner and
+signed in a separate GitHub-hosted job. The signature proves that Larks
 authorized the exact package bytes. It does not yet prove an offline build,
 byte-for-byte reproducibility, independent rebuilding, SBOM coverage, or
 AArch64 binary packages. See [Build trust](../../BUILD_TRUST.md) for the precise

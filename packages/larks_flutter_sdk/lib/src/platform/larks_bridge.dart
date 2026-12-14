@@ -1,0 +1,689 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+
+import '../input/input_layout.dart';
+import '../models/audio.dart' show AudioRole;
+import '../models/larks_cursor_state.dart';
+import '../models/larks_drag_icon.dart';
+import '../models/larks_pet.dart';
+import '../models/larks_window.dart';
+import '../models/larks_window_event.dart';
+import '../models/larks_window_snapshot.dart';
+import '../models/desktop_notification.dart';
+import '../models/display_layout.dart';
+import '../models/input_device_capabilities.dart';
+import '../models/keyboard_configuration.dart';
+import '../models/output_configuration.dart';
+import '../models/power_button_action.dart';
+import '../models/shortcut_configuration.dart';
+import '../models/suspend_mode.dart';
+import '../models/system_tray_item.dart';
+import '../models/ui_development.dart';
+import 'bridge/audio_client.dart';
+import 'bridge/brightness_client.dart';
+import 'bridge/configuration_client.dart';
+import 'bridge/context.dart';
+import 'bridge/displays_client.dart';
+import 'bridge/events_client.dart';
+import 'bridge/input_client.dart';
+import 'bridge/input_deck_client.dart';
+export 'bridge/input_deck_client.dart' show InputDeckSnapshot;
+import 'bridge/platform_transport.dart';
+import 'bridge/session_client.dart';
+import 'bridge/settings_document_client.dart';
+import 'bridge/windows_client.dart';
+import 'larks_bridge_models.dart';
+import 'larks_wire.dart' as wire;
+import 'ui_development_protocol.dart';
+
+export 'larks_bridge_models.dart';
+export 'bridge/control_client.dart' show LarksOutputControlException;
+
+/// One shared, connected platform client. Window subscriptions are optional.
+class LarksBridge {
+  LarksBridge({this.useControlSocket = false, this.controlSocketPath}) {
+    final messenger = ServicesBinding.instance.defaultBinaryMessenger;
+    final platform = BridgePlatformTransport(
+      messenger.send,
+      messenger.setMessageHandler,
+    );
+    _context = BridgeContext(
+      platform,
+      useControlSocket: useControlSocket,
+      controlSocketPath: controlSocketPath,
+    );
+    _settingsDocument = BridgeSettingsDocumentClient(_context);
+    _configuration = BridgeConfigurationClient(_context);
+    _windows = BridgeWindowsClient(_context);
+    _displays = BridgeDisplaysClient(_context);
+    _input = BridgeInputClient(_context);
+    _inputDeck = BridgeInputDeckClient(_context);
+    _brightness = BridgeBrightnessClient(_context);
+    _audio = BridgeAudioClient(_context);
+    _session = BridgeSessionClient(_context);
+    _events = BridgeEventsClient(
+      _context,
+      _windows,
+      _displays,
+      _settingsDocument,
+      _configuration,
+    );
+
+    platform.bind({
+      'larks/input_deck_state': _inputDeck.handleState,
+      wire.larksWireToFlutterChannel: _events.handleMessage,
+      'larks/audio_state': _audio.handleState,
+      'larks/audio_streams_state': _audio.handleStreams,
+      'larks/audio_devices_state': _audio.handleDevices,
+      'larks/audio_roles_state': _audio.handleRoles,
+      'larks/brightness_state': _brightness.handleBrightnessState,
+      'larks/software_dimming_state': _brightness.handleSoftwareDimmingState,
+      larksUiDevelopmentStateChannel: _session.handleDevelopmentState,
+      BridgeSessionClient.ambientDisplayChannel: _session.handleAmbientDisplay,
+    });
+  }
+  final bool useControlSocket;
+  final String? controlSocketPath;
+  late final BridgeContext _context;
+  late final BridgeSettingsDocumentClient _settingsDocument;
+  late final BridgeConfigurationClient _configuration;
+  late final BridgeWindowsClient _windows;
+  late final BridgeDisplaysClient _displays;
+  late final BridgeInputClient _input;
+  late final BridgeInputDeckClient _inputDeck;
+  late final BridgeBrightnessClient _brightness;
+  late final BridgeAudioClient _audio;
+  late final BridgeSessionClient _session;
+  late final BridgeEventsClient _events;
+
+  Stream<LarksWindowEvent> get windowEvents => _windows.windowEvents;
+
+  /// Unsolicited snapshots delivered synchronously with native texture metadata.
+  Stream<LarksWindowSnapshot> get windowSnapshots => _windows.windowSnapshots;
+  Stream<void> get windowsChanged => _windows.windowsChanged;
+
+  /// Every native activation, including reactivating the already-focused app.
+  Stream<int> get windowActivations => _windows.windowActivations;
+
+  Stream<LarksShellActionEvent> get shellActions => _events.shellActions;
+
+  Stream<({int generation, String id, int? monitorId})> get pluginActions =>
+      _events.pluginActions;
+
+  void publishPluginActions(
+    int generation,
+    List<Map<String, Object>> actions,
+  ) => _events.publishPluginActions(generation, actions);
+
+  Stream<String> get cursorShapes => _events.cursorShapes;
+
+  Stream<LarksCursorState> get cursorStates => _events.cursorStates;
+
+  Stream<Offset> get cursorPositions => _events.cursorPositions;
+
+  Stream<LarksDragIcon?> get dragIcons => _events.dragIcons;
+
+  Stream<LarksAudioState> get audioStates => _audio.audioStates;
+
+  Stream<List<LarksAudioStream>> get audioStreamStates =>
+      _audio.audioStreamStates;
+
+  Stream<List<LarksAudioDevice>> get audioDeviceStates =>
+      _audio.audioDeviceStates;
+
+  Stream<List<LarksAudioRole>> get audioRoleStates => _audio.audioRoleStates;
+
+  Stream<LarksBrightnessState> get brightnessStates =>
+      _brightness.brightnessStates;
+
+  Stream<LarksSoftwareDimmingState> get softwareDimmingStates =>
+      _brightness.softwareDimmingStates;
+
+  Stream<DesktopNotificationEvent> get notificationEvents =>
+      _events.notificationEvents;
+
+  Stream<XEmbedTrayEvent> get xembedTrayEvents => _events.xembedTrayEvents;
+
+  Map<int, SystemTrayItem> get xembedTrayItems => _events.xembedTrayItems;
+
+  Stream<LarksUiDevelopmentState> get uiDevelopmentStates =>
+      _session.uiDevelopmentStates;
+
+  Stream<LarksKeyboardConfiguration> get keyboardConfigurations =>
+      _configuration.keyboardConfigurations;
+
+  Stream<LarksInputDeviceCapabilities> get inputDeviceCapabilities =>
+      _configuration.inputDeviceCapabilities;
+
+  Stream<LarksShortcutConfiguration> get shortcutConfigurations =>
+      _configuration.shortcutConfigurations;
+
+  Stream<LarksTextInputState> get textInputStates => _events.textInputStates;
+
+  Stream<LarksTextPrediction> get textPredictions => _events.textPredictions;
+
+  Stream<LarksSettingsDocument> get settingsDocuments =>
+      _settingsDocument.settingsDocuments;
+
+  Stream<DisplayLayout> get displayLayouts => _displays.displayLayouts;
+
+  /// Assigns optional window callbacks; native reception starts at construction.
+  /// Prefer windowSnapshots, windowsChanged and windowActivations for managed subscriptions.
+  void start({
+    required VoidCallback onWindowsChanged,
+    ValueChanged<LarksWindowSnapshot>? onWindowSnapshot,
+    required ValueChanged<int> onWindowActivated,
+  }) => _windows.setWindowCallbacks(
+    onWindowsChanged: onWindowsChanged,
+    onWindowSnapshot: onWindowSnapshot,
+    onWindowActivated: onWindowActivated,
+  );
+
+  Future<LarksWindowSnapshot> listWindows(List<LarksWindow> fallback) =>
+      _windows.listWindows(fallback);
+
+  /// Read mapped desktop-background metadata without starting the shell scene.
+  Future<Map<String, Object?>> getWallpaperStatus() =>
+      _session.getWallpaperStatus();
+
+  Future<DisplayLayout?> getDisplayLayout() => _displays.getDisplayLayout();
+
+  Future<Map<String, Object?>> readColorGrade({String? appId}) =>
+      _displays.readColorGrade(appId: appId);
+
+  Future<Map<String, Object?>> writeColorGrade({
+    String? appId,
+    required Map<String, Object> grade,
+    required bool save,
+  }) => _displays.writeColorGrade(appId: appId, grade: grade, save: save);
+
+  Future<void> setColorBase({String? appId, String? path}) =>
+      _displays.setColorBase(appId: appId, path: path);
+
+  Future<bool> prepareColorTuning() => _displays.prepareColorTuning();
+
+  Future<DisplayLayout?> configureSystemBar({
+    required SystemBarSide side,
+    required List<int> monitorIds,
+    required double systemBarThickness,
+    required double maximizePadding,
+  }) => _displays.configureSystemBar(
+    side: side,
+    monitorIds: monitorIds,
+    systemBarThickness: systemBarThickness,
+    maximizePadding: maximizePadding,
+  );
+
+  /// Publishes the shell's fully resolved accent to larksd. Standalone
+  /// Larks clients deliberately cannot author compositor theme state.
+  void publishThemeAccent(int argb) => _session.publishThemeAccent(argb);
+
+  Future<LarksSettingsDocument> readSettingsDocument() =>
+      _settingsDocument.readSettingsDocument();
+
+  Future<void> openWallpaperSelector() => _session.openWallpaperSelector();
+
+  Future<LarksSettingsDocument> writeSettingsDocument({
+    required int expectedRevision,
+    required String document,
+  }) => _settingsDocument.writeSettingsDocument(
+    expectedRevision: expectedRevision,
+    document: document,
+  );
+
+  Future<LarksKeyboardConfiguration> readKeyboardConfiguration() =>
+      _configuration.readKeyboardConfiguration();
+
+  Future<LarksInputDeviceCapabilities> readInputDeviceCapabilities() =>
+      _configuration.readInputDeviceCapabilities();
+
+  Future<LarksInputDeviceCapabilities> configureTouchpad(
+    LarksInputDeviceCapabilities capabilities,
+  ) => _configuration.configureTouchpad(capabilities);
+
+  Future<LarksInputDeviceCapabilities> configureMouse(
+    LarksInputDeviceCapabilities capabilities,
+  ) => _configuration.configureMouse(capabilities);
+
+  Future<LarksKeyboardConfiguration> configureKeyboard(
+    LarksKeyboardConfiguration configuration,
+  ) => _configuration.configureKeyboard(configuration);
+
+  Future<LarksShortcutConfiguration> readShortcutConfiguration() =>
+      _configuration.readShortcutConfiguration();
+
+  Future<LarksShortcutValidation> validateShortcut({
+    required LarksShortcutBinding shortcut,
+    String? existingShortcut,
+  }) => _configuration.validateShortcut(
+    shortcut: shortcut,
+    existingShortcut: existingShortcut,
+  );
+
+  Future<LarksShortcutConfiguration> addShortcut({
+    required int expectedRevision,
+    required LarksShortcutBinding shortcut,
+  }) => _configuration.addShortcut(
+    expectedRevision: expectedRevision,
+    shortcut: shortcut,
+  );
+
+  Future<LarksShortcutConfiguration> updateShortcut({
+    required int expectedRevision,
+    required String existingShortcut,
+    required LarksShortcutBinding shortcut,
+  }) => _configuration.updateShortcut(
+    expectedRevision: expectedRevision,
+    existingShortcut: existingShortcut,
+    shortcut: shortcut,
+  );
+
+  Future<LarksShortcutConfiguration> removeShortcut({
+    required int expectedRevision,
+    required String shortcut,
+  }) => _configuration.removeShortcut(
+    expectedRevision: expectedRevision,
+    shortcut: shortcut,
+  );
+
+  Future<LarksShortcutConfiguration> restoreDefaultShortcuts({
+    required int expectedRevision,
+  }) => _configuration.restoreDefaultShortcuts(
+    expectedRevision: expectedRevision,
+  );
+
+  bool publishInputLayout(InputLayoutSnapshot snapshot) =>
+      _input.publishInputLayout(snapshot);
+
+  /// Requests a compositor-owned window whose content is built by the
+  /// embedded Flutter shell instead of sampled from a client surface.
+  bool createLocalWindow({
+    required String appId,
+    required String title,
+    required Rect geometry,
+  }) => _windows.createLocalWindow(
+    appId: appId,
+    title: title,
+    geometry: geometry,
+  );
+
+  void closeWindow(LarksWindow window) => _windows.closeWindow(window);
+
+  /// Sends the system Back action to [window].
+  void navigateBack(LarksWindow window) => _windows.navigateBack(window);
+
+  /// Releases the native last-frame texture retained for a finished close
+  /// animation. Native also owns a bounded watchdog, so a lost message cannot
+  /// leak a client buffer or Flutter texture.
+  bool completeWindowClose(int windowId) =>
+      _windows.completeWindowClose(windowId);
+
+  bool acknowledgeCursorPresented(int epoch) =>
+      _input.acknowledgeCursorPresented(epoch);
+
+  void focusWindow(LarksWindow window) => _windows.focusWindow(window);
+
+  void minimizeWindow(LarksWindow window) => _windows.minimizeWindow(window);
+
+  void switchWorkspace({required int monitorId, required int workspaceId}) =>
+      _windows.switchWorkspace(monitorId: monitorId, workspaceId: workspaceId);
+
+  /// Names the hold a desktop pet the user drags takes if let go now, or
+  /// none. See `ShellPetHolds`.
+  void holdPet(int petId, LarksPetHold? hold) => _windows.holdPet(petId, hold);
+
+  /// Tells native how fast a held desktop pet moves on screen, in logical
+  /// px/s, its window's animations included. Zero when it stops.
+  void carryPet(int petId, Offset velocity) =>
+      _windows.carryPet(petId, velocity);
+
+  void moveWindowToWorkspace(
+    LarksWindow window, {
+    int? monitorId,
+    required int workspaceId,
+    bool follow = true,
+  }) => _windows.moveWindowToWorkspace(
+    window,
+    monitorId: monitorId,
+    workspaceId: workspaceId,
+    follow: follow,
+  );
+
+  /// Moves [window] between the phone and a desk output.
+  void moveWindowToOutput(LarksWindow window, {required int monitorId}) =>
+      _windows.moveWindowToOutput(window, monitorId: monitorId);
+
+  /// Commits an overview drop onto a possibly hidden workspace. [point] is
+  /// in that workspace's own scene coordinates.
+  void dropWindowOnWorkspace(
+    LarksWindow window, {
+    required int monitorId,
+    required int workspaceId,
+    required Offset point,
+  }) => _windows.dropWindowOnWorkspace(
+    window,
+    monitorId: monitorId,
+    workspaceId: workspaceId,
+    point: point,
+  );
+
+  /// Plans [dropWindowOnWorkspace]; a null [point] ends the preview.
+  void previewWindowDropOnWorkspace(
+    LarksWindow window, {
+    required int monitorId,
+    required int workspaceId,
+    Offset? point,
+  }) => _windows.previewWindowDropOnWorkspace(
+    window,
+    monitorId: monitorId,
+    workspaceId: workspaceId,
+    point: point,
+  );
+
+  void configureWindow(
+    LarksWindow window,
+    Rect contentRect, {
+    bool exact = false,
+    bool layoutDrop = false,
+  }) => _windows.configureWindow(
+    window,
+    contentRect,
+    exact: exact,
+    layoutDrop: layoutDrop,
+  );
+
+  Stream<InputDeckSnapshot> get inputDeckStates => _inputDeck.states;
+  void readInputDeck() => unawaited(_inputDeck.read());
+  void configureInputDeck(String? output) =>
+      _inputDeck.send({'kind': 'configure', 'output': output});
+  void moveInputDeckPointer(double dx, double dy) =>
+      _inputDeck.send({'kind': 'motion', 'dx': dx, 'dy': dy});
+  void inputDeckButton(int button, bool pressed, {int source = 0}) =>
+      _inputDeck.send({
+        'kind': 'button',
+        'button': button,
+        'pressed': pressed,
+        'source': source,
+      });
+  void scrollInputDeck(double dx, double dy, {bool stop = false}) =>
+      _inputDeck.send({'kind': 'scroll', 'dx': dx, 'dy': dy, 'stop': stop});
+  void inputDeckKey(int keycode, bool pressed, {bool cancelled = false}) =>
+      _inputDeck.send({
+        'kind': 'key',
+        'keycode': keycode,
+        'pressed': pressed,
+        'cancelled': cancelled,
+      });
+  void acknowledgeInputDeckContactCancelled(int device) =>
+      _inputDeck.send({'kind': 'cancel_contact', 'device': device});
+  void releaseInputDeck() => _inputDeck.send({'kind': 'release'});
+
+  void sendKeyboardText(String text) => _input.sendKeyboardText(text);
+
+  void sendKeyboardKey(
+    String key, {
+    bool ctrl = false,
+    bool alt = false,
+    bool shift = false,
+  }) => _input.sendKeyboardKey(key, ctrl: ctrl, alt: alt, shift: shift);
+
+  /// Replaces [replaced], the text just before the cursor, with [text].
+  /// Replaces [replaced] before the cursor, and [after] after it, with
+  /// [text].
+  void sendKeyboardReplace(String replaced, String text, {String after = ''}) =>
+      _input.sendKeyboardReplace(replaced, text, after: after);
+
+  /// Asks for suggestions for [word]; only the newest request is answered,
+  /// on [textPredictions]. [previous] holds the words before it, oldest
+  /// first; with an empty [word] the answer predicts the next word.
+  /// [languages] are the keyboard languages on, comma separated, the one
+  /// typed first.
+  void requestTextPrediction({
+    required int serial,
+    required String word,
+    required List<double> touchX,
+    required List<double> touchY,
+    bool manualCapital = false,
+    String previous = '',
+    String languages = '',
+  }) => _input.requestTextPrediction(
+    serial: serial,
+    word: word,
+    touchX: touchX,
+    touchY: touchY,
+    manualCapital: manualCapital,
+    previous: previous,
+    languages: languages,
+  );
+
+  void dismissKeyboardPanel(int activationSerial) =>
+      _input.dismissKeyboardPanel(activationSerial);
+
+  /// Tells applications laid out around the keyboard (larks-insets-v1) that
+  /// the keyboard panel starts moving to [height] logical pixels, zero when
+  /// hidden, over [duration]. Once per motion, never per frame.
+  void reportKeyboardPanelMotion(int height, Duration duration) =>
+      _input.reportKeyboardPanelMotion(height, duration);
+
+  void pressKeyboardKey(String key) => _input.pressKeyboardKey(key);
+
+  void releaseKeyboardKey(String key) => _input.releaseKeyboardKey(key);
+
+  bool requestBrightness({required int monitorId, required String connector}) =>
+      _brightness.requestBrightness(monitorId: monitorId, connector: connector);
+
+  Future<double?> readBrightnessLevel({
+    required int monitorId,
+    required String connector,
+  }) => _brightness.readBrightnessLevel(
+    monitorId: monitorId,
+    connector: connector,
+  );
+
+  bool setBrightness({
+    required int monitorId,
+    required String connector,
+    required double level,
+  }) => _brightness.setBrightness(
+    monitorId: monitorId,
+    connector: connector,
+    level: level,
+  );
+
+  Future<double?> readSoftwareDimmingLevel({required int monitorId}) =>
+      _brightness.readSoftwareDimmingLevel(monitorId: monitorId);
+
+  bool setSoftwareDimming({required int monitorId, required double level}) =>
+      _brightness.setSoftwareDimming(monitorId: monitorId, level: level);
+
+  /// Configures the compositor-owned lock, DPMS, and suspend idle policy.
+  void setIdlePolicy({
+    required PowerButtonAction powerButtonAction,
+    required bool lockEnabled,
+    required Duration lockTimeout,
+    required bool dpmsEnabled,
+    required Duration dpmsTimeout,
+    required bool suspendEnabled,
+    required Duration suspendTimeout,
+    required SuspendMode suspendMode,
+    Duration? lockAfterScreenOff,
+  }) => _session.setIdlePolicy(
+    powerButtonAction: powerButtonAction,
+    lockEnabled: lockEnabled,
+    lockTimeout: lockTimeout,
+    dpmsEnabled: dpmsEnabled,
+    dpmsTimeout: dpmsTimeout,
+    suspendEnabled: suspendEnabled,
+    suspendTimeout: suspendTimeout,
+    suspendMode: suspendMode,
+    lockAfterScreenOff: lockAfterScreenOff,
+  );
+
+  /// Requests compositor-owned DPMS-off for every currently powered output.
+  /// The next physical input wakes outputs through the native idle policy.
+  void requestDpmsOff() => _session.requestDpmsOff();
+
+  /// Lights the dark outputs as an input would; the idle timeout starts
+  /// again.
+  void requestDisplayOn() => _session.requestDisplayOn();
+
+  /// True when the panel is about to keep only the always-on picture lit:
+  /// the lock screen fades everything else to black, then calls
+  /// [ambientDisplayReady]. False when the panel lights up again.
+  Stream<bool> get ambientDisplay => _session.ambientDisplay;
+
+  /// The last of [ambientDisplay].
+  bool get ambientDisplayActive => _session.ambientDisplayActive;
+
+  /// True when the panel is about to power off (AOD off): the shell plays its
+  /// screen-off animation to black and calls [ambientDisplayReady]. False when
+  /// the panel wakes and should sweep the screen-on reveal.
+  Stream<bool> get screenPowerOff => _session.screenPowerOff;
+
+  /// The last of [screenPowerOff].
+  bool get screenPowerOffActive => _session.screenPowerOffActive;
+
+  /// Optional frozen-screen external texture id for screen-off animations.
+  int? get screenPowerOffTextureId => _session.screenPowerOffTextureId;
+
+  void ambientDisplayReady() => _session.ambientDisplayReady();
+
+  /// Whether the picture [ambientDisplay] last brought is a pulse: a
+  /// notification's few seconds lit, which show the lock screen's
+  /// notifications too.
+  bool get ambientDisplayPulse => _session.ambientDisplayPulse;
+
+  /// Wakes the screen for a notification. On a locked phone whose screen is
+  /// dark, larksd lights the always-on picture for a few seconds when its
+  /// profile has a pulse; otherwise the screen turns on as usual.
+  void requestAmbientPulse() => _session.requestAmbientPulse();
+
+  int queryUiDevelopmentState() => _session.queryUiDevelopmentState();
+
+  int enableLiveUiDevelopment() => _session.enableLiveUiDevelopment();
+
+  int disableLiveUiDevelopment() => _session.disableLiveUiDevelopment();
+
+  int setUiDevelopmentWorkspace(String workspace) =>
+      _session.setUiDevelopmentWorkspace(workspace);
+
+  int hotReloadUi() => _session.hotReloadUi();
+
+  int hotRestartUi() => _session.hotRestartUi();
+
+  int buildAndActivateOptimizedUi() => _session.buildAndActivateOptimizedUi();
+
+  int restoreOfficialUi() => _session.restoreOfficialUi();
+
+  int revertLastWorkingUi() => _session.revertLastWorkingUi();
+
+  int setUiDevelopmentAutoReload(bool enabled) =>
+      _session.setUiDevelopmentAutoReload(enabled);
+
+  bool launchApplication(List<String> argv, {int? launchRequestId}) =>
+      _session.launchApplication(argv, launchRequestId: launchRequestId);
+
+  bool launchDesktopApplication(
+    String desktopFileId,
+    List<String> argv, {
+    int? launchRequestId,
+  }) => _session.launchDesktopApplication(
+    desktopFileId,
+    argv,
+    launchRequestId: launchRequestId,
+  );
+
+  bool takeScreenshot() => _session.takeScreenshot();
+
+  bool screenshotPrepared(int requestId) =>
+      _session.screenshotPrepared(requestId);
+
+  bool finishScreenshotRegion(int requestId, Rect region) =>
+      _session.finishScreenshotRegion(requestId, region);
+
+  bool cancelScreenshot(int requestId) => _session.cancelScreenshot(requestId);
+
+  /// Asks the native compositor to end this graphical session cleanly.
+  ///
+  /// This is deliberately not a process launch: larksd terminates its own
+  /// Wayland loop and executes the normal runtime/compositor teardown path.
+  bool requestLogout() => _session.requestLogout();
+
+  Future<LarksOutputConfiguration> readOutputConfiguration() =>
+      _displays.readOutputConfiguration();
+
+  Future<LarksOutputConfiguration> applyOutputConfiguration({
+    required int serial,
+    required List<LarksOutput> outputs,
+    required bool persistent,
+    String? primaryOutput,
+    int? confirmationTimeoutMilliseconds,
+  }) => _displays.applyOutputConfiguration(
+    serial: serial,
+    outputs: outputs,
+    persistent: persistent,
+    primaryOutput: primaryOutput,
+    confirmationTimeoutMilliseconds: confirmationTimeoutMilliseconds,
+  );
+
+  Future<void> confirmOutputConfiguration(int token) =>
+      _displays.confirmOutputConfiguration(token);
+
+  Future<void> rollbackOutputConfiguration(int token) =>
+      _displays.rollbackOutputConfiguration(token);
+
+  bool dismissNotification(int notificationId) =>
+      _events.dismissNotification(notificationId);
+
+  bool invokeNotificationAction(int notificationId, String actionKey) =>
+      _events.invokeNotificationAction(notificationId, actionKey);
+
+  bool invokeDefaultNotificationAction(int notificationId) =>
+      _events.invokeDefaultNotificationAction(notificationId);
+
+  bool invokeXEmbedTrayAction(
+    int windowId,
+    SystemTrayAction action,
+    Offset position,
+  ) => _events.invokeXEmbedTrayAction(windowId, action, position);
+
+  void prewarmHaptics() => _session.prewarmHaptics();
+
+  void sendHapticTap() => _session.sendHapticTap();
+  void sendHaptic(int code) => _session.sendHaptic(code);
+
+  Future<double?> readAudioLevel() => _audio.readAudioLevel();
+
+  void setAudioLevel(int percent, {required int requestSerial}) =>
+      _audio.setAudioLevel(percent, requestSerial: requestSerial);
+
+  void requestAudioStreams() => _audio.requestAudioStreams();
+
+  void setAudioStreamLevel(int streamId, int percent) =>
+      _audio.setAudioStreamLevel(streamId, percent);
+
+  void requestAudioDevices() => _audio.requestAudioDevices();
+
+  void setAudioDevice(String name) => _audio.setAudioDevice(name);
+
+  void requestAudioRoles() => _audio.requestAudioRoles();
+
+  void setAudioRoleLevel(AudioRole role, int percent) =>
+      _audio.setAudioRoleLevel(role, percent);
+
+  void dispose() {
+    if (_context.platform.isDisposed) return;
+    releaseInputDeck();
+    _inputDeck.dispose();
+    _context.platform.dispose();
+    _settingsDocument.dispose();
+    _configuration.dispose();
+    _windows.dispose();
+    _displays.dispose();
+    _brightness.dispose();
+    _audio.dispose();
+    _session.dispose();
+    _events.dispose();
+  }
+}

@@ -1,4 +1,4 @@
-# Denial desktop performance benchmarks on Pad4
+# Larks desktop performance benchmarks on Pad4
 
 The tablet has an opt-in shell automation socket, a declarative benchmark
 runner, and a native continuous EGL render client. The runner schedules actions
@@ -33,13 +33,13 @@ installed binary paths must match the target device.
 
 ## Run and inspect
 
-The tools are staged in `/home/logix/denial-benchmark` on the tablet. Run there:
+The tools are staged in `/home/logix/larks-benchmark` on the tablet. Run there:
 
 ```sh
-python3 denial-benchmark state
-sudo python3 denial-benchmark run scenario.json --output results/my-run-01
-python3 denial-benchmark report results/my-run-01
-sudo python3 denial-benchmark observe --seconds 12 --output results/manual-01
+python3 larks-benchmark state
+sudo python3 larks-benchmark run scenario.json --output results/my-run-01
+python3 larks-benchmark report results/my-run-01
+sudo python3 larks-benchmark observe --seconds 12 --output results/manual-01
 ```
 
 Each output directory must be new. Every run closes existing application
@@ -53,10 +53,10 @@ helper uses the lab's existing SSH configuration and sudo credential without
 printing it:
 
 ```sh
-python3 out/denial-benchmark-20261015/run-remote.py state
-python3 out/denial-benchmark-20261015/run-remote.py run \
-  /home/logix/denial-benchmark/scenario.json \
-  --output /home/logix/denial-benchmark/results/my-run-01
+python3 out/larks-benchmark-20261015/run-remote.py state
+python3 out/larks-benchmark-20261015/run-remote.py run \
+  /home/logix/larks-benchmark/scenario.json \
+  --output /home/logix/larks-benchmark/results/my-run-01
 ```
 
 That helper is local session glue and does not embed a credential. Credential
@@ -82,9 +82,9 @@ Results retain raw JSON and JSONL files as well as `summary.json` and
   and actual presented fps. CLOCK_MONOTONIC is required before comparing client
   timestamps to scenario boundaries.
 
-CPU percent for deniald is relative to **one core**, so 100% means one fully
+CPU percent for larksd is relative to **one core**, so 100% means one fully
 occupied core. System CPU percent is relative to all cores. GPU counters are
-for deniald's DRM clients; they do not include every other process's GPU work.
+for larksd's DRM clients; they do not include every other process's GPU work.
 Resource collection also records its wall time and, in the final runner, its
 own thread CPU time. It is an observer with measurable overhead.
 
@@ -94,7 +94,7 @@ objects between those detailed samples mean no new sensor observation.
 `observe` records resources without any UI actions and works while locked.
 
 Flutter FrameTiming measures newly built Flutter frames, not every native
-composition or display presentation. Denial can update client content using
+composition or display presentation. Larks can update client content using
 retained shell output without producing new Dart frames. Never derive display
 fps from Flutter's timing record count. Likewise, a client on a hidden workspace
 is expected to receive fewer frame callbacks: its whole-phase fps during
@@ -113,7 +113,7 @@ state, scene, and native/engine/shell hashes identical between runs.
 ```sh
 sudo python3 pad4-test-cpu-frequency --khz 2112000 \
   --record results/fixed2112-policy.json -- \
-  python3 denial-benchmark run eventloop-scenario.json \
+  python3 larks-benchmark run eventloop-scenario.json \
   --output results/fixed2112
 ```
 
@@ -150,18 +150,18 @@ The comparison run now supports:
 ```sh
 sudo python3 pad4-test-cpu-frequency --khz 2112000 \
   --record results/work-policy.json -- \
-  python3 denial-benchmark run eventloop-scenario.json --output results/work \
-  --measure-work --perf /home/logix/denial-benchmark/perf-runtime/usr/bin/perf
+  python3 larks-benchmark run eventloop-scenario.json --output results/work \
+  --measure-work --perf /home/logix/larks-benchmark/perf-runtime/usr/bin/perf
 ```
 
 `--measure-work` counts actual native KMS deliveries using a private, loss-checked
-trace instance. It verifies that Denial shares the primary DRM master file and
+trace instance. It verifies that Larks shares the primary DRM master file and
 requires a single unambiguous active file/CRTC stream for each phase's denominator.
 It does not use Flutter timing-record counts or the sometimes-hidden client fps
 as the compositor frame count. Raw events, identity and per-CPU loss counters
 are retained; the instance is removed after capture.
 
-The report shows CPU milliseconds summed over Denial threads, GPU execution
+The report shows CPU milliseconds summed over Larks threads, GPU execution
 milliseconds and GPU CP cycles per native presentation. GPU time comes from the
 MSM driver's 19.2 MHz always-on timestamp delta; cycles come from its hardware
 CP counter. Their ratio also reports the average GPU frequency during execution.
@@ -176,7 +176,7 @@ accesses and bus accesses. Raw perf CSV retains event availability and running
 percentage so multiplexed or unsupported counts are visible. Counter command
 start/observed-exit times are stored separately from phase boundaries; their
 windows have small process-start/stop skew and are intended for long phase
-comparisons, not individual-frame attribution. Kernel work executed on Denial's
+comparisons, not individual-frame attribution. Kernel work executed on Larks's
 threads is included; independent kernel workers and other applications are not.
 
 These cache/bus events measure memory pressure. No DDR/LLCC PMU is exposed by
@@ -199,7 +199,7 @@ GPU timer distributions. Audit capture is separate from the ordinary cost run.
 
 Each run retains its fresh Firefox profile at `RUN/firefox-profile`; its path is
 recorded in metadata. Use a persistent output filesystem on the tablet, such as
-`/home/logix/denial-benchmark/results`. Profiles can be inspected with the rest of
+`/home/logix/larks-benchmark/results`. Profiles can be inspected with the rest of
 the run artifacts.
 
 The earlier harness used RAM-backed `/tmp` and retained profiles across tests.
@@ -210,7 +210,7 @@ minimum available RAM and maximum shmem now appear in the ordinary summary.
 
 ## GPU diagnostic attribution and discarded work
 
-For a diagnostic session already launched with `DENIAL_RENDER_AUDIT=1`, add
+For a diagnostic session already launched with `LARKS_RENDER_AUDIT=1`, add
 `--capture-audit` to `run`. It saves raw journal JSON as
 `audit-journal.jsonl.gz` and produces `audit-summary.json`/`.md` automatically.
 The runner does not enable tracing or restart the session. Enable/remove the
@@ -226,7 +226,7 @@ not permission to retarget them to another presentation opportunity.
 Existing raw logs can be reported separately:
 
 ```sh
-python3 denial-benchmark audit-report results/run \
+python3 larks-benchmark audit-report results/run \
   --journal results/run/audit-journal.jsonl.gz
 ```
 
@@ -254,14 +254,14 @@ against the tablet's installed package keyring, and extracts them privately.
 It installs no system packages. `perf-runtime` is already staged on this tablet.
 
 ```sh
-sudo python3 denial-benchmark run profile-scenario.json \
+sudo python3 larks-benchmark run profile-scenario.json \
   --output results/profile-new \
-  --perf /home/logix/denial-benchmark/perf-runtime/usr/bin/perf \
+  --perf /home/logix/larks-benchmark/perf-runtime/usr/bin/perf \
   --profile-phase workspace-settled --profile-phase workspace-interrupted
 
-sudo python3 denial-benchmark profile-report results/profile-new \
-  --perf /home/logix/denial-benchmark/perf-runtime/usr/bin/perf \
-  --engine-symbols /home/logix/denial-benchmark/engine-symbols.so
+sudo python3 larks-benchmark profile-report results/profile-new \
+  --perf /home/logix/larks-benchmark/perf-runtime/usr/bin/perf \
+  --engine-symbols /home/logix/larks-benchmark/engine-symbols.so
 ```
 
 This running kernel accepts `cycles` sampling; `cpu-clock` and `task-clock`
@@ -302,7 +302,7 @@ one command, and restores the original settings even when the command fails:
 ```sh
 sudo python3 pad4-test-shmem-thp --policy within_size --defrag never \
   --record results/thp-trial-policy.json -- \
-  python3 denial-benchmark run scenario.json --output results/thp-trial
+  python3 larks-benchmark run scenario.json --output results/thp-trial
 ```
 
 `--size-kib 64` instead tests only the size-specific policy. It did not show a
@@ -310,7 +310,7 @@ useful benefit for the current Firefox workload. Always verify allocation
 counters; a policy setting alone does not establish that clients use it.
 
 For periodic frame gaps, `pad4-capture-frame-trace` records a finite private
-ftrace instance around one command. It filters scheduler events to Denial,
+ftrace instance around one command. It filters scheduler events to Larks,
 Flutter, the render client and healthd, plus selected timer/CPU-control/RPMh/GPU/
 display IRQs. It saves compressed trace data and per-CPU overrun counters, then
 removes its own instance. The global tracer is unchanged. Tracing adds overhead;
@@ -324,7 +324,7 @@ cannot establish complete scheduler or GPU-job attribution.
 sudo python3 pad4-test-cpu-frequency --khz 2112000 \
   --record results/trace-policy.json -- \
   python3 pad4-capture-frame-trace --output results/frames.trace.gz -- \
-  python3 denial-benchmark run steady-scenario.json --output results/frames
+  python3 larks-benchmark run steady-scenario.json --output results/frames
 ```
 
 For a session restart investigation, run `pad4-capture-session-transition` in an
@@ -334,8 +334,8 @@ does not restart anything itself. Keep the capture outside benchmark phases.
 
 ## Build and enable the shell API
 
-`DesktopBenchmarkBinding` is in Denial's reference desktop plugin. The shell
-opens `$XDG_RUNTIME_DIR/denial/benchmark.sock` only when the private runtime
+`DesktopBenchmarkBinding` is in Larks's reference desktop plugin. The shell
+opens `$XDG_RUNTIME_DIR/larks/benchmark.sock` only when the private runtime
 directory contains `benchmark.enabled` at bundle load. Ordinary sessions do not
 install benchmark frame callbacks or timers. The socket accepts one JSON object
 and responds with one JSON object per connection. It rejects mutations while
@@ -359,8 +359,8 @@ to unlock it before testing.
 Build the native workload with recorded compiler/protocol provenance:
 
 ```sh
-python3 tools/build-denial-render-workload --output out/my-render-client
-python3 -m unittest discover -s tests -p test_denial_benchmark.py -v
+python3 tools/build-larks-render-workload --output out/my-render-client
+python3 -m unittest discover -s tests -p test_larks_benchmark.py -v
 ```
 
 The workload also accepts `SECONDS --static --scale=N` for a composition
@@ -385,5 +385,5 @@ The benchmark shell reused the tablet's existing matched release engine and
 compiler caches. Native performance and shutdown changes are deployed as
 separate candidates with source archives and executable hashes. The service
 launcher omits `--start-locked`. Previous bundle selection is retained as
-`/home/logix/denial-benchmark/selection-before.json`. Switching back requires
-the user's direction under Denial's deployment policy.
+`/home/logix/larks-benchmark/selection-before.json`. Switching back requires
+the user's direction under Larks's deployment policy.

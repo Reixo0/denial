@@ -1,6 +1,6 @@
-# Denial roadmap
+# Larks roadmap
 
-Denial is a Flutter-native Wayland compositor. Its long-term goal is to ship a
+Larks is a Flutter-native Wayland compositor. Its long-term goal is to ship a
 smooth, game-ready, exceptionally polished desktop by default—and to let
 users reshape that desktop directly in Flutter with immediate feedback.
 
@@ -10,13 +10,13 @@ security findings expose more important work.
 
 ## Product shape
 
-Denial has three deliberate layers:
+Larks has three deliberate layers:
 
 1. The Rust and Smithay compositor owns Wayland protocol state, native
    resources, input, outputs, DRM/KMS presentation, and system integration.
 2. The Flutter shell owns the desktop's visual and interaction policy through
    a versioned compositor-to-shell contract.
-3. Denial's reference shell provides the opinionated, complete desktop users
+3. Larks's reference shell provides the opinionated, complete desktop users
    receive by default, while its Dart source remains a first-class
    customization surface.
 
@@ -84,7 +84,7 @@ unrelated Linux system services or applications.
 - Signed first-party Pacman, APT, and DNF packages for the validated
   distributions.
 - Fully supported x86-64 and ARM64 source-build paths.
-- Pinned and documented source inputs for Denial's coupled Flutter Engine
+- Pinned and documented source inputs for Larks's coupled Flutter Engine
   build.
 - A source build path that remains usable without the first-party repository.
 - Progressively stronger build isolation and reproducibility as the project
@@ -107,18 +107,18 @@ development machines:
 - continue frame-pacing, high-refresh, gaming, and power-behavior work; and
 - keep the native compositor, shell bundle, and package versions coherent.
 
-Denial 0.2.0 also establishes the first usable live-shell development
+Larks 0.2.0 also establishes the first usable live-shell development
 foundation:
 
-- the optional `denial-ui-development` package carries a version-coupled JIT
+- the optional `larks-ui-development` package carries a version-coupled JIT
   engine and scoped Flutter/Dart tooling;
-- `denialctl ui setup` creates and prepares a matching editable checkout;
+- `larksctl ui setup` creates and prepares a matching editable checkout;
 - VSCodium can hot reload saved Dart changes, and the matching browser
   DevTools supports Flutter Inspector and performance profiling while the
   editor debug-adapter profile remains non-pausing;
 - switching between the optimized AOT shell and the JIT shell keeps Wayland
   clients and the compositor session alive; and
-- `denialctl ui restore` remains available independently of the Flutter UI.
+- `larksctl ui restore` remains available independently of the Flutter UI.
 
 This is an MVP, not the finished shell platform. Its immediate follow-up work
 is to reduce development overhead, improve diagnostics, and validate the
@@ -155,7 +155,7 @@ Longer-term work may include:
 - evaluate an Impeller Vulkan backend for lower-overhead shell rendering once
   external DMA-BUF texture import, modifiers, and explicit synchronization are
   reliable across supported hardware; keep GLES as the default until Vulkan can
-  preserve Denial's zero-copy client-texture path;
+  preserve Larks's zero-copy client-texture path;
 - deeper accessibility integration;
 - variable refresh rate, color management, and HDR where the architecture and
   upstream protocols make them appropriate;
@@ -167,7 +167,7 @@ These are directions, not commitments to a particular order.
 
 ## Definition of 1.0
 
-Denial 1.0 should mean:
+Larks 1.0 should mean:
 
 - the native compositor and Flutter shell contract is versioned and stable;
 - incompatible shell bundles fail safely and recovery is documented;
@@ -184,12 +184,12 @@ configuration is supported.
 
 ## Non-goals
 
-Denial does not currently aim to:
+Larks does not currently aim to:
 
 - become a Linux distribution or package manager;
 - replace NetworkManager, BlueZ, PipeWire, logind, or other established system
   services;
-- build a Denial-specific browser, terminal, file manager, or application
+- build a Larks-specific browser, terminal, file manager, or application
   suite merely for completeness;
 - operate a marketplace for third-party shells or plugins;
 - introduce cloud accounts, telemetry, or mandatory online services;
@@ -200,13 +200,13 @@ Denial does not currently aim to:
 
 ## Direction and sponsorship
 
-Doctor Logix maintains Denial's product and technical direction. User reports
+Doctor Logix maintains Larks's product and technical direction. User reports
 and technical evidence can change priorities, but receiving sponsorship does
 not transfer roadmap control. Pull requests are not accepted during beta;
 the temporary policy and accepted feedback channels are documented in
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 Sponsorship supports open development, build and release infrastructure, test
-hardware, compatibility work, and the time required to maintain Denial. The
+hardware, compatibility work, and the time required to maintain Larks. The
 software and its public development remain available on the same terms
 regardless of sponsorship.

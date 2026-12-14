@@ -1,12 +1,12 @@
-import 'package:denial_flutter_sdk/service_backends.dart'
+import 'package:larks_flutter_sdk/service_backends.dart'
     show AuthenticationPacket, AuthenticationPacketKind;
 
 import 'dart:async';
 import 'dart:ui' show Rect;
 
-import 'package:denial_flutter_sdk/platform.dart';
-import 'package:denial_flutter_sdk/system_services.dart';
-import 'package:denial_flutter_sdk/state.dart';
+import 'package:larks_flutter_sdk/platform.dart';
+import 'package:larks_flutter_sdk/system_services.dart';
+import 'package:larks_flutter_sdk/state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

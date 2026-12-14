@@ -1,10 +1,10 @@
 # Screenshots and screen sharing
 
-Denial advertises `ext-output-image-capture-source-v1` and
+Larks advertises `ext-output-image-capture-source-v1` and
 `ext-foreign-toplevel-image-capture-source-v1` together with
 `ext-image-copy-capture-v1`. The matching `ext-foreign-toplevel-list-v1`
 global enumerates mapped native Wayland and managed X11 toplevels and publishes
-their title and application ID. Denial also retains
+their title and application ID. Larks also retains
 `zwlr-screencopy-unstable-v1` version 3 for older direct clients and explicit
 output-region capture.
 
@@ -17,7 +17,7 @@ occlusion or its position within the composed desktop. Buffer constraints are
 republished when the toplevel size or effective output scale changes, and an
 unmapped toplevel closes its foreign handle and stops its capture sessions.
 
-Denial reconstructs the capture atlas in logical desktop orientation. Native
+Larks reconstructs the capture atlas in logical desktop orientation. Native
 scanout buffers are sampled with their `wl_output.transform` exactly once.
 `ext-image-copy-capture-v1` buffers advertise normal orientation, while legacy
 `zwlr-screencopy-unstable-v1` buffers retain the output's native pixel axes as
@@ -27,10 +27,10 @@ upright results for normal, rotated, and reflected outputs.
 
 ## Direct capture
 
-Tools such as `grim` and `wf-recorder` can connect directly to the Denial
+Tools such as `grim` and `wf-recorder` can connect directly to the Larks
 Wayland display. Full-output and explicit-coordinate `grim` captures work.
 
-Denial advertises `zwlr_layer_shell_v1`, which interactive `slurp` region
+Larks advertises `zwlr_layer_shell_v1`, which interactive `slurp` region
 selection uses.
 
 ## Desktop portals
@@ -44,23 +44,23 @@ and `zenity` for source selection.
 For a development session, install or refresh the portal routing with:
 
 ```sh
-tools/denial-pc install-session
+tools/larks-pc install-session
 ```
 
 The first-party packages install the equivalent configuration. It routes the
 ScreenCast and Screenshot portal interfaces to the `wlr` backend while leaving
 general desktop portals with GTK. Current `xdg-desktop-portal-wlr` versions
-prefer Denial's `ext-image-copy-capture-v1` path and retain the legacy protocol
+prefer Larks's `ext-image-copy-capture-v1` path and retain the legacy protocol
 as a compatibility fallback. The backend turns captured frames into PipeWire
 streams; PipeWire is intentionally not linked into the compositor process
 itself.
 
-At its first ready frame, Denial activates the packaged
-`denial-session.target`, which binds the standard systemd
+At its first ready frame, Larks activates the packaged
+`larks-session.target`, which binds the standard systemd
 `graphical-session.target`. Portal activation is deliberately gated on that
 ready point so a backend never inherits an unset or stale Wayland socket.
 
-Denial configures a Zenity chooser in place of the default
+Larks configures a Zenity chooser in place of the default
 `xdg-desktop-portal-wlr` `slurp` chooser. Zenity opens a regular xdg-shell
 window and returns the monitor selected by the user.
 The chooser runs with `GDK_DEBUG=no-portals` scoped to its process. The wlr

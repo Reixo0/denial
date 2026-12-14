@@ -441,15 +441,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f27ae1dd37df86211c42e150270f82743308803d90a6f6e6651cd730d5e1732f"
 
 [[package]]
-name = "denial"
+name = "larks"
 version = "0.0.0"
 dependencies = [
  "argon2",
  "ash",
  "async-io",
  "calloop",
- "denial-flutter-engine",
- "denial-text-prediction",
+ "larks-flutter-engine",
+ "larks-text-prediction",
  "drm-ffi",
  "flatbuffers",
  "futures-lite",
@@ -472,14 +472,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "denial-flutter-engine"
+name = "larks-flutter-engine"
 version = "0.1.0"
 dependencies = [
  "libloading 0.9.0",
 ]
 
 [[package]]
-name = "denial-polkit-agent"
+name = "larks-polkit-agent"
 version = "0.0.0"
 dependencies = [
  "async-channel",
@@ -492,11 +492,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "denial-portal"
+name = "larks-portal"
 version = "0.0.0"
 dependencies = [
  "async-channel",
- "denial",
+ "larks",
  "libc",
  "serde_json",
  "tempfile",
@@ -506,7 +506,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "denial-text-prediction"
+name = "larks-text-prediction"
 version = "0.0.0"
 dependencies = [
  "flate2",

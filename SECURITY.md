@@ -1,6 +1,6 @@
 # Security policy
 
-Denial is a compositor and therefore sits on security-sensitive boundaries:
+Larks is a compositor and therefore sits on security-sensitive boundaries:
 it handles input, application surfaces, clipboard data, screen capture,
 session state, and signed software distribution.
 
@@ -24,7 +24,7 @@ other public channel before a fix and disclosure are coordinated.
 
 Please include as much of the following as possible:
 
-- the affected Denial version, commit, and installation method;
+- the affected Larks version, commit, and installation method;
 - the operating system, kernel, GPU, driver, and relevant hardware;
 - a description of the security impact and the boundary that was crossed;
 - minimal steps or a proof of concept that reproduces the behavior;
@@ -47,7 +47,7 @@ Security reports may include:
 - memory-safety problems with a security impact;
 - ways for an untrusted Wayland or Xwayland client to gain capabilities beyond
   the intended protocol boundary;
-- arbitrary code execution or privilege escalation caused by Denial;
+- arbitrary code execution or privilege escalation caused by Larks;
 - package, update, repository, signing, or release-integrity failures; and
 - denial-of-service behavior that can be triggered intentionally across a
   security boundary.
@@ -66,10 +66,10 @@ issue tracker.
   as the same user remains inside the trusted-user boundary and may use the VM
   service directly.
 - A system already controlled by an administrator, root process, compromised
-  kernel, or compromised user account is outside Denial's threat boundary.
+  kernel, or compromised user account is outside Larks's threat boundary.
 - A vulnerability entirely within an upstream project, with no
-  Denial-specific behavior or impact, should be reported to that upstream
-  project. If it is exploitable through Denial, it may also be reported here
+  Larks-specific behavior or impact, should be reported to that upstream
+  project. If it is exploitable through Larks, it may also be reported here
   so the project can coordinate mitigation and dependency updates.
 - Unsupported hardware or configurations are not automatically security
   issues, but crossing a security boundary remains reportable regardless of
@@ -99,5 +99,5 @@ privacy violations, data destruction, persistence, service disruption beyond
 what is necessary to demonstrate the issue, and access to data unrelated to
 the report.
 
-Denial does not currently operate a bug bounty program and cannot promise
+Larks does not currently operate a bug bounty program and cannot promise
 payment or other compensation for reports.

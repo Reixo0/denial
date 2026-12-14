@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=org.freedesktop.impl.portal.desktop.larks
+Exec=@PORTAL_BINARY@ --dialog-bundle @DIALOG_BUNDLE@
+SystemdService=larks-portal-development.service

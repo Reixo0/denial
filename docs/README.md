@@ -1,6 +1,6 @@
-# Denial documentation
+# Larks documentation
 
-This directory contains Denial's project-level design, development, protocol,
+This directory contains Larks's project-level design, development, protocol,
 performance, packaging, and release documentation. Component-specific build
 metadata and attribution remain beside the files they describe.
 
@@ -13,13 +13,13 @@ Project-level release documents live at the repository root:
 
 ## Development and architecture
 
-- [Install Denial](INSTALL.md)
-- [Build Denial](BUILDING.md)
+- [Install Larks](INSTALL.md)
+- [Build Larks](BUILDING.md)
 - [Distribution support](DISTRIBUTION_SUPPORT.md)
 - [Known issues](KNOWN_ISSUES.md)
 - [Architecture](architecture.md)
 - [Session startup and locking](SESSION_STARTUP.md)
-- [denialctl](DENIALCTL.md)
+- [larksctl](LARKSCTL.md)
 - [Keyboard window resizing](keyboard-shortcuts.md)
 - [Touch display keyboard and touchpad](INPUT_DECK.md)
 - [Live Flutter UI development](UI_DEVELOPMENT.md)
@@ -27,9 +27,9 @@ Project-level release documents live at the repository root:
 - [Custom Flutter shells](CUSTOM_SHELLS.md)
 - [Plugin system: accepted agent implementation contract](PLUGIN_SYSTEM.md)
 - [Plugin Manager: Git distribution and backend contract](PLUGIN_MANAGER.md)
-- [Plugin SDK package and validation](../packages/denial_sdk/README.md)
-- [Flutter plugin contracts](../packages/denial_flutter_sdk/README.md)
-- [Original top-bar plugin](../plugins/denial_top_bar/README.md)
+- [Plugin SDK package and validation](../packages/larks_sdk/README.md)
+- [Flutter plugin contracts](../packages/larks_flutter_sdk/README.md)
+- [Original top-bar plugin](../plugins/larks_top_bar/README.md)
 - [Windows-style taskbar](https://github.com/denialwm/denial-plugins/tree/main/plugins/denial_taskbar)
 - [Screenshots and screen sharing](SCREEN_CAPTURE.md)
 - [Window rendering diagnostics](RENDER_AUDIT.md)
@@ -37,7 +37,7 @@ Project-level release documents live at the repository root:
 ## Protocols
 
 - [Platform-channel inventory](protocol/CHANNEL_INVENTORY.md)
-- [Denial wire format](protocol/WIRE_FORMAT.md)
+- [Larks wire format](protocol/WIRE_FORMAT.md)
 - [Control protocol v1](protocol/control-v1.md)
 - [Pet protocol v1](protocol/pet-v1.md)
 - [Wayland text input v3](protocol/text-input-v3.md)

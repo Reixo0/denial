@@ -2,15 +2,15 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Attach to Denial live UI",
+      "name": "Attach to Larks live UI",
       "type": "dart",
       "request": "attach",
       "debuggerType": "flutter",
       "cwd": "${workspaceFolder}",
       "program": "${workspaceFolder}/lib/main.dart",
       "deviceId": "linux",
-      "vmServiceInfoFile": "${env:XDG_RUNTIME_DIR}/denial/flutter-vm-service.json",
-      "customTool": "/usr/bin/denial-flutter"
+      "vmServiceInfoFile": "${env:XDG_RUNTIME_DIR}/larks/flutter-vm-service.json",
+      "customTool": "/usr/bin/larks-flutter"
     }
   ]
 }

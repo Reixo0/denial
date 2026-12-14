@@ -1,12 +1,12 @@
 schema: 1
 plugins:
-  - path: denial_desktop
+  - path: larks_desktop
     default: true
-  - path: denial_top_bar
+  - path: larks_top_bar
     default: true
-  - path: denial_launcher
+  - path: larks_launcher
     default: true
-  - path: denial_clock
+  - path: larks_clock
     default: true
-  - path: denial_pets
+  - path: larks_pets
     default: true

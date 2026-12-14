@@ -14,7 +14,7 @@ let
   minimumCompilerRuntime = lib.versions.majorMinor pkgs.stdenv.cc.cc.version;
   sourceLockSha256 = builtins.hashFile "sha256" ../prebuilt/flutter-engine/SOURCE_LOCK.json;
 in
-runCommand "denial-flutter-engine-raw-${sourceEngine.version}"
+runCommand "larks-flutter-engine-raw-${sourceEngine.version}"
   {
     nativeBuildInputs = [
       python3
@@ -77,7 +77,7 @@ runCommand "denial-flutter-engine-raw-${sourceEngine.version}"
     python3 ${./engine-manifest.py} create "$out" \
       --source-lock ${../prebuilt/flutter-engine/SOURCE_LOCK.json} \
       --nix-lock ${./flutter-engine-lock.json} \
-      --configuration ${sourceEngine.release}/denial-args.gn \
+      --configuration ${sourceEngine.release}/larks-args.gn \
       --platform x86_64-linux --minimum-glibc ${minimumGlibc} \
       --minimum-compiler-runtime ${minimumCompilerRuntime} \
       --nixpkgs-version ${lib.escapeShellArg lib.version}

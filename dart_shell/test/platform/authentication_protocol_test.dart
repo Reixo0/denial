@@ -1,6 +1,6 @@
-import 'package:denial_flutter_sdk/service_backends.dart'
+import 'package:larks_flutter_sdk/service_backends.dart'
     show AuthenticationPacketKind;
-import 'package:denial_flutter_sdk/wire.dart'
+import 'package:larks_flutter_sdk/wire.dart'
     show
         AuthenticationProtocol,
         authenticationHeaderBytes,
@@ -10,7 +10,7 @@ import 'package:denial_flutter_sdk/wire.dart'
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:denial_flutter_sdk/platform.dart';
+import 'package:larks_flutter_sdk/platform.dart';
 import 'package:test/test.dart';
 
 void main() {

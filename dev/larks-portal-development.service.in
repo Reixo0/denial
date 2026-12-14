@@ -1,0 +1,11 @@
+[Unit]
+Description=Larks development desktop portal backend
+PartOf=larks-session.target
+After=larks-session.target
+
+[Service]
+Type=dbus
+BusName=org.freedesktop.impl.portal.desktop.larks
+ExecStart=@PORTAL_BINARY@ --dialog-bundle @DIALOG_BUNDLE@
+Restart=on-failure
+RestartSec=250ms

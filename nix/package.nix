@@ -13,7 +13,7 @@
   xwayland,
   gnused,
   util-linux,
-  denialFlutter,
+  larksFlutter,
   src,
   runCommand,
   yq-go,
@@ -35,8 +35,8 @@ let
   compositor = callPackage ./compositor.nix {
     src = sourceFor [
       "compositor"
-      "packaging/arch/denial-portals.conf"
-      "packaging/arch/denial.portal"
+      "packaging/arch/larks-portals.conf"
+      "packaging/arch/larks.portal"
       "protocol"
     ];
     inherit version buildIdentity;
@@ -45,8 +45,8 @@ let
   uiSourceFor =
     roots:
     assert lib.assertMsg (taskbarSrc != null) ''
-      The development workspace requires plugins/denial_taskbar from the locked
-      denial-plugins collection. Supply taskbarSrc when using this expression directly.
+      The development workspace requires plugins/larks_taskbar from the locked
+      larks-plugins collection. Supply taskbarSrc when using this expression directly.
     '';
     runCommand "source" { nativeBuildInputs = [ yq-go ]; } ''
       mkdir -p $out/plugins
@@ -65,26 +65,26 @@ let
               ]
             );
         }
-      } $out/plugins/denial_taskbar
+      } $out/plugins/larks_taskbar
       chmod -R u+w $out
       if [ -f "$out/dart_shell/pubspec.yaml" ]; then
-        yq -i '.dev_dependencies.denial_taskbar = {"path": "../plugins/denial_taskbar"}' \
+        yq -i '.dev_dependencies.larks_taskbar = {"path": "../plugins/larks_taskbar"}' \
           "$out/dart_shell/pubspec.yaml"
-        yq -i '.packages.denial_taskbar.source = "path" |
-          .packages.denial_taskbar.description = {"path": "../plugins/denial_taskbar", "relative": true}' \
+        yq -i '.packages.larks_taskbar.source = "path" |
+          .packages.larks_taskbar.description = {"path": "../plugins/larks_taskbar", "relative": true}' \
           "$out/dart_shell/pubspec.lock"
       fi
     '';
   dartShell = callPackage ./dart-shell.nix {
     src = uiSourceFor [
       "dart_shell"
-      "packages/denial_sdk"
-      "packages/denial_flutter_sdk"
-      "plugins/denial_top_bar"
-      "plugins/denial_desktop"
-      "plugins/denial_launcher"
-      "plugins/denial_clock"
-      "plugins/denial_pets"
+      "packages/larks_sdk"
+      "packages/larks_flutter_sdk"
+      "plugins/larks_top_bar"
+      "plugins/larks_desktop"
+      "plugins/larks_launcher"
+      "plugins/larks_clock"
+      "plugins/larks_pets"
       "protocol"
     ];
     sourceLockHash = builtins.hashFile "sha256" (src.origSrc + "/dart_shell/pubspec.lock");
@@ -99,8 +99,8 @@ let
     inherit nativeApp;
     src = sourceFor [
       "polkit_app"
-      "packages/denial_sdk"
-      "packages/denial_flutter_sdk"
+      "packages/larks_sdk"
+      "packages/larks_flutter_sdk"
       "protocol/generated/dart"
     ];
     sourceLockHash = builtins.hashFile "sha256" (src.origSrc + "/polkit_app/pubspec.lock");
@@ -110,13 +110,13 @@ let
     inherit nativeApp;
     src = uiSourceFor [
       "dart_shell"
-      "packages/denial_sdk"
-      "packages/denial_flutter_sdk"
-      "plugins/denial_top_bar"
-      "plugins/denial_desktop"
-      "plugins/denial_launcher"
-      "plugins/denial_clock"
-      "plugins/denial_pets"
+      "packages/larks_sdk"
+      "packages/larks_flutter_sdk"
+      "plugins/larks_top_bar"
+      "plugins/larks_desktop"
+      "plugins/larks_launcher"
+      "plugins/larks_clock"
+      "plugins/larks_pets"
       "protocol"
       "settings_app"
     ];
@@ -127,8 +127,8 @@ let
     inherit pluginManagerBackend nativeApp;
     src = sourceFor [
       "plugin_manager_app"
-      "packages/denial_sdk"
-      "packages/denial_flutter_sdk"
+      "packages/larks_sdk"
+      "packages/larks_flutter_sdk"
       "protocol/generated/dart"
     ];
     sourceLockHash = builtins.hashFile "sha256" (src.origSrc + "/plugin_manager_app/pubspec.lock");
@@ -137,29 +137,29 @@ let
   pluginManagerBackend = callPackage ./plugin-manager-backend.nix {
     inherit pluginBuildKit compositor;
     src = sourceFor [
-      "packages/denial_plugin_manager"
-      "packages/denial_sdk"
+      "packages/larks_plugin_manager"
+      "packages/larks_sdk"
     ];
     sourceLockHash = builtins.hashFile "sha256" (
-      src.origSrc + "/packages/denial_plugin_manager/pubspec.lock"
+      src.origSrc + "/packages/larks_plugin_manager/pubspec.lock"
     );
   };
   pluginBuildKit = callPackage ./plugin-build-kit.nix {
     src = sourceFor [
       "dart_shell"
-      "packages/denial_sdk"
-      "packages/denial_flutter_sdk"
-      "plugins/denial_top_bar"
-      "plugins/denial_desktop"
-      "plugins/denial_launcher"
-      "plugins/denial_clock"
-      "plugins/denial_pets"
+      "packages/larks_sdk"
+      "packages/larks_flutter_sdk"
+      "plugins/larks_top_bar"
+      "plugins/larks_desktop"
+      "plugins/larks_launcher"
+      "plugins/larks_clock"
+      "plugins/larks_pets"
       "plugins/builtins.yaml"
       "protocol/generated/dart"
       "compositor/src/lib.rs"
       "prebuilt/flutter-engine"
       "LICENSE"
-      "tools/prepare-denial-plugin-kit"
+      "tools/prepare-larks-plugin-kit"
     ];
     inherit sourceRevision;
   };
@@ -168,28 +168,28 @@ let
     "LICENSE"
     "LICENSES/CC-BY-SA-4.0.txt"
     "LICENSES/GPL-3.0-only.txt"
-    "packages/denial_flutter_sdk/assets/cursors/BIBATA_MODERN_ICE.md"
-    "packages/denial_flutter_sdk/assets/fonts/OFL.txt"
-    "packages/denial_flutter_sdk/assets/fonts/README.md"
-    "packages/denial_flutter_sdk/assets/fonts/roboto_flex/OFL.txt"
-    "packages/denial_flutter_sdk/assets/wallpapers/ATTRIBUTION.md"
+    "packages/larks_flutter_sdk/assets/cursors/BIBATA_MODERN_ICE.md"
+    "packages/larks_flutter_sdk/assets/fonts/OFL.txt"
+    "packages/larks_flutter_sdk/assets/fonts/README.md"
+    "packages/larks_flutter_sdk/assets/fonts/roboto_flex/OFL.txt"
+    "packages/larks_flutter_sdk/assets/wallpapers/ATTRIBUTION.md"
     "docs/man"
     "docs/PLUGIN_DEVELOPMENT.md"
-    "packaging/arch/denial-portal.service"
-    "packaging/arch/denial-portals.conf"
-    "packaging/arch/denial-session"
-    "packaging/arch/denial.desktop"
-    "packaging/arch/denial.portal"
-    "packaging/arch/dev.denial.Settings.desktop"
-    "packaging/dev.denial.PluginManager.desktop"
-    "packaging/dev.denial.Welcome.desktop"
-    "packaging/arch/org.freedesktop.impl.portal.desktop.denial.service"
+    "packaging/arch/larks-portal.service"
+    "packaging/arch/larks-portals.conf"
+    "packaging/arch/larks-session"
+    "packaging/arch/larks.desktop"
+    "packaging/arch/larks.portal"
+    "packaging/arch/dev.larks.Settings.desktop"
+    "packaging/dev.larks.PluginManager.desktop"
+    "packaging/dev.larks.Welcome.desktop"
+    "packaging/arch/org.freedesktop.impl.portal.desktop.larks.service"
     "packaging/arch/outputs.conf"
     "packaging/arch/session.conf"
-    "packaging/arch/xdg-desktop-portal-wlr-Denial"
-    "packaging/denial-session.target"
-    "packaging/denial-polkit-agent.service"
-    "packaging/denial-suspend-mode"
+    "packaging/arch/xdg-desktop-portal-wlr-Larks"
+    "packaging/larks-session.target"
+    "packaging/larks-polkit-agent.service"
+    "packaging/larks-suspend-mode"
   ];
   runtimeLibraryPath = lib.makeLibraryPath [
     libglvnd
@@ -199,7 +199,7 @@ let
   ];
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
-  pname = "denial";
+  pname = "larks";
   inherit version;
   src = packageSrc;
 
@@ -212,107 +212,107 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   installPhase = ''
     runHook preInstall
 
-    install -Dm755 ${compositor}/bin/deniald $out/bin/deniald
-    install -Dm755 ${compositor}/bin/denialctl $out/bin/denialctl
-    makeWrapper ${compositor}/bin/denial-portal $out/bin/denial-portal \
-      --add-flags "--dialog-bundle $out/lib/denial/polkit"
-    install -Dm755 ${packageSrc}/packaging/arch/denial-session $out/bin/denial-session
-    patchShebangs $out/bin/denial-session
+    install -Dm755 ${compositor}/bin/larksd $out/bin/larksd
+    install -Dm755 ${compositor}/bin/larksctl $out/bin/larksctl
+    makeWrapper ${compositor}/bin/larks-portal $out/bin/larks-portal \
+      --add-flags "--dialog-bundle $out/lib/larks/polkit"
+    install -Dm755 ${packageSrc}/packaging/arch/larks-session $out/bin/larks-session
+    patchShebangs $out/bin/larks-session
 
-    install -d $out/lib/denial/flutter
-    cp --recursive ${dartShell}/. $out/lib/denial/flutter/
+    install -d $out/lib/larks/flutter
+    cp --recursive ${dartShell}/. $out/lib/larks/flutter/
 
-    install -d $out/lib/denial/settings
-    cp --recursive ${settingsApp}/app/denial-settings/. $out/lib/denial/settings/
-    ln --symbolic ../lib/denial/settings/denial-settings $out/bin/denial-settings
+    install -d $out/lib/larks/settings
+    cp --recursive ${settingsApp}/app/larks-settings/. $out/lib/larks/settings/
+    ln --symbolic ../lib/larks/settings/larks-settings $out/bin/larks-settings
 
-    install -d $out/lib/denial/polkit
-    cp -R ${polkitApp}/app/denial-polkit-dialog/. $out/lib/denial/polkit/
-    mv $out/lib/denial/polkit/denial-polkit-dialog $out/lib/denial/polkit/denial-app
-    makeWrapper ${compositor}/bin/denial-polkit-agent $out/bin/denial-polkit-agent \
-      --add-flags "--runner $out/lib/denial/polkit/denial-app --bundle $out/lib/denial/polkit --engine $out/lib/denial/polkit/lib/libflutter_engine.so"
-    install -Dm644 ${packageSrc}/packaging/denial-polkit-agent.service \
-      $out/lib/systemd/user/denial-polkit-agent.service
-    substituteInPlace $out/lib/systemd/user/denial-polkit-agent.service \
-      --replace-fail '/usr/bin/denial-polkit-agent' "$out/bin/denial-polkit-agent"
+    install -d $out/lib/larks/polkit
+    cp -R ${polkitApp}/app/larks-polkit-dialog/. $out/lib/larks/polkit/
+    mv $out/lib/larks/polkit/larks-polkit-dialog $out/lib/larks/polkit/larks-app
+    makeWrapper ${compositor}/bin/larks-polkit-agent $out/bin/larks-polkit-agent \
+      --add-flags "--runner $out/lib/larks/polkit/larks-app --bundle $out/lib/larks/polkit --engine $out/lib/larks/polkit/lib/libflutter_engine.so"
+    install -Dm644 ${packageSrc}/packaging/larks-polkit-agent.service \
+      $out/lib/systemd/user/larks-polkit-agent.service
+    substituteInPlace $out/lib/systemd/user/larks-polkit-agent.service \
+      --replace-fail '/usr/bin/larks-polkit-agent' "$out/bin/larks-polkit-agent"
 
-    install -m644 ${pluginBuildKit}/runtime/.denial-ui-source.json \
-      $out/lib/denial/flutter/.denial-ui-source.json
+    install -m644 ${pluginBuildKit}/runtime/.larks-ui-source.json \
+      $out/lib/larks/flutter/.larks-ui-source.json
 
-    install -Dm644 ${packageSrc}/packaging/denial-session.target \
-      $out/lib/systemd/user/denial-session.target
-    install -Dm644 ${packageSrc}/packaging/arch/denial-portal.service \
-      $out/lib/systemd/user/denial-portal.service
-    substituteInPlace $out/lib/systemd/user/denial-portal.service \
-      --replace-fail 'ExecStart=/usr/bin/denial-portal' "ExecStart=$out/bin/denial-portal"
+    install -Dm644 ${packageSrc}/packaging/larks-session.target \
+      $out/lib/systemd/user/larks-session.target
+    install -Dm644 ${packageSrc}/packaging/arch/larks-portal.service \
+      $out/lib/systemd/user/larks-portal.service
+    substituteInPlace $out/lib/systemd/user/larks-portal.service \
+      --replace-fail 'ExecStart=/usr/bin/larks-portal' "ExecStart=$out/bin/larks-portal"
 
-    install -Dm755 ${packageSrc}/packaging/denial-suspend-mode \
-      $out/lib/systemd/system-sleep/denial-suspend-mode
-    substituteInPlace $out/lib/systemd/system-sleep/denial-suspend-mode \
+    install -Dm755 ${packageSrc}/packaging/larks-suspend-mode \
+      $out/lib/systemd/system-sleep/larks-suspend-mode
+    substituteInPlace $out/lib/systemd/system-sleep/larks-suspend-mode \
       --replace-fail '#!/bin/sh' '#!${stdenvNoCC.shell}' \
       --replace-fail "sed 's/\\[//g; s/\\]//g'" "${gnused}/bin/sed 's/\\[//g; s/\\]//g'" \
       --replace-fail 'command -v loginctl' 'test -x ${systemd}/bin/loginctl' \
       --replace-fail 'loginctl list-sessions' '${systemd}/bin/loginctl list-sessions' \
       --replace-fail 'loginctl show-session' '${systemd}/bin/loginctl show-session' \
       --replace-fail 'loginctl show-user' '${systemd}/bin/loginctl show-user' \
-      --replace-fail 'logger -t denial-suspend-mode' '${util-linux}/bin/logger -t denial-suspend-mode'
+      --replace-fail 'logger -t larks-suspend-mode' '${util-linux}/bin/logger -t larks-suspend-mode'
 
-    install -Dm644 ${packageSrc}/packaging/arch/denial.desktop \
-      $out/share/wayland-sessions/denial.desktop
-    substituteInPlace $out/share/wayland-sessions/denial.desktop \
-      --replace-fail '/usr/bin/denial-session' "$out/bin/denial-session"
+    install -Dm644 ${packageSrc}/packaging/arch/larks.desktop \
+      $out/share/wayland-sessions/larks.desktop
+    substituteInPlace $out/share/wayland-sessions/larks.desktop \
+      --replace-fail '/usr/bin/larks-session' "$out/bin/larks-session"
 
-    install -Dm644 ${packageSrc}/packaging/arch/dev.denial.Settings.desktop \
-      $out/share/applications/dev.denial.Settings.desktop
-    substituteInPlace $out/share/applications/dev.denial.Settings.desktop \
-      --replace-fail '/usr/bin/denial-settings' "$out/bin/denial-settings"
-    install -Dm644 ${packageSrc}/packaging/dev.denial.Welcome.desktop \
-      $out/share/applications/dev.denial.Welcome.desktop
-    substituteInPlace $out/share/applications/dev.denial.Welcome.desktop \
-      --replace-fail '/usr/bin/denial-settings' "$out/bin/denial-settings"
+    install -Dm644 ${packageSrc}/packaging/arch/dev.larks.Settings.desktop \
+      $out/share/applications/dev.larks.Settings.desktop
+    substituteInPlace $out/share/applications/dev.larks.Settings.desktop \
+      --replace-fail '/usr/bin/larks-settings' "$out/bin/larks-settings"
+    install -Dm644 ${packageSrc}/packaging/dev.larks.Welcome.desktop \
+      $out/share/applications/dev.larks.Welcome.desktop
+    substituteInPlace $out/share/applications/dev.larks.Welcome.desktop \
+      --replace-fail '/usr/bin/larks-settings' "$out/bin/larks-settings"
 
-    install -Dm644 ${packageSrc}/packaging/arch/denial-portals.conf \
-      $out/share/xdg-desktop-portal/denial-portals.conf
-    install -Dm644 ${packageSrc}/packaging/arch/denial.portal \
-      $out/share/xdg-desktop-portal/portals/denial.portal
+    install -Dm644 ${packageSrc}/packaging/arch/larks-portals.conf \
+      $out/share/xdg-desktop-portal/larks-portals.conf
+    install -Dm644 ${packageSrc}/packaging/arch/larks.portal \
+      $out/share/xdg-desktop-portal/portals/larks.portal
     install -Dm644 \
-      ${packageSrc}/packaging/arch/org.freedesktop.impl.portal.desktop.denial.service \
-      $out/share/dbus-1/services/org.freedesktop.impl.portal.desktop.denial.service
+      ${packageSrc}/packaging/arch/org.freedesktop.impl.portal.desktop.larks.service \
+      $out/share/dbus-1/services/org.freedesktop.impl.portal.desktop.larks.service
     substituteInPlace \
-      $out/share/dbus-1/services/org.freedesktop.impl.portal.desktop.denial.service \
-      --replace-fail '/usr/bin/denial-portal' "$out/bin/denial-portal"
+      $out/share/dbus-1/services/org.freedesktop.impl.portal.desktop.larks.service \
+      --replace-fail '/usr/bin/larks-portal' "$out/bin/larks-portal"
 
-    install -Dm644 ${packageSrc}/packaging/arch/xdg-desktop-portal-wlr-Denial \
-      $out/etc/xdg/xdg-desktop-portal-wlr/Denial
+    install -Dm644 ${packageSrc}/packaging/arch/xdg-desktop-portal-wlr-Larks \
+      $out/etc/xdg/xdg-desktop-portal-wlr/Larks
     install -Dm644 ${packageSrc}/packaging/arch/session.conf \
-      $out/etc/denial/session.conf
+      $out/etc/larks/session.conf
     install -Dm644 ${packageSrc}/packaging/arch/outputs.conf \
-      $out/etc/denial/outputs.conf
+      $out/etc/larks/outputs.conf
 
-    install -Dm644 ${packageSrc}/README.md $out/share/doc/denial/README.md
-    install -d $out/share/denial
-    printf '%s\n' '${buildIdentity}' >$out/share/denial/build-identity
-    printf '%s\n' '${sourceRevision}' >$out/share/denial/source-revision
-    for manual in denialctl deniald denial-session denial-portal; do
+    install -Dm644 ${packageSrc}/README.md $out/share/doc/larks/README.md
+    install -d $out/share/larks
+    printf '%s\n' '${buildIdentity}' >$out/share/larks/build-identity
+    printf '%s\n' '${sourceRevision}' >$out/share/larks/source-revision
+    for manual in larksctl larksd larks-session larks-portal; do
       install -Dm644 ${packageSrc}/docs/man/$manual.1 $out/share/man/man1/$manual.1
     done
-    install -Dm644 ${packageSrc}/packages/denial_flutter_sdk/assets/wallpapers/ATTRIBUTION.md \
-      $out/share/doc/denial/WALLPAPERS.md
-    install -Dm644 ${packageSrc}/packages/denial_flutter_sdk/assets/cursors/BIBATA_MODERN_ICE.md \
-      $out/share/doc/denial/CURSORS.md
-    install -Dm644 ${packageSrc}/packages/denial_flutter_sdk/assets/fonts/README.md \
-      $out/share/doc/denial/FONTS.md
-    install -Dm644 ${packageSrc}/LICENSE $out/share/licenses/denial/LICENSE
+    install -Dm644 ${packageSrc}/packages/larks_flutter_sdk/assets/wallpapers/ATTRIBUTION.md \
+      $out/share/doc/larks/WALLPAPERS.md
+    install -Dm644 ${packageSrc}/packages/larks_flutter_sdk/assets/cursors/BIBATA_MODERN_ICE.md \
+      $out/share/doc/larks/CURSORS.md
+    install -Dm644 ${packageSrc}/packages/larks_flutter_sdk/assets/fonts/README.md \
+      $out/share/doc/larks/FONTS.md
+    install -Dm644 ${packageSrc}/LICENSE $out/share/licenses/larks/LICENSE
     install -Dm644 ${packageSrc}/LICENSES/CC-BY-SA-4.0.txt \
-      $out/share/licenses/denial/CC-BY-SA-4.0.txt
+      $out/share/licenses/larks/CC-BY-SA-4.0.txt
     install -Dm644 ${packageSrc}/LICENSES/GPL-3.0-only.txt \
-      $out/share/licenses/denial/GPL-3.0-only.txt
-    install -Dm644 ${packageSrc}/packages/denial_flutter_sdk/assets/fonts/OFL.txt \
-      $out/share/licenses/denial/OFL-1.1.txt
-    install -Dm644 ${packageSrc}/packages/denial_flutter_sdk/assets/fonts/roboto_flex/OFL.txt \
-      $out/share/licenses/denial/OFL-1.1-RobotoFlex.txt
+      $out/share/licenses/larks/GPL-3.0-only.txt
+    install -Dm644 ${packageSrc}/packages/larks_flutter_sdk/assets/fonts/OFL.txt \
+      $out/share/licenses/larks/OFL-1.1.txt
+    install -Dm644 ${packageSrc}/packages/larks_flutter_sdk/assets/fonts/roboto_flex/OFL.txt \
+      $out/share/licenses/larks/OFL-1.1-RobotoFlex.txt
 
-    wrapProgram $out/bin/denial-session \
+    wrapProgram $out/bin/larks-session \
       --prefix PATH : ${
         lib.makeBinPath [
           coreutils
@@ -327,42 +327,42 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   # The compositor loads these libraries with dlopen, so the normal ELF
   # dependency scanner cannot retain them while fixing up this composed output.
   postFixup = ''
-    patchelf --add-rpath ${runtimeLibraryPath} $out/bin/deniald
+    patchelf --add-rpath ${runtimeLibraryPath} $out/bin/larksd
   '';
 
   doInstallCheck = true;
   installCheckPhase = ''
     runHook preInstallCheck
-    test -x $out/bin/deniald
-    test -x $out/bin/denialctl
-    test -x $out/bin/denial-portal
-    test -x $out/bin/denial-settings
-    test -x $out/bin/denial-polkit-agent
-    test -x $out/lib/denial/polkit/denial-app
-    test "$(readlink $out/bin/denial-settings)" = ../lib/denial/settings/denial-settings
+    test -x $out/bin/larksd
+    test -x $out/bin/larksctl
+    test -x $out/bin/larks-portal
+    test -x $out/bin/larks-settings
+    test -x $out/bin/larks-polkit-agent
+    test -x $out/lib/larks/polkit/larks-app
+    test "$(readlink $out/bin/larks-settings)" = ../lib/larks/settings/larks-settings
     ! grep --binary-files=text --recursive --fixed-strings \
-      'flutter-engine-toolchain-' $out/lib/denial/settings
-    test -x $out/bin/denial-session
-    test -f $out/lib/denial/flutter/data/icudtl.dat
-    test -f $out/lib/denial/flutter/lib/libapp.so
-    test -f $out/lib/denial/flutter/lib/libflutter_engine.so
-    test -f $out/share/wayland-sessions/denial.desktop
-    test -f $out/lib/systemd/user/denial-session.target
-    grep --fixed-strings '${buildIdentity}' $out/share/denial/build-identity
-    grep --fixed-strings '${sourceRevision}' $out/share/denial/source-revision
-    ! grep --recursive --fixed-strings '/usr/bin/denial' \
+      'flutter-engine-toolchain-' $out/lib/larks/settings
+    test -x $out/bin/larks-session
+    test -f $out/lib/larks/flutter/data/icudtl.dat
+    test -f $out/lib/larks/flutter/lib/libapp.so
+    test -f $out/lib/larks/flutter/lib/libflutter_engine.so
+    test -f $out/share/wayland-sessions/larks.desktop
+    test -f $out/lib/systemd/user/larks-session.target
+    grep --fixed-strings '${buildIdentity}' $out/share/larks/build-identity
+    grep --fixed-strings '${sourceRevision}' $out/share/larks/source-revision
+    ! grep --recursive --fixed-strings '/usr/bin/larks' \
       $out/share/wayland-sessions \
       $out/share/applications \
       $out/share/dbus-1/services \
       $out/lib/systemd/user
-    grep --fixed-strings "Exec=$out/bin/denial-session" \
-      $out/share/wayland-sessions/denial.desktop
-    grep --fixed-strings "ExecStart=$out/bin/denial-portal" \
-      $out/lib/systemd/user/denial-portal.service
-    case "$(patchelf --print-rpath $out/bin/deniald)" in
+    grep --fixed-strings "Exec=$out/bin/larks-session" \
+      $out/share/wayland-sessions/larks.desktop
+    grep --fixed-strings "ExecStart=$out/bin/larks-portal" \
+      $out/lib/systemd/user/larks-portal.service
+    case "$(patchelf --print-rpath $out/bin/larksd)" in
       *${lib.getLib libglvnd}/lib*) ;;
       *)
-        echo "deniald is missing its libglvnd runtime search path" >&2
+        echo "larksd is missing its libglvnd runtime search path" >&2
         exit 1
         ;;
     esac
@@ -382,9 +382,9 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       ;
     inherit buildIdentity sourceRevision;
     pluginManager = callPackage ./plugin-manager-package.nix {
-      denial = finalAttrs.finalPackage;
+      larks = finalAttrs.finalPackage;
       inherit
-        denialFlutter
+        larksFlutter
         pluginManagerApp
         pluginManagerBackend
         pluginBuildKit
@@ -392,7 +392,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
         version
         ;
     };
-    providedSessions = [ "denial" ];
+    providedSessions = [ "larks" ];
     tests.path-contract = callPackage ./tests/path-contract.nix {
       package = finalAttrs.finalPackage;
       pluginManager = finalAttrs.finalPackage.pluginManager;
@@ -401,14 +401,14 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
   meta = {
     description = "Flutter-native Wayland compositor and desktop shell";
-    homepage = "https://github.com/denialwm/denial";
+    homepage = "https://github.com/Reixo0/larks";
     license = with lib.licenses; [
       gpl3Plus
       gpl3Only
       cc-by-sa-40
       ofl
     ];
-    mainProgram = "denial-session";
+    mainProgram = "larks-session";
     platforms = [ "x86_64-linux" ];
   };
 })

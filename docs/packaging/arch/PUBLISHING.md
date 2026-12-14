@@ -1,25 +1,25 @@
-# Denial Arch packaging and repository design
+# Larks Arch packaging and repository design
 
 > Status: Stage 1, the private pipeline rehearsal, the resource and structure
-> review, and the clean repository root completed on 2026-07-25. Denial 0.1.0
+> review, and the clean repository root completed on 2026-07-25. Larks 0.1.0
 > activated the signed public-beta repository on 2026-07-26. Every trusted
 > `main` push can produce an unsigned, independently checked production
 > candidate when the ephemeral runner is armed. Only after that candidate is
 > green is a version chosen; the clean signed tag promotes its exact compiled
 > payloads through the separate hosted release, signing, verification, and
 > Pages path without rebuilding them. Flutter 3.47.5 release, debug, and profile
-> engines have been refreshed. `denial-ui-development` publication remains
+> engines have been refreshed. `larks-ui-development` publication remains
 > paused pending complete package and editor validation for this generation.
 > Stage 2 and Stage 3 remain later hardening work
 > rather than prerequisites for an honest alpha.
 
-This document defines both the intended production packaging model for Denial
+This document defines both the intended production packaging model for Larks
 and the gates used to reach it. It supersedes the earlier monolithic
 runtime-archive proposal.
 
-Denial's own Pacman repository publishes normal signed binary packages.
+Larks's own Pacman repository publishes normal signed binary packages.
 Flutter is maintained as a separate, slowly changing generation; routine
-Denial releases reuse that generation and do not rebuild Flutter Engine. The
+Larks releases reuse that generation and do not rebuild Flutter Engine. The
 public beta discloses that its owner-operated builder is not independently
 reproducible. Later stages progressively close and reproduce every build
 input.
@@ -27,19 +27,19 @@ input.
 The long-term package model has five roles:
 
 ```text
-denial-flutter-toolchain ──builds──▶ denial ──requires──▶ denial-flutter-engine
+larks-flutter-toolchain ──builds──▶ larks ──requires──▶ larks-flutter-engine
                                          ▲                     ▲
                                          │                     │ same ABI
-denial-ui-development (optional) ─requires┘─────────────────────┘
-denial-plugin-manager (optional) ─requires┘
+larks-ui-development (optional) ─requires┘─────────────────────┘
+larks-plugin-manager (optional) ─requires┘
 ```
 
 Compilation happens in package builders, never during `pacman -S`, an install
 hook, or first launch. The public beta uses the validated two-package runtime
-split, `denial-flutter-engine` plus `denial`. It publishes the version-matched
-`denial-plugin-manager` separately for plugin development and installation, and
-`denial-ui-development` separately for users who want live Flutter shell
-editing. The build-only `denial-flutter-toolchain` arrives in Stage 2.
+split, `larks-flutter-engine` plus `larks`. It publishes the version-matched
+`larks-plugin-manager` separately for plugin development and installation, and
+`larks-ui-development` separately for users who want live Flutter shell
+editing. The build-only `larks-flutter-toolchain` arrives in Stage 2.
 
 ## Delivery stages
 
@@ -57,7 +57,7 @@ assurances. It does not permit intentionally unsafe code or skipped source
 review. Arbitrary Stage 1 outputs and the disposable-key rehearsal remain
 private. A public-beta artifact is a distinct output: it must come from the
 reviewed manual tag workflow, pass the documented tests, carry the permanent
-Denial signature, and state every missing assurance next to the download.
+Larks signature, and state every missing assurance next to the download.
 
 Each stage keeps the package boundaries and generation model needed by the
 next stage. The prototype is therefore useful implementation work, not a
@@ -79,7 +79,7 @@ require rebuilding or redesigning x86_64.
 The initial public repository deliberately makes a smaller, testable promise:
 
 - every release is manually dispatched from a clean `vMAJOR.MINOR.PATCH`
-  tag signed by the Denial release identity;
+  tag signed by the Larks release identity;
 - the tag commit must have a successful exact-commit production candidate
   built and independently verified from public `main`;
 - the owner-operated x86_64 builder receives no signing secret and never runs
@@ -88,9 +88,9 @@ The initial public repository deliberately makes a smaller, testable promise:
   `main` candidate, before a version is chosen;
 - the tag workflow does no compilation and proves that promoted compiled
   payloads are byte-identical to that candidate;
-- exactly one compatible `denial` and `denial-flutter-engine` pair, plus the
-  version-matched optional `denial-plugin-manager` and
-  `denial-ui-development` packages when present in the release contract, is
+- exactly one compatible `larks` and `larks-flutter-engine` pair, plus the
+  version-matched optional `larks-plugin-manager` and
+  `larks-ui-development` packages when present in the release contract, is
   produced as Arch packages; the runtime, engine, and Plugin Manager payloads
   are also wrapped for Debian and Fedora and handed to a separate
   GitHub-hosted signing job;
@@ -107,22 +107,22 @@ The initial public repository deliberately makes a smaller, testable promise:
 Every release page and repository manifest also states what this does not
 prove: there is no complete offline dependency closure, byte-for-byte
 reproducibility claim, independent builder, generated SBOM, or AArch64 binary
-packages yet. Signatures prove that Denial authorized exact bytes; they do not
+packages yet. Signatures prove that Larks authorized exact bytes; they do not
 prove that those bytes were independently reconstructed from source.
 
 ## Stage 3 hardened-release goals
 
 The release system must provide:
 
-- source-built `libflutter_engine.so`, `libapp.so`, `deniald`, and
-  `denialctl`;
+- source-built `libflutter_engine.so`, `libapp.so`, `larksd`, and
+  `larksctl`;
 - immutable and independently verifiable source provenance;
 - compilation without network access after inputs have been acquired;
 - exact coupling between Flutter, Dart, the engine, AOT output, and the Rust
   embedder bindings;
 - separate signed packages for every architecture advertised by the
   repository, beginning with `x86_64` and later adding `aarch64`;
-- rare Flutter-generation releases and inexpensive routine Denial releases;
+- rare Flutter-generation releases and inexpensive routine Larks releases;
 - clean-chroot builds with reproducibility checks;
 - atomic, signed Pacman repository publication;
 - enough metadata to reproduce or investigate any published binary.
@@ -130,44 +130,44 @@ The release system must provide:
 The build does not need to bootstrap every compiler from source. Pinned,
 signed compilers and build utilities are a normal trust boundary, just as
 Arch packages use existing Rust, Clang, Dart, GN, and Ninja packages to build
-new binaries. The important guarantee is that every shipped Denial runtime
+new binaries. The important guarantee is that every shipped Larks runtime
 artifact is compiled from declared source and that every build input is
 identified.
 
 ## Package architecture
 
-Stage 1 implements the `denial-flutter-engine` and `denial` runtime split. It
+Stage 1 implements the `larks-flutter-engine` and `larks` runtime split. It
 uses the locally bootstrapped pinned Flutter SDK to build the application. The
 public-beta channel additionally carries the optional
-`denial-ui-development` package. The immutable
-`denial-flutter-toolchain` package and the combined split-package base are
+`larks-ui-development` package. The immutable
+`larks-flutter-toolchain` package and the combined split-package base are
 introduced in Stage 2, after the engine source build is proven.
 
-### `denial-flutter-engine`
+### `larks-flutter-engine`
 
-This is the small runtime portion of a Denial Flutter generation. It contains:
+This is the small runtime portion of a Larks Flutter generation. It contains:
 
 ```text
-/usr/lib/denial/flutter/lib/libflutter_engine.so
-/usr/lib/denial/flutter/data/icudtl.dat
-/usr/share/denial/flutter-engine/manifest.json
-/usr/share/licenses/denial-flutter-engine/LICENSE.flutter
-/usr/share/licenses/denial-flutter-engine/LICENSE.third_party
+/usr/lib/larks/flutter/lib/libflutter_engine.so
+/usr/lib/larks/flutter/data/icudtl.dat
+/usr/share/larks/flutter-engine/manifest.json
+/usr/share/licenses/larks-flutter-engine/LICENSE.flutter
+/usr/share/licenses/larks-flutter-engine/LICENSE.third_party
 ```
 
 The engine binary is rebuilt only when the locked Flutter/Skia source,
 configuration, a relevant security fix, or a target ABI changes. Each signed
-Denial tag packages the verified binary under that tag's version, so a release
+Larks tag packages the verified binary under that tag's version, so a release
 never replaces an older archive identity. The package must not expose itself
-as a general system Flutter Engine: Denial makes stronger compatibility
+as a general system Flutter Engine: Larks makes stronger compatibility
 assumptions than the public C symbol names alone express.
 
-### `denial-flutter-toolchain`
+### `larks-flutter-toolchain`
 
 This is a build-only package from the same Flutter generation. It supplies the
 matching:
 
-- the locked Denial Flutter framework;
+- the locked Larks Flutter framework;
 - Dart SDK and frontend tools;
 - target `gen_snapshot`;
 - Flutter assembly targets;
@@ -175,7 +175,7 @@ matching:
 - a helper that materializes a writable toolchain copy below `$srcdir`.
 
 Flutter tooling historically expects parts of its SDK cache to be writable.
-The installed package must remain immutable. A Denial build therefore copies
+The installed package must remain immutable. A Larks build therefore copies
 or reflinks the packaged toolchain seed into its build directory and operates
 only on that private copy.
 
@@ -184,31 +184,31 @@ It can be reduced to the exact AOT inputs later, provided the reduced form is
 still reproducible and works offline.
 
 Ordinary users do not need this package at runtime. It is a `makedepends` of
-the source-built `denial` package and can be removed after the package build.
+the source-built `larks` package and can be removed after the package build.
 Publishing it makes the build environment available to users and independent
 rebuilders instead of keeping an undocumented CI-only toolchain.
 
-### `denial`
+### `larks`
 
 This is the user-facing package. It contains:
 
 ```text
-/usr/bin/deniald
-/usr/bin/denialctl
-/usr/bin/denial-session
-/usr/share/man/man1/denialctl.1.gz
-/usr/lib/systemd/user/denial-session.target
-/usr/lib/denial/flutter/lib/libapp.so
-/usr/lib/denial/flutter/data/flutter_assets/
-/usr/share/wayland-sessions/denial.desktop
-/usr/share/xdg-desktop-portal/denial-portals.conf
-/etc/denial/
-/etc/xdg/xdg-desktop-portal-wlr/Denial
-/usr/share/licenses/denial/
+/usr/bin/larksd
+/usr/bin/larksctl
+/usr/bin/larks-session
+/usr/share/man/man1/larksctl.1.gz
+/usr/lib/systemd/user/larks-session.target
+/usr/lib/larks/flutter/lib/libapp.so
+/usr/lib/larks/flutter/data/flutter_assets/
+/usr/share/wayland-sessions/larks.desktop
+/usr/share/xdg-desktop-portal/larks-portals.conf
+/etc/larks/
+/etc/xdg/xdg-desktop-portal-wlr/Larks
+/usr/share/licenses/larks/
 ```
 
 It depends on the exact compatible virtual engine generation and uses the
-matching toolchain generation at build time. Routine Denial releases rebuild
+matching toolchain generation at build time. Routine Larks releases rebuild
 only the Rust compositor and control client, Dart AOT application, assets,
 tests, and package.
 
@@ -216,21 +216,21 @@ The package retains `backup=()` entries for administrator-owned configuration.
 Normal installation does not require a `.install` script beyond actions that
 cannot be expressed through ordinary package ownership.
 
-### `denial-ui-development`
+### `larks-ui-development`
 
 This is an optional, user-facing development package for live editing and
 profile-mode analysis of the Flutter shell. It contains the matching
 JIT-capable and optimized AOT profile engines, a curated Flutter and Dart
 runtime, the fork-built Flutter tool snapshot, matching browser DevTools assets,
-locked shell dependency sources, the native `denial-ui` client, a
+locked shell dependency sources, the native `larks-ui` client, a
 version-matched source snapshot, and the editor configuration exercised by
-Denial.
+Larks.
 
-It requires a bounded Denial version range and the exact
-`denial-flutter-engine-abi` generation. Its isolated package validation
-prepares Denial's real JIT shell with network access disabled and verifies the
+It requires a bounded Larks version range and the exact
+`larks-flutter-engine-abi` generation. Its isolated package validation
+prepares Larks's real JIT shell with network access disabled and verifies the
 engine, tool, source, permissions, licenses, and size budgets. Initial
-`denialctl ui setup` uses GitHub to create a normal editable checkout at the
+`larksctl ui setup` uses GitHub to create a normal editable checkout at the
 recorded source revision; compilation does not occur inside a Pacman hook.
 
 The package is not a sandbox. A custom Flutter shell and direct VM-service
@@ -241,30 +241,30 @@ isolate through DevTools also pauses the interactive desktop.
 
 ### Split package base
 
-`denial-flutter-engine` and `denial-flutter-toolchain` should be produced by
-one source PKGBUILD with a package base such as `denial-flutter`. One checkout,
+`larks-flutter-engine` and `larks-flutter-toolchain` should be produced by
+one source PKGBUILD with a package base such as `larks-flutter`. One checkout,
 one source closure, and one engine build then produce both packages with an
 identical generation.
 
 Debug-symbol publication may be produced from the same build. The production
 runtime should be stripped, while matching unstripped symbols remain available
-for crash analysis. The JIT engine shipped by `denial-ui-development` is a
+for crash analysis. The JIT engine shipped by `larks-ui-development` is a
 runtime-mode artifact, not a substitute for separate native debug symbols.
 
 ## Flutter generation and compatibility
 
-Denial uses a named Flutter generation rather than treating
+Larks uses a named Flutter generation rather than treating
 `libflutter_engine.so` as an interchangeable library. The current virtual
 compatibility capability is:
 
 ```text
-3.47.5.denial1
+3.47.5.larks1
 ```
 
 Its human-readable generation identifier is:
 
 ```text
-flutter-3.47.5-engine-af7e796e-denial-r1
+flutter-3.47.5-engine-af7e796e-larks-r1
 ```
 
 The first generation records at least:
@@ -284,8 +284,8 @@ Embedder header checksum:    recorded in compositor/flutter-engine/src/sys.rs
 Every change to a Flutter, Dart, or Skia revision, either fork history, engine
 or framework/tool behavior, an AOT compiler input, embedder header, or
 compatibility-relevant GN configuration creates a new checksummed engine
-artifact identity. The next signed Denial tag gives that artifact a fresh
-package version automatically. Increment the virtual ABI only when Denial and
+artifact identity. The next signed Larks tag gives that artifact a fresh
+package version automatically. Increment the virtual ABI only when Larks and
 the engine are no longer runtime-compatible; reserve `pkgrel` for a
 packaging-only correction to one tagged release.
 
@@ -293,48 +293,48 @@ The runtime package takes its release identity from the tag while advertising
 the versioned virtual capability separately:
 
 ```bash
-pkgver="${DENIAL_PACKAGE_VERSION}"
+pkgver="${LARKS_PACKAGE_VERSION}"
 epoch=1
-_flutter_generation=3.47.5.denial1
+_flutter_generation=3.47.5.larks1
 
-provides=("denial-flutter-engine-abi=${_flutter_generation}")
+provides=("larks-flutter-engine-abi=${_flutter_generation}")
 ```
 
 The build-only package advertises the matching AOT generation:
 
 ```bash
-provides=("denial-flutter-aot-generation=${_flutter_generation}")
+provides=("larks-flutter-aot-generation=${_flutter_generation}")
 ```
 
-The Denial package declares:
+The Larks package declares:
 
 ```bash
-_flutter_generation=3.47.5.denial1
+_flutter_generation=3.47.5.larks1
 
 depends+=(
-  denial-flutter-engine
-  "denial-flutter-engine-abi=${_flutter_generation}"
+  larks-flutter-engine
+  "larks-flutter-engine-abi=${_flutter_generation}"
   rtkit
 )
 makedepends+=(
-  denial-flutter-toolchain
-  "denial-flutter-aot-generation=${_flutter_generation}"
+  larks-flutter-toolchain
+  "larks-flutter-aot-generation=${_flutter_generation}"
 )
 ```
 
 Versioned virtual capabilities couple the actual Flutter generation without
 also coupling a packaging-only `pkgrel`. The unversioned concrete dependencies
-ensure that Pacman selects Denial's packages, while their virtual capabilities
+ensure that Pacman selects Larks's packages, while their virtual capabilities
 enforce the compatible generation.
 
-`deniald --version` should print the Denial version and Git revision together
-with the expected Flutter generation. At startup, Denial should read
+`larksd --version` should print the Larks version and Git revision together
+with the expected Flutter generation. At startup, Larks should read
 `manifest.json` and reject a mismatched generation or embedder-header hash
 with a precise error. A binary checksum may be recorded as additional
 integrity evidence, but the generation identifier is the compatibility
 contract.
 
-The manifest installed by `denial-flutter-engine` should contain:
+The manifest installed by `larks-flutter-engine` should contain:
 
 - schema version;
 - package version and release;
@@ -352,21 +352,21 @@ The manifest installed by `denial-flutter-engine` should contain:
 
 ## Release cadence
 
-Flutter and Denial deliberately have separate cadences.
+Flutter and Larks deliberately have separate cadences.
 
 Routine development looks like:
 
 ```text
-Flutter generation 3.47.5.denial1
-├── Denial 0.1.0
-├── Denial 0.2.0
-├── Denial 0.3.0
-└── Denial 0.4.0
+Flutter generation 3.47.5.larks1
+├── Larks 0.1.0
+├── Larks 0.2.0
+├── Larks 0.3.0
+└── Larks 0.4.0
 ```
 
-All four Denial releases may reuse the same verified engine binary. Each
+All four Larks releases may reuse the same verified engine binary. Each
 signed tag still emits a uniquely versioned runtime archive alongside its new
-`libapp.so` and `deniald`; routine releases do not compile Flutter Engine
+`libapp.so` and `larksd`; routine releases do not compile Flutter Engine
 again.
 
 A planned production Flutter upgrade happens only after the new generation
@@ -375,10 +375,10 @@ hardware validation. Once both architecture lanes are supported, it looks
 like:
 
 ```text
-Flutter generation 3.45.x.denial1
+Flutter generation 3.45.x.larks1
 ├── engine/toolchain build for x86_64
 ├── engine/toolchain build for aarch64
-├── Denial rebuild for each supported architecture
+├── Larks rebuild for each supported architecture
 └── one atomic repository promotion
 ```
 
@@ -387,7 +387,7 @@ Unscheduled releases remain possible for:
 
 - a relevant Flutter, Dart, Skia, ICU, or toolchain security issue;
 - a system-library ABI or SONAME transition;
-- a correctness bug in the Denial engine fork;
+- a correctness bug in the Larks engine fork;
 - an architecture-specific engine failure;
 - a required embedder ABI change.
 
@@ -396,15 +396,15 @@ calendar pin is safe indefinitely.
 
 ## Flutter and Skia fork provenance
 
-Flutter checks out Skia as a separate Git dependency. Denial modifies both
+Flutter checks out Skia as a separate Git dependency. Larks modifies both
 histories, so one Flutter fork cannot honestly contain the complete source
 delta. The paired public Flutter and Skia forks are the development and CI
 sources of truth. The exact release inputs are the immutable commits in
 `prebuilt/flutter-engine/SOURCE_LOCK.json`:
 
-- Flutter: [`denialwm/flutter`](https://github.com/denialwm/flutter),
-  branch `denial/3.47.5`, exact commit in `.flutter.revision`;
-- Skia: [`denialwm/skia`](https://github.com/denialwm/skia),
+- Flutter: [`larks/flutter`](https://github.com/Reixo0/larks-flutter),
+  branch `larks/3.47.5`, exact commit in `.flutter.revision`;
+- Skia: [`larks/skia`](https://github.com/denialwm/skia),
   branch `denial/3.47.5-r1`, exact commit in `.skia.revision`.
 
 The engine portions of these histories were independently verified on
@@ -413,7 +413,7 @@ on 2026-07-29. The branches are movable review references. Build and release
 inputs use the immutable commit IDs in the lock, never an unpinned branch name.
 
 On 2026-10-09 the Flutter publication branch was corrected from
-`denia/3.47.5` to `denial/3.47.5`, preserving the lineage already pinned on
+`denia/3.47.5` to `larks/3.47.5`, preserving the lineage already pinned on
 `main`. The older divergent Flutter `denial/3.47.5-r1` remains intact as a
 historical reference; its optimization/API set is not merged into the current
 lineage. Skia continues to use its separate `denial/3.47.5-r1` branch.
@@ -427,7 +427,7 @@ x86_64 source build, artifact comparison, and engine unit-test results.
 upstream flutter/flutter                 upstream google/skia
           │                                       │
           ▼                                       ▼
-Denial Flutter branch                     Denial Skia branch
+Larks Flutter branch                     Larks Skia branch
   - fourteen logical commits                - two logical commits
           │                                       │
           ▼                                       ▼
@@ -453,11 +453,11 @@ flutter/flutter @ 6a19cca56475dbfba1478ee68d7bd0c2ef891da1
     ├── Decouple autonomous damage from the raster clip
     ├── Schedule batched external-texture frames
     ├── Cache rotating embedder GL surfaces
-    ├── Pin the Denial Skia fork
+    ├── Pin the Larks Skia fork
     ├── Format the rotating surface cache
     ├── Tune pointer resampling for 120 Hz shells
     ├── Allow explicit attach for raw embedder projects
-    └── Keep Denial attach sessions non-pausing
+    └── Keep Larks attach sessions non-pausing
 
 google/skia @ 8df24be66531469e576a806749a0202ae26b8d08
 └── denial/3.47.5-r1
@@ -466,11 +466,11 @@ google/skia @ 8df24be66531469e576a806749a0202ae26b8d08
 ```
 
 Keep one reviewable change in each commit. Commit messages must describe the
-problem, Denial's dependency on the behavior, validation evidence, and any
+problem, Larks's dependency on the behavior, validation evidence, and any
 corresponding upstream issue or pull request.
 
 Do not let Flutter or Skia inherit an unrelated machine-wide identity. Before
-creating Denial-owned commits, configure both fork checkouts explicitly:
+creating Larks-owned commits, configure both fork checkouts explicitly:
 
 ```sh
 git -C /path/to/flutter-fork config --local user.name 'Doctor Logix'
@@ -484,17 +484,17 @@ wrong author, amend or rebase it before publishing the review branch.
 
 For every generation, update `SOURCE_LOCK.json` with exact Flutter, Skia, and
 bootstrap depot_tools commits. Flutter DEPS must select the locked Skia
-repository and commit. `tools/denial-release source-audit` verifies that the
+repository and commit. `tools/larks-release source-audit` verifies that the
 engine and UI manifests agree with this lock and rejects a downstream patch
 directory.
 
-`tools/denial-flutter-engine build` is the canonical source-to-artifact path.
+`tools/larks-flutter-engine build` is the canonical source-to-artifact path.
 It provisions and verifies build-only source at the locked revisions, compares
 generated GN arguments with the committed configuration, and verifies all
 three engine checksums. An unchanged lock is an artifact-cache hit; compatible
 Ninja outputs may support an incremental rebuild. Developers edit only
-`/mnt/exty/denial-flutter-fork-3.44.7` and
-`/mnt/exty/denial-skia-fork-3.44.7`; CI validates or provisions a detached
+`/mnt/exty/larks-flutter-fork-3.44.7` and
+`/mnt/exty/larks-skia-fork-3.44.7`; CI validates or provisions a detached
 projection of the lock. Neither local nor CI cache copies are authoritative
 source trees.
 
@@ -504,14 +504,14 @@ For an upgrade, rebase the logical commits and review semantic drift with
 ```sh
 git range-diff \
   old-upstream..denial/3.47.5-r1 \
-  new-upstream..denial/3.45.x
+  new-upstream..larks/3.45.x
 ```
 
 Run the same review independently for the paired Skia branch.
 
 Keep old release source locks immutable. Generally useful fixes should be
 proposed upstream so accepted changes can disappear naturally from future
-Denial fork branches.
+Larks fork branches.
 
 ## Offline source closure
 
@@ -524,7 +524,7 @@ The common source closure contains:
 - the exact Flutter monorepo revision;
 - all Git repositories selected by Flutter `DEPS`;
 - exact Dart, Skia, ICU, Vulkan, and other third-party sources;
-- the immutable Denial Flutter and Skia fork commits;
+- the immutable Larks Flutter and Skia fork commits;
 - locked Rust crate sources required by the Flutter/engine build;
 - locked Dart and Pub sources required to construct the framework and
   toolchain;
@@ -543,14 +543,14 @@ dependency or be built from redistributable source.
 A suggested release layout is:
 
 ```text
-denial-flutter-source-3.47.5.denial1.tar.zst
-denial-flutter-source-3.47.5.denial1.tar.zst.sig
-denial-flutter-tools-3.47.5.denial1-x86_64.tar.zst
-denial-flutter-tools-3.47.5.denial1-x86_64.tar.zst.sig
-denial-flutter-tools-3.47.5.denial1-aarch64.tar.zst
-denial-flutter-tools-3.47.5.denial1-aarch64.tar.zst.sig
-denial-flutter-3.47.5.denial1-manifest.json
-denial-flutter-3.47.5.denial1-manifest.json.sig
+larks-flutter-source-3.47.5.larks1.tar.zst
+larks-flutter-source-3.47.5.larks1.tar.zst.sig
+larks-flutter-tools-3.47.5.larks1-x86_64.tar.zst
+larks-flutter-tools-3.47.5.larks1-x86_64.tar.zst.sig
+larks-flutter-tools-3.47.5.larks1-aarch64.tar.zst
+larks-flutter-tools-3.47.5.larks1-aarch64.tar.zst.sig
+larks-flutter-3.47.5.larks1-manifest.json
+larks-flutter-3.47.5.larks1-manifest.json.sig
 ```
 
 The source PKGBUILD declares the common closure in `source=()` and the tool
@@ -564,7 +564,7 @@ checksum; both are kept.
 A future `tools/prepare-flutter-source-closure` command runs online in a
 controlled environment and must:
 
-1. verify the locked Flutter and Skia commits and Denial generation manifest;
+1. verify the locked Flutter and Skia commits and Larks generation manifest;
 2. fetch the exact upstream Flutter revision;
 3. resolve `DEPS` without floating branches;
 4. pin and disable `depot_tools` self-update;
@@ -602,31 +602,31 @@ generation also records the complete clean-chroot environment:
 The release builder seeds a local Pacman cache or signed build repository with
 those packages before its network is disabled. `.BUILDINFO` is published with
 the resulting package. Long-term reproduction may use an Arch Linux Archive
-snapshot or a retained Denial build-environment image, but the image digest
+snapshot or a retained Larks build-environment image, but the image digest
 does not replace the package-level input manifest.
 
 ## Source-built Flutter package base
 
-The production `denial-flutter` PKGBUILD is conceptually:
+The production `larks-flutter` PKGBUILD is conceptually:
 
 ```bash
-pkgbase=denial-flutter
+pkgbase=larks-flutter
 pkgname=(
-  denial-flutter-engine
-  denial-flutter-toolchain
+  larks-flutter-engine
+  larks-flutter-toolchain
 )
-pkgver=3.47.5.denial1
+pkgver=3.47.5.larks1
 pkgrel=1
 arch=(x86_64 aarch64)
 
 source=(
-  "denial-flutter-source-${pkgver}.tar.zst::https://.../"
+  "larks-flutter-source-${pkgver}.tar.zst::https://.../"
 )
 source_x86_64=(
-  "denial-flutter-tools-${pkgver}-x86_64.tar.zst::https://.../"
+  "larks-flutter-tools-${pkgver}-x86_64.tar.zst::https://.../"
 )
 source_aarch64=(
-  "denial-flutter-tools-${pkgver}-aarch64.tar.zst::https://.../"
+  "larks-flutter-tools-${pkgver}-aarch64.tar.zst::https://.../"
 )
 
 prepare() {
@@ -646,13 +646,13 @@ check() {
   # licenses, manifests, and absence of undeclared network inputs.
 }
 
-package_denial-flutter-engine() {
-  provides=("denial-flutter-engine-abi=${pkgver}")
+package_larks-flutter-engine() {
+  provides=("larks-flutter-engine-abi=${pkgver}")
   # Install only runtime engine files, metadata, and licenses.
 }
 
-package_denial-flutter-toolchain() {
-  provides=("denial-flutter-aot-generation=${pkgver}")
+package_larks-flutter-toolchain() {
+  provides=("larks-flutter-aot-generation=${pkgver}")
   # Install the immutable AOT toolchain seed and materialization helper.
 }
 ```
@@ -681,31 +681,31 @@ The build should be executed inside an isolated network namespace so an
 undeclared fetch fails immediately rather than succeeding from CI's ambient
 network.
 
-## Routine Denial source package
+## Routine Larks source package
 
-The stable Denial PKGBUILD builds from an immutable `vX.Y.Z` source tag. Its
+The stable Larks PKGBUILD builds from an immutable `vX.Y.Z` source tag. Its
 source archive or companion vendor archive contains the locked Cargo and Pub
 dependencies needed for an offline build.
 
 The conceptual recipe is:
 
 ```bash
-pkgname=denial
-pkgver="${DENIAL_PACKAGE_VERSION:?verified tag version is required}"
+pkgname=larks
+pkgver="${LARKS_PACKAGE_VERSION:?verified tag version is required}"
 pkgrel=1
 arch=(x86_64 aarch64)
 
-_flutter_generation=3.47.5.denial1
+_flutter_generation=3.47.5.larks1
 
 depends=(
-  denial-flutter-engine
-  "denial-flutter-engine-abi=${_flutter_generation}"
+  larks-flutter-engine
+  "larks-flutter-engine-abi=${_flutter_generation}"
   rtkit
   # Other direct runtime dependencies.
 )
 makedepends=(
-  denial-flutter-toolchain
-  "denial-flutter-aot-generation=${_flutter_generation}"
+  larks-flutter-toolchain
+  "larks-flutter-aot-generation=${_flutter_generation}"
   cargo
   # Other direct build dependencies.
 )
@@ -717,7 +717,7 @@ prepare() {
 
 build() {
   # Build libapp.so for the CARCH-specific Flutter target.
-  # Build deniald with cargo --frozen --offline.
+  # Build larksd with cargo --frozen --offline.
 }
 
 check() {
@@ -725,7 +725,7 @@ check() {
 }
 
 package() {
-  # Install deniald, libapp.so, assets, sessions, configuration, and licenses.
+  # Install larksd, libapp.so, assets, sessions, configuration, and licenses.
   # Do not install libflutter_engine.so or icudtl.dat; the engine package owns them.
 }
 ```
@@ -746,39 +746,39 @@ extracts package-owned files.
 The stable PKGBUILD must:
 
 - materialize `pkgver` from the verified signed tag and use `pkgrel=1`;
-- declare the immutable Denial source and vendor closure in `source=()`;
+- declare the immutable Larks source and vendor closure in `source=()`;
 - use checksums for every source and signatures where available;
 - package only files produced below `$srcdir` and `$pkgdir`;
 - accept release identity only from the tag-verifying release controller;
 - accept compiled payloads only from the independently verified exact-commit
   `main` production candidate and prove them unchanged after repackaging;
 - generate `.SRCINFO` from the final tag-derived metadata;
-- reset `pkgrel` to `1` for each new Denial version and increment it only for
+- reset `pkgrel` to `1` for each new Larks version and increment it only for
   packaging changes;
 - install a project-level `LICENSE` under
-  `/usr/share/licenses/denial/`;
+  `/usr/share/licenses/larks/`;
 - use normal stripping and publish matching debug information;
 - preserve administrator configuration through `backup=()`;
-- expose `deniald --version` with the Denial and Flutter generation details.
+- expose `larksd --version` with the Larks and Flutter generation details.
 
 Audit direct runtime dependencies instead of relying on transitive packages.
 The current package specifically needs these corrections:
 
-- use `bluez` rather than `bluez-utils` for Bluetooth support because Denial
+- use `bluez` rather than `bluez-utils` for Bluetooth support because Larks
   communicates with BlueZ over D-Bus and does not invoke its command-line
   utilities;
-- remove `brightnessctl` unless Denial begins invoking it;
+- remove `brightnessctl` unless Larks begins invoking it;
 - declare `libpulse` directly because the compositor dynamically loads
   `libpulse.so.0`;
 - keep PulseAudio-compatible servers such as `pipewire-pulse` as optional
   runtime choices rather than substitutes for the client library dependency.
 
-`tools/denial-pc arch-package` remains useful for local development snapshots.
+`tools/larks-pc arch-package` remains useful for local development snapshots.
 Snapshot versions may include a Git revision and `.dirty`, but no dirty or
 environment-injected package is eligible for signing or repository
 publication.
 
-`tools/denial-pc native-packages` applies the same development identity to a
+`tools/larks-pc native-packages` applies the same development identity to a
 shared, GLIBC-gated payload and then creates the Debian-family and Fedora
 archives without recompiling it. Production promotion consumes the retained
 payload tree rather than either candidate wrapper. It adds only the verified
@@ -808,7 +808,7 @@ case "$CARCH" in
     _flutter_arch=x64
     _flutter_target=linux-x64
     _rust_target=x86_64-unknown-linux-gnu
-    _engine_out=denial_linux_x64_release
+    _engine_out=larks_linux_x64_release
     _engine_gn_args=(
       --runtime-mode=release
       "--target-dir=${_engine_out}"
@@ -818,7 +818,7 @@ case "$CARCH" in
     _flutter_arch=arm64
     _flutter_target=linux-arm64
     _rust_target=aarch64-unknown-linux-gnu
-    _engine_out=denial_linux_arm64_release
+    _engine_out=larks_linux_arm64_release
     _engine_gn_args=(
       --linux
       --linux-cpu=arm64
@@ -845,7 +845,7 @@ aarch64:
   release_bundle_linux-arm64_assets
 ```
 
-`libflutter_engine.so`, `libapp.so`, and `deniald` are native code and must be
+`libflutter_engine.so`, `libapp.so`, and `larksd` are native code and must be
 built separately for each architecture. Flutter assets may be identical, but
 they are still packaged with and validated against the corresponding native
 artifacts.
@@ -871,7 +871,7 @@ same-builder reproduction. Only a byte-identical result from infrastructure
 outside the maintainer's control is reported as independent reproduction.
 
 Flutter supports cross-building its Linux ARM64 engine from an x86-64 host,
-and Rust can target `aarch64-unknown-linux-gnu`. A complete Denial cross-build
+and Rust can target `aarch64-unknown-linux-gnu`. A complete Larks cross-build
 also needs an AArch64 sysroot and matching target development libraries for
 EGL, GBM, libinput, libseat, udev, libxkbcommon, and other Smithay
 dependencies. Cross-builds are useful for early CI, but native builders are
@@ -880,7 +880,7 @@ the preferred signed-release authority.
 Generic AArch64 packages target the baseline architecture and must not use
 `-mcpu=native` or a device-specific `--arm-tune`. Vendor kernels, Mesa forks,
 firmware, or device enablement belong in separate repositories or packages;
-they must not be hidden inside the generic Denial package.
+they must not be hidden inside the generic Larks package.
 
 For each package, validation must confirm that all ELF artifacts match
 `CARCH`. An x86-64 engine with an AArch64 `libapp.so`, or the reverse, must
@@ -979,27 +979,27 @@ This heavy pipeline runs rarely:
 2. tag the tested Flutter and Skia forks;
 3. update and review the immutable fork source lock;
 4. create the signed offline source closure;
-5. build `denial-flutter-engine` and `denial-flutter-toolchain` for every
+5. build `larks-flutter-engine` and `larks-flutter-toolchain` for every
    architecture in this promotion without network access;
 6. run static, unit, ABI, license, and reproducibility checks;
 7. run real-hardware rendering tests;
-8. rebuild Denial for the new generation on every architecture in this
+8. rebuild Larks for the new generation on every architecture in this
    promotion;
 9. verify dependency resolution in a staged repository;
 10. sign every package and source artifact;
 11. publish the entire compatible set atomically.
 
 An engine generation is never promoted alone when the currently published
-Denial package requires a different generation.
+Larks package requires a different generation.
 
-### Routine Denial release
+### Routine Larks release
 
 This is the normal, inexpensive path:
 
 1. create and sign a clean `vX.Y.Z` tag;
 2. verify that the tag alone supplies all package and runtime versions;
 3. use the already published matching Flutter toolchain;
-4. build `libapp.so` and `deniald` offline for each released architecture;
+4. build `libapp.so` and `larksd` offline for each released architecture;
 5. run tests, package checks, and available hardware smoke tests;
 6. build twice for reproducibility;
 7. sign the packages;
@@ -1018,13 +1018,13 @@ cross-architecture compatibility contract.
 ### Emergency release
 
 A security or ABI event may bypass the planned Flutter calendar, but not the
-release gates. Produce a new Flutter generation, rebuild Denial, and promote
+release gates. Produce a new Flutter generation, rebuild Larks, and promote
 the compatible set atomically. Never silently replace an already published
 `pkgver-pkgrel` file.
 
 ## Signing policy
 
-Use one dedicated OpenPGP identity for Denial releases. Its primary
+Use one dedicated OpenPGP identity for Larks releases. Its primary
 fingerprint remains the stable user-facing identity while signing subkeys can
 be renewed or revoked:
 
@@ -1047,7 +1047,7 @@ Equivalent manual package signing is:
 
 ```sh
 gpg --local-user "$KEY_FINGERPRINT" \
-  --detach-sign denial-0.2.0-1-x86_64.pkg.tar.zst
+  --detach-sign larks-0.2.0-1-x86_64.pkg.tar.zst
 ```
 
 Create and sign each architecture's database only after its package set is
@@ -1059,13 +1059,13 @@ repo-add \
   --key "$KEY_FINGERPRINT" \
   --include-sigs \
   --prevent-downgrade \
-  public/x86_64/denial.db.tar.zst \
-  'public/x86_64/denial-flutter-engine-1:0.2.1-1-x86_64.pkg.tar.zst' \
-  public/x86_64/denial-0.2.1-1-x86_64.pkg.tar.zst \
-  public/x86_64/denial-ui-development-0.2.1-1-x86_64.pkg.tar.zst
+  public/x86_64/larks.db.tar.zst \
+  'public/x86_64/larks-flutter-engine-1:0.2.1-1-x86_64.pkg.tar.zst' \
+  public/x86_64/larks-0.2.1-1-x86_64.pkg.tar.zst \
+  public/x86_64/larks-ui-development-0.2.1-1-x86_64.pkg.tar.zst
 ```
 
-Stage 2 adds `denial-flutter-toolchain` to the same compatible set.
+Stage 2 adds `larks-flutter-toolchain` to the same compatible set.
 
 When updating an existing database, also pass `--verify`. Matching `.sig`
 files beside packages allow `repo-add --include-sigs` to embed signatures in
@@ -1077,32 +1077,32 @@ The public-beta repository is one static HTTPS tree:
 
 ```text
 public/
-├── denial-repo-key.asc
+├── larks-repo-key.asc
 ├── install.sh
 ├── apt/
-│   ├── pool/main/d/denial/
+│   ├── pool/main/d/larks/
 │   └── dists/{trixie,noble}/
 ├── rpm/fedora/44/x86_64/
 │   ├── Packages/
 │   └── repodata/
 ├── downloads/x86_64/
 ├── x86_64/
-│   ├── denial.db
-│   ├── denial.db.sig
-│   ├── denial.db.tar.zst
-│   ├── denial.db.tar.zst.sig
-│   ├── denial.files
-│   ├── denial.files.sig
-│   ├── denial-flutter-engine-1:0.2.1-1-x86_64.pkg.tar.zst
-│   ├── denial-0.2.1-1-x86_64.pkg.tar.zst
-│   └── denial-ui-development-0.2.1-1-x86_64.pkg.tar.zst
+│   ├── larks.db
+│   ├── larks.db.sig
+│   ├── larks.db.tar.zst
+│   ├── larks.db.tar.zst.sig
+│   ├── larks.files
+│   ├── larks.files.sig
+│   ├── larks-flutter-engine-1:0.2.1-1-x86_64.pkg.tar.zst
+│   ├── larks-0.2.1-1-x86_64.pkg.tar.zst
+│   └── larks-ui-development-0.2.1-1-x86_64.pkg.tar.zst
 ```
 
 Every package also has a detached `.sig`. The abbreviated tree omits those
 repeated entries. The release job copies the repository-owned `install.sh`
 from the exact tagged source, requires its embedded fingerprint to match the
 active release key, and includes it in the signed `SHA256SUMS` manifest.
-`install.denialwm.org` serves that file through the project-controlled
+`install.larks.org` serves that file through the project-controlled
 Cloudflare route. Stage 2 adds the toolchain package; AArch64 adds a sibling
 directory only after its own build and hardware lane exists.
 
@@ -1125,10 +1125,10 @@ If atomic directory promotion is unavailable, upload immutable package files
 first and repository databases last. Clients must never observe a database
 that references a package which is not yet available.
 
-GitHub Pages is sufficient at Denial's initial scale. The source repository
+GitHub Pages is sufficient at Larks's initial scale. The source repository
 must be public before GitHub Free will serve it. Pages deployment
 archives cannot contain symbolic or hard links, while `repo-add` commonly
-creates aliases such as `denial.db` and `denial.files` as symlinks. Materialize
+creates aliases such as `larks.db` and `larks.files` as symlinks. Materialize
 these aliases and their signatures as ordinary files before creating the
 Pages artifact.
 
@@ -1143,15 +1143,15 @@ an independently published channel:
 
 ```sh
 curl -O https://denialwm.github.io/denial/denial-repo-key.asc
-gpg --show-keys --with-fingerprint denial-repo-key.asc
-sudo pacman-key --add denial-repo-key.asc
+gpg --show-keys --with-fingerprint larks-repo-key.asc
+sudo pacman-key --add larks-repo-key.asc
 sudo pacman-key --lsign-key AE4108FA5E91E26BE0EE331E0F5B3AD16E023091
 ```
 
 They then add:
 
 ```ini
-[denial]
+[larks]
 SigLevel = Required TrustedOnly
 Server = https://denialwm.github.io/denial/$arch
 ```
@@ -1159,32 +1159,32 @@ Server = https://denialwm.github.io/denial/$arch
 Installation and upgrades remain ordinary Pacman transactions:
 
 ```sh
-sudo pacman -Syu denial
+sudo pacman -Syu larks
 ```
 
 Pacman substitutes `$arch`; the public beta currently serves only `x86_64`.
 Do not instruct users to use `TrustAll`, `SigLevel = Optional`, or
 `SigLevel = Never`.
 
-A later `denial-keyring` bootstrap package may install the repository keyring,
+A later `larks-keyring` bootstrap package may install the repository keyring,
 trusted fingerprints, and revoked-key list. Its initial acquisition still
 requires independent fingerprint verification.
 
 ## Relationship to the AUR and official Arch
 
 The first-party repository is the primary release channel and is not blocked
-on official Arch adoption. Its package name is simply `denial`, because users
-receive an ordinary source-built binary package from Denial's signed
+on official Arch adoption. Its package name is simply `larks`, because users
+receive an ordinary source-built binary package from Larks's signed
 repository.
 
 If a GitHub runtime archive or equivalent prebuilt artifact is offered through
-the AUR, that recipe must be named `denial-bin`. A future AUR source recipe may
-use `denial` and depend on the source-built Flutter-generation packages, but
+the AUR, that recipe must be named `larks-bin`. A future AUR source recipe may
+use `larks` and depend on the source-built Flutter-generation packages, but
 it should be submitted only after the offline build is reliable for ordinary
 users.
 
 Official Arch currently targets x86-64. The first-party AArch64 package is
-therefore maintained by Denial or an Arch Linux ARM-compatible downstream; it
+therefore maintained by Larks or an Arch Linux ARM-compatible downstream; it
 is not a prerequisite for official Arch inclusion.
 
 Official adoption remains a maintainer and project-maturity decision, not a
@@ -1197,9 +1197,9 @@ less burdensome.
 The repository has not yet implemented the complete production design:
 
 - the complete source delta of the working prebuilt engine has been recovered,
-  including `DenialFlutterEngineScheduleFrameForExternalTextures`, separated
-  into logical commits, and published on the paired `denialwm/flutter` and
-  `denialwm/skia` branches; the exact commits are locked directly and their
+  including `LarksFlutterEngineScheduleFrameForExternalTextures`, separated
+  into logical commits, and published on the paired `larks/flutter` and
+  `larks/skia` branches; the exact commits are locked directly and their
   promoted engine passes the x86_64 source build, engine unit tests, and
   real-hardware validation;
 - the two Stage 1 PKGBUILDs are `x86_64`-only and package artifacts produced
@@ -1212,13 +1212,13 @@ The repository has not yet implemented the complete production design:
   `pkgrel=1`, and promotes the candidate's compiled payloads unchanged;
 - the project-level GPL-3.0-or-later grant now exists, while a generated
   third-party license inventory remains pending;
-- the prototype `denial` package retains production symbols with
+- the prototype `larks` package retains production symbols with
   `options=('!strip')`;
-- `tools/denial-pc` hardcodes the x64 Flutter target, bundle path, ICU path,
+- `tools/larks-pc` hardcodes the x64 Flutter target, bundle path, ICU path,
   and ignored local engine staging path;
 - the validated source-built engine still uses the legacy working-tree
   handoff under `prebuilt/flutter-engine/linux-x64-release/`;
-- there is no `denial-flutter` split package base;
+- there is no `larks-flutter` split package base;
 - there is no offline source-closure generator;
 - Cargo and Pub inputs are not yet exported as release closures;
 - the private disposable-key signing rehearsal passed;
@@ -1257,21 +1257,21 @@ Completed checkpoint, 2026-07-25: items 1 through 9 are complete. The
 published Flutter and Skia histories were reconstructed exactly, built through
 all 3,893 engine actions, matched the former bootstrap engine's complete
 dynamic export and ELF section tables, passed all 642 tests in the three
-complete engine suites, and ran cleanly in Denial on dual-output x86_64 GPU
+complete engine suites, and ran cleanly in Larks on dual-output x86_64 GPU
 hardware. The
 [validation report](../../flutter-engine/3.47.5/VALIDATION.md) records the
 evidence and explains the source-built library's 29 differing bytes.
 The [package validation report](VALIDATION.md) records the two-package build,
 exact generation dependency, artifact identity, Pacman install/upgrade/remove
-tests, and proof that a second Denial package release reused the unchanged
+tests, and proof that a second Larks package release reused the unchanged
 engine package. It also records the successful live login from `/usr/bin` and
-`/usr/lib/denial`. Signed generation tags remain a provenance-hardening step
+`/usr/lib/larks`. Signed generation tags remain a provenance-hardening step
 for the transition into Stage 2.
 
 It was implemented and validated in this order:
 
 1. Recover the complete engine delta from the known working local checkout,
-   historically `/mnt/exty/denial-flutter-engine-3.44.7`.
+   historically `/mnt/exty/larks-flutter-engine-3.44.7`.
 2. Separate that delta into reviewable commits on the paired Flutter and Skia
    forks, including the custom external-texture scheduling API and its
    export-list change.
@@ -1282,13 +1282,13 @@ It was implemented and validated in this order:
 5. Compare its symbols and behavior with the validated bootstrap reference;
    investigate any difference before using it as the prototype runtime.
 6. Build the Dart shell bundle with the pinned Flutter SDK and build
-   `deniald` from `compositor/Cargo.lock`.
-7. Create minimal x86_64 packages for `denial-flutter-engine` and `denial`.
+   `larksd` from `compositor/Cargo.lock`.
+7. Create minimal x86_64 packages for `larks-flutter-engine` and `larks`.
    Keep their file ownership and exact generation dependency compatible with
    the final model.
 8. Install both with `pacman -U` in a disposable test system and test session
    startup, Flutter rendering, Wayland clients, upgrade, and removal.
-9. Build a second Denial revision while reusing the same engine package, to
+9. Build a second Larks revision while reusing the same engine package, to
    prove that routine releases do not rebuild Flutter Engine.
 
 Stage 1 explicitly excludes:
@@ -1302,11 +1302,11 @@ Stage 1 explicitly excludes:
 Stage 1 passes when:
 
 - the exact locked fork commits contain every required engine source change;
-- the source-built engine provides all symbols Denial loads and renders the
+- the source-built engine provides all symbols Larks loads and renders the
   tested scene correctly;
 - no undocumented working-tree delta is needed;
 - the two packages install, run, upgrade, and uninstall locally;
-- a routine Denial rebuild consumes the existing engine package.
+- a routine Larks rebuild consumes the existing engine package.
 
 Every condition above passed on 2026-07-25. Stage 1 artifacts remain local
 prototype outputs and inherit all exclusions listed above.
@@ -1322,7 +1322,7 @@ user-facing release.
 Goal: make the validated x86-64 packages installable and updatable through
 ordinary Pacman while describing the owner-operated build boundary precisely.
 
-Denial 0.1.0 completed the initial publication path on 2026-07-26. The same
+Larks 0.1.0 completed the initial publication path on 2026-07-26. The same
 gates apply to every later release:
 
 1. review a clean release commit and its resource, attribution, documentation,
@@ -1351,11 +1351,11 @@ The workflow itself:
 - applies the same tag identity to the retained native payload and creates the
   Debian-family and Fedora wrappers without compiling or changing any
   candidate file other than the installed runtime-version metadata;
-- signs exactly one `denial`, one compatible `denial-flutter-engine`, and,
+- signs exactly one `larks`, one compatible `larks-flutter-engine`, and,
   beginning with 0.2.0, one optional version-matched
-  `denial-ui-development` in the Arch lane, plus the runtime/engine pair in
+  `larks-ui-development` in the Arch lane, plus the runtime/engine pair in
   each direct-download format;
-- creates and verifies signed `denial.db` and `denial.files` databases;
+- creates and verifies signed `larks.db` and `larks.files` databases;
 - creates and verifies trixie/noble APT indexes, signed Release metadata,
   Fedora 44 DNF metadata, and embedded RPM signatures;
 - materializes every Pages alias as a regular file;
@@ -1378,7 +1378,7 @@ Stage 1.5 explicitly does not claim:
 
 Stage 1.5 passes for each release when a fresh or existing x86-64 Arch system
 rejects altered content, accepts the published key and signed databases,
-installs or upgrades `denial`, and launches a working session. Denial 0.2.0 is
+installs or upgrades `larks`, and launches a working session. Larks 0.2.0 is
 also the first signed-upgrade and optional-development-package exercise. These
 are release integrity and usability claims, not independent source-to-binary
 proof.
@@ -1398,16 +1398,16 @@ Implement it in this order:
 4. Export or cache the exact locked Rust and Dart dependencies required by
    the build; eliminate floating resolution and undocumented ambient-cache
    dependencies.
-5. Create the `denial-flutter` split PKGBUILD that produces
-   `denial-flutter-engine` and `denial-flutter-toolchain`.
-6. Make the Denial PKGBUILD consume the matching toolchain and engine
+5. Create the `larks-flutter` split PKGBUILD that produces
+   `larks-flutter-engine` and `larks-flutter-toolchain`.
+6. Make the Larks PKGBUILD consume the matching toolchain and engine
    generations, with literal release versions and explicit source checksums.
 7. Build and test the packages in fresh clean chroots from empty caches.
    Network access may acquire declared sources, but compilation may not
    discover floating or undeclared inputs.
 8. Audit package ownership, direct runtime dependencies, licenses, debug
    information, ELF architecture, RPATH, and uninstall behavior.
-9. Exercise signed packages in a private `[denial-testing]` repository. A
+9. Exercise signed packages in a private `[larks-testing]` repository. A
    testing key is not the production release identity.
 
 Stage 2 passes when:
@@ -1456,7 +1456,7 @@ An architecture is ready for hardened-release status when:
   relationship recorded by the source lock;
 - engine, toolchain, app, bindings, and manifests share one generation;
 - its packages pass ELF and dependency checks;
-- real hardware renders the Denial scene and Wayland clients on that target;
+- real hardware renders the Larks scene and Wayland clients on that target;
 - two independent builds reproduce the published packages or have documented
   and understood differences;
 - package and database signatures verify from a fresh Pacman root;
@@ -1471,8 +1471,8 @@ smaller contract above.
 
 ## References
 
-- [Denial repository installation](INSTALL.md)
-- [Denial release-signing operations](SIGNING.md)
+- [Larks repository installation](INSTALL.md)
+- [Larks release-signing operations](SIGNING.md)
 - [Flutter source repository](https://github.com/flutter/flutter)
 - [Compiling the Flutter engine](https://github.com/flutter/flutter/blob/master/docs/engine/contributing/Compiling-the-engine.md)
 - [Flutter supported deployment platforms](https://docs.flutter.dev/reference/supported-platforms)

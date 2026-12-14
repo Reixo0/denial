@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:denial_sdk/plugin_selection.dart';
+import 'package:larks_sdk/plugin_selection.dart';
 
 import 'selection_draft.dart';
 
@@ -65,7 +65,7 @@ class ManagerController extends ChangeNotifier {
       connection.available &&
       compatibilityIssues.isEmpty;
 
-  /// Denial was updated and waits for the plugins it was running. Unsaved
+  /// Larks was updated and waits for the plugins it was running. Unsaved
   /// switch changes take precedence: applying them also brings plugins back.
   Map<String, Object?>? get pendingRebuild =>
       configured && !draft.dirty ? pluginRebuild(state) : null;

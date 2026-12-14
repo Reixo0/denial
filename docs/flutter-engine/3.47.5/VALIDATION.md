@@ -15,21 +15,21 @@ recorded below. Routine release builds still use only the release engine.
 - Skia fork: `5b495e3e15a59ee76af882d83316d351654c1e88`
 - Skia branch: `denial/3.47.5-r1`
 
-The Flutter fork contains 128 Denial commits directly on the 3.47.5 upstream
-commit, with no merge commits. The Skia fork contains three Denial commits
+The Flutter fork contains 128 Larks commits directly on the 3.47.5 upstream
+commit, with no merge commits. The Skia fork contains three Larks commits
 directly on its coupled upstream commit, also with no merge commits. Both exact
-fork tips were pushed and verified on their `denialwm` remotes before the
-Denial source lock advanced.
+fork tips were pushed and verified on their `larks` remotes before the
+Larks source lock advanced.
 
 ## Generated ABI and release artifact
 
 The official Flutter embedder bindings were regenerated and checked from the
-3.47.5 upstream header. Denial's private embedder extension remains typed
+3.47.5 upstream header. Larks's private embedder extension remains typed
 separately in `compositor/flutter-engine/src/lib.rs`.
 
 - Official embedder header SHA-256:
   `94122469b254a932394bb5bb5c625317426eefd6e23d4366e32372c70ac5be37`
-- Denial fork embedder header SHA-256:
+- Larks fork embedder header SHA-256:
   `1c6b72beb8d1ded1c0c111974210efd1ae4b7c09ac595a0865158ef6f76a54ed`
 - Generated Rust bindings SHA-256:
   `9a41a4c9032bac3a77afe0cac7e47eebff72cfa28a38c7ae5537fab75f625f81`
@@ -49,11 +49,11 @@ two portal tests without building a debug or profile engine.
 
 ## Hardware activation
 
-The release engine and rebuilt Denial bundle were deployed to the agent-managed
+The release engine and rebuilt Larks bundle were deployed to the agent-managed
 host `192.168.1.188` as artifact
 `718ccf2c2314f6ca-73c0cff61fba766a`. After restarting `greetd.service`, the new
-`deniald` and portal processes were active. Independent process-map and file
-hash checks confirmed that `deniald` mapped the deployed engine above and that
+`larksd` and portal processes were active. Independent process-map and file
+hash checks confirmed that `larksd` mapped the deployed engine above and that
 the compositor, shell, engine, and portal bytes matched the local artifacts.
 
 Visual inspection remains user-owned. On 2026-09-22 the user confirmed that the
@@ -71,7 +71,7 @@ unchanged. The source-lock SHA-256 is
 `d383e16d0338f2953c2545ad8ff5919a25e4f874442952770c08bd526484b2a2`.
 
 All three modes were built in one metadata refresh with
-`DENIAL_FLUTTER_ENGINE_DEVELOPMENT_MODES=1`. The checked-in arguments and
+`LARKS_FLUTTER_ENGINE_DEVELOPMENT_MODES=1`. The checked-in arguments and
 checksums identify these artifacts:
 
 | Mode | Engine SHA-256 |
@@ -81,7 +81,7 @@ checksums identify these artifacts:
 | Profile | `82569727237b13b6f2db06fc98db1cdb8f17fd6c30681c87d18652b23b7573fd` |
 
 Isolated Rust loader checks passed for every mode without starting a Flutter
-engine or opening a display. They verified the complete Flutter and Denial
+engine or opening a display. They verified the complete Flutter and Larks
 embedder ABI, the debug engine's JIT flag, and the release/profile engines'
 AOT flags and AOT-data loading. The four Rust embedder unit tests passed.
 These checks do not establish engine initialization or rendering behavior.

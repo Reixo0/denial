@@ -1,7 +1,7 @@
 <h1 align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/denial-dark.svg">
-    <img alt="Denial" src="assets/branding/denial.svg" width="768">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/larks-dark.svg">
+    <img alt="Larks" src="assets/branding/larks.svg" width="768">
   </picture>
 </h1>
 
@@ -11,7 +11,7 @@
   <a href="https://github.com/denialwm/denial/tags"><img alt="Latest tagged version" src="https://img.shields.io/github/v/tag/denialwm/denial?sort=semver&amp;style=flat-square&amp;label=version&amp;color=8b5cf6"></a>
   <a href="https://github.com/denialwm/denial/actions/workflows/branch-validation.yml?query=branch%3Amain"><img alt="Main branch build status" src="https://img.shields.io/github/actions/workflow/status/denialwm/denial/branch-validation.yml?branch=main&amp;style=flat-square&amp;label=build"></a>
   <a href="LICENSE"><img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=flat-square"></a>
-  <a href="https://sponsor.denialwm.org/en"><img alt="Sponsor Denial" src="https://img.shields.io/badge/%E2%99%A5-Sponsor-ea4aaa?style=flat-square"></a>
+  <a href="https://sponsor.denialwm.org/en"><img alt="Sponsor Larks" src="https://img.shields.io/badge/%E2%99%A5-Sponsor-ea4aaa?style=flat-square"></a>
 </p>
 
 <p align="center"><strong>English</strong> | <a href="README.zh-CN.md" lang="zh-CN">简体中文</a></p>
@@ -49,21 +49,21 @@ Hyprland and niri users are welcome. We won't tell.
 
 | Glass dashboard | Another mood |
 | --- | --- |
-| [![Denial desktop with a translucent dashboard and terminal visualizers](assets/screenshots/glass-dashboard.png)](assets/screenshots/glass-dashboard.png) | [![Denial desktop with a purple wallpaper, btop, app launcher, and audio visualizer](assets/screenshots/desktop-purple.png)](assets/screenshots/desktop-purple.png) |
+| [![Larks desktop with a translucent dashboard and terminal visualizers](assets/screenshots/glass-dashboard.png)](assets/screenshots/glass-dashboard.png) | [![Larks desktop with a purple wallpaper, btop, app launcher, and audio visualizer](assets/screenshots/desktop-purple.png)](assets/screenshots/desktop-purple.png) |
 | **Launcher, up close** | **Wuthering Waves, with company** |
 | [![Glass application launcher over the desktop wallpaper](assets/screenshots/glass-launcher.png)](assets/screenshots/glass-launcher.png) | [![Wuthering Waves running with floating lava lamp and audio visualizer terminals](assets/screenshots/wuthering-waves.png)](assets/screenshots/wuthering-waves.png) |
 
-## Support Denial
+## Support Larks
 
 There are easier hobbies than writing a compositor. Unfortunately, we like this one.
 
-If you like where Denial is going, help fund its development.
+If you like where Larks is going, help fund its development.
 
-**[Sponsor Denial](https://sponsor.denialwm.org/en)**
+**[Sponsor Larks](https://sponsor.denialwm.org/en)**
 
 ## Install
 
-Denial is in **public beta**. It runs on Linux. Someone got it running on
+Larks is in **public beta**. It runs on Linux. Someone got it running on
 StarryOS's [starry-kernel](https://github.com/rcore-os/tgoskits/tree/dev/os/StarryOS/kernel)
 too. Apparently one kernel wasn't enough.
 Linux builds support **x86-64 and ARM64**.
@@ -77,13 +77,13 @@ curl -fsSL https://install.denialwm.org | sh
 ```
 
 Setup shows its plan and asks for confirmation before using `sudo`. Once it
-finishes, install Denial with the command for your distribution:
+finishes, install Larks with the command for your distribution:
 
 | Distribution | Install |
 | --- | --- |
-| Arch Linux / CachyOS / Omarchy 4.0 | `sudo pacman -Syu denial` |
-| Debian 13 / Ubuntu 24.04 LTS | `sudo apt update && sudo apt install denial` |
-| Fedora 44 | `sudo dnf install denial` |
+| Arch Linux / CachyOS / Omarchy 4.0 | `sudo pacman -Syu larks` |
+| Debian 13 / Ubuntu 24.04 LTS | `sudo apt update && sudo apt install larks` |
+| Fedora 44 | `sudo dnf install larks` |
 
 Alpine Linux 3.24 has [signed APK downloads](docs/INSTALL.md#alpine-linux-324).
 NixOS has a [first-party source flake and module](packaging/nixos/README.md).
@@ -92,9 +92,9 @@ been tested, with no first-party binary yet. openSUSE Tumbleweed has a
 [native local RPM adapter](packaging/opensuse/README.md); publication is not
 connected yet.
 
-After installing, choose **Denial** from your display manager's session menu.
+After installing, choose **Larks** from your display manager's session menu.
 Plugin development and installation are provided separately by
-`denial-plugin-manager`; see the [step-by-step plugin guide](docs/PLUGIN_DEVELOPMENT.md).
+`larks-plugin-manager`; see the [step-by-step plugin guide](docs/PLUGIN_DEVELOPMENT.md).
 
 [Installation, updates, and removal](docs/INSTALL.md) ·
 [Session setup and renderer options](docs/SESSION_STARTUP.md)
@@ -106,18 +106,18 @@ change a widget, save, and watch your desktop update while your Wayland apps
 keep running. Try to remember what you were supposed to be working on.
 
 The Flutter 3.47.5 generation ships only the release engine. The optional
-`denial-ui-development` package is paused for this generation; its source
+`larks-ui-development` package is paused for this generation; its source
 tooling remains available for an explicitly requested future development
 engine refresh.
 
 When a compatible development package is published again, setup remains:
 
 ```sh
-denialctl ui setup
+larksctl ui setup
 ```
 
 Open the generated workspace's `dart_shell` directory in VSCodium for hot reload
-on save. If an edit goes wrong, `denialctl ui restore` gets you back to the
+on save. If an edit goes wrong, `larksctl ui restore` gets you back to the
 packaged shell, even when Settings can't open.
 
 [Live development guide](docs/UI_DEVELOPMENT.md) ·
@@ -131,9 +131,9 @@ and application windows together. Yes, that Flutter. It got promoted.
 [Explore the architecture](docs/architecture.md) ·
 [Build from source](docs/BUILDING.md)
 
-## Why Denial
+## Why Larks
 
-**Denial** is an English word. The name contains **Denia**, followed by one
+**Larks** is an English word. The name contains **Denia**, followed by one
 last letter.
 
 It is a quiet reference to Denia from *Wuthering Waves*. Her story never gives
@@ -143,12 +143,12 @@ shaped, and assigned a purpose that was not her own. She was meant to remain a
 vessel. Instead, by observing people and learning to live among them, she grew
 a heart and gained the ability to choose what she would become.
 
-Her story reflects Denial's central idea: what something was made to be does
+Her story reflects Larks's central idea: what something was made to be does
 not have to determine what it can become.
 
 ## Made through dialogue
 
-Denial was conceived, architected, directed, and tested by Doctor Logix, and
+Larks was conceived, architected, directed, and tested by Doctor Logix, and
 developed in continuous collaboration with AI models, mostly Sol 6.1 and
 Opus 5.5. Its initial implementation was generated through that dialogue.
 
@@ -160,7 +160,7 @@ Authorship is more than typing source code.
 
 ## Documentation
 
-[All guides](docs/README.md) · [Control and recovery](docs/DENIALCTL.md) ·
+[All guides](docs/README.md) · [Control and recovery](docs/LARKSCTL.md) ·
 [Screenshots and screen sharing](docs/SCREEN_CAPTURE.md)
 
 [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) ·
@@ -168,6 +168,10 @@ Authorship is more than typing source code.
 
 ## License
 
-Denial's original source code is licensed under
+Larks's original source code is licensed under
 [GPL-3.0-or-later](LICENSE). Bundled third-party components and media retain
 their own licenses and attribution notices.
+
+## Origin
+
+Larks started as a fork of [Denial](https://github.com/denialwm/denial) by Doctor Logix and is distributed under the same licence (GPL-3.0, see LICENSE).

@@ -1,0 +1,62 @@
+.TH LARKS-PORTAL 1 "August 2026" "Larks" "User Commands"
+.SH NAME
+larks-portal \- serve Larks's desktop portal backend
+.SH SYNOPSIS
+.B larks-portal
+.RB [ \-\-dialog\-bundle
+.IR DIR ]
+.SH DESCRIPTION
+.B larks-portal
+is the D-Bus-activated backend for
+.B org.freedesktop.impl.portal.Settings
+and
+.BR org.freedesktop.impl.portal.Access .
+For Settings, it publishes Larks's committed
+.B org.freedesktop.appearance/color-scheme
+preference and resolved
+.B org.freedesktop.appearance/accent-color
+to the XDG desktop portal frontend.
+.PP
+The process connects to
+.BR larksd (1)
+over a private same-user Unix seqpacket socket and receives a complete,
+revisioned appearance snapshot before claiming its D-Bus name. It does not
+read or write Larks's settings file. Stale snapshots are ignored and
+.B SettingChanged
+is emitted only when the public portal value changes.
+.PP
+For Access, it shows each permission question in Larks's dialog and returns
+the user's answer to the caller, which keeps it.
+.PP
+This program is an internal session component. It is normally started by user
+D-Bus activation or
+.BR larks-portal.service ;
+interactive invocation is not required.
+.SH OPTIONS
+.TP
+.BI \-\-dialog\-bundle " DIR"
+The native dialog bundle that Access requests start. The default is
+.IR /usr/lib/larks/polkit .
+.SH FILES
+.TP
+.I $XDG_RUNTIME_DIR/larks/portal.sock
+Mode-0600 private state channel owned by the compositor.
+.TP
+.I $XDG_STATE_HOME/larks/accent-color-v1
+Last resolved accent, atomically maintained by the portal IPC worker.
+.TP
+.I /usr/share/xdg-desktop-portal/portals/larks.portal
+Portal backend descriptor.
+.TP
+.I /usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.larks.service
+User D-Bus activation metadata.
+.TP
+.I /usr/lib/systemd/user/larks-portal.service
+Optional systemd user unit, bound to Larks's graphical-session target.
+.SH EXIT STATUS
+Zero indicates that the compositor ended the private connection normally.
+Connection, protocol, or D-Bus failures return nonzero.
+.SH SEE ALSO
+.BR larksd (1),
+.BR larks-session (1),
+.BR xdg-desktop-portal (1)

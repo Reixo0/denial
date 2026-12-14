@@ -81,7 +81,7 @@ impl Egl {
         if unsafe { eglBindAPI(0x30a0) } == 0 {
             return Err(last_error("select GLES"));
         }
-        // A separate upload context needs no window. Mesa/Denial already
+        // A separate upload context needs no window. Mesa/Larks already
         // provide this extension; fail clearly rather than silently use GTK.
         // SAFETY: the display is initialized; EGL owns the returned string.
         let extensions = unsafe { eglQueryString(egl.display(), 0x3055) };

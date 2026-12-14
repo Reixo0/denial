@@ -19,7 +19,7 @@ class IdentityProfile {
 
 const _maximumAvatarBytes = 4 * 1024 * 1024;
 final _accountName = RegExp(r'^[A-Za-z0-9._][A-Za-z0-9._-]*\$?$');
-final _denialAvatarName = RegExp(r'^avatar-[0-9]+-[0-9]+\.png$');
+final _larksAvatarName = RegExp(r'^avatar-[0-9]+-[0-9]+\.png$');
 
 Future<IdentityProfile> loadIdentityProfile(
   AgentIdentity identity,
@@ -34,7 +34,7 @@ Future<IdentityProfile> loadIdentityProfile(
   String? displayName;
   Uint8List? avatar;
   if (current) {
-    (displayName, avatar) = await _denialProfile(environment);
+    (displayName, avatar) = await _larksProfile(environment);
   }
   if (identity.uid == 0) displayName ??= 'Administrator';
   displayName ??= await _passwdRealName(name);
@@ -48,7 +48,7 @@ Future<IdentityProfile> loadIdentityProfile(
 
 /// The reference desktop's own profile, shown when the user authenticates as
 /// themselves. It is read-only here; Settings remains its only writer.
-Future<(String?, Uint8List?)> _denialProfile(
+Future<(String?, Uint8List?)> _larksProfile(
   Map<String, String> environment,
 ) async {
   final configured = environment['XDG_CONFIG_HOME'];
@@ -59,7 +59,7 @@ Future<(String?, Uint8List?)> _denialProfile(
       ? '$home/.config'
       : null;
   if (root == null) return (null, null);
-  final directory = '$root/denial/plugins/denial_desktop/profile';
+  final directory = '$root/larks/plugins/larks_desktop/profile';
   try {
     final document = File('$directory/profile.json');
     if (await document.length() > 65536) return (null, null);
@@ -71,7 +71,7 @@ Future<(String?, Uint8List?)> _denialProfile(
       name is String && name.trim().isNotEmpty && name.runes.length <= 200
           ? name.trim()
           : null,
-      avatar is String && _denialAvatarName.hasMatch(avatar)
+      avatar is String && _larksAvatarName.hasMatch(avatar)
           ? await _image('$directory/$avatar')
           : null,
     );

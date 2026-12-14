@@ -13,7 +13,7 @@ accents	!	¡
 fallback	que	de	y
 license	Apache-2.0 AND CC-BY-SA-4.0 AND CC-BY-4.0
 [credits]
-Spanish keyboard language pack for Denial.
+Spanish keyboard language pack for Larks.
 
 Word list: AOSP LatinIME dictionaries/es_wordlist.combined.gz, Copyright
 The Android Open Source Project, Apache License 2.0
@@ -26,7 +26,7 @@ Next words: counted from the Leipzig Corpora Collection, Spanish web
 corpus 2016 (1M sentences), CC BY 4.0
 (https://creativecommons.org/licenses/by/4.0/). D. Goldhahn, T. Eckart,
 U. Quasthoff: Building Large Monolingual Dictionaries at the Leipzig
-Corpora Collection: From 100 to 200 Languages. LREC 2012. Denial keeps
+Corpora Collection: From 100 to 200 Languages. LREC 2012. Larks keeps
 only word pairs and their order, not the sentences.
 
 Sources:

@@ -2,7 +2,7 @@
 
 ## Rule
 
-Denial coordinates remain logical. Output scale only converts logical pixels to
+Larks coordinates remain logical. Output scale only converts logical pixels to
 physical pixels. We must never enlarge the finished desktop or Flutter image.
 
 `OutputSpec.scale_120` stays the source of truth. The shared atlas uses the
@@ -41,7 +41,7 @@ This requires no Dart transform and no scaling of Flutter's finished image.
 
 Fractional-aware clients will render at the requested scale. Older clients will
 receive Smithay's existing integer ceiling through `wl_output` (2x for a 1.5x
-output), then Denial will downsample their larger buffer. We should not upscale a
+output), then Larks will downsample their larger buffer. We should not upscale a
 1x client buffer as the default policy.
 
 ## X11 applications
@@ -52,7 +52,7 @@ X11 window. Use one stable session-wide Xwayland scale:
 - Choose the ceiling of the largest output scale.
 - Set Smithay's Xwayland `CompositorClientState` client scale before starting
   the X window manager. This maps the larger X11 buffer coordinates back to
-  Denial's logical coordinates.
+  Larks's logical coordinates.
 - Start Xwayland with matching DPI (`96 * xwayland_scale`).
 - Publish matching `Xft/DPI` through XSettings when the X window manager starts.
 - On a runtime topology-scale change, update the client scale and XSettings as
@@ -61,7 +61,7 @@ X11 window. Use one stable session-wide Xwayland scale:
 For 1.5x this asks X11 applications to render at 2x and downsamples to 1.5x. It
 costs buffer memory but remains sharp and gives DPI-aware applications normal
 logical sizing. Applications that ignore all X11 DPI hints cannot be fixed
-without either appearing small or being blurred; Denial should not silently
+without either appearing small or being blurred; Larks should not silently
 choose blur for every X11 application.
 
 ## Initial implementation

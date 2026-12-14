@@ -1,20 +1,20 @@
-import 'package:denial_desktop/src/desktop/desktop_workspace.dart';
-import 'package:denial_flutter_sdk/models.dart';
-import 'package:denial_flutter_sdk/settings.dart';
+import 'package:larks_desktop/src/desktop/desktop_workspace.dart';
+import 'package:larks_flutter_sdk/models.dart';
+import 'package:larks_flutter_sdk/settings.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-DenialWindow nativeWindow({
+LarksWindow nativeWindow({
   required String objectKind,
   required Rect geometry,
   required bool fullscreen,
   int objectId = 7,
   int? transientParentObjectId,
   bool maximized = false,
-  DenialWindowContentKind contentKind = DenialWindowContentKind.surfaceTree,
+  LarksWindowContentKind contentKind = LarksWindowContentKind.surfaceTree,
 }) {
-  return DenialWindow(
+  return LarksWindow(
     objectId: objectId,
     objectKind: objectKind,
     surfaceId: objectId + 10,
@@ -67,14 +67,14 @@ void main() {
     expect(
       workspace.applyNativePlacement(
         window.objectId,
-        DenialWindowPlacementEvent(
+        LarksWindowPlacementEvent(
           sequence: 2,
           windowId: window.windowId,
           contentRect: const Rect.fromLTWH(100, 80, 1000, 750),
           monitorId: 1,
           workspaceId: 1,
-          phase: DenialWindowPlacementPhase.update,
-          change: DenialWindowPlacementChange.resize,
+          phase: LarksWindowPlacementPhase.update,
+          change: LarksWindowPlacementChange.resize,
         ),
       ),
       isTrue,
@@ -106,7 +106,7 @@ void main() {
         );
 
         workspace.syncWindows(
-          <DenialWindow>[fullscreen],
+          <LarksWindow>[fullscreen],
           viewSize,
           1,
           snapshotSequence: 10,
@@ -115,7 +115,7 @@ void main() {
         expect(
           workspace.applyFlutterOwnedWindowAction(
             fullscreen,
-            DenialWindowAction.restore,
+            LarksWindowAction.restore,
             maximizeBounds: fullscreenGeometry,
             fullscreenBounds: fullscreenGeometry,
           ),
@@ -128,7 +128,7 @@ void main() {
 
         const tileGeometry = Rect.fromLTWH(10, 30, 900, 1000);
         workspace.syncWindows(
-          <DenialWindow>[
+          <LarksWindow>[
             nativeWindow(
               objectKind: objectKind,
               geometry: tileGeometry,
@@ -155,12 +155,12 @@ void main() {
     final workspace = container.read(desktopWorkspaceProvider.notifier);
 
     workspace.syncWindows(
-      <DenialWindow>[
+      <LarksWindow>[
         nativeWindow(
           objectKind: 'x11',
           geometry: const Rect.fromLTWH(240, 180, 320, 72),
           fullscreen: false,
-          contentKind: DenialWindowContentKind.popupSurface,
+          contentKind: LarksWindowContentKind.popupSurface,
         ),
       ],
       const Size(1920, 1080),
@@ -197,7 +197,7 @@ void main() {
     );
 
     workspace.syncWindows(
-      <DenialWindow>[parent, dialog, unrelated],
+      <LarksWindow>[parent, dialog, unrelated],
       viewSize,
       1,
       snapshotSequence: 13,
@@ -230,7 +230,7 @@ void main() {
     );
 
     workspace.syncWindows(
-      <DenialWindow>[maximized],
+      <LarksWindow>[maximized],
       viewSize,
       1,
       snapshotSequence: 20,
@@ -249,14 +249,14 @@ void main() {
     expect(
       workspace.applyNativePlacement(
         7,
-        const DenialWindowPlacementEvent(
+        const LarksWindowPlacementEvent(
           sequence: 21,
           windowId: 27,
           contentRect: scrolledContent,
           monitorId: 1,
           workspaceId: 1,
-          phase: DenialWindowPlacementPhase.update,
-          change: DenialWindowPlacementChange.move,
+          phase: LarksWindowPlacementPhase.update,
+          change: LarksWindowPlacementChange.move,
         ),
       ),
       isTrue,
@@ -276,7 +276,7 @@ void main() {
     const geometry = Rect.fromLTWH(8, 40, 1904, 1032);
 
     workspace.syncWindows(
-      <DenialWindow>[
+      <LarksWindow>[
         nativeWindow(
           objectKind: 'xdg',
           geometry: geometry,
@@ -302,7 +302,7 @@ void main() {
     const content = Rect.fromLTWH(9, 41, 1902, 1030);
 
     workspace.syncWindows(
-      <DenialWindow>[
+      <LarksWindow>[
         nativeWindow(
           objectKind: 'xdg',
           geometry: content,
@@ -339,7 +339,7 @@ void main() {
       // A replacement Dart isolate can receive the scene snapshot before the
       // persisted tiling setting. Its initial default is stacking.
       workspace.syncWindows(
-        <DenialWindow>[window],
+        <LarksWindow>[window],
         const Size(1920, 1080),
         1,
         snapshotSequence: 27,
@@ -352,7 +352,7 @@ void main() {
       // Loading settings does not produce another native scene revision. The
       // same snapshot must still be reinterpreted with managed-layout framing.
       workspace.syncWindows(
-        <DenialWindow>[window],
+        <LarksWindow>[window],
         const Size(1920, 1080),
         1,
         snapshotSequence: 27,
@@ -377,11 +377,11 @@ void main() {
       objectKind: 'flutter',
       geometry: normal,
       fullscreen: false,
-      contentKind: DenialWindowContentKind.localFlutter,
+      contentKind: LarksWindowContentKind.localFlutter,
     );
 
     workspace.syncWindows(
-      <DenialWindow>[window],
+      <LarksWindow>[window],
       viewSize,
       1,
       snapshotSequence: 27,
@@ -392,14 +392,14 @@ void main() {
         .frame;
     workspace.applyFlutterOwnedWindowAction(
       window,
-      DenialWindowAction.toggleMaximize,
+      LarksWindowAction.toggleMaximize,
       maximizeBounds: maximized,
       fullscreenBounds: fullscreen,
     );
     expect(
       workspace.applyFlutterOwnedWindowAction(
         window,
-        DenialWindowAction.toggleFullscreen,
+        LarksWindowAction.toggleFullscreen,
         maximizeBounds: maximized,
         fullscreenBounds: fullscreen,
       ),
@@ -407,7 +407,7 @@ void main() {
     );
     workspace.applyFlutterOwnedWindowAction(
       window,
-      DenialWindowAction.toggleMaximize,
+      LarksWindowAction.toggleMaximize,
       maximizeBounds: maximized,
       fullscreenBounds: fullscreen,
     );
@@ -420,7 +420,7 @@ void main() {
 
     workspace.applyFlutterOwnedWindowAction(
       window,
-      DenialWindowAction.toggleMaximize,
+      LarksWindowAction.toggleMaximize,
       maximizeBounds: maximized,
       fullscreenBounds: fullscreen,
     );
@@ -438,7 +438,7 @@ void main() {
     const initial = Rect.fromLTWH(100, 50, 600, 500);
 
     workspace.syncWindows(
-      <DenialWindow>[
+      <LarksWindow>[
         nativeWindow(objectKind: 'xdg', geometry: initial, fullscreen: false),
       ],
       viewSize,
@@ -447,33 +447,33 @@ void main() {
       windowLayout: DesktopWindowLayout.scrolling,
     );
 
-    for (final event in const <DenialWindowPlacementEvent>[
-      DenialWindowPlacementEvent(
+    for (final event in const <LarksWindowPlacementEvent>[
+      LarksWindowPlacementEvent(
         sequence: 31,
         windowId: 27,
         contentRect: Rect.fromLTWH(2000, 50, 700, 500),
         monitorId: 1,
         workspaceId: 1,
-        phase: DenialWindowPlacementPhase.begin,
-        change: DenialWindowPlacementChange.resize,
+        phase: LarksWindowPlacementPhase.begin,
+        change: LarksWindowPlacementChange.resize,
       ),
-      DenialWindowPlacementEvent(
+      LarksWindowPlacementEvent(
         sequence: 32,
         windowId: 27,
         contentRect: Rect.fromLTWH(2000, 50, 750, 500),
         monitorId: 1,
         workspaceId: 1,
-        phase: DenialWindowPlacementPhase.update,
-        change: DenialWindowPlacementChange.resize,
+        phase: LarksWindowPlacementPhase.update,
+        change: LarksWindowPlacementChange.resize,
       ),
-      DenialWindowPlacementEvent(
+      LarksWindowPlacementEvent(
         sequence: 33,
         windowId: 27,
         contentRect: Rect.fromLTWH(2050, 50, 750, 500),
         monitorId: 1,
         workspaceId: 1,
-        phase: DenialWindowPlacementPhase.update,
-        change: DenialWindowPlacementChange.move,
+        phase: LarksWindowPlacementPhase.update,
+        change: LarksWindowPlacementChange.move,
       ),
     ]) {
       expect(workspace.applyNativePlacement(7, event), isTrue);
@@ -486,14 +486,14 @@ void main() {
     expect(
       workspace.applyNativePlacement(
         7,
-        const DenialWindowPlacementEvent(
+        const LarksWindowPlacementEvent(
           sequence: 34,
           windowId: 27,
           contentRect: Rect.fromLTWH(2100, 50, 750, 500),
           monitorId: 1,
           workspaceId: 1,
-          phase: DenialWindowPlacementPhase.begin,
-          change: DenialWindowPlacementChange.move,
+          phase: LarksWindowPlacementPhase.begin,
+          change: LarksWindowPlacementChange.move,
         ),
       ),
       isTrue,
@@ -506,14 +506,14 @@ void main() {
     expect(
       workspace.applyNativePlacement(
         7,
-        const DenialWindowPlacementEvent(
+        const LarksWindowPlacementEvent(
           sequence: 35,
           windowId: 27,
           contentRect: Rect.fromLTWH(2150, 50, 750, 500),
           monitorId: 1,
           workspaceId: 1,
-          phase: DenialWindowPlacementPhase.end,
-          change: DenialWindowPlacementChange.move,
+          phase: LarksWindowPlacementPhase.end,
+          change: LarksWindowPlacementChange.move,
         ),
       ),
       isTrue,

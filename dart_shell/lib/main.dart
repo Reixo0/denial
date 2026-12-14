@@ -1,12 +1,12 @@
-import 'package:denial_clock/denial_clock.dart';
-import 'package:denial_desktop/denial_desktop.dart';
-import 'package:denial_flutter_sdk/shell.dart';
-import 'package:denial_launcher/denial_launcher.dart';
-import 'package:denial_pets/denial_pets.dart';
-import 'package:denial_top_bar/denial_top_bar.dart';
+import 'package:larks_clock/larks_clock.dart';
+import 'package:larks_desktop/larks_desktop.dart';
+import 'package:larks_flutter_sdk/shell.dart';
+import 'package:larks_launcher/larks_launcher.dart';
+import 'package:larks_pets/larks_pets.dart';
+import 'package:larks_top_bar/larks_top_bar.dart';
 
 Future<void> main() async {
-  await runDenialShell(
+  await runLarksShell(
     shell: const ReferenceDesktop(
       surfaces: [TopBarPlugin(), DesktopClockPlugin()],
       workArea: TopBarWorkArea(),

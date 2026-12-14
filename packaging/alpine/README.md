@@ -1,8 +1,8 @@
 # Alpine Linux package adapter
 
-Alpine 3.24 is runtime-tested on x86-64. Denial's release pipeline publishes
-the `denial` and `denial-flutter-engine` APKs, plus the optional
-`denial-plugin-manager` APK, as direct GitHub Release
+Alpine 3.24 is runtime-tested on x86-64. Larks's release pipeline publishes
+the `larks` and `larks-flutter-engine` APKs, plus the optional
+`larks-plugin-manager` APK, as direct GitHub Release
 downloads with adjacent OpenPGP signatures. A native RSA-signed APK repository
 is not published yet. This adapter consumes the same staged glibc payload as
 the Debian and Fedora adapters and makes the Alpine-specific musl compatibility
@@ -11,28 +11,28 @@ boundary explicit.
 The supported entry point is:
 
 ```sh
-tools/denial-pc alpine-package
+tools/larks-pc alpine-package
 ```
 
-On the CachyOS Actions runner, `tools/package-denial-apk` verifies the pinned
+On the CachyOS Actions runner, `tools/package-larks-apk` verifies the pinned
 Alpine 3.24.1 minirootfs checksum, enters it through rootless Bubblewrap,
 installs the declared build tools, and runs `abuild` with networking disabled
 during package assembly. The adapter:
 
-- uses Alpine's `gcompat` only for the Denial process and its Flutter engine;
+- uses Alpine's `gcompat` only for the Larks process and its Flutter engine;
 - packages a resolver-symbol bridge for Flutter and a Dart thread-stack
-  compatibility constructor, both loaded through `deniald`'s ELF metadata
+  compatibility constructor, both loaded through `larksd`'s ELF metadata
   rather than inherited `LD_PRELOAD` state;
 - installs and enables a one-shot OpenRC runtime-directory service without
   restarting the active session, plus a standalone user-D-Bus wrapper whose
-  polkit agent waits for Denial's Wayland socket before starting; and
+  polkit agent waits for Larks's Wayland socket before starting; and
 - declares `font-noto`, `font-noto-cjk`, and `font-noto-emoji` as hard runtime
   dependencies.
 
-The font dependencies are intentional.  Denial ships JetBrains Mono for its
+The font dependencies are intentional.  Larks ships JetBrains Mono for its
 specialized system-bar typography, but ordinary shell text comes from
 Fontconfig.  Alpine's minimal installation has no default system font and APK
-has no weak `Recommends` tier.  Installing the eventual `denial` APK must
+has no weak `Recommends` tier.  Installing the eventual `larks` APK must
 therefore install Latin, Simplified Chinese, and emoji coverage in the same
 transaction; users must not need a separate font command or an ad-hoc font
 download.
@@ -50,5 +50,5 @@ matrix are recorded in [VALIDATION.md](VALIDATION.md).
 Alpine splits Kitty's display backends out of its base package.  Installing
 `kitty` alone exposes its desktop entry but cannot open a window; use
 `kitty-wayland` when selecting Kitty as a native Wayland validation client.
-Kitty is not a Denial runtime dependency, so the compositor package does not
+Kitty is not a Larks runtime dependency, so the compositor package does not
 install a terminal emulator or choose one for the user.

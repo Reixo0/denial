@@ -1,0 +1,1327 @@
+//! External-texture ownership, caching, sampling, and producer arbitration.
+
+use super::*;
+
+#[path = "handler.rs"]
+mod handler;
+
+#[path = "mapped_shm.rs"]
+mod mapped_shm;
+#[path = "native_window_pool.rs"]
+mod native_window_pool;
+use mapped_shm::{MappedShmPool, MappedShmStorage, PendingMappedShm};
+use native_window_pool::NativeWindowStorage;
+
+pub(in crate::flutter_runtime) use handler::FlutterGlHandler;
+
+#[derive(Debug, Default)]
+pub(in crate::flutter_runtime) struct ExternalTextureResourceBudget {
+    live: AtomicUsize,
+}
+
+impl ExternalTextureResourceBudget {
+    pub(in crate::flutter_runtime) fn try_acquire(
+        self: &Arc<Self>,
+    ) -> Option<ExternalTextureResourcePermit> {
+        self.live
+            // This counter bounds ownership but publishes no binding data;
+            // Arc and the surrounding mutexes provide that synchronization.
+            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |live| {
+                (live < MAX_LIVE_EXTERNAL_TEXTURE_RESOURCES).then_some(live + 1)
+            })
+            .ok()?;
+        Some(ExternalTextureResourcePermit {
+            budget: Arc::clone(self),
+        })
+    }
+}
+
+pub(in crate::flutter_runtime) struct ExternalTextureResourcePermit {
+    budget: Arc<ExternalTextureResourceBudget>,
+}
+
+impl Drop for ExternalTextureResourcePermit {
+    fn drop(&mut self) {
+        let previous = self.budget.live.fetch_sub(1, Ordering::Relaxed);
+        debug_assert!(previous != 0, "external texture resource budget underflow");
+    }
+}
+
+pub(in crate::flutter_runtime) struct ExternalTextureBinding {
+    // The dma-buf file descriptors must remain live for the EGLImage lifetime.
+    pub(in crate::flutter_runtime) dmabuf_image: Option<(Dmabuf, usize)>,
+    pub(in crate::flutter_runtime) texture: u32,
+    /// A YUV source's interleaved chroma plane; `texture` then holds luma.
+    pub(in crate::flutter_runtime) chroma: Option<ChromaPlane>,
+    // Cached EGL imports also pin compositor-owned mapped backing storage.
+    pub(in crate::flutter_runtime) _owned_shm: Option<ShmTextureFrame>,
+    _owned_native: Option<Arc<NativeWindowStorage>>,
+    pub(in crate::flutter_runtime) _resource_permit: ExternalTextureResourcePermit,
+}
+
+/// The second plane of an NV12/NV21 source, sampled as two-channel texels.
+pub(in crate::flutter_runtime) struct ChromaPlane {
+    pub(in crate::flutter_runtime) image: usize,
+    pub(in crate::flutter_runtime) texture: u32,
+    /// The chroma view's descriptors stay open while its EGLImage lives.
+    pub(in crate::flutter_runtime) _dmabuf: Dmabuf,
+    /// NV21 stores V before U.
+    pub(in crate::flutter_runtime) swapped: bool,
+}
+
+pub(in crate::flutter_runtime) struct RetiredExternalBindingQueue {
+    pub(in crate::flutter_runtime) bindings: Mutex<Vec<ExternalTextureBinding>>,
+    pub(in crate::flutter_runtime) pending: AtomicBool,
+}
+
+impl RetiredExternalBindingQueue {
+    pub(in crate::flutter_runtime) fn new() -> Self {
+        Self {
+            bindings: Mutex::new(Vec::new()),
+            pending: AtomicBool::new(false),
+        }
+    }
+
+    fn push(&self, binding: ExternalTextureBinding) {
+        lock(&self.bindings).push(binding);
+        // Queue contents are published by the mutex; this is only a fast-path
+        // hint for avoiding its acquisition.
+        self.pending.store(true, Ordering::Relaxed);
+    }
+}
+
+pub(in crate::flutter_runtime) struct CachedTextureBinding {
+    pub(in crate::flutter_runtime) binding: Option<ExternalTextureBinding>,
+    pub(in crate::flutter_runtime) retirements: Arc<RetiredExternalBindingQueue>,
+}
+
+impl CachedTextureBinding {
+    fn texture(&self) -> u32 {
+        self.binding.as_ref().map_or(0, |binding| binding.texture)
+    }
+
+    /// The chroma texture of a YUV source and whether it holds V before U.
+    fn chroma(&self) -> Option<(u32, bool)> {
+        let chroma = self.binding.as_ref()?.chroma.as_ref()?;
+        Some((chroma.texture, chroma.swapped))
+    }
+}
+
+impl Drop for CachedTextureBinding {
+    fn drop(&mut self) {
+        if let Some(binding) = self.binding.take() {
+            self.retirements.push(binding);
+        }
+    }
+}
+
+pub(in crate::flutter_runtime) enum ExternalTextureLeaseResource {
+    Dmabuf {
+        // The cached EGLImage/texture can outlive an individual Flutter frame,
+        // but the producer buffer guard must not: releasing this lease is what
+        // eventually permits the producer to recycle its allocation.
+        _binding: Arc<CachedTextureBinding>,
+        _buffer_guard: Option<ExternalBufferGuard>,
+        _resource_permit: ExternalTextureResourcePermit,
+    },
+    Shm {
+        _binding: Arc<CachedTextureBinding>,
+        _resource_permit: ExternalTextureResourcePermit,
+    },
+    /// An app look's copy of the source, which stays leased beside it.
+    Graded {
+        _source: Box<ExternalTextureLeaseResource>,
+        _graded: Arc<CachedTextureBinding>,
+    },
+}
+
+impl ExternalTextureLeaseResource {
+    fn binding(&self) -> Arc<CachedTextureBinding> {
+        match self {
+            Self::Dmabuf { _binding, .. } | Self::Shm { _binding, .. } => Arc::clone(_binding),
+            Self::Graded { _graded, .. } => Arc::clone(_graded),
+        }
+    }
+
+    fn take_buffer_guard(&mut self) -> Option<ExternalBufferGuard> {
+        match self {
+            Self::Dmabuf { _buffer_guard, .. } => _buffer_guard.take(),
+            Self::Shm { .. } => None,
+            Self::Graded { _source, .. } => _source.take_buffer_guard(),
+        }
+    }
+}
+
+struct PreparedExternalTexture {
+    texture_id: i64,
+    source_generation: u64,
+    feedback: Option<crate::surface_feedback::SurfaceFeedback>,
+    color: Option<Arc<crate::color_space::SurfaceColor>>,
+    width: usize,
+    height: usize,
+    name: u32,
+    resource: ExternalTextureLeaseResource,
+    sampled_buffer: Option<ExternalBufferGuard>,
+    native_samples: Vec<handler::native_client::NativeInputSample>,
+}
+
+type ExternalTextureLeasePool = Mutex<Vec<Box<ExternalTextureLease>>>;
+
+/// The producer buffer of one engine image. The handler takes it back when
+/// the texture is unregistered instead of waiting for the engine to retire
+/// the image, which Impeller GLES does only when a later frame is rendered.
+pub(in crate::flutter_runtime) type LeasedBuffer = Mutex<Option<SampledBufferHold>>;
+
+pub(in crate::flutter_runtime) struct ExternalTextureLease {
+    pub(in crate::flutter_runtime) resource: Option<ExternalTextureLeaseResource>,
+    buffer: Option<Arc<LeasedBuffer>>,
+    pub(in crate::flutter_runtime) pool: Weak<ExternalTextureLeasePool>,
+}
+
+impl ExternalTextureLease {
+    fn retire(mut lease: Box<Self>) {
+        // Release buffer guards and resource permits before making this token
+        // reusable. Cached GL bindings remain alive through their cache Arc.
+        drop(lease.resource.take());
+        drop(lease.buffer.take());
+        let Some(pool) = lease.pool.upgrade() else {
+            return;
+        };
+        let mut available = lock(&pool);
+        if available.len() < MAX_CACHED_EXTERNAL_TEXTURE_LEASES {
+            available.push(lease);
+        }
+    }
+}
+
+struct RecencyEntry<K, V> {
+    key: K,
+    value: V,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(in crate::flutter_runtime) struct RecencyCacheStats {
+    pub(in crate::flutter_runtime) hits: u64,
+    pub(in crate::flutter_runtime) misses: u64,
+    pub(in crate::flutter_runtime) capacity_evictions: u64,
+    pub(in crate::flutter_runtime) explicit_removals: u64,
+}
+
+/// Tiny bounded LRU used on the raster path. The ring is deliberate: Flutter
+/// normally visits external textures in the same order every frame, making
+/// each oldest-to-newest rotation O(1), while the bounded linear lookup keeps
+/// dma-buf identity as Smithay's Arc identity without a second hash-key model.
+pub(in crate::flutter_runtime) struct RecencyCache<K, V> {
+    entries: VecDeque<RecencyEntry<K, V>>,
+    capacity: usize,
+    stats: RecencyCacheStats,
+}
+
+impl<K: Eq, V: Clone> RecencyCache<K, V> {
+    pub(in crate::flutter_runtime) fn new(capacity: usize) -> Self {
+        assert!(capacity > 0, "recency cache capacity must be positive");
+        Self {
+            entries: VecDeque::with_capacity(capacity),
+            capacity,
+            stats: RecencyCacheStats::default(),
+        }
+    }
+
+    pub(in crate::flutter_runtime) fn get_by(
+        &mut self,
+        mut matches: impl FnMut(&K) -> bool,
+    ) -> Option<V> {
+        let Some(index) = self.entries.iter().position(|entry| matches(&entry.key)) else {
+            if cfg!(test) {
+                self.stats.misses = self.stats.misses.saturating_add(1);
+            }
+            return None;
+        };
+        if cfg!(test) {
+            self.stats.hits = self.stats.hits.saturating_add(1);
+        }
+        let entry = self
+            .entries
+            .remove(index)
+            .expect("located recency entry disappeared");
+        let value = entry.value.clone();
+        // Entries are stored oldest-to-newest, avoiding a wrapping/saturating
+        // logical clock entirely.
+        self.entries.push_back(entry);
+        Some(value)
+    }
+
+    pub(in crate::flutter_runtime) fn insert(&mut self, key: K, value: V) -> Option<V> {
+        if let Some(index) = self.entries.iter().position(|entry| entry.key == key) {
+            let mut entry = self
+                .entries
+                .remove(index)
+                .expect("located recency entry disappeared");
+            let previous = mem::replace(&mut entry.value, value);
+            self.entries.push_back(entry);
+            return Some(previous);
+        }
+        self.entries.push_back(RecencyEntry { key, value });
+        if self.entries.len() <= self.capacity {
+            return None;
+        }
+        if cfg!(test) {
+            self.stats.capacity_evictions = self.stats.capacity_evictions.saturating_add(1);
+        }
+        Some(
+            self.entries
+                .pop_front()
+                .expect("over-capacity recency cache is non-empty")
+                .value,
+        )
+    }
+
+    /// Retain the most recently used matching entries without changing the
+    /// global capacity or evicting another owner's current source.
+    pub(in crate::flutter_runtime) fn trim_matching_to(
+        &mut self,
+        capacity: usize,
+        matches: impl Fn(&K) -> bool,
+    ) -> Vec<V> {
+        assert!(capacity > 0, "matching cache capacity must be positive");
+        let mut excess = self
+            .entries
+            .iter()
+            .filter(|entry| matches(&entry.key))
+            .count()
+            .saturating_sub(capacity);
+        self.remove_where(|key| {
+            if excess != 0 && matches(key) {
+                excess -= 1;
+                true
+            } else {
+                false
+            }
+        })
+    }
+
+    pub(in crate::flutter_runtime) fn remove_where(
+        &mut self,
+        mut predicate: impl FnMut(&K) -> bool,
+    ) -> Vec<V> {
+        let mut removed = Vec::new();
+        let mut index = 0;
+        while index < self.entries.len() {
+            if predicate(&self.entries[index].key) {
+                removed.push(
+                    self.entries
+                        .remove(index)
+                        .expect("indexed recency entry disappeared")
+                        .value,
+                );
+            } else {
+                index += 1;
+            }
+        }
+        if cfg!(test) {
+            self.stats.explicit_removals = self
+                .stats
+                .explicit_removals
+                .saturating_add(u64::try_from(removed.len()).unwrap_or(u64::MAX));
+        }
+        removed
+    }
+
+    pub(in crate::flutter_runtime) fn drain(&mut self) -> Vec<V> {
+        self.entries.drain(..).map(|entry| entry.value).collect()
+    }
+}
+
+/// Independent bounded buffer rings keyed by Flutter external-texture ID.
+///
+/// A single global LRU becomes a complete miss stream when several clients'
+/// rotating DMA-BUF pools collectively exceed its capacity: Flutter visits
+/// the textures in a stable order, so each miss evicts the buffer needed by a
+/// later texture in the same frame. Partitioning keeps one busy client from
+/// evicting every other client's reusable EGLImages. The compositor-wide
+/// `ExternalTextureResourceBudget` remains the hard ownership bound.
+pub(in crate::flutter_runtime) struct PartitionedRecencyCache<O, K, V> {
+    partitions: HashMap<O, RecencyCache<K, V>>,
+    capacity_per_partition: usize,
+}
+
+impl<O: Eq + Hash, K: Eq, V: Clone> PartitionedRecencyCache<O, K, V> {
+    pub(in crate::flutter_runtime) fn new(capacity_per_partition: usize) -> Self {
+        assert!(
+            capacity_per_partition > 0,
+            "partitioned recency cache capacity must be positive"
+        );
+        Self {
+            partitions: HashMap::new(),
+            capacity_per_partition,
+        }
+    }
+
+    pub(in crate::flutter_runtime) fn get_by(
+        &mut self,
+        owner: &O,
+        matches: impl FnMut(&K) -> bool,
+    ) -> Option<V> {
+        self.partitions.get_mut(owner)?.get_by(matches)
+    }
+
+    pub(in crate::flutter_runtime) fn insert(&mut self, owner: O, key: K, value: V) -> Option<V> {
+        let capacity = self.capacity_per_partition;
+        self.partitions
+            .entry(owner)
+            .or_insert_with(|| RecencyCache::new(capacity))
+            .insert(key, value)
+    }
+
+    pub(in crate::flutter_runtime) fn remove(&mut self, owner: &O) -> Vec<V> {
+        self.partitions
+            .remove(owner)
+            .map_or_else(Vec::new, |mut partition| partition.drain())
+    }
+
+    pub(in crate::flutter_runtime) fn drain(&mut self) -> Vec<V> {
+        self.partitions
+            .drain()
+            .flat_map(|(_, mut partition)| partition.drain())
+            .collect()
+    }
+}
+
+#[derive(Default)]
+struct ShmSnapshotPoolState {
+    buffers: Vec<Vec<u8>>,
+    retained_bytes: usize,
+}
+
+pub(crate) struct ShmSnapshotPool {
+    state: Mutex<ShmSnapshotPoolState>,
+    mapped: Option<Arc<MappedShmPool>>,
+}
+
+impl ShmSnapshotPool {
+    pub(crate) fn new() -> Self {
+        Self {
+            state: Mutex::new(ShmSnapshotPoolState {
+                buffers: Vec::with_capacity(MAX_RECYCLED_SHM_BUFFERS),
+                retained_bytes: 0,
+            }),
+            mapped: None,
+        }
+    }
+
+    pub(crate) fn new_for_device(device: smithay::backend::drm::DrmDeviceFd) -> Self {
+        let mut pool = Self::new();
+        match MappedShmPool::new(device) {
+            Ok(mapped) => pool.mapped = Some(Arc::new(mapped)),
+            Err(error) => warn!(%error, "mapped SHM GBM initialization unavailable"),
+        }
+        pool
+    }
+
+    pub(crate) fn enable_mapped(
+        &self,
+        renderer: &mut smithay::backend::renderer::gles::GlesRenderer,
+    ) {
+        if let Some(pool) = &self.mapped {
+            pool.enable(renderer);
+        }
+    }
+
+    pub(crate) fn acquire_mapped(&self, width: u32, height: u32) -> Option<PendingMappedShm> {
+        self.mapped.as_ref()?.acquire(width, height)
+    }
+
+    pub(crate) fn disable_mapped(&self, error: &std::io::Error) {
+        if let Some(pool) = &self.mapped {
+            pool.disable(error);
+        }
+    }
+
+    pub(crate) fn acquire(&self, desired_len: usize) -> Vec<u8> {
+        let mut state = lock(&self.state);
+        let candidate = state
+            .buffers
+            .iter()
+            .enumerate()
+            .filter(|(_, buffer)| buffer.capacity() >= desired_len)
+            .min_by_key(|(_, buffer)| buffer.capacity())
+            .map(|(index, _)| index);
+        let Some(index) = candidate else {
+            return Vec::new();
+        };
+        let mut buffer = state.buffers.swap_remove(index);
+        state.retained_bytes = state.retained_bytes.saturating_sub(buffer.capacity());
+        buffer.clear();
+        buffer
+    }
+
+    fn recycle(&self, mut buffer: Vec<u8>) {
+        buffer.clear();
+        let retained = buffer.capacity();
+        if retained == 0 || retained > MAX_RECYCLED_SHM_BYTES {
+            return;
+        }
+        let mut state = lock(&self.state);
+        let Some(next_retained) = state.retained_bytes.checked_add(retained) else {
+            return;
+        };
+        if state.buffers.len() >= MAX_RECYCLED_SHM_BUFFERS || next_retained > MAX_RECYCLED_SHM_BYTES
+        {
+            return;
+        }
+        state.buffers.push(buffer);
+        state.retained_bytes = next_retained;
+    }
+}
+
+struct ShmPixelStorage {
+    pixels: Option<Vec<u8>>,
+    pool: Weak<ShmSnapshotPool>,
+    mapped: Option<Arc<MappedShmStorage>>,
+    fully_transparent: bool,
+}
+
+impl Drop for ShmPixelStorage {
+    fn drop(&mut self) {
+        let Some(pixels) = self.pixels.take() else {
+            return;
+        };
+        if let Some(pool) = self.pool.upgrade() {
+            pool.recycle(pixels);
+        }
+    }
+}
+
+#[derive(Clone)]
+pub(crate) struct ShmTextureFrame {
+    width: u32,
+    height: u32,
+    revision: u64,
+    rgba: Arc<ShmPixelStorage>,
+    feedback: Option<crate::surface_feedback::SurfaceFeedback>,
+    color: Option<Arc<crate::color_space::SurfaceColor>>,
+}
+
+impl ShmTextureFrame {
+    pub(crate) fn new_owned(
+        width: u32,
+        height: u32,
+        revision: u64,
+        rgba: Vec<u8>,
+    ) -> Result<Self, &'static str> {
+        Self::from_pixels(width, height, revision, rgba, Weak::new())
+    }
+
+    pub(crate) fn new_pooled(
+        width: u32,
+        height: u32,
+        revision: u64,
+        rgba: Vec<u8>,
+        pool: &Arc<ShmSnapshotPool>,
+    ) -> Result<Self, &'static str> {
+        Self::from_pixels(width, height, revision, rgba, Arc::downgrade(pool))
+    }
+
+    fn from_pixels(
+        width: u32,
+        height: u32,
+        revision: u64,
+        rgba: Vec<u8>,
+        pool: Weak<ShmSnapshotPool>,
+    ) -> Result<Self, &'static str> {
+        let expected = usize::try_from(width)
+            .ok()
+            .and_then(|width| width.checked_mul(usize::try_from(height).ok()?))
+            .and_then(|pixels| pixels.checked_mul(4))
+            .ok_or("SHM texture dimensions overflow")?;
+        if width == 0 || height == 0 || rgba.len() != expected {
+            return Err("SHM texture has invalid dimensions or payload length");
+        }
+        Ok(Self {
+            width,
+            height,
+            revision,
+            feedback: None,
+            color: None,
+            // Keep the snapshot's Vec allocation intact. Converting Vec<u8>
+            // into Arc<[u8]> may copy the complete client frame.
+            rgba: Arc::new(ShmPixelStorage {
+                pixels: Some(rgba),
+                pool,
+                mapped: None,
+                fully_transparent: false,
+            }),
+        })
+    }
+
+    pub(crate) fn new_mapped(
+        width: u32,
+        height: u32,
+        revision: u64,
+        mapped: Arc<MappedShmStorage>,
+        fully_transparent: bool,
+    ) -> Self {
+        Self {
+            width,
+            height,
+            revision,
+            feedback: None,
+            color: None,
+            rgba: Arc::new(ShmPixelStorage {
+                pixels: None,
+                pool: Weak::new(),
+                mapped: Some(mapped),
+                fully_transparent,
+            }),
+        }
+    }
+
+    pub(in crate::flutter_runtime) fn pixels(&self) -> &[u8] {
+        self.rgba
+            .pixels
+            .as_deref()
+            .expect("live SHM frame lost its pixel storage")
+    }
+
+    pub(crate) fn width(&self) -> u32 {
+        self.width
+    }
+
+    pub(crate) fn height(&self) -> u32 {
+        self.height
+    }
+
+    pub(crate) fn pixels_if_single(&self) -> Option<[u8; 4]> {
+        (self.width == 1 && self.height == 1).then(|| {
+            self.pixels()
+                .try_into()
+                .expect("one RGBA pixel is four bytes")
+        })
+    }
+
+    pub(crate) fn is_fully_transparent(&self) -> bool {
+        if self.rgba.mapped.is_some() {
+            return self.rgba.fully_transparent;
+        }
+        self.pixels()
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .all(|pixel| pixel[3] == 0)
+    }
+}
+
+#[derive(Clone)]
+pub(in crate::flutter_runtime) enum ExternalBufferGuard {
+    Wayland {
+        // Drops first: wl_buffer.release precedes the release point.
+        _guard: RendererBufferGuard,
+        release: Option<Arc<crate::client_release::ClientRelease>>,
+    },
+    OwnedShm {
+        frame: ShmTextureFrame,
+    },
+    OwnedNative {
+        storage: Arc<NativeWindowStorage>,
+    },
+}
+
+impl ExternalBufferGuard {
+    /// Hand `fence`, a submission that sampled this guard's buffer, to the
+    /// client release, and stop holding the release.
+    fn sampled_by(&mut self, fence: &Arc<OwnedFd>) {
+        if let Self::Wayland { release, .. } = self
+            && let Some(release) = release.take()
+        {
+            release.sampled_by(fence);
+        }
+    }
+
+    fn owned_native(&self) -> Option<&Arc<NativeWindowStorage>> {
+        match self {
+            Self::OwnedNative { storage } => Some(storage),
+            _ => None,
+        }
+    }
+
+    pub(in crate::flutter_runtime) fn owned_shm(&self) -> Option<&ShmTextureFrame> {
+        match self {
+            Self::OwnedShm { frame } => Some(frame),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone)]
+pub(in crate::flutter_runtime) enum ExternalTextureSource {
+    Dmabuf {
+        dmabuf: Dmabuf,
+        buffer_guard: Option<ExternalBufferGuard>,
+        revision: u64,
+        feedback: Option<crate::surface_feedback::SurfaceFeedback>,
+        color: Option<Arc<crate::color_space::SurfaceColor>>,
+    },
+    Shm(ShmTextureFrame),
+}
+
+impl ExternalTextureSource {
+    fn feedback(&self) -> Option<crate::surface_feedback::SurfaceFeedback> {
+        match self {
+            Self::Dmabuf { feedback, .. } => feedback.clone(),
+            Self::Shm(frame) => frame.feedback.clone(),
+        }
+    }
+
+    pub(in crate::flutter_runtime) fn color(
+        &self,
+    ) -> Option<Arc<crate::color_space::SurfaceColor>> {
+        match self {
+            Self::Dmabuf { color, .. } => color.clone(),
+            Self::Shm(frame) => frame.color.clone(),
+        }
+    }
+
+    pub(in crate::flutter_runtime) fn generation(&self) -> u64 {
+        match self {
+            Self::Dmabuf { revision, .. } => *revision,
+            Self::Shm(frame) => frame.revision,
+        }
+    }
+
+    pub(in crate::flutter_runtime) fn same_generation(&self, other: &Self) -> bool {
+        match (self.feedback(), other.feedback()) {
+            (Some(a), Some(b)) if a.same(&b) => {}
+            (None, None) => {}
+            _ => return false,
+        }
+        if self.color() != other.color() {
+            return false;
+        }
+
+        match (self, other) {
+            (
+                Self::Dmabuf {
+                    dmabuf: current_buffer,
+                    revision: current,
+                    ..
+                },
+                Self::Dmabuf {
+                    dmabuf: next_buffer,
+                    revision: next,
+                    ..
+                },
+            ) => current == next && current_buffer == next_buffer,
+            (Self::Shm(current), Self::Shm(next)) => {
+                current.revision == next.revision
+                    && current.width == next.width
+                    && current.height == next.height
+                    && Arc::ptr_eq(&current.rgba, &next.rgba)
+            }
+            _ => false,
+        }
+    }
+}
+
+#[derive(Default)]
+pub(in crate::flutter_runtime) struct ExternalTextureSlot {
+    pub(in crate::flutter_runtime) current: Option<ExternalTextureSource>,
+    pub(in crate::flutter_runtime) queued: Option<ExternalTextureSource>,
+    pub(in crate::flutter_runtime) lookahead: Option<ExternalTextureSource>,
+    pub(in crate::flutter_runtime) presentation: larks_flutter_engine::ExternalTexturePresentation,
+    desired_presentation: larks_flutter_engine::ExternalTexturePresentation,
+    queued_presentation: larks_flutter_engine::ExternalTexturePresentation,
+    lookahead_presentation: larks_flutter_engine::ExternalTexturePresentation,
+    pub(in crate::flutter_runtime) current_sampled: bool,
+    pub(in crate::flutter_runtime) expects_sample: bool,
+    /// When the two generations before the newest arrived.
+    earlier_commits: [Option<Instant>; 2],
+    /// The interval of the output that last advanced the slot.
+    output_interval: Duration,
+    /// The client outruns the output: keep only its newest generation.
+    pub(in crate::flutter_runtime) latest_only: bool,
+}
+
+impl ExternalTextureSlot {
+    pub(in crate::flutter_runtime) fn queue(
+        &mut self,
+        source: ExternalTextureSource,
+        expects_sample: bool,
+        presentation: Option<larks_flutter_engine::ExternalTexturePresentation>,
+        now: Instant,
+    ) -> bool {
+        self.expects_sample = expects_sample;
+        let changed = presentation.is_some_and(|next| next != self.desired_presentation);
+        if let Some(next) = presentation {
+            self.desired_presentation = next;
+        }
+        let unchanged = self
+            .queued
+            .as_ref()
+            .is_some_and(|candidate| candidate.same_generation(&source))
+            || self
+                .lookahead
+                .as_ref()
+                .is_some_and(|candidate| candidate.same_generation(&source))
+            || self
+                .current
+                .as_ref()
+                .is_some_and(|candidate| candidate.same_generation(&source));
+        if unchanged {
+            if !changed {
+                return false;
+            }
+            if self
+                .queued
+                .as_ref()
+                .is_some_and(|candidate| candidate.same_generation(&source))
+            {
+                self.queued_presentation = self.desired_presentation;
+                return true;
+            }
+            if self
+                .lookahead
+                .as_ref()
+                .is_some_and(|candidate| candidate.same_generation(&source))
+            {
+                self.lookahead_presentation = self.desired_presentation;
+                return true;
+            }
+        }
+        // Nothing shows yet, so there is no pacing to keep: a newly mapped
+        // surface draws its first buffer in the frame that maps it. Waiting
+        // for the next tick drew it empty, and an opaque one also hid the
+        // surfaces below it, which showed as a black frame.
+        if self.current.is_none() && self.queued.is_none() {
+            self.current = Some(source);
+            self.presentation = self.desired_presentation;
+            self.current_sampled = false;
+            self.earlier_commits = [self.earlier_commits[1], Some(now)];
+            return true;
+        }
+        // Preserve one generation on either side of a tick boundary. The
+        // immediate successor is stable; only excess lookahead is latest-only.
+        // A client that commits three generations within one output interval
+        // outruns the output. One at the output's rate never does, however
+        // its commits straddle ticks or the output misses one. It gets one
+        // successor, the newest, so it holds one buffer less and renders ahead.
+        self.latest_only = self.earlier_commits[0]
+            .is_some_and(|first| now.saturating_duration_since(first) < self.output_interval);
+        self.earlier_commits = [self.earlier_commits[1], Some(now)];
+        if self.queued.is_none() || self.latest_only {
+            self.queued = Some(source);
+            self.queued_presentation = self.desired_presentation;
+            self.lookahead = None;
+        } else {
+            self.lookahead = Some(source);
+            self.lookahead_presentation = self.desired_presentation;
+        }
+        true
+    }
+
+    pub(in crate::flutter_runtime) fn advance(&mut self, output_interval: Duration) -> bool {
+        self.output_interval = output_interval;
+        if self.queued.is_none()
+            || (self.current.is_some() && !self.current_sampled && self.expects_sample)
+        {
+            return false;
+        }
+        self.current = self.queued.take();
+        self.presentation = self.queued_presentation;
+        self.queued = self.lookahead.take();
+        self.queued_presentation = self.lookahead_presentation;
+        self.current_sampled = false;
+        true
+    }
+
+    pub(in crate::flutter_runtime) fn has_queued(&self) -> bool {
+        self.queued.is_some()
+    }
+}
+
+pub(in crate::flutter_runtime) struct SampledBufferHold {
+    texture_id: i64,
+    generation: u64,
+    _buffer_guard: ExternalBufferGuard,
+}
+
+type SampledBufferBatchPool = Mutex<Vec<Vec<SampledBufferHold>>>;
+
+pub struct SampledBufferHoldBatch {
+    holds: Option<Vec<SampledBufferHold>>,
+    pool: Weak<SampledBufferBatchPool>,
+}
+
+impl SampledBufferHoldBatch {
+    pub(in crate::flutter_runtime) fn len(&self) -> usize {
+        self.holds.as_ref().map_or(0, Vec::len)
+    }
+
+    pub(in crate::flutter_runtime) fn texture_generations(
+        &self,
+    ) -> impl Iterator<Item = (i64, u64)> + '_ {
+        self.holds
+            .iter()
+            .flatten()
+            .map(|hold| (hold.texture_id, hold.generation))
+    }
+
+    /// Let `fence`, the submission that sampled this batch, release its
+    /// client buffers without waiting for the event loop to see it.
+    pub(in crate::flutter_runtime) fn sampled_by(&mut self, fence: &Arc<OwnedFd>) {
+        for hold in self.holds.iter_mut().flatten() {
+            hold._buffer_guard.sampled_by(fence);
+        }
+    }
+}
+
+impl std::fmt::Debug for SampledBufferHoldBatch {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("SampledBufferHoldBatch")
+            .field("len", &self.holds.as_ref().map_or(0, std::vec::Vec::len))
+            .finish()
+    }
+}
+
+impl Drop for SampledBufferHoldBatch {
+    fn drop(&mut self) {
+        let Some(mut holds) = self.holds.take() else {
+            return;
+        };
+        // RendererBufferGuard destruction may emit wl_buffer.release and, for
+        // wp_linux_drm_syncobj_v1 clients a submission did not sample, signal
+        // the matching release point.
+        // Batches are deliberately dropped by the compositor event loop only
+        // after the Flutter render fence signals, never by the raster thread.
+        holds.clear();
+        let Some(pool) = self.pool.upgrade() else {
+            return;
+        };
+        let mut available = lock(&pool);
+        if available.len() < MAX_RECYCLED_SAMPLED_BUFFER_BATCHES {
+            available.push(holds);
+        }
+    }
+}
+
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(in crate::flutter_runtime) enum FlutterProducerState {
+    Idle,
+    Requested,
+    Rasterizing,
+    Preparing,
+}
+
+impl FlutterProducerState {
+    const fn as_u8(self) -> u8 {
+        self as u8
+    }
+
+    fn from_u8(value: u8) -> Self {
+        match value {
+            value if value == Self::Requested.as_u8() => Self::Requested,
+            value if value == Self::Rasterizing.as_u8() => Self::Rasterizing,
+            value if value == Self::Preparing.as_u8() => Self::Preparing,
+            _ => Self::Idle,
+        }
+    }
+}
+
+/// Serializes display authorization with Flutter's asynchronous UI/raster
+/// pipeline. `OnVsync` can legitimately produce no raster task, so a
+/// reservation cannot remain `Requested` forever; conversely, releasing it
+/// immediately from a render-thread marker races ahead of the UI thread that
+/// will enqueue the real raster task.
+pub(in crate::flutter_runtime) struct ProducerArbiter {
+    state: AtomicU8,
+    requested_at: Mutex<Option<Instant>>,
+}
+
+impl ProducerArbiter {
+    pub(in crate::flutter_runtime) fn new() -> Self {
+        Self {
+            state: AtomicU8::new(FlutterProducerState::Idle.as_u8()),
+            requested_at: Mutex::new(None),
+        }
+    }
+
+    pub(in crate::flutter_runtime) fn try_request(&self, now: Instant) -> bool {
+        if self
+            .state
+            .compare_exchange(
+                FlutterProducerState::Idle.as_u8(),
+                FlutterProducerState::Requested.as_u8(),
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            )
+            .is_err()
+        {
+            return false;
+        }
+        *lock(&self.requested_at) = Some(now);
+        true
+    }
+
+    pub(in crate::flutter_runtime) fn cancel_request(&self) {
+        self.state
+            .store(FlutterProducerState::Idle.as_u8(), Ordering::Release);
+        lock(&self.requested_at).take();
+    }
+
+    pub(in crate::flutter_runtime) fn begin_raster(&self) -> bool {
+        // A raster task may begin after a no-raster timeout won its Requested
+        // -> Idle race. Claim Idle as well so that late work still excludes a
+        // second producer until present()/raster_idle() closes it.
+        loop {
+            let state = FlutterProducerState::from_u8(self.state.load(Ordering::Acquire));
+            if !matches!(
+                state,
+                FlutterProducerState::Idle | FlutterProducerState::Requested
+            ) {
+                return false;
+            }
+            if self
+                .state
+                .compare_exchange(
+                    state.as_u8(),
+                    FlutterProducerState::Rasterizing.as_u8(),
+                    Ordering::AcqRel,
+                    Ordering::Acquire,
+                )
+                .is_ok()
+            {
+                lock(&self.requested_at).take();
+                return true;
+            }
+        }
+    }
+
+    pub(in crate::flutter_runtime) fn begin_present(&self) {
+        self.state
+            .store(FlutterProducerState::Preparing.as_u8(), Ordering::Release);
+        lock(&self.requested_at).take();
+    }
+
+    pub(in crate::flutter_runtime) fn finish(&self) -> FlutterProducerState {
+        let previous = FlutterProducerState::from_u8(
+            self.state
+                .swap(FlutterProducerState::Idle.as_u8(), Ordering::AcqRel),
+        );
+        lock(&self.requested_at).take();
+        previous
+    }
+}
+
+#[derive(Clone)]
+pub(crate) struct ExternalTextureFrame {
+    pub texture_id: i64,
+    /// Full scene updates supply presentation; buffer-only updates retain it.
+    pub presentation: Option<larks_flutter_engine::ExternalTexturePresentation>,
+    source: ExternalTextureSource,
+    pub(crate) expects_sample: bool,
+}
+
+impl ExternalTextureFrame {
+    pub(crate) fn set_feedback(&mut self, token: Option<crate::surface_feedback::SurfaceFeedback>) {
+        match &mut self.source {
+            ExternalTextureSource::Dmabuf { feedback, .. } => *feedback = token,
+            ExternalTextureSource::Shm(frame) => frame.feedback = token,
+        }
+    }
+    pub(crate) fn with_feedback(
+        mut self,
+        token: Option<crate::surface_feedback::SurfaceFeedback>,
+    ) -> Self {
+        self.set_feedback(token);
+        self
+    }
+
+    /// What the committed surface says about its pixels.
+    pub(crate) fn set_color(&mut self, value: Option<Arc<crate::color_space::SurfaceColor>>) {
+        match &mut self.source {
+            ExternalTextureSource::Dmabuf { color, .. } => *color = value,
+            ExternalTextureSource::Shm(frame) => frame.color = value,
+        }
+    }
+
+    pub(crate) fn with_color(
+        mut self,
+        value: Option<Arc<crate::color_space::SurfaceColor>>,
+    ) -> Self {
+        self.set_color(value);
+        self
+    }
+
+    pub(in crate::flutter_runtime) fn color(
+        &self,
+    ) -> Option<Arc<crate::color_space::SurfaceColor>> {
+        self.source.color()
+    }
+
+    pub(crate) fn from_dmabuf(
+        texture_id: i64,
+        dmabuf: Dmabuf,
+        buffer_guard: RendererBufferGuard,
+        release: Option<Arc<crate::client_release::ClientRelease>>,
+        revision: u64,
+        expects_sample: bool,
+    ) -> Self {
+        Self {
+            texture_id,
+            presentation: None,
+            source: ExternalTextureSource::Dmabuf {
+                dmabuf,
+                buffer_guard: Some(ExternalBufferGuard::Wayland {
+                    _guard: buffer_guard,
+                    release,
+                }),
+                revision,
+                feedback: None,
+                color: None,
+            },
+            expects_sample,
+        }
+    }
+
+    pub(crate) fn from_owned_dmabuf(texture_id: i64, dmabuf: Dmabuf, revision: u64) -> Self {
+        Self {
+            texture_id,
+            presentation: None,
+            source: ExternalTextureSource::Dmabuf {
+                dmabuf,
+                buffer_guard: None,
+                revision,
+                feedback: None,
+                color: None,
+            },
+            expects_sample: false,
+        }
+    }
+
+    pub(crate) fn from_shm(texture_id: i64, frame: ShmTextureFrame, expects_sample: bool) -> Self {
+        let source = if let Some(storage) = &frame.rgba.mapped {
+            ExternalTextureSource::Dmabuf {
+                dmabuf: storage.dmabuf().clone(),
+                revision: frame.revision,
+                feedback: frame.feedback.clone(),
+                color: frame.color.clone(),
+                buffer_guard: Some(ExternalBufferGuard::OwnedShm { frame }),
+            }
+        } else {
+            ExternalTextureSource::Shm(frame)
+        };
+        Self {
+            texture_id,
+            presentation: None,
+            source,
+            expects_sample,
+        }
+    }
+}
+
+pub(crate) struct SyncedWaylandScene {
+    pub(crate) windows: Vec<wire::WindowDescription>,
+    pub(crate) textures: Vec<ExternalTextureFrame>,
+    pub(crate) window_snapshot_changed: bool,
+}
+
+pub(in crate::flutter_runtime) unsafe extern "C" fn retire_external_texture(
+    user_data: *mut c_void,
+) {
+    if user_data.is_null() {
+        return;
+    }
+    let retired = contain_ffi_unwind(|| {
+        // SAFETY: every non-null pointer installed in FlutterOpenGLTexture was
+        // produced by Box::into_raw exactly once for this callback. Reclaiming
+        // it inside the guard also contains panics from field destructors.
+        ExternalTextureLease::retire(unsafe {
+            Box::from_raw(user_data.cast::<ExternalTextureLease>())
+        });
+    });
+    if !retired {
+        // Logging is also Rust code invoked from the C trampoline, so keep it
+        // inside the same no-unwind discipline.
+        let _ = contain_ffi_unwind(|| {
+            error!("panic while retiring a Flutter external texture lease");
+        });
+    }
+}
+
+pub(in crate::flutter_runtime) fn contain_ffi_unwind(callback: impl FnOnce()) -> bool {
+    match catch_unwind(AssertUnwindSafe(callback)) {
+        Ok(()) => true,
+        Err(payload) => {
+            // A `panic_any` payload owns arbitrary user code in Drop. Dropping
+            // it after catch_unwind could start a second unwind across C.
+            mem::forget(payload);
+            false
+        }
+    }
+}
+
+#[cfg(test)]
+mod cache_retirement_tests {
+    use super::*;
+
+    #[test]
+    fn slot_keeps_a_jittered_successor_but_only_the_newest_of_a_fast_client() {
+        let interval = Duration::from_millis(7);
+        let start = Instant::now();
+        let at = |micros| start + Duration::from_micros(micros);
+        let source = |revision| {
+            ExternalTextureSource::Shm(
+                ShmTextureFrame::new_owned(1, 1, revision, vec![0, 0, 0, 255]).unwrap(),
+            )
+        };
+        let generations = |slot: &ExternalTextureSlot| {
+            [&slot.current, &slot.queued, &slot.lookahead]
+                .map(|source| source.as_ref().map(ExternalTextureSource::generation))
+        };
+        let tick = |slot: &mut ExternalTextureSlot| {
+            slot.current_sampled = true;
+            slot.advance(interval)
+        };
+        let mut slot = ExternalTextureSlot::default();
+        // The first buffer shows at once; there is nothing to pace against.
+        slot.queue(source(1), true, None, at(0));
+        assert_eq!(generations(&slot), [Some(1), None, None]);
+        assert!(!tick(&mut slot));
+
+        // Commits at the output's rate keep the successor through a straddled
+        // tick and through missed ones.
+        slot.queue(source(2), true, None, at(6_900));
+        slot.queue(source(3), true, None, at(7_100));
+        assert_eq!(generations(&slot), [Some(1), Some(2), Some(3)]);
+        slot.queue(source(4), true, None, at(14_000));
+        assert!(!slot.latest_only);
+        assert_eq!(generations(&slot), [Some(1), Some(2), Some(4)]);
+        assert!(tick(&mut slot));
+        assert!(tick(&mut slot));
+        assert_eq!(generations(&slot), [Some(4), None, None]);
+
+        // Three commits within one interval: only the newest stays queued,
+        // and later fast commits replace it.
+        for (revision, micros) in [(5, 20_000), (6, 22_000), (7, 24_000), (8, 26_000)] {
+            slot.queue(source(revision), true, None, at(micros));
+        }
+        assert!(slot.latest_only);
+        assert_eq!(generations(&slot), [Some(4), Some(8), None]);
+
+        // Back at the output's rate, the successor is kept again.
+        assert!(tick(&mut slot));
+        slot.queue(source(9), true, None, at(33_000));
+        slot.queue(source(10), true, None, at(40_000));
+        assert!(!slot.latest_only);
+        assert_eq!(generations(&slot), [Some(8), Some(9), Some(10)]);
+    }
+
+    #[test]
+    fn owned_snapshot_survives_cache_eviction_retirement_and_reader_fence() {
+        let frame = ShmTextureFrame::new_owned(1, 1, 9, vec![1, 2, 3, 4]).unwrap();
+        let storage = Arc::downgrade(&frame.rgba);
+        let guard = ExternalBufferGuard::OwnedShm {
+            frame: frame.clone(),
+        };
+        let reader_fence = guard.clone();
+        assert_eq!(guard.owned_shm().unwrap().revision, 9);
+        let budget = Arc::new(ExternalTextureResourceBudget::default());
+        let retirements = Arc::new(RetiredExternalBindingQueue::new());
+        let binding = Arc::new(CachedTextureBinding {
+            binding: Some(ExternalTextureBinding {
+                dmabuf_image: None,
+                chroma: None,
+                texture: 43,
+                _owned_shm: Some(frame),
+                _owned_native: None,
+                _resource_permit: budget.try_acquire().unwrap(),
+            }),
+            retirements: Arc::clone(&retirements),
+        });
+        let image_lease = Arc::clone(&binding);
+        let mut cache = RecencyCache::new(1);
+        cache.insert((7, 9), binding);
+        drop(cache.drain());
+        drop(guard);
+        assert!(storage.upgrade().is_some());
+        drop(image_lease);
+        assert_eq!(lock(&retirements.bindings).len(), 1);
+        assert!(storage.upgrade().is_some());
+        // Real retirement deletes the GL texture/EGLImage before dropping
+        // this ownership record. A sampled-reader fence remains independent.
+        lock(&retirements.bindings).clear();
+        assert!(storage.upgrade().is_some());
+        drop(reader_fence);
+        assert!(storage.upgrade().is_none());
+        assert_eq!(budget.live.load(Ordering::Relaxed), 0);
+    }
+
+    #[test]
+    fn obsolete_shm_revision_retires_only_after_its_last_image_lease() {
+        let retirements = Arc::new(RetiredExternalBindingQueue::new());
+        let budget = Arc::new(ExternalTextureResourceBudget::default());
+        let binding = Arc::new(CachedTextureBinding {
+            binding: Some(ExternalTextureBinding {
+                dmabuf_image: None,
+                chroma: None,
+                _owned_shm: None,
+                _owned_native: None,
+                texture: 41,
+                _resource_permit: budget.try_acquire().unwrap(),
+            }),
+            retirements: Arc::clone(&retirements),
+        });
+        let image_lease = Arc::clone(&binding);
+        let mut cache = RecencyCache::new(MAX_CACHED_SHM_BINDINGS);
+        cache.insert((1, 1), binding);
+        // Reusing this stand-in also ensures removal does not destroy another
+        // surface's cache entry while pruning the busy surface's revisions.
+        let other = Arc::new(CachedTextureBinding {
+            binding: Some(ExternalTextureBinding {
+                dmabuf_image: None,
+                chroma: None,
+                _owned_shm: None,
+                _owned_native: None,
+                texture: 42,
+                _resource_permit: budget.try_acquire().unwrap(),
+            }),
+            retirements: Arc::clone(&retirements),
+        });
+        cache.insert((2, 1), Arc::clone(&other));
+        for revision in 2..=4 {
+            cache.insert((1, revision), Arc::clone(&other));
+        }
+        drop(
+            cache.trim_matching_to(MAX_CACHED_SHM_REVISIONS_PER_TEXTURE, |(owner, _)| {
+                *owner == 1
+            }),
+        );
+        assert!(cache.get_by(|key| *key == (1, 1)).is_none());
+        assert!(cache.get_by(|key| *key == (2, 1)).is_some());
+        assert!(!retirements.pending.load(Ordering::Relaxed));
+        assert_eq!(budget.live.load(Ordering::Relaxed), 2);
+        drop(image_lease);
+        assert!(retirements.pending.load(Ordering::Relaxed));
+        let mut pending = lock(&retirements.bindings);
+        assert_eq!(pending.len(), 1);
+        assert_eq!(pending[0].texture, 41);
+        pending.clear(); // Stand-in GL reclamation releases its permit.
+        assert_eq!(budget.live.load(Ordering::Relaxed), 1);
+    }
+
+    #[test]
+    fn matching_limit_preserves_recency_and_global_capacity() {
+        let mut cache = RecencyCache::new(5);
+        for revision in 1..=4 {
+            cache.insert((1, revision), revision);
+        }
+        cache.insert((2, 1), 9);
+        assert_eq!(cache.get_by(|key| *key == (1, 1)), Some(1));
+        assert_eq!(cache.trim_matching_to(3, |(owner, _)| *owner == 1), vec![2]);
+        assert_eq!(cache.get_by(|key| *key == (2, 1)), Some(9));
+        cache.insert((3, 1), 10);
+        assert_eq!(cache.insert((4, 1), 11), Some(3));
+        assert_eq!(cache.entries.len(), 5);
+    }
+}

@@ -1,4 +1,4 @@
-import 'package:denial_flutter_sdk/workers.dart'
+import 'package:larks_flutter_sdk/workers.dart'
     show
         BackgroundWorker,
         BackgroundWorkerEntrypoint,

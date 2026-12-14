@@ -22,10 +22,10 @@
 }:
 
 rustPlatform.buildRustPackage {
-  pname = "denial-compositor";
+  pname = "larks-compositor";
   inherit version src;
   sourceRoot = "source/compositor";
-  DENIAL_BUILD_VERSION = buildIdentity;
+  LARKS_BUILD_VERSION = buildIdentity;
 
   cargoLock = {
     # Keep evaluation-time lock parsing on the flake source. `src` is a
@@ -58,23 +58,23 @@ rustPlatform.buildRustPackage {
   cargoBuildFlags = [
     "--workspace"
     "--features"
-    "denial/flutter"
+    "larks/flutter"
     "--bins"
   ];
 
   doCheck = true;
   nativeCheckInputs = [ coreutils ];
-  DENIAL_TEST_CAT = "${coreutils}/bin/cat";
+  LARKS_TEST_CAT = "${coreutils}/bin/cat";
   cargoTestFlags = [
     "--workspace"
     "--features"
-    "denial/flutter"
+    "larks/flutter"
   ];
 
   postInstall = ''
-    test -x $out/bin/deniald
-    test -x $out/bin/denialctl
-    test -x $out/bin/denial-portal
+    test -x $out/bin/larksd
+    test -x $out/bin/larksctl
+    test -x $out/bin/larks-portal
   '';
 
   # EGL, Vulkan, PAM, PulseAudio, and DDC support are loaded with dlopen rather than
@@ -89,12 +89,12 @@ rustPlatform.buildRustPackage {
         libpulseaudio
         ddcutil
       ]
-    } $out/bin/deniald
+    } $out/bin/larksd
   '';
 
   meta = {
-    description = "Native compositor and portal processes for Denial";
-    homepage = "https://github.com/denialwm/denial";
+    description = "Native compositor and portal processes for Larks";
+    homepage = "https://github.com/Reixo0/larks";
     license = lib.licenses.gpl3Plus;
     platforms = [ "x86_64-linux" ];
   };

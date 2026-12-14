@@ -43,7 +43,7 @@ class ManifestTests(unittest.TestCase):
     def rejected(self):
         result = self.invoke()
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("denial engine verification failed", result.stderr)
+        self.assertIn("larks engine verification failed", result.stderr)
 
     def test_complete_artifact_passes(self):
         self.assertEqual(self.invoke().returncode, 0)

@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:denial_desktop/src/phone/shade/status_glyphs.dart';
-import 'package:denial_flutter_sdk/localization.dart';
-import 'package:denial_flutter_sdk/state.dart';
-import 'package:denial_flutter_sdk/system_services.dart';
+import 'package:larks_desktop/src/phone/shade/status_glyphs.dart';
+import 'package:larks_flutter_sdk/localization.dart';
+import 'package:larks_flutter_sdk/state.dart';
+import 'package:larks_flutter_sdk/system_services.dart';
 import 'package:flutter/material.dart' show Icons;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -60,7 +60,7 @@ void main() {
             networkConnectivityProvider.overrideWith(_ConnectedWifi.new),
             mobileNetworkProvider.overrideWith((ref) => updates.stream),
           ],
-          child: DenialLocalizationScope(
+          child: LarksLocalizationScope(
             locale: const Locale('en'),
             child: Directionality(
               textDirection: TextDirection.ltr,

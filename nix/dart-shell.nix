@@ -1,6 +1,6 @@
 {
   lib,
-  denialFlutter,
+  larksFlutter,
   stdenv,
   src,
   sourceLockHash,
@@ -11,10 +11,10 @@ let
   sourceLock = lib.importJSON ./dart_shell-pubspec-lock.json;
   pubspecLock = sourceLock // {
     packages = sourceLock.packages // {
-      denial_taskbar = sourceLock.packages.denial_taskbar // {
+      larks_taskbar = sourceLock.packages.larks_taskbar // {
         source = "path";
         description = {
-          path = "../plugins/denial_taskbar";
+          path = "../plugins/larks_taskbar";
           relative = true;
         };
       };
@@ -24,14 +24,14 @@ let
     if stdenv.hostPlatform.system == "x86_64-linux" then
       "linux-x64"
     else
-      throw "Denial does not support ${stdenv.hostPlatform.system}";
+      throw "Larks does not support ${stdenv.hostPlatform.system}";
 in
 assert lib.assertMsg (pubspecLock.source_sha256 == sourceLockHash) ''
   dart_shell/pubspec.lock changed without regenerating nix/dart_shell-pubspec-lock.json;
-  run `tools/denial-nix refresh-pub-locks`
+  run `tools/larks-nix refresh-pub-locks`
 '';
-denialFlutter.buildFlutterApplication {
-  pname = "denial-dart-shell";
+larksFlutter.buildFlutterApplication {
+  pname = "larks-dart-shell";
   inherit version src;
   sourceRoot = "source/dart_shell";
   inherit pubspecLock;
@@ -59,8 +59,8 @@ denialFlutter.buildFlutterApplication {
     install -d $out/data/flutter_assets $out/lib $debug
     cp --recursive build/nix-assembly/flutter_assets/. $out/data/flutter_assets/
     install -m755 build/nix-assembly/lib/libapp.so $out/lib/libapp.so
-    install -m644 ${denialFlutter.engine}/out/host_release/icudtl.dat $out/data/icudtl.dat
-    install -m755 ${denialFlutter.engine}/out/host_release/libflutter_engine.so \
+    install -m644 ${larksFlutter.engine}/out/host_release/icudtl.dat $out/data/icudtl.dat
+    install -m755 ${larksFlutter.engine}/out/host_release/libflutter_engine.so \
       $out/lib/libflutter_engine.so
     runHook postInstall
   '';
@@ -74,8 +74,8 @@ denialFlutter.buildFlutterApplication {
   '';
 
   meta = {
-    description = "Embedded Flutter desktop shell for Denial";
-    homepage = "https://github.com/denialwm/denial";
+    description = "Embedded Flutter desktop shell for Larks";
+    homepage = "https://github.com/Reixo0/larks";
     license = lib.licenses.gpl3Plus;
     platforms = [ "x86_64-linux" ];
   };

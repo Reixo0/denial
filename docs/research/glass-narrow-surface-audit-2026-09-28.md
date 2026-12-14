@@ -28,7 +28,7 @@ line, preserving its straight-edge joins.
 
 The implementation is committed in the canonical Flutter fork as
 `43d164738f1b` (`Fit glass bevels to narrow surfaces and smooth opposing normals`).
-Denial's source lock remains at the accepted engine revision pending user
+Larks's source lock remains at the accepted engine revision pending user
 visual validation.
 
 ## Nonvisual validation
@@ -53,7 +53,7 @@ visual validation.
 
 Numerical harnesses and build logs for this session are under
 `/tmp/check_glass_{bevel,continuity}.{py,cc}` and
-`/tmp/denial-glass-*.log`.
+`/tmp/larks-glass-*.log`.
 
 ## Activation boundary
 
@@ -62,7 +62,7 @@ workflow. The release build and engine ABI/AOT load check passed. The staged
 engine SHA-256 is
 `54ad026dab873243fd9b71d285a8afde7774c677bb6f9e76d9a5fbb53efc24c3`.
 The sealed candidate is at
-`~/.cache/denial/engine-test/43d164738f1b1540bf4d5601968f2ae50a4be2de-54ad026dab873243/bundle`
+`~/.cache/larks/engine-test/43d164738f1b1540bf4d5601968f2ae50a4be2de-54ad026dab873243/bundle`
 and is armed for the next development login only.
 
 Its baseline copies the active compiled plugin composition

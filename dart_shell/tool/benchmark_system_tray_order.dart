@@ -1,4 +1,4 @@
-import 'package:denial_flutter_sdk/src/services/system_tray_order.dart'
+import 'package:larks_flutter_sdk/src/services/system_tray_order.dart'
     show combineSystemTrayItems, compareSystemTrayItems, orderSystemTrayItems;
 
 // Compile with the pinned SDK, then run the resulting AOT executable:
@@ -6,7 +6,7 @@ import 'package:denial_flutter_sdk/src/services/system_tray_order.dart'
 // /tmp/tray-order-bench
 import 'dart:io';
 
-import 'package:denial_flutter_sdk/models.dart';
+import 'package:larks_flutter_sdk/models.dart';
 
 int _checksum = 0;
 void main() {

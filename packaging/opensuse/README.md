@@ -4,24 +4,24 @@ Build the openSUSE Tumbleweed x86-64 runtime packages with:
 
 ```sh
 sudo zypper install rpm-build bsdtar jq
-tools/denial-pc opensuse-package
+tools/larks-pc opensuse-package
 ```
 
 The spec consumes the same GLIBC 2.39-gated staging tree as the Debian and
 Fedora adapters. Package-time ELF rewriting is disabled, and both finished
 RPMs are extracted and compared byte-for-byte with that shared payload.
 Outputs are written below
-`$XDG_CACHE_HOME/denial/pc-build/packages/opensuse/` by default.
+`$XDG_CACHE_HOME/larks/pc-build/packages/opensuse/` by default.
 
-The two required desktop packages are `denial-flutter-engine` and `denial`.
-`denial-plugin-manager` is an optional third package for plugin development and
+The two required desktop packages are `larks-flutter-engine` and `larks`.
+`larks-plugin-manager` is an optional third package for plugin development and
 installation; it checks for the compatible Dart SDK in `PATH`. Install a
 locally built pair together so Zypper can resolve their exact version lock:
 
 ```sh
 sudo zypper install \
-  denial-flutter-engine-VERSION-RELEASE.x86_64.rpm \
-  denial-VERSION-RELEASE.x86_64.rpm
+  larks-flutter-engine-VERSION-RELEASE.x86_64.rpm \
+  larks-VERSION-RELEASE.x86_64.rpm
 ```
 
 The openSUSE adapter differs from the Fedora adapter only where RPM dependency

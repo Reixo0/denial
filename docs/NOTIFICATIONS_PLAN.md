@@ -9,44 +9,44 @@ starts.
 
 ## Today
 
-1. **deniald closes notifications on a timer.** `effective_timeout` in
-   `compositor/src/bin/deniald/notification_server.rs` expires everything that
+1. **larksd closes notifications on a timer.** `effective_timeout` in
+   `compositor/src/bin/larksd/notification_server.rs` expires everything that
    is not persistent (4 s low, 7 s normal) with reason 1. The shell keeps the
    card but marks it inactive, and inactive cards can't be tapped or acted on
    (`invokeDefaultAction` needs `state.active`). Desktop banners rely on that
    close to disappear; mobile banners have their own 5 s timer.
-2. **Droidloom posts a second copy.** On `NotificationClosed`, the host bridge
-   (`droidloom/graphics/droidloom-wayland/src/notifications/mod.rs`) marks the
+2. **LarksDroid posts a second copy.** On `NotificationClosed`, the host bridge
+   (`larksdroid/graphics/larksdroid-wayland/src/notifications/mod.rs`) marks the
    record hidden and forgets its ID. The next Android update to that
    notification goes out with `replaces_id 0`: new ID, second card, new
    heads-up.
 3. **Every Android post counts as new.** `NotificationBridge.put` gives each
    post a new version scoped to the session. The SDK reducer re-shows the
    banner on every `Replaced`. Progress ticks, chat edits, listener reconnects,
-   Droidloom restarts and deniald restarts all pop up again.
+   LarksDroid restarts and larksd restarts all pop up again.
 4. **No grouping.** The Android bridge drops group summaries, no group key
-   reaches deniald, the shell has no group model.
-5. **Tapping doesn't raise an Android app.** deniald makes a launch token and
-   emits `ActivationToken`, but the Droidloom bridge ignores it. Android starts
-   the activity, droidloom-wayland asks for its own token without an input
-   serial, and Denial refuses serial-less client tokens. An app that is
+   reaches larksd, the shell has no group model.
+5. **Tapping doesn't raise an Android app.** larksd makes a launch token and
+   emits `ActivationToken`, but the LarksDroid bridge ignores it. Android starts
+   the activity, larksdroid-wayland asks for its own token without an input
+   serial, and Larks refuses serial-less client tokens. An app that is
    already open stays behind. Android notifications without `contentIntent`
    and Linux notifications without a `default` action do nothing on tap.
 6. **Smaller gaps.** Progress, large icon, MessagingStyle messages and `when`
-   never leave Android. Droidloom always sends the icon name
+   never leave Android. LarksDroid always sends the icon name
    `application-x-executable`. Shell history keeps 100, the server 256, and
    trimming history closes nothing on the server. After a plugin reload the
-   shell starts empty while deniald still holds notifications.
+   shell starts empty while larksd still holds notifications.
 
 ## Rules
 
-1. deniald's store decides what exists. A notification lives until the user
+1. larksd's store decides what exists. A notification lives until the user
    dismisses it, the sender closes it, or it is evicted. Only `transient`
    notifications expire. Banner lifetime belongs to the shell.
 2. Every post says whether it alerts (`alert`). New notifications alert; a
-   replacement alerts only when summary, body or image changed. Droidloom
+   replacement alerts only when summary, body or image changed. LarksDroid
    passes Android's own decision. Replays never alert.
-3. One Android key keeps one Denial ID as long as deniald holds it.
+3. One Android key keeps one Larks ID as long as larksd holds it.
 4. The group key crosses the wire. Without one, the app is the group
    (`desktop-entry`, then `app_name`, then sender). Grouping is display only.
 5. A tap always opens something: the default action, else focus or launch by
@@ -58,12 +58,12 @@ starts.
 
 Status: code and tests done 2026-10-24, deployed on aston 2026-10-24, not validated yet.
 
-- deniald expires only `transient` notifications. A positive `expire_timeout`
+- larksd expires only `transient` notifications. A positive `expire_timeout`
   stays on the wire as the banner duration. Add the `persistence` capability.
 - Desktop banners get their own timeout, like mobile.
-- Fixes: dead taps on older cards, and the main Droidloom double (no more
+- Fixes: dead taps on older cards, and the main LarksDroid double (no more
   reason 1 close, so the bridge keeps the ID).
-- Tests: deniald store tests (no expiry, transient still expires).
+- Tests: larksd store tests (no expiry, transient still expires).
 
 ### 2. History is the active set
 
@@ -71,17 +71,17 @@ Status: code done 2026-10-24, deployed on aston 2026-10-24, not validated yet.
 
 - `Closed` removes the card instead of marking it inactive. History follows
   the active set, so its bound is the server's 256.
-- Droidloom's `hidden` stays: other desktops (KDE, GNOME) close a timed-out
+- LarksDroid's `hidden` stays: other desktops (KDE, GNOME) close a timed-out
   popup with reason 1, and `hidden` keeps it from popping up again on every
-  reconcile. Denial no longer sends reason 1 after brick 1.
+  reconcile. Larks no longer sends reason 1 after brick 1.
 - Tests: `dart_shell/test/state/desktop_notification_reducer_test.dart`.
 
 ### 3. `alert` on the wire
 
 Status: code done 2026-10-24, deployed on aston 2026-10-24, not validated yet.
 
-- `alert` in `DesktopNotification` (`protocol/denial.fbs`), set by deniald
-  per rule 2; hint `x-denial-alert` overrides it.
+- `alert` in `DesktopNotification` (`protocol/larks.fbs`), set by larksd
+  per rule 2; hint `x-larks-alert` overrides it.
 - The shell shows a banner only when `alert` is set. A quiet update keeps a
   showing banner in place with the new content, keeps its remaining time,
   doesn't mark the card unread and doesn't wake the screen.
@@ -90,9 +90,9 @@ Status: code done 2026-10-24, deployed on aston 2026-10-24, not validated yet.
 
 Status: code done 2026-10-24, deployed on aston 2026-10-24, not validated yet.
 
-- deniald replays its active set, `alert=false`, when a replacement shell
+- larksd replays its active set, `alert=false`, when a replacement shell
   engine is ready (the same point that replays window focus and tray icons).
-- Droidloom snapshots and owner changes re-post with `alert=false`.
+- LarksDroid snapshots and owner changes re-post with `alert=false`.
 
 ### 5. Android's alert decision (notification ABI 2 → 3)
 
@@ -116,11 +116,11 @@ Android side built in the aston release.
   `desktop-entry`, else launch the entry. Close shade and banner after.
 - Android: always send `default` (`contentIntent`, else
   `getLaunchIntentForPackage`).
-- deniald already makes a token for `InvokeAction` too.
-- Droidloom's `desktop-entry` moved to brick 9: its desktop file ID hashes the
+- larksd already makes a token for `InvokeAction` too.
+- LarksDroid's `desktop-entry` moved to brick 9: its desktop file ID hashes the
   launcher component, which only Android knows.
 
-### 7. Droidloom uses the host's token
+### 7. LarksDroid uses the host's token
 
 Status: code done 2026-10-24, deployed on aston 2026-10-24, not validated yet.
 
@@ -135,7 +135,7 @@ Status: code done 2026-10-24 (ABI 3, with brick 5), not deployed or validated
 yet. The shell doesn't show messages yet (brick 11).
 
 - Progress (`value`), large icon (`image-data`), last 5 MessagingStyle
-  messages (`x-denial-messages`), `when` (`x-denial-time`), `category`.
+  messages (`x-larks-messages`), `when` (`x-larks-time`), `category`.
 
 ### 9. Group key on the wire
 
@@ -144,10 +144,10 @@ yet. `group_key`, `group_summary`, `time_ms` and `messages` are on the wire;
 the shell doesn't use them yet (brick 10).
 
 - Android sends summaries (flagged) and `sbn.getGroupKey()`.
-- Android sends its launcher component, so the host can name the Droidloom
-  desktop entry (`droidloom-<id>`) and icon.
-- Hints `x-denial-group`, `x-denial-group-summary`; deniald computes the app
-  fallback. `docs/protocol/NOTIFICATION_HINTS.md` lists every Denial hint for
+- Android sends its launcher component, so the host can name the LarksDroid
+  desktop entry (`larksdroid-<id>`) and icon.
+- Hints `x-larks-group`, `x-larks-group-summary`; larksd computes the app
+  fallback. `docs/protocol/NOTIFICATION_HINTS.md` lists every Larks hint for
   native apps (Messages notifier: one group per conversation, silent updates).
 
 ### 10. SDK groups view
@@ -187,13 +187,13 @@ group's last member also dismisses its summary.
 
 Status: code done 2026-10-24, deployed on aston 2026-10-24, not validated yet.
 
-- `clearable` on the wire (hint `x-denial-clearable`, default true): no swipe,
+- `clearable` on the wire (hint `x-larks-clearable`, default true): no swipe,
   Clear all skips them, a banner swipe only hides the banner, actions don't
-  close them. Droidloom sends Android's `isClearable()`.
+  close them. LarksDroid sends Android's `isClearable()`.
 
 ## Validation
 
-- Rust: deniald store tests, `droidloom-wayland/src/notifications/tests.rs`.
+- Rust: larksd store tests, `larksdroid-wayland/src/notifications/tests.rs`.
 - Dart: reducer and group tests through the `dart_shell` test wrapper;
   `tool/benchmark_notification_reducer.dart`.
 - Android: `tests/notification-probe` takes the extras `title`, `group`,

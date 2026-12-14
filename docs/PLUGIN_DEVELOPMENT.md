@@ -1,44 +1,44 @@
-# Developing Denial plugins
+# Developing Larks plugins
 
 Read [PLUGIN_SYSTEM.md](PLUGIN_SYSTEM.md) for the architecture and
 [PLUGIN_MANAGER.md](PLUGIN_MANAGER.md) when changing the manager or distribution
 workflow. Follow [AGENTS.md](../AGENTS.md) for execution and session-control rules.
 This guide documents the manual workflow for developing a plugin, distributing
-its source through Git, and installing it. The SDK is supplied by Denial; neither
+its source through Git, and installing it. The SDK is supplied by Larks; neither
 the SDK nor your plugin needs publication to pub.dev. Ordinary third-party Dart
 dependencies can still come from pub.dev.
 
-## 1. Find Denial's development tools
+## 1. Find Larks's development tools
 
-Install the optional `denial-plugin-manager` package that exactly matches the
-installed `denial` version. The normal `denial` package does not contain the app,
+Install the optional `larks-plugin-manager` package that exactly matches the
+installed `larks` version. The normal `larks` package does not contain the app,
 backend, or compiler kit. On Arch Linux, CachyOS, and Omarchy:
 
 ```sh
-sudo pacman -S denial-plugin-manager
+sudo pacman -S larks-plugin-manager
 ```
 
-The package includes Denial's matching Flutter tools, public SDK sources,
+The package includes Larks's matching Flutter tools, public SDK sources,
 generated protocol package, and release compiler inputs. It uses a compatible
 system Dart SDK instead of shipping a private copy. The Arch package declares
 `dart` as a dependency. On package formats without a suitable native Dart
 package, install Dart with the system's supported package source and make sure
 `dart` is available in `PATH`. Plugins shows an install warning when Dart is
-missing and a compatibility warning when its version does not match Denial.
+missing and a compatibility warning when its version does not match Larks.
 
 On native Linux packages the installed kit is at
-`/usr/lib/denial/plugin-build-kit`; Nix and source builds locate it through
-installation metadata. You do not need to clone Denial to author a plugin.
-If `denial-plugins` or its installed kit is missing, update/repair that Denial
+`/usr/lib/larks/plugin-build-kit`; Nix and source builds locate it through
+installation metadata. You do not need to clone Larks to author a plugin.
+If `larks-plugins` or its installed kit is missing, update/repair that Larks
 Plugin Manager package or use the source-checkout procedure below.
 
 On NixOS, enable the separate package declaratively:
 
 ```nix
-programs.denial.plugins.enable = true;
+programs.larks.plugins.enable = true;
 ```
 
-`denial-ui-development` is optional for live JIT development, hot reload, and
+`larks-ui-development` is optional for live JIT development, hot reload, and
 DevTools. This guide uses release compilation and Apply, so it does not require
 that package or a debug/profile engine. See [UI development](UI_DEVELOPMENT.md)
 for that separate workflow and the current engine-generation availability.
@@ -46,7 +46,7 @@ for that separate workflow and the current engine-generation availability.
 Prepare the kit synchronously:
 
 ```sh
-denial-plugins prepare
+larks-plugins prepare
 ```
 
 This verifies the installed kit and prepares a writable copy for your user.
@@ -59,12 +59,12 @@ The examples below use Bash and `jq` to read the paths already recorded by the
 manager. Run this in the terminal you will use for development:
 
 ```sh
-DENIAL_PLUGIN_STATE="${XDG_STATE_HOME:-$HOME/.local/state}/denial/plugins"
-DENIAL_PLUGIN_FLUTTER="$(jq -er '.flutter' "$DENIAL_PLUGIN_STATE/configuration.json")"
-DENIAL_PLUGIN_RUNTIME="$(jq -er '.runtime' "$DENIAL_PLUGIN_STATE/configuration.json")"
-DENIAL_PLUGIN_FLUTTER_ROOT="$(dirname "$(dirname "$DENIAL_PLUGIN_FLUTTER")")"
-DENIAL_PLUGIN_DART="$(command -v dart)"
-DENIAL_PLUGIN_DART_ROOT="$(jq -er '."dart-sdk"' "$DENIAL_PLUGIN_STATE/configuration.json")"
+LARKS_PLUGIN_STATE="${XDG_STATE_HOME:-$HOME/.local/state}/larks/plugins"
+LARKS_PLUGIN_FLUTTER="$(jq -er '.flutter' "$LARKS_PLUGIN_STATE/configuration.json")"
+LARKS_PLUGIN_RUNTIME="$(jq -er '.runtime' "$LARKS_PLUGIN_STATE/configuration.json")"
+LARKS_PLUGIN_FLUTTER_ROOT="$(dirname "$(dirname "$LARKS_PLUGIN_FLUTTER")")"
+LARKS_PLUGIN_DART="$(command -v dart)"
+LARKS_PLUGIN_DART_ROOT="$(jq -er '."dart-sdk"' "$LARKS_PLUGIN_STATE/configuration.json")"
 ```
 
 These are terminal variables used by the examples, not Plugin Manager settings
@@ -72,17 +72,17 @@ or required infrastructure overrides. Alternatively, copy the `flutter` and
 `runtime` values printed by `prepare` into those two variables and derive the
 other paths as above. Use the matching pair from the same prepared kit.
 
-If you work from a Denial source checkout, first run these commands from its
+If you work from a Larks source checkout, first run these commands from its
 root, outside the sandbox:
 
 ```sh
-tools/denial-pc plugin-manager
-tools/denial-plugins prepare
+tools/larks-pc plugin-manager
+tools/larks-plugins prepare
 ```
 
 Then use the same path-reading commands above. For manager commands throughout
-this guide, use `tools/denial-plugins` from that checkout instead of the installed
-`denial-plugins`. No plugin-project creation/setup command is required.
+this guide, use `tools/larks-plugins` from that checkout instead of the installed
+`larks-plugins`. No plugin-project creation/setup command is required.
 
 ## 2. Create the package
 
@@ -97,7 +97,7 @@ Create `pubspec.yaml`:
 
 ```yaml
 name: example_plugin
-description: An example Denial action plugin.
+description: An example Larks action plugin.
 publish_to: none
 version: 0.0.0
 environment:
@@ -106,13 +106,13 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  denial_sdk: '0.0.0'
-  denial_flutter_sdk: '0.0.0'
+  larks_sdk: '0.0.0'
+  larks_flutter_sdk: '0.0.0'
 ```
 
 These are the current SDK source versions and Flutter/Dart requirements, not
 invented publication versions. Check both SDK `pubspec.yaml` files under
-`$DENIAL_PLUGIN_RUNTIME/packages` when targeting a different Denial build.
+`$LARKS_PLUGIN_RUNTIME/packages` when targeting a different Larks build.
 Version `0.0.0` is source metadata, not a stable SDK compatibility guarantee.
 The manager also checks the installed source, engine, and native compatibility.
 Use an explicitly defined supported SDK range when API versioning is established;
@@ -128,22 +128,22 @@ the installed composition.
 Print the SDK source directory:
 
 ```sh
-printf '%s\n' "$DENIAL_PLUGIN_RUNTIME/packages"
+printf '%s\n' "$LARKS_PLUGIN_RUNTIME/packages"
 ```
 
 Create `pubspec_overrides.yaml` beside `pubspec.yaml`. Replace `/ABSOLUTE/RUNTIME`
-with the actual value of `DENIAL_PLUGIN_RUNTIME` from step 1:
+with the actual value of `LARKS_PLUGIN_RUNTIME` from step 1:
 
 ```yaml
 dependency_overrides:
-  denial_sdk:
-    path: /ABSOLUTE/RUNTIME/packages/denial_sdk
-  denial_flutter_sdk:
-    path: /ABSOLUTE/RUNTIME/packages/denial_flutter_sdk
+  larks_sdk:
+    path: /ABSOLUTE/RUNTIME/packages/larks_sdk
+  larks_flutter_sdk:
+    path: /ABSOLUTE/RUNTIME/packages/larks_flutter_sdk
 ```
 
 Use absolute paths. YAML does not expand shell variables such as
-`$DENIAL_PLUGIN_RUNTIME`. The Flutter SDK's relative dependency on the generated
+`$LARKS_PLUGIN_RUNTIME`. The Flutter SDK's relative dependency on the generated
 protocol package is already satisfied within the prepared kit.
 
 Add these entries to `.gitignore`:
@@ -160,18 +160,18 @@ The overrides are local authoring configuration. Commit the SDK constraints in
 `pubspec.yaml`, and keep the machine-specific paths out of Git. When someone
 installs the plugin, Plugin Manager supplies its own installed SDK pair before
 Pub resolution and separately checks the declared constraints. It does not need
-your override file or a hosted copy of either Denial SDK.
+your override file or a hosted copy of either Larks SDK.
 
 Pub documents [dependency overrides and local override files](https://dart.dev/tools/pub/dependencies#dependency-overrides).
 Plain Pub commands in a fresh clone need this local setup; the SDK dependencies
-in the committed manifest are supplied by Denial, not downloaded from pub.dev.
+in the committed manifest are supplied by Larks, not downloaded from pub.dev.
 
 ## 4. Configure the editor manually
 
 For VSCodium/VS Code with the Dart and Flutter extensions, print the tool paths:
 
 ```sh
-printf '%s\n' "$DENIAL_PLUGIN_FLUTTER_ROOT" "$DENIAL_PLUGIN_DART_ROOT"
+printf '%s\n' "$LARKS_PLUGIN_FLUTTER_ROOT" "$LARKS_PLUGIN_DART_ROOT"
 ```
 
 Create `.vscode/settings.json` in the plugin project. Replace
@@ -186,11 +186,11 @@ Create `.vscode/settings.json` in the plugin project. Replace
 
 For another editor, select those same Flutter and Dart SDK directories in its
 language-server settings. The Dart SDK is the compatible system installation;
-the Flutter path is Denial's prepared compiler kit with its generated `dart:ui`
-declarations. An unrelated system Flutter installation can report missing Denial APIs.
+the Flutter path is Larks's prepared compiler kit with its generated `dart:ui`
+declarations. An unrelated system Flutter installation can report missing Larks APIs.
 Reload the editor's analysis server after changing SDK paths.
 
-After upgrading Denial, run `prepare` again, read the new paths, and update your
+After upgrading Larks, run `prepare` again, read the new paths, and update your
 local overrides and editor settings. Prepared kit directories are keyed by
 identity; an old path does not automatically follow the installed release.
 
@@ -204,8 +204,8 @@ contribution belongs in `lib/example_plugin.dart`:
 @Plugin()
 library;
 
-import 'package:denial_sdk/composition.dart';
-import 'package:denial_flutter_sdk/actions.dart';
+import 'package:larks_sdk/composition.dart';
+import 'package:larks_flutter_sdk/actions.dart';
 import 'package:flutter/widgets.dart';
 
 @Provides(ShellAction)
@@ -238,11 +238,11 @@ For quick compatibility feedback in Plugins, add advisory metadata to the same
 Pub manifest:
 
 ```yaml
-denial_plugin:
+larks_plugin:
   schema: 1
   name: Example plugin
   provides:
-    - contract: package:denial_flutter_sdk/actions.dart#ShellAction
+    - contract: package:larks_flutter_sdk/actions.dart#ShellAction
       count: 1
 ```
 
@@ -254,9 +254,9 @@ for declaring required contracts and contribution counts.
 From the plugin project directory, resolve dependencies, format, and analyze:
 
 ```sh
-"$DENIAL_PLUGIN_FLUTTER" pub get
-"$DENIAL_PLUGIN_DART" format lib
-"$DENIAL_PLUGIN_DART" analyze lib
+"$LARKS_PLUGIN_FLUTTER" pub get
+"$LARKS_PLUGIN_DART" format lib
+"$LARKS_PLUGIN_DART" analyze lib
 ```
 
 Use the Dart analyzer for the plugin directory. The curated release kit omits
@@ -265,7 +265,7 @@ Flutter's own `dev/` projects, which the `flutter analyze` command tries to scan
 Flutter and `dart:ui` declarations.
 
 If you add pure Dart tests, declare `test` in `dev_dependencies`, resolve again,
-and run them with `"$DENIAL_PLUGIN_DART" test`. Tests that import Flutter widgets
+and run them with `"$LARKS_PLUGIN_DART" test`. Tests that import Flutter widgets
 or `dart:ui` need the separate Flutter development-engine workflow. Do not invoke
 `flutter test` or prepare a debug engine for the routine release workflow.
 
@@ -278,7 +278,7 @@ to compile the contribution into your desktop.
 
 ## Integrate functionality through contracts
 
-Use public interfaces from `denial_sdk`, `denial_flutter_sdk`, or a plugin's API
+Use public interfaces from `larks_sdk`, `larks_flutter_sdk`, or a plugin's API
 package. Obtain native-backed operations through supplied services; do not import
 private shell controllers or duplicate native resource ownership inside a plugin.
 Use the shared theme/material/input APIs for shell UI, and dispose subscriptions,
@@ -287,7 +287,7 @@ Annotations do not arrange cleanup.
 
 ### Declare your own position and visibility
 
-Contribute `ShellSurface` from `package:denial_flutter_sdk/surfaces.dart`. The
+Contribute `ShellSurface` from `package:larks_flutter_sdk/surfaces.dart`. The
 reference desktop accepts `List<ShellSurface>`; it has no panel slot or clock
 special case. Each contribution has a unique stable `id`, a `layer`, a
 `place(environment)` method, and a widget `build(context, surface: ...)` method.
@@ -315,7 +315,7 @@ final class MyDesktopWidget implements ShellSurface {
 }
 ```
 
-Add `package:denial_flutter_sdk/surfaces.dart#ShellSurface` to advisory `provides`.
+Add `package:larks_flutter_sdk/surfaces.dart#ShellSurface` to advisory `provides`.
 Bounds are arbitrary logical rectangles in the Flutter scene, not output-local
 coordinates. Use `env.output.logicalRect` for an edge-attached surface or
 `env.workArea` to avoid native reserved space. `ShellSurfacePlacement.edgeBounds`
@@ -382,7 +382,7 @@ total reserved thickness (including any desired window gap), and output names;
 return null for no reservation. Hidden edges, nonpositive/invalid thicknesses
 are rejected, and output-name lists are copied into immutable storage. Empty
 output names use native configured defaults.
-Add `package:denial_flutter_sdk/surfaces.dart#ShellWorkArea` to advisory `provides`.
+Add `package:larks_flutter_sdk/surfaces.dart#ShellWorkArea` to advisory `provides`.
 
 The current native protocol supports **one shared edge/thickness/output selection**,
 so `ShellWorkArea` is optional and exclusive. Competing providers are a composition
@@ -458,7 +458,7 @@ Ordinary dispatch to already selected handlers is fine.
 ## Animate without per-frame GPU allocations
 
 A partly transparent `Opacity`, `FadeTransition` or `AnimatedOpacity` usually
-renders its subtree into an offscreen layer. Denial reuses that layer while it
+renders its subtree into an offscreen layer. Larks reuses that layer while it
 slides or changes size slightly, but a layer that keeps growing allocates new
 GPU memory at each larger size, about 36 bytes per pixel, or 18 MB for a
 640×800 panel. See
@@ -468,7 +468,7 @@ for the details.
 - **Fading in place or sliding is fine.** `Transform.translate` keeps the size,
   and an opacity of exactly 0 or 1 creates no layer.
 - **To fade and scale, use `ShellFadeScale`** from
-  `package:denial_flutter_sdk/rendering.dart` instead of combining `Opacity` or
+  `package:larks_flutter_sdk/rendering.dart` instead of combining `Opacity` or
   `FadeTransition` with `Transform.scale`, `ScaleTransition` or `AnimatedScale`.
   It renders the content once at its own size and scales the finished image,
   so one layer serves the whole animation:
@@ -507,7 +507,7 @@ for the details.
 
 ## Access lower-level platform capabilities
 
-The SDK is the only Denial platform API. Do not depend on `denial_dart_shell`,
+The SDK is the only Larks platform API. Do not depend on `larks_dart_shell`,
 import another package's `lib/src`, or copy its bridge/controllers into a plugin.
 Planning rejects private SDK imports and old runtime dependencies for every
 plugin, including first-party packages. Public `state.dart`, `platform.dart`,
@@ -517,14 +517,14 @@ same capabilities used by the stock UI.
 For example, inside an SDK-bootstrapped `ConsumerWidget`, read
 `ref.watch(shellControllerProvider)` for the current window snapshot, use
 `ref.read(shellControllerProvider.notifier).closeWindow(window)` for semantic
-close, and obtain `ref.read(denialBridgeProvider)` for native operations such as
+close, and obtain `ref.read(larksBridgeProvider)` for native operations such as
 `configureWindow`, `moveWindowToWorkspace` and output configuration. Use the
 shared bridge/provider; creating another embedded bridge would replace native
 channel handlers. Import providers from `state.dart` and typed models from
 `models.dart`. Configuration and system-service providers preserve their existing
 subscription/disposal lifetimes.
 
-Reading `denialBridgeProvider` connects native reply channels immediately.
+Reading `larksBridgeProvider` connects native reply channels immediately.
 Display/settings/shortcut providers do not require `shellControllerProvider`.
 Window consumers can subscribe to `windowSnapshots`, `windowsChanged` and
 `windowActivations`; retain and cancel subscriptions with their owner.
@@ -532,7 +532,7 @@ Window consumers can subscribe to `windowSnapshots`, `windowsChanged` and
 
 `ShellState` carries native snapshots, focus and authoritative security state.
 Root plugins own their gestures, overlays, keyboard and transition policies;
-reference profile/geometry types are internal to `denial_desktop`. Window hosting
+reference profile/geometry types are internal to `larks_desktop`. Window hosting
 widgets accept `contentPadding` for shell-specific in-bundle application insets.
 Audio/brightness/screenshot command sends return `void`; native reads and event
 streams supply their responses.
@@ -570,11 +570,11 @@ painted surfaces. `wire.dart` supplies protocol codecs when working on platform
 integration; ordinary UI should prefer typed bridge/controller operations. Use a
 prefix for raw wire types because they differ from application models.
 
-SDK assets use `packages/denial_flutter_sdk/...` keys. They are included through
+SDK assets use `packages/larks_flutter_sdk/...` keys. They are included through
 Pub dependencies, so plugins and standalone clients need no runtime asset copies.
 New plugin-owned assets belong in that plugin's manifest and package namespace.
-For low-level analysis use `tools/denial-pc plugin-check`: upstream Flutter's cached
-`dart:ui` declarations do not contain Denial's native window-plane API.
+For low-level analysis use `tools/larks-pc plugin-check`: upstream Flutter's cached
+`dart:ui` declarations do not contain Larks's native window-plane API.
 
 ## Make an action available to shortcuts
 
@@ -597,7 +597,7 @@ and are limited to 2048 bytes. Text cannot contain control characters. Catalogs
 are limited to 256 actions and 128 KiB of JSON.
 
 After enabling and applying the plugin, choose its action under Settings →
-Shortcuts → Denial actions and assign a key or supported gesture. Declaring an
+Shortcuts → Larks actions and assign a key or supported gesture. Declaring an
 action does **not** automatically assign a shortcut or overwrite a user's mapping.
 A persisted target has this form:
 
@@ -610,7 +610,7 @@ its saved bindings from dispatching. The bindings remain so enabling the same ID
 restores them. Do not add a fallback that invokes disabled plugin functionality.
 
 A custom shell must host its generated action list using the SDK's `shell.dart`
-`ShellActionsBinding`, supplying `ShellServices` inside Denial's platform/provider
+`ShellActionsBinding`, supplying `ShellServices` inside Larks's platform/provider
 bootstrap. Mount one catalog owner; publication replaces the complete catalog.
 Do not assume an alternative shell consumes a contract merely because a plugin
 provides it.
@@ -623,13 +623,13 @@ capabilities that the underlying services do not implement.
 
 ## Let windows hold desktop pets
 
-Desktop pets are layer surfaces that use the `denial-pet-v1` protocol: the
+Desktop pets are layer surfaces that use the `larks-pet-v1` protocol: the
 user can drop one on a window's edge or corner, and the window carries it.
 [The protocol](protocol/pet-v1.md) keeps every window's geometry from the
 pet's client, but for roughly where a pet lands, which the speed it is
 dragged at tells it from version 3. The shell decides which window holds a dragged pet, and a
 plugin supplies that rule through the optional, exclusive `ShellPetHolds`
-contract (`package:denial_flutter_sdk/pets.dart`).
+contract (`package:larks_flutter_sdk/pets.dart`).
 
 ```dart
 @Provides(ShellPetHolds)
@@ -637,8 +637,8 @@ final class BottomEdgesOnly implements ShellPetHolds {
   const BottomEdgesOnly();
 
   @override
-  DenialPetHold? holdFor(PetDrag drag) {
-    if (!(drag.pet.pet?.accepts(DenialWindowHold.bottom) ?? false)) {
+  LarksPetHold? holdFor(PetDrag drag) {
+    if (!(drag.pet.pet?.accepts(LarksWindowHold.bottom) ?? false)) {
       return null;
     }
     for (final (index, target) in drag.targets.indexed) {
@@ -649,9 +649,9 @@ final class BottomEdgesOnly implements ShellPetHolds {
           drag.anchor.dx <= frame.right;
       final point = Offset(drag.anchor.dx, frame.bottom);
       if (near && !drag.coveredBefore(index, point) && drag.onScreen(point)) {
-        return DenialPetHold(
+        return LarksPetHold(
           windowId: target.window!,
-          hold: DenialWindowHold.bottom,
+          hold: LarksWindowHold.bottom,
           share: (drag.anchor.dx - frame.left) / frame.width,
         );
       }
@@ -665,7 +665,7 @@ final class BottomEdgesOnly implements ShellPetHolds {
   the scene changes.
 - `PetDrag.targets` lists what the user sees, front to back.
 - Return null to leave the pet free.
-- Denial drops a hold the pet does not accept, or one on a window that is
+- Larks drops a hold the pet does not accept, or one on a window that is
   fullscreen or maximized. It applies the last hold when the user lets go.
 
 What a held pet casts on its window, such as a shadow, comes from the
@@ -694,19 +694,19 @@ final class SoftShadows implements ShellPetShadows {
 }
 ```
 
-The built-in `denial_pets` plugin provides the default rule and a contact
+The built-in `larks_pets` plugin provides the default rule and a contact
 shadow. Deselect it before selecting another provider of either. The
 reference desktop draws held pets with their windows and reports their
 on-screen velocity to the pet. A custom shell that hosts pets does that
-itself, through `DenialBridge.holdPet` and `DenialBridge.carryPet`.
+itself, through `LarksBridge.holdPet` and `LarksBridge.carryPet`.
 
 ## Install a local plugin and apply edits
 
 Inspect the existing selection first, then add your project by absolute path:
 
 ```sh
-denial-plugins status
-denial-plugins --local add "$HOME/Projects/example_plugin"
+larks-plugins status
+larks-plugins --local add "$HOME/Projects/example_plugin"
 ```
 
 `add` selects the package. Preserve unrelated choices; do not reset to defaults
@@ -719,10 +719,10 @@ the example above.
 To compile without activating, then explicitly apply the result:
 
 ```sh
-denial-plugins plan
+larks-plugins plan
 # Replace CANDIDATE_ID with the id returned by plan.
-denial-plugins build CANDIDATE_ID
-denial-plugins activate CANDIDATE_ID
+larks-plugins build CANDIDATE_ID
+larks-plugins activate CANDIDATE_ID
 ```
 
 Wait for each command to succeed before running the next. Planning snapshots your
@@ -734,12 +734,12 @@ replacement. A changed selection invalidates an older plan.
 For the combined operation, use Apply in Plugins or submit a background job:
 
 ```sh
-denial-plugins submit apply
-denial-plugins status
+larks-plugins submit apply
+larks-plugins status
 ```
 
 `submit` returns a job ID before completion. Inspect `status` until that job
-succeeds or fails; `denial-plugins job-details JOB_ID` returns its diagnostic/log.
+succeeds or fails; `larks-plugins job-details JOB_ID` returns its diagnostic/log.
 Do not submit a dependent operation while the previous job is running.
 
 Edit your original project and repeat plan/build/activate or Apply. Local source
@@ -753,31 +753,31 @@ A change needing a new native capability can require an initial native update;
 an older compositor may report that logout/login is needed. Follow `AGENTS.md`
 for that session transition. Never overwrite a library mapped by a live process.
 
-### Changes inside the Denial checkout
+### Changes inside the Larks checkout
 
-Run `tools/denial-pc` and `tools/denial-plugins` outside the sandbox. When editing
-Denial's SDK, runtime, or bundled plugins, prepare matching build inputs first:
+Run `tools/larks-pc` and `tools/larks-plugins` outside the sandbox. When editing
+Larks's SDK, runtime, or bundled plugins, prepare matching build inputs first:
 
 ```sh
-tools/denial-pc plugin-manager
-tools/denial-plugins plan
+tools/larks-pc plugin-manager
+tools/larks-plugins plan
 # Replace CANDIDATE_ID with the id returned by plan.
-tools/denial-plugins build CANDIDATE_ID
-tools/denial-plugins activate CANDIDATE_ID
+tools/larks-plugins build CANDIDATE_ID
+tools/larks-plugins activate CANDIDATE_ID
 ```
 
 Read the prepared tool paths again and refresh your local authoring paths after
 the kit changes. Editing `dart_shell/lib/main.dart` alone cannot change the
 generated entry point of an active Plugin Manager composition.
-`tools/denial-pc refresh` reloads its existing bundle; it does not compile checkout
+`tools/larks-pc refresh` reloads its existing bundle; it does not compile checkout
 edits into it. Edit canonical source, never generated workspaces, kit snapshots,
 or sealed candidates.
 
 ### Build-input provenance
 
-`denial-pc plugin-manager` selects explicit **development** provenance when
+`larks-pc plugin-manager` selects explicit **development** provenance when
 using the canonical local Flutter/Skia trees. The kit records their actual HEADs
-and SHA-256 hashes of tracked/untracked dirty inputs, Denial's source state,
+and SHA-256 hashes of tracked/untracked dirty inputs, Larks's source state,
 release GN arguments, engine ELF architecture/build ID/checksum, generated
 `dart:ui` declarations, Dart frontend and exact release compiler input hashes.
 Flutter's real framework revision is preserved; the unchanged source lock is
@@ -789,10 +789,10 @@ For a separately requested kit-only operation with an already prepared native
 release graph, run (x86-64 example):
 
 ```sh
-tools/prepare-denial-plugin-kit --provenance development \
-  --flutter-root /mnt/exty/denial-flutter-fork-3.44.7 \
-  --engine-root "${XDG_CACHE_HOME:-$HOME/.cache}/denial/flutter-engine/build" \
-  --engine-target denial_host_release --platform linux-x64 \
+tools/prepare-larks-plugin-kit --provenance development \
+  --flutter-root /mnt/exty/larks-flutter-fork-3.44.7 \
+  --engine-root "${XDG_CACHE_HOME:-$HOME/.cache}/larks/flutter-engine/build" \
+  --engine-target larks_host_release --platform linux-x64 \
   --output /ABSOLUTE/NEW-KIT-DIRECTORY
 ```
 
@@ -833,7 +833,7 @@ toolchain through Plugin Manager. A fresh clone used for authoring repeats steps
 ## Install a Git-distributed plugin
 
 The default collection is
-[`denialwm/denial-plugins`](https://github.com/denialwm/denial-plugins).
+[`larks/larks-plugins`](https://github.com/denialwm/denial-plugins).
 Plugins lists its catalog automatically. To work on one of its plugins, clone
 the repository, enter `plugins/PACKAGE_NAME`, and follow this guide's manual SDK
 and editor setup in that package directory. The collection root is not a Pub
@@ -847,22 +847,22 @@ commit. Users do not configure SDK overrides or editor paths to install a plugin
 The CLI equivalent for a package at the repository root is:
 
 ```sh
-denial-plugins status
-denial-plugins add https://example.org/example_plugin.git
-denial-plugins submit apply
+larks-plugins status
+larks-plugins add https://example.org/example_plugin.git
+larks-plugins submit apply
 ```
 
 For a package under `packages/example_plugin`, optionally at a chosen Git ref:
 
 ```sh
-denial-plugins --path packages/example_plugin --ref PLUGIN_REF add https://example.org/plugins.git
-denial-plugins submit apply
+larks-plugins --path packages/example_plugin --ref PLUGIN_REF add https://example.org/plugins.git
+larks-plugins submit apply
 ```
 
 The published taskbar is a concrete collection example:
 
 ```sh
-denial-plugins --path plugins/denial_taskbar add https://github.com/denialwm/denial-plugins.git
+larks-plugins --path plugins/larks_taskbar add https://github.com/denialwm/denial-plugins.git
 ```
 
 Before applying, disable the top bar or explicitly choose one `ShellWorkArea`
@@ -879,33 +879,33 @@ Ordinary Apply retains exact Git commits and resolved dependencies. Deliberately
 advance them with:
 
 ```sh
-denial-plugins submit update
+larks-plugins submit update
 ```
 
 To remove the example from the composition:
 
 ```sh
-denial-plugins remove example_plugin
-denial-plugins submit apply
+larks-plugins remove example_plugin
+larks-plugins submit apply
 ```
 
 Resolve any dependent-plugin requirements before applying removal. A user can
-request the previous working composition with `denial-plugins submit revert`, or
-the packaged recovery shell with `denial-plugins submit restore`.
+request the previous working composition with `larks-plugins submit revert`, or
+the packaged recovery shell with `larks-plugins submit restore`.
 
 ## Validate changes
 
 Use the pinned Dart/Flutter toolchain. Format and analyze changed packages, run
 relevant pure Dart tests, and compile the generated release composition. Test
 provider absence, conflicting providers, dependency injection, and stable action
-IDs when those behaviors change. Use `tools/denial-pc plugin-check` for the broader
-SDK/plugin checks and `tools/denial-pc compositor-test` for native changes.
+IDs when those behaviors change. Use `tools/larks-pc plugin-check` for the broader
+SDK/plugin checks and `tools/larks-pc compositor-test` for native changes.
 
 Do not invoke `flutter test` directly for `dart_shell` or build a debug engine for
 routine plugin validation. Flutter development-engine tests require the explicit
 request and wrapper described in `AGENTS.md`.
 
-After an authorized activation, inspect `denialctl --json ui status`: the expected
+After an authorized activation, inspect `larksctl --json ui status`: the expected
 bundle should be active with `plugin_healthy: true`. Check the candidate manifest
 and `/proc/PID/maps` to confirm the process maps that candidate's `libapp.so`.
 Run PID and mapping checks outside the sandbox. A shell-only refresh should keep

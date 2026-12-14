@@ -1,13 +1,13 @@
-import 'package:denial_flutter_sdk/wire.dart' show DenialUiDevelopmentCommand;
+import 'package:larks_flutter_sdk/wire.dart' show LarksUiDevelopmentCommand;
 
 // Previous codec retained for differential tests and benchmarks.
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:denial_flutter_sdk/models.dart';
+import 'package:larks_flutter_sdk/models.dart';
 
-const denialUiDevelopmentControlChannel = 'denial/ui_development/control';
-const denialUiDevelopmentStateChannel = 'denial/ui_development/state';
+const larksUiDevelopmentControlChannel = 'larks/ui_development/control';
+const larksUiDevelopmentStateChannel = 'larks/ui_development/state';
 
 class LegacyUiDevelopmentProtocol {
   static const int version = 1;
@@ -18,7 +18,7 @@ class LegacyUiDevelopmentProtocol {
   static const int maxDiagnostics = 64;
 
   Uint8List? encodeCommand({
-    required DenialUiDevelopmentCommand command,
+    required LarksUiDevelopmentCommand command,
     required int requestId,
     String workspace = '',
     bool autoReload = false,
@@ -31,15 +31,15 @@ class LegacyUiDevelopmentProtocol {
         workspaceBytes.contains(0)) {
       return null;
     }
-    if (command == DenialUiDevelopmentCommand.setWorkspace &&
+    if (command == LarksUiDevelopmentCommand.setWorkspace &&
         workspaceBytes.isEmpty) {
       return null;
     }
-    if (command != DenialUiDevelopmentCommand.setWorkspace &&
+    if (command != LarksUiDevelopmentCommand.setWorkspace &&
         workspaceBytes.isNotEmpty) {
       return null;
     }
-    if (command != DenialUiDevelopmentCommand.setAutoReload && autoReload) {
+    if (command != LarksUiDevelopmentCommand.setAutoReload && autoReload) {
       return null;
     }
 
@@ -59,7 +59,7 @@ class LegacyUiDevelopmentProtocol {
     return packet.buffer.asUint8List();
   }
 
-  DenialUiDevelopmentState? decodeState(ByteData? packet) {
+  LarksUiDevelopmentState? decodeState(ByteData? packet) {
     if (packet == null ||
         packet.lengthInBytes < _stateHeaderBytes ||
         packet.lengthInBytes > maxPacketBytes ||
@@ -67,10 +67,10 @@ class LegacyUiDevelopmentProtocol {
       return null;
     }
 
-    final activeMode = _enumAt(DenialUiRuntimeMode.values, packet.getUint8(1));
-    final desiredMode = _enumAt(DenialUiRuntimeMode.values, packet.getUint8(2));
+    final activeMode = _enumAt(LarksUiRuntimeMode.values, packet.getUint8(1));
+    final desiredMode = _enumAt(LarksUiRuntimeMode.values, packet.getUint8(2));
     final operation = _enumAt(
-      DenialUiDevelopmentOperation.values,
+      LarksUiDevelopmentOperation.values,
       packet.getUint8(3),
     );
     if (activeMode == null || desiredMode == null || operation == null) {
@@ -114,13 +114,13 @@ class LegacyUiDevelopmentProtocol {
           (((flags & 0x0080) != 0) != vmServiceUri.isNotEmpty)) {
         return null;
       }
-      final diagnostics = <DenialUiDiagnostic>[];
+      final diagnostics = <LarksUiDiagnostic>[];
       for (var index = 0; index < diagnosticCount; index += 1) {
         if (offset + 14 > packet.lengthInBytes) {
           return null;
         }
         final severity = _enumAt(
-          DenialUiDiagnosticSeverity.values,
+          LarksUiDiagnosticSeverity.values,
           packet.getUint8(offset),
         );
         if (severity == null || packet.getUint8(offset + 1) != 0) {
@@ -134,7 +134,7 @@ class LegacyUiDevelopmentProtocol {
         final path = readString(pathLength);
         final message = readString(messageLength);
         diagnostics.add(
-          DenialUiDiagnostic(
+          LarksUiDiagnostic(
             severity: severity,
             message: message,
             path: path,
@@ -146,7 +146,7 @@ class LegacyUiDevelopmentProtocol {
       if (offset != packet.lengthInBytes) {
         return null;
       }
-      return DenialUiDevelopmentState(
+      return LarksUiDevelopmentState(
         activeMode: activeMode,
         desiredMode: desiredMode,
         operation: operation,
@@ -166,7 +166,7 @@ class LegacyUiDevelopmentProtocol {
         vmServiceUri: vmServiceUri,
         status: status,
         error: error,
-        diagnostics: List<DenialUiDiagnostic>.unmodifiable(diagnostics),
+        diagnostics: List<LarksUiDiagnostic>.unmodifiable(diagnostics),
         progress: progressBasisPoints == 0xffff
             ? null
             : progressBasisPoints.clamp(0, 10000) / 10000,

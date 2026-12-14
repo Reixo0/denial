@@ -1,8 +1,8 @@
-# denial-text-prediction
+# larks-text-prediction
 
-Word suggestions and autocorrection for Denial's software keyboard. deniald
+Word suggestions and autocorrection for Larks's software keyboard. larksd
 runs the library on a helper thread next to its text-input broker;
-`denial-predict` runs it on its own, so tuning needs neither a compositor nor
+`larks-predict` runs it on its own, so tuning needs neither a compositor nor
 a device.
 
 ## Languages
@@ -10,12 +10,12 @@ a device.
 The keyboard names the languages to suggest from with every question, the
 one typed first (`TextPredictionRequest.languages`, from the shell's
 `osk.languages`, `osk.layout` and `osk.multilingual`, the other languages
-each one suggests from). deniald loads each from the first data
+each one suggests from). larksd loads each from the first data
 directory that has it (`$XDG_DATA_HOME`, then `$XDG_DATA_DIRS`, then
-`share/` beside deniald):
+`share/` beside larksd):
 
-- a language pack, `denial/keyboard/languages/<id>.dkl` (below);
-- else a bare word list, `denial/dictionaries/<id>.words.gz`, with the
+- a language pack, `larks/keyboard/languages/<id>.dkl` (below);
+- else a bare word list, `larks/dictionaries/<id>.words.gz`, with the
   shell's built-in layout for it (Spanish and English only);
 - English is built in when neither is there.
 
@@ -49,16 +49,16 @@ previous words seen most often keep their six likeliest next words (pairs
 seen fewer than 3 times, offensive words and words outside the list are
 left out). Only pairs ship, not the corpus.
 
-Spanish ships with Denial: `data/es.dkl`, installed as
-`/usr/share/denial/keyboard/languages/es.dkl`. Other packs are published as
+Spanish ships with Larks: `data/es.dkl`, installed as
+`/usr/share/larks/keyboard/languages/es.dkl`. Other packs are published as
 assets of the `keyboard-languages` release of
-[Reixo0/denial-keyboard-languages](https://github.com/Reixo0/denial-keyboard-languages)
+[Reixo0/larks-keyboard-languages](https://github.com/Reixo0/larks-keyboard-languages)
 (`index.json` plus `<id>.dkl` beside it; each index entry also gives the
 pack's letter rows, so Settings can show the layout before downloading).
 Phone Settings' Add keyboard screen fetches the index when it opens, downloads a
 pack, checks its size, SHA-256 and id, and installs it into the user's
-`~/.local/share/denial/keyboard/languages/`; then it adds the language to
-`osk.languages`. Removing a downloaded language deletes its pack. A line in `~/.config/denial/keyboard-languages-url`
+`~/.local/share/larks/keyboard/languages/`; then it adds the language to
+`osk.languages`. Removing a downloaded language deletes its pack. A line in `~/.config/larks/keyboard-languages-url`
 points it at another index, to try packs before they are published.
 
 Keys fold every Latin letter with a diacritic onto its plain letter (`ß`
@@ -94,10 +94,10 @@ Every weight is in `src/tuning.rs` and can be set at run time with
 ## Running
 
 ```sh
-cargo build --release -p denial-text-prediction     # in compositor/
-target/release/denial-predict suggest teh dont monday
-target/release/denial-predict --lang en,it suggest perche piu il
-target/release/denial-predict tuning                # current weights
+cargo build --release -p larks-text-prediction     # in compositor/
+target/release/larks-predict suggest teh dont monday
+target/release/larks-predict --lang en,it suggest perche piu il
+target/release/larks-predict tuning                # current weights
 ```
 
 `--lang` picks lists from `data/`; `--dict PATH` (repeatable) takes any
@@ -117,15 +117,15 @@ tools/build-dictionary $S/it_wordlist.combined.gz data/it.words.gz \
 
 `tools/fetch-bench-data` downloads public-domain Gutenberg prose, English
 into `prose/en/` and Italian into `prose/it/`, and three English misspelling
-lists into `~/.cache/denial/text-prediction` (not committed).
+lists into `~/.cache/larks/text-prediction` (not committed).
 
 ```sh
-D=~/.cache/denial/text-prediction
-denial-predict bench $D/prose/en/*.txt --noise 0.15,0.22 --failures 10
-denial-predict --lang en,it bench $D/prose/it/*.txt --failures 10
-denial-predict bench $D/prose/en/*.txt --sweep auto_min_score=30,50,70
-denial-predict tune  $D/prose/en/*.txt --params cost_weight,auto_min_score
-denial-predict pairs $D/pairs/*.txt
+D=~/.cache/larks/text-prediction
+larks-predict bench $D/prose/en/*.txt --noise 0.15,0.22 --failures 10
+larks-predict --lang en,it bench $D/prose/it/*.txt --failures 10
+larks-predict bench $D/prose/en/*.txt --sweep auto_min_score=30,50,70
+larks-predict tune  $D/prose/en/*.txt --params cost_weight,auto_min_score
+larks-predict pairs $D/pairs/*.txt
 ```
 
 `bench` types each corpus word with a simulated thumb typist on the mobile
@@ -156,5 +156,5 @@ a held-out one (the words in between, another seed). Its output is
 These are mostly spelling mistakes rather than typing slips, so read them
 as a second opinion.
 
-`cargo test --release -p denial-text-prediction` checks behaviour cases and
+`cargo test --release -p larks-text-prediction` checks behaviour cases and
 an accuracy floor on `tests/data/messages.txt`.

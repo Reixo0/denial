@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Turn AOSP SystemUI's PIN bouncer shapes into Dart data for Denial.
+"""Turn AOSP SystemUI's PIN bouncer shapes into Dart data for Larks.
 
   tools/generate-keyguard-pin-shapes.py AOSP_SYSTEMUI_RES_DRAWABLE > \
-      plugins/denial_desktop/lib/src/phone/lock/keyguard_pin_shapes_data.dart
+      plugins/larks_desktop/lib/src/phone/lock/keyguard_pin_shapes_data.dart
 
 Reads pin_dot_shape_1_avd.xml .. pin_dot_shape_6_avd.xml (the shapes a PIN
 digit shows as on Android 14-16, bouncer_pin_shapes) and writes their

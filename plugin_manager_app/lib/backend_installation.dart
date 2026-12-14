@@ -25,10 +25,10 @@ class BackendInstallation {
     if (cached != null && File(cached).existsSync()) return cached;
     final app = File(_applicationExecutable()).absolute;
     final beside = File.fromUri(
-      app.parent.uri.resolve('denial-plugin-manager.installation.json'),
+      app.parent.uri.resolve('larks-plugin-manager.installation.json'),
     );
     final stable = File.fromUri(
-      app.parent.parent.uri.resolve('denial-plugin-manager.installation.json'),
+      app.parent.parent.uri.resolve('larks-plugin-manager.installation.json'),
     );
     for (final file in [beside, stable]) {
       try {
@@ -40,7 +40,7 @@ class BackendInstallation {
         // explicit marker and absolute path distinguish it from bundle sidecars
         // with relative paths, including old descriptors from earlier builds.
         if (file.path == stable.path &&
-            (value['application'] != 'denial-plugin-manager' ||
+            (value['application'] != 'larks-plugin-manager' ||
                 !backend.startsWith('/'))) {
           continue;
         }

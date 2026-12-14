@@ -2,15 +2,15 @@
   "schema_version": 1,
   "stage": "public-beta",
   "package": {
-    "name": "denial-ui-development",
-    "version_source": "denial-release-tag",
+    "name": "larks-ui-development",
+    "version_source": "larks-release-tag",
     "architecture": "x86_64"
   },
   "compatibility": {
-    "denial_ui_development_api": 1,
-    "denial_minimum_version": "0.2.1",
-    "denial_version_before": "0.3.0",
-    "flutter_engine_abi": "3.47.5.denial1"
+    "larks_ui_development_api": 1,
+    "larks_minimum_version": "0.2.1",
+    "larks_version_before": "0.3.0",
+    "flutter_engine_abi": "3.47.5.larks1"
   },
   "sources": {
     "flutter_version": "3.47.5",
@@ -18,7 +18,7 @@
     "engine_artifact_revision": "af7e796e161ae0bb1ff0758c71a7105418bd9ded",
     "dart_version": "3.13.4",
     "dart_revision": "b530c21f7de367b94fb04787bfed9d8e989d75e8",
-    "flutter_repository": "https://github.com/denialwm/flutter.git",
+    "flutter_repository": "https://github.com/Reixo0/larks-flutter.git",
     "flutter_fork_revision": "37ec4361f038c15c1ad1ca92ee8b9b5ec8f4f52c",
     "skia_repository": "https://github.com/denialwm/skia.git",
     "skia_fork_revision": "5b495e3e15a59ee76af882d83316d351654c1e88"
@@ -56,19 +56,19 @@
     "flutter_inspector": true,
     "performance_profiling": true,
     "aot_performance_profiling": true,
-    "scope": "denial-shell-assembly-and-editor-attach"
+    "scope": "larks-shell-assembly-and-editor-attach"
   },
   "workspace": {
     "version_matched_source_snapshot": true,
     "version_matched_git_checkout": true,
-    "origin": "https://github.com/denialwm/denial.git",
+    "origin": "https://github.com/Reixo0/larks.git",
     "github_access_required_for_initial_setup": true,
     "exact_commit_verification": true,
     "locked_dependency_sources": true,
     "offline_preparation": true,
-    "default_destination": "$HOME/DenialUI",
+    "default_destination": "$HOME/LarksUI",
     "entrypoint": "dart_shell/lib/main.dart",
-    "setup_command": "denialctl ui setup"
+    "setup_command": "larksctl ui setup"
   },
   "assurances": {
     "pinned_source_identity": true,

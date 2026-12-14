@@ -1,4 +1,4 @@
-# Denial application materials
+# Larks application materials
 
 Scope: desktop applications. Native phone apps follow [MOBILE_APP_MATERIALS.md](MOBILE_APP_MATERIALS.md).
 
@@ -9,7 +9,7 @@ sidebar and attached toolbar composition.
 
 ## Composition contract
 
-The upper region reveals Denial's desktop instead of displaying a stock hero
+The upper region reveals Larks's desktop instead of displaying a stock hero
 image. Its backing follows `glass.windowOpacity`, with a minimum coverage of
 3/255 (about 1.2%) to prevent floating shadows becoming isolated frosted patches
 at a zero compositor cutoff. This floor belongs only to the window background;
@@ -20,25 +20,25 @@ Navigation is an inset, rounded, blurred card spanning both regions. Commands
 float in separate glass groups over the revealed desktop. Never place a full-width
 translucent toolbar sheet behind those groups or make the lower content transparent.
 
-Use `package:denial_flutter_sdk/materials.dart`:
+Use `package:larks_flutter_sdk/materials.dart`:
 
-- `DenialApplicationTheme.fromShell(shell)` owns colors and Material themes.
+- `LarksApplicationTheme.fromShell(shell)` owns colors and Material themes.
   Preserve the user's accent, font, roundness and motion preferences.
-- `DenialApplicationFrame(navigation:, toolbar:, content:, footer:, compact:)` owns the
+- `LarksApplicationFrame(navigation:, toolbar:, content:, footer:, compact:)` owns the
   faintly backed upper region and scrolling lower content sheet. Desktop navigation
   floats 8 logical pixels from the edges, with readable content beside it. The
   backdrop area uses 36% of the client height, bounded to 160–280 logical pixels.
   Compact navigation and commands size themselves above content, conserving height.
-- `DenialMaterial(role:, floating: true, child:)` gives navigation or command
+- `LarksMaterial(role:, floating: true, child:)` gives navigation or command
   groups a fine edge and subtle shadow. Geometry comes from the containing
   surface, with `inset:` declaring the distance in logical pixels.
-- `DenialContentPane(sliversBuilder:)` owns one viewport containing the leading
+- `LarksContentPane(sliversBuilder:)` owns one viewport containing the leading
   reveal gap and a `DecoratedSliver` around content. Decoration spans underneath
   navigation; the builder receives readable width excluding the sidebar inset.
   The background and content move together. Never restore a fixed opaque backing
   around an independently scrolling list. A trailing sliver makes the sheet at
   least one viewport tall, so short/empty pages can also collapse the reveal gap.
-- `DenialContentPane(leadingOverlap:)` optionally raises content into the reveal
+- `LarksContentPane(leadingOverlap:)` optionally raises content into the reveal
   gap while preserving the sheet's edge. The overlap is capped by the available
   gap and moves with the sheet. Settings → You uses 80 logical pixels for its
   single profile card; the default is zero for all other pages.
@@ -50,8 +50,8 @@ Use `package:denial_flutter_sdk/materials.dart`:
   actionable errors and pending-apply status. Do not expose the desktop behind
   this region. In very short windows it may scroll within at most half the body
   height, preserving a content viewport.
-- `DenialContentSwitcher(contentKey:, child:)` fades outgoing page contents before
-  bringing in the new contents. `DenialContentPane` consumes this animation only
+- `LarksContentSwitcher(contentKey:, child:)` fades outgoing page contents before
+  bringing in the new contents. `LarksContentPane` consumes this animation only
   around its content slivers; the decorated sheet stays opaque. Never wrap the
   whole pane in `AnimatedSwitcher`/`FadeTransition`: that exposes the desktop
   through the charcoal backing. Set duration zero for reduced motion. Rapid tab
@@ -88,7 +88,7 @@ Welcome uses it for the progress surface. Native transparency is unchanged.
 
 Client-side filters sample available application pixels; they cannot read another
 Wayland client's pixels. Where the app remains translucent in the upper region,
-Denial's compositor supplies the desktop backdrop. Where lower content is opaque,
+Larks's compositor supplies the desktop backdrop. Where lower content is opaque,
 the client-side material samples that content. Never copy wallpaper into the app
 or render another client there. Do not add photographs or fake content to show blur.
 The native host must preserve client alpha and avoid claiming an opaque window.
@@ -111,19 +111,19 @@ are not implemented. Do not duplicate the content tree to fake them.
 
 `R_child = max(R_min, R_container - d)` is the application nesting contract.
 The default minimum is **4 logical pixels**. Resolve the container radius from
-Denial first, then subtract the actual layout inset. Do not scale the result,
+Larks first, then subtract the actual layout inset. Do not scale the result,
 inset or minimum again. The minimum keeps inner cards rounded even when their
 parent is square or the inset exceeds its radius.
 
-`DenialSurfaceGeometry.radiusOf(context)` defaults to `ShellTheme.windowRadius`,
-the shared, user-scaled token used by Denial's window frame. A containing surface
-publishes its resolved radius through `DenialSurfaceGeometry`.
+`LarksSurfaceGeometry.radiusOf(context)` defaults to `ShellTheme.windowRadius`,
+the shared, user-scaled token used by Larks's window frame. A containing surface
+publishes its resolved radius through `LarksSurfaceGeometry`.
 `nestedRadius(context, inset:, minimumRadius:)` and `borderRadiusOf` apply the
-formula; `minimumRadius` defaults to `defaultMinimumRadius` (4). `DenialMaterial`
+formula; `minimumRadius` defaults to `defaultMinimumRadius` (4). `LarksMaterial`
 uses this geometry by default and publishes its result for descendants. An
 already-inset scope must not subtract the same padding a second time.
 
-`DenialApplicationFrame.defaultInset` is **8 logical pixels**, shared by the
+`LarksApplicationFrame.defaultInset` is **8 logical pixels**, shared by the
 sidebar placement and Plugins' top command padding and radius derivation. At the
 current 14-pixel window radius, these surfaces resolve to `max(4, 14 - 8) = 6`.
 The lower notices retain their existing 16-pixel edge inset and resolve to 4.
@@ -153,7 +153,7 @@ contrast is not implemented; do not claim arbitrary-wallpaper contrast validatio
 
 In glass mode, `glass.windowOpacity` controls the application frame's background.
 `glass.appPanelOpacity` controls compatible application sidebars and toolbars.
-`glass.opacity` is reserved for Denial shell surfaces: launcher, Dashboard, taskbar
+`glass.opacity` is reserved for Larks shell surfaces: launcher, Dashboard, taskbar
 and top cards. All three values remain independent; changing shell opacity must
 not change compatible application materials, and changing window opacity must not
 change app-panel tint or filtering policy. Panel appearance will naturally

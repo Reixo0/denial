@@ -1,0 +1,120 @@
+//! `zwp_idle_inhibit_manager_v1` integration for visible client surfaces.
+
+use std::collections::HashMap;
+
+use smithay::reexports::wayland_server::Resource;
+use smithay::reexports::wayland_server::backend::ObjectId;
+use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use smithay::wayland::idle_inhibit::{IdleInhibitHandler, IdleInhibitManagerState};
+
+use super::{RuntimeState, WaylandFrontend};
+
+#[derive(Debug)]
+pub(super) struct IdleInhibitors {
+    _manager: IdleInhibitManagerState,
+    surfaces: HashMap<ObjectId, InhibitingSurface>,
+}
+
+#[derive(Debug)]
+struct InhibitingSurface {
+    surface: WlSurface,
+    count: usize,
+}
+
+impl IdleInhibitors {
+    pub(super) fn new(display: &smithay::reexports::wayland_server::DisplayHandle) -> Self {
+        Self {
+            _manager: IdleInhibitManagerState::new::<RuntimeState>(display),
+            surfaces: HashMap::new(),
+        }
+    }
+
+    fn inhibit(&mut self, surface: WlSurface) {
+        let object_id = surface.id();
+        self.surfaces
+            .entry(object_id)
+            .and_modify(|entry| entry.count = entry.count.saturating_add(1))
+            .or_insert(InhibitingSurface { surface, count: 1 });
+    }
+
+    fn uninhibit(&mut self, surface: &WlSurface) {
+        let object_id = surface.id();
+        let remove = self.surfaces.get_mut(&object_id).is_some_and(|entry| {
+            entry.count = entry.count.saturating_sub(1);
+            entry.count == 0
+        });
+        if remove {
+            self.surfaces.remove(&object_id);
+        }
+    }
+
+    pub(super) fn remove_surface(&mut self, surface: &WlSurface) {
+        self.surfaces.remove(&surface.id());
+    }
+
+    fn prune(&mut self) {
+        self.surfaces
+            .retain(|_, entry| entry.count > 0 && entry.surface.is_alive());
+    }
+}
+
+impl WaylandFrontend {
+    pub(super) fn invalidate_idle_inhibition(&mut self) {
+        self.idle_inhibition_dirty = true;
+    }
+
+    /// Whether a mapped, visible client surface currently asks Larks to keep
+    /// the displays awake. Hidden/minimized videos do not inhibit DPMS.
+    pub(crate) fn idle_inhibited(&mut self) -> bool {
+        if !self.idle_inhibition_dirty {
+            return self.idle_inhibition_cached;
+        }
+        self.idle_inhibitors.prune();
+        let inhibited = self.idle_inhibitors.surfaces.values().any(|entry| {
+            let Some(root) = self.owning_toplevel_surface(&entry.surface) else {
+                return false;
+            };
+            if self.surface_is_minimized(&root.id()) {
+                return false;
+            }
+            self.surface_id(&root)
+                .is_some_and(|window_id| self.window_expects_sample(window_id))
+        });
+        self.idle_inhibition_cached = inhibited;
+        self.idle_inhibition_dirty = false;
+        // Idle clients see the same inhibition as Larks's own display power.
+        self.idle_notifier.set_is_inhibited(inhibited);
+        inhibited
+    }
+
+    /// Whether a visible window on the phone holds idling off.
+    pub(crate) fn phone_idle_inhibited(&mut self) -> bool {
+        self.idle_inhibitors.prune();
+        self.idle_inhibitors.surfaces.values().any(|entry| {
+            let Some(root) = self.owning_toplevel_surface(&entry.surface) else {
+                return false;
+            };
+            !self.surface_is_minimized(&root.id())
+                && self.root_on_phone(&root.id())
+                && self
+                    .surface_id(&root)
+                    .is_some_and(|window_id| self.window_expects_sample(window_id))
+        })
+    }
+}
+
+impl IdleInhibitHandler for RuntimeState {
+    fn inhibit(&mut self, surface: WlSurface) {
+        if let Some(frontend) = self.wayland.as_mut() {
+            frontend.idle_inhibitors.inhibit(surface);
+            frontend.invalidate_idle_inhibition();
+        }
+    }
+
+    fn uninhibit(&mut self, surface: WlSurface) {
+        if let Some(frontend) = self.wayland.as_mut() {
+            frontend.idle_inhibitors.uninhibit(&surface);
+            frontend.invalidate_idle_inhibition();
+        }
+    }
+}

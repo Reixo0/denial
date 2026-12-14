@@ -1,4 +1,4 @@
-# Seed next-word pairs for the software keyboard, written for Denial:
+# Seed next-word pairs for the software keyboard, written for Larks:
 # the previous word (lowercase; "." is a sentence start), then the
 # likeliest next words, best first. What the user types adds to these.
 .	I	The	I'm	Thanks	Yes	No	Hi	What	It's	Ok

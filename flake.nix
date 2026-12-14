@@ -1,5 +1,5 @@
 {
-  description = "Denial, a Flutter-native Wayland compositor";
+  description = "Larks, a Flutter-native Wayland compositor";
 
   # Flake schema requires this to be a literal set. The lock consistency check
   # keeps these values aligned with nix/cachix-cache.json, which is consumed by
@@ -7,14 +7,14 @@
   nixConfig = {
     extra-substituters = [ "https://denial.cachix.org" ];
     extra-trusted-public-keys = [
-      "denial.cachix.org-1:wd8YTnvPmugFrtdMJWtR1XdVknR3/g2nmBJkT+vAruo="
+      "larks.cachix.org-1:wd8YTnvPmugFrtdMJWtR1XdVknR3/g2nmBJkT+vAruo="
     ];
   };
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
   # Validation host only; it must never replace the engine producer's pin.
   inputs.nixpkgsUnstable.url = "github:NixOS/nixpkgs/nixos-unstable";
-  inputs.denialPlugins = {
+  inputs.larksPlugins = {
     url = "github:denialwm/denial-plugins/4b7adf998852b09b9a91c1cfab48be58debf2e80";
     flake = false;
   };
@@ -24,7 +24,7 @@
       self,
       nixpkgs,
       nixpkgsUnstable,
-      denialPlugins,
+      larksPlugins,
     }:
     let
       supportedSystems = [ "x86_64-linux" ];
@@ -47,7 +47,7 @@
       localOverlay = import ./nix/overlay.nix {
         inherit version buildIdentity sourceRevision;
         flutterNixpkgs = nixpkgs;
-        pluginCollection = denialPlugins;
+        pluginCollection = larksPlugins;
       };
       mkPkgs =
         system:
@@ -78,26 +78,26 @@
           };
         in
         {
-          default = pkgs.denial;
-          denial = pkgs.denial;
-          denial-unstable = unstablePkgs.denial;
-          denial-plugin-manager = pkgs.denialPluginManager;
-          denial-cachix-cli = pkgs.cachix;
-          denial-nix-maintenance-tools = pkgs.buildEnv {
-            name = "denial-nix-maintenance-tools";
+          default = pkgs.larks;
+          larks = pkgs.larks;
+          larks-unstable = unstablePkgs.larks;
+          larks-plugin-manager = pkgs.larksPluginManager;
+          larks-cachix-cli = pkgs.cachix;
+          larks-nix-maintenance-tools = pkgs.buildEnv {
+            name = "larks-nix-maintenance-tools";
             paths = [
               pkgs.jq
               pkgs.yq-go
             ];
           };
-          denial-flutter = pkgs.denialFlutter;
-          denial-flutter-engine = pkgs.denialFlutter.engine;
-          denial-flutter-engine-raw = pkgs.denialFlutter.pinnedRawEngine;
-          denial-flutter-engine-source-build = pkgs.denialFlutter.hostSourceEngine;
-          denial-flutter-engine-source = flutterMaintenanceSources.engineSource;
-          denial-flutter-depot-tools-source = flutterMaintenanceSources.depotToolsSource;
-          denial-flutter-framework-source = flutterMaintenanceSources.fetchedFlutter;
-          denial-flutter-dart = flutterMaintenanceSources.dart;
+          larks-flutter = pkgs.larksFlutter;
+          larks-flutter-engine = pkgs.larksFlutter.engine;
+          larks-flutter-engine-raw = pkgs.larksFlutter.pinnedRawEngine;
+          larks-flutter-engine-source-build = pkgs.larksFlutter.hostSourceEngine;
+          larks-flutter-engine-source = flutterMaintenanceSources.engineSource;
+          larks-flutter-depot-tools-source = flutterMaintenanceSources.depotToolsSource;
+          larks-flutter-framework-source = flutterMaintenanceSources.fetchedFlutter;
+          larks-flutter-dart = flutterMaintenanceSources.dart;
         }
       );
 
@@ -108,25 +108,25 @@
           unstablePkgs = mkUnstablePkgs system;
         in
         {
-          inherit (pkgs.denial.tests) path-contract;
+          inherit (pkgs.larks.tests) path-contract;
           locks = pkgs.callPackage ./nix/tests/locks.nix {
             source = ./.;
-            flutterSource = pkgs.denialFlutter.flutterSource;
-            pluginCollection = denialPlugins;
+            flutterSource = pkgs.larksFlutter.flutterSource;
+            pluginCollection = larksPlugins;
           };
           module = import ./nix/tests/module.nix {
             inherit pkgs;
-            module = self.nixosModules.denial;
+            module = self.nixosModules.larks;
             nixosSystem = nixpkgs.lib.nixosSystem;
           };
           module-unstable = import ./nix/tests/module.nix {
             pkgs = mkUnstablePkgs system;
-            module = self.nixosModules.denial;
+            module = self.nixosModules.larks;
             nixosSystem = nixpkgsUnstable.lib.nixosSystem;
           };
           engine-manifest = pkgs.callPackage ./nix/tests/engine-manifest.nix { };
           engine-cache = pkgs.callPackage ./nix/tests/engine-cache.nix {
-            expectedRawEngine = pkgs.denialFlutter.pinnedRawEngine;
+            expectedRawEngine = pkgs.larksFlutter.pinnedRawEngine;
             newerDriver =
               if
                 (nixpkgs.lib.versionOlder (nixpkgs.lib.versions.majorMinor pkgs.stdenv.cc.libc.version) (
@@ -138,18 +138,18 @@
                 null;
           };
           engine-cache-unstable = unstablePkgs.callPackage ./nix/tests/engine-cache.nix {
-            expectedRawEngine = pkgs.denialFlutter.pinnedRawEngine;
+            expectedRawEngine = pkgs.larksFlutter.pinnedRawEngine;
           };
         }
       );
 
-      nixosModules.denial =
+      nixosModules.larks =
         { config, lib, ... }:
         {
           imports = [ ./nix/module.nix ];
-          nixpkgs.overlays = lib.mkIf config.programs.denial.enable [ localOverlay ];
+          nixpkgs.overlays = lib.mkIf config.programs.larks.enable [ localOverlay ];
         };
-      nixosModules.default = self.nixosModules.denial;
+      nixosModules.default = self.nixosModules.larks;
 
       formatter = forAllSystems (system: nixpkgs.legacyPackages.${system}.nixfmt-tree);
     };

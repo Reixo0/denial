@@ -88,11 +88,11 @@ pub struct RenderOutput {
     pub source_to_target_transform: RenderOutputTransform,
 }
 
-/// Denial's private raw-embedder extension; this is intentionally kept out of
+/// Larks's private raw-embedder extension; this is intentionally kept out of
 /// the bindings generated from Flutter's pristine upstream `embedder.h`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
-struct DenialFlutterRenderOutput {
+struct LarksFlutterRenderOutput {
     struct_size: usize,
     render_view_id: i64,
     configuration_generation: u64,
@@ -107,9 +107,9 @@ struct DenialFlutterRenderOutput {
 }
 
 impl RenderOutput {
-    fn as_ffi(self) -> DenialFlutterRenderOutput {
-        DenialFlutterRenderOutput {
-            struct_size: mem::size_of::<DenialFlutterRenderOutput>(),
+    fn as_ffi(self) -> LarksFlutterRenderOutput {
+        LarksFlutterRenderOutput {
+            struct_size: mem::size_of::<LarksFlutterRenderOutput>(),
             render_view_id: self.render_view_id,
             configuration_generation: self.configuration_generation,
             source_physical_x: self.source_physical_x,
@@ -126,7 +126,7 @@ impl RenderOutput {
 
 #[derive(Debug, Default)]
 pub struct RenderOutputFfiScratch {
-    outputs: Vec<DenialFlutterRenderOutput>,
+    outputs: Vec<LarksFlutterRenderOutput>,
 }
 
 impl RenderOutputFfiScratch {
@@ -282,7 +282,7 @@ pub struct EngineLibrary {
     table: sys::FlutterEngineProcTable,
     set_render_outputs: unsafe extern "C" fn(
         sys::FlutterEngine,
-        *const DenialFlutterRenderOutput,
+        *const LarksFlutterRenderOutput,
         usize,
     ) -> sys::FlutterEngineResult,
     request_frame_for_external_textures:
@@ -337,22 +337,22 @@ impl EngineLibrary {
         };
         type RequestFrameForExternalTextures =
             unsafe extern "C" fn(sys::FlutterEngine) -> sys::FlutterEngineResult;
-        // SAFETY: this Denial-specific symbol is declared by the versioned
+        // SAFETY: this Larks-specific symbol is declared by the versioned
         // embedder header shipped with our coupled Flutter engine.
         let request_frame_for_external_textures = unsafe {
             required_symbol::<RequestFrameForExternalTextures>(
                 &library,
-                c"DenialFlutterEngineRequestFrameForExternalTextures",
+                c"LarksFlutterEngineRequestFrameForExternalTextures",
             )?
         };
         type ScheduleFrameForExternalTextures =
             unsafe extern "C" fn(sys::FlutterEngine, *const i64, usize) -> sys::FlutterEngineResult;
-        // SAFETY: this Denial-specific symbol is declared by the versioned
+        // SAFETY: this Larks-specific symbol is declared by the versioned
         // embedder header shipped with our coupled Flutter engine.
         let schedule_frame_for_external_textures = unsafe {
             required_symbol::<ScheduleFrameForExternalTextures>(
                 &library,
-                c"DenialFlutterEngineScheduleFrameForExternalTextures",
+                c"LarksFlutterEngineScheduleFrameForExternalTextures",
             )?
         };
         type RenderOutputs = unsafe extern "C" fn(
@@ -365,30 +365,30 @@ impl EngineLibrary {
             u64,
             u64,
         ) -> sys::FlutterEngineResult;
-        // SAFETY: this Denial-specific symbol is declared by the versioned
+        // SAFETY: this Larks-specific symbol is declared by the versioned
         // embedder header shipped with our coupled Flutter engine.
         let render_outputs = unsafe {
-            required_symbol::<RenderOutputs>(&library, c"DenialFlutterEngineRenderOutputs")?
+            required_symbol::<RenderOutputs>(&library, c"LarksFlutterEngineRenderOutputs")?
         };
         // SAFETY: this additive extension has the signature above. Keeping it
         // optional lets an isolated engine experiment retain the pinned ABI.
         let render_outputs_with_completion = unsafe {
             library
                 .get::<RenderOutputsWithCompletion>(
-                    b"DenialFlutterEngineRenderOutputsWithCompletion\0",
+                    b"LarksFlutterEngineRenderOutputsWithCompletion\0",
                 )
                 .ok()
                 .map(|function| *function)
         };
         type SetRenderOutputs = unsafe extern "C" fn(
             sys::FlutterEngine,
-            *const DenialFlutterRenderOutput,
+            *const LarksFlutterRenderOutput,
             usize,
         ) -> sys::FlutterEngineResult;
-        // SAFETY: this Denial-specific symbol is declared by the versioned
+        // SAFETY: this Larks-specific symbol is declared by the versioned
         // embedder header shipped with our coupled Flutter engine.
         let set_render_outputs = unsafe {
-            required_symbol::<SetRenderOutputs>(&library, c"DenialFlutterEngineSetRenderOutputs")?
+            required_symbol::<SetRenderOutputs>(&library, c"LarksFlutterEngineSetRenderOutputs")?
         };
         type SetExternalTextureGlStateCallback = unsafe extern "C" fn(
             sys::FlutterEngine,
@@ -396,12 +396,12 @@ impl EngineLibrary {
             *mut c_void,
         )
             -> sys::FlutterEngineResult;
-        // SAFETY: this callback registration is part of Denial's versioned
+        // SAFETY: this callback registration is part of Larks's versioned
         // engine extension and is loaded from the same retained library.
         let set_external_texture_gl_state_callback = unsafe {
             required_symbol::<SetExternalTextureGlStateCallback>(
                 &library,
-                c"DenialFlutterEngineSetExternalTextureGlStateCallback",
+                c"LarksFlutterEngineSetExternalTextureGlStateCallback",
             )?
         };
         // SAFETY: this extension has the C layout declared above and remains
@@ -409,7 +409,7 @@ impl EngineLibrary {
         let set_texture_presentation_callback = unsafe {
             required_symbol::<SetTexturePresentationCallback>(
                 &library,
-                c"DenialFlutterEngineSetExternalTexturePresentationCallback",
+                c"LarksFlutterEngineSetExternalTexturePresentationCallback",
             )?
         };
         // SAFETY: the C API explicitly requires a zero-initialized table with
@@ -654,7 +654,7 @@ impl RunningEngine {
         self.handle
     }
 
-    /// Installs Denial's synchronous preflight for external-texture resolves.
+    /// Installs Larks's synchronous preflight for external-texture resolves.
     /// Returning `false` promises that the immediately following standard
     /// texture callback will not issue GL calls, allowing the engine to retain
     /// Ganesh's command batch and state cache.
@@ -942,7 +942,7 @@ impl RunningEngine {
     }
 
     /// Requests one texture-only frame without publishing dirty texture IDs.
-    /// Denial uses this to obtain AwaitVSync while the previous raster frame
+    /// Larks uses this to obtain AwaitVSync while the previous raster frame
     /// finishes, then publishes the new texture generations at authorization.
     pub fn request_frame_for_external_textures(&self) -> Result<(), EngineError> {
         let function = self.library.request_frame_for_external_textures;
@@ -953,7 +953,7 @@ impl RunningEngine {
     }
 
     /// Schedules one texture-only frame for the complete set of updates
-    /// collected by Denial's frame clock. A framework-requested layer-tree
+    /// collected by Larks's frame clock. A framework-requested layer-tree
     /// rebuild already pending in Flutter remains authoritative and coalesces
     /// with this request.
     pub fn schedule_frame_for_external_textures(

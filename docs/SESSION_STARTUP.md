@@ -1,42 +1,42 @@
 # Session startup and locking
 
-`denial-session` is the supported entry point for an installed Denial
+`larks-session` is the supported entry point for an installed Larks
 session. It resolves the DRM device, initializes and validates the user's
 output configuration, selects the packaged Flutter bundle, and then starts
-`deniald`. Normal sessions should not invoke `deniald` directly.
+`larksd`. Normal sessions should not invoke `larksd` directly.
 
 ## Display-manager sessions
 
-The installed Wayland session entry starts Denial directly:
+The installed Wayland session entry starts Larks directly:
 
 ```sh
-/usr/bin/denial-session
+/usr/bin/larks-session
 ```
 
 Once the compositor has selected its sockets, it publishes the complete
 session environment to D-Bus activation. After the Flutter shell is alive and
-every initial output has accepted a real atomic commit, Denial also publishes
+every initial output has accepted a real atomic commit, Larks also publishes
 the environment to an available systemd user manager and starts its packaged
-`denial-session.target`. That target binds to the standard
+`larks-session.target`. That target binds to the standard
 `graphical-session.target`, allowing portals and other desktop services to
 start against the discovered sockets. It pulls in and waits for
 `graphical-session-pre.target` before the graphical session starts, then
 starts systemd's
 `xdg-desktop-autostart.target`, so the user manager launches the effective
 desktop entries from `$XDG_CONFIG_HOME/autostart` and the `autostart` child of
-every directory in `$XDG_CONFIG_DIRS` only after Denial is ready. Entries can
-target Denial with `OnlyShowIn=Denial;`. Denial stops the graphical-session
+every directory in `$XDG_CONFIG_DIRS` only after Larks is ready. Entries can
+target Larks with `OnlyShowIn=Larks;`. Larks stops the graphical-session
 target on shutdown, and the launcher provides a cleanup fallback after the
 compositor process exits. It also restores the systemd user-manager environment
-that preceded Denial, so its display, desktop, cursor and Qt platform-theme
+that preceded Larks, so its display, desktop, cursor and Qt platform-theme
 values do not reach a later graphical session while the same user manager
 remains alive.
 
-The D-Bus-activated `denial-portal.service` is part of that target. It connects
-to deniald's private appearance-state socket before owning the Settings portal
+The D-Bus-activated `larks-portal.service` is part of that target. It connects
+to larksd's private appearance-state socket before owning the Settings portal
 bus name, then stops when the compositor disconnects. XDG desktop portal
 routing selects it for `org.freedesktop.impl.portal.Settings` with GTK as the
-fallback for keys Denial does not implement, and for
+fallback for keys Larks does not implement, and for
 `org.freedesktop.impl.portal.Access` with GTK as the fallback. No portal process is placed on
 the compositor render or input path.
 
@@ -44,32 +44,32 @@ On a system without a systemd user manager, such as a runit system using
 elogind, the launcher remains the session process parent and therefore owns
 the compositor lifecycle directly. D-Bus-activated desktop services still
 receive the same discovered Wayland, X11, desktop, and control endpoints.
-The Denial portal D-Bus file also carries a direct `Exec` fallback, so its
+The Larks portal D-Bus file also carries a direct `Exec` fallback, so its
 lifetime remains bounded by the private compositor connection without
 requiring a user service manager.
 
-Denial does not implement a second XDG autostart runner. On systems without a
+Larks does not implement a second XDG autostart runner. On systems without a
 systemd user manager, desktop entries in the XDG autostart directories are not
-started by Denial; use that system's session-service mechanism or an explicit
+started by Larks; use that system's session-service mechanism or an explicit
 launcher instead. This does not affect D-Bus activation or applications
-launched from the Denial shell.
+launched from the Larks shell.
 
 The same publication is the readiness contract UWSM discovers when a user
-elects to run Denial inside UWSM; no launcher flag or separate finalization
+elects to run Larks inside UWSM; no launcher flag or separate finalization
 command is needed.
 
 ## Application environment
 
-Denial can override the environment of processes launched by its application
+Larks can override the environment of processes launched by its application
 launcher and native shortcuts. Configure the default rules and optional
 per-application rules on the **App environment** page in Settings. A value
 sets the variable, including to an empty string; **Hide variable** removes an
 inherited variable from the child process.
 
 Flutter does not open or write a configuration file. It submits the desired
-rules through the settings bridge, and deniald validates and atomically commits
+rules through the settings bridge, and larksd validates and atomically commits
 the `applicationEnvironment` object inside its Rust-owned
-`$XDG_CONFIG_HOME/denial/settings.json` document. Its stored shape is:
+`$XDG_CONFIG_HOME/larks/settings.json` document. Its stored shape is:
 
 ```json
 {
@@ -86,33 +86,33 @@ the `applicationEnvironment` object inside its Rust-owned
 }
 ```
 
-The document may also be edited directly while Denial is running. Denial
+The document may also be edited directly while Larks is running. Larks
 watches the containing directory, validates the complete saved document, and
-applies valid changes live. `version` and `revision` are Denial-owned metadata;
+applies valid changes live. `version` and `revision` are Larks-owned metadata;
 an editor does not need to increment `revision`. Invalid edits are left intact
 for correction and do not replace the running last known-good settings.
 Deleting the file restores and recreates the defaults.
 
-The `default` map applies to every process launched by Denial. Each entry in
+The `default` map applies to every process launched by Larks. Each entry in
 `applications` is a delta keyed by the standard freedesktop desktop-file ID;
 it applies after the default map when that desktop entry is launched from the
 shell. Deleting a per-application rule restores inheritance from `default`.
 Shortcuts configured with the **Application** target carry the same desktop-file
 identity and therefore receive that application's map. Raw **Program** and
 **Shell command** shortcuts are generic commands and receive only the default
-map. Denial does not edit desktop files or guess application identity from
+map. Larks does not edit desktop files or guess application identity from
 executable names.
 
 Settings lists the effective launchable desktop entries from the XDG data
 directories and retains configured IDs whose desktop files have disappeared,
-so stale rules can still be removed. Values are literal: Denial does not
+so stale rules can still be removed. Values are literal: Larks does not
 perform shell expansion. The authoritative settings document is read for
 every new launch, so changes affect subsequent launches without restarting the
 compositor. Invalid environment data is rejected before Rust writes it. An
-invalid settings file encountered at launch is reported in the Denial log and
+invalid settings file encountered at launch is reported in the Larks log and
 ignored rather than making the application launcher unusable.
 
-These overrides intentionally do not change deniald's own environment and are
+These overrides intentionally do not change larksd's own environment and are
 not published to systemd or D-Bus activation. Consequently, they do not affect
 applications launched through `xdg-desktop-autostart.target`. Put variables in
 the login environment instead when every process in the graphical session must
@@ -120,7 +120,7 @@ inherit them.
 
 ## Clipboard display boundary
 
-Denial authorizes clipboard reads according to the display backend that owns
+Larks authorizes clipboard reads according to the display backend that owns
 keyboard focus. When a native Wayland surface is focused, every X11 request for
 the Wayland-owned clipboard is rejected, including requests from a hidden Xlib
 client in the same process tree. Native Wayland applications must read through
@@ -138,26 +138,26 @@ Session clipboard tools may publish and observe the clipboard through both
 `wl-copy` own data without mapping a temporary surface and taking keyboard
 focus merely to obtain a data-device serial.
 
-When an Xwayland window owns keyboard focus, Denial instead permits clipboard
+When an Xwayland window owns keyboard focus, Larks instead permits clipboard
 reads from that shared Xwayland server. X11 clients within the server form one
 legacy trust domain because upstream Smithay does not identify the requesting
 client in its selection policy callback. X11 clients that own a selection
 remain able to export it to Wayland; the focus policy controls reads from a
-clipboard that Denial has published into Xwayland.
+clipboard that Larks has published into Xwayland.
 
-Before launching an application, Denial checks Xwayland's `XIM_SERVERS`
+Before launching an application, Larks checks Xwayland's `XIM_SERVERS`
 registrations when neither the inherited environment nor the applicable
 application-environment rules select `XMODIFIERS`. If exactly one registered
-XIM server still owns its advertised selection, Denial derives the standard
+XIM server still owns its advertised selection, Larks derives the standard
 `@im=...` modifier for that launch. Stale, missing, or ambiguous registrations
 are ignored. This makes an already-running Fcitx, IBus, or other conforming XIM
-server available to Denial-launched Xwayland applications without requiring a
+server available to Larks-launched Xwayland applications without requiring a
 manual environment override.
 
 GTK input-method selection is scoped to the display backend instead of being
 forced into every child process through `GTK_IM_MODULE`. Native Wayland GTK
 applications leave that variable unset and automatically select GTK's Wayland
-text-input path. Denial publishes `Gtk/IMModule=xim` through the XSettings
+text-input path. Larks publishes `Gtk/IMModule=xim` through the XSettings
 manager owned by Xwayland, so GTK applications using X11 select the standard
 XIM bridge without a per-application override. An inherited or configured
 `GTK_IM_MODULE` still takes precedence over XSettings. Discovery of the active
@@ -167,25 +167,25 @@ described above.
 ## Qt application theming
 
 Qt does not necessarily consult the desktop Settings portal merely because the
-portal is available. Denial therefore selects Qt's standard portal-backed
+portal is available. Larks therefore selects Qt's standard portal-backed
 platform theme provider by default:
 
 ```sh
 QT_QPA_PLATFORMTHEME=xdgdesktopportal
 ```
 
-The launcher exports that value before starting the compositor. Denial also
+The launcher exports that value before starting the compositor. Larks also
 publishes it with the discovered Wayland/X11 endpoints to D-Bus and systemd
 activation, and applies it to applications launched directly by the shell.
-The provider reads `org.freedesktop.appearance/color-scheme`; Denial does not
+The provider reads `org.freedesktop.appearance/color-scheme`; Larks does not
 write KDE's `kdeglobals`, force a Qt widget style, or duplicate dark/light
 palette state in an environment variable.
 
-An inherited value or an assignment in `/etc/denial/session.conf` takes
+An inherited value or an assignment in `/etc/larks/session.conf` takes
 precedence. For example, `QT_QPA_PLATFORMTHEME=kde` selects an installed KDE
 provider, while `QT_QPA_PLATFORMTHEME=` deliberately restores Qt's toolkit
 default. A session restart is required because the provider is selected when
-each Qt process starts. Colour-scheme changes inside Denial Settings remain
+each Qt process starts. Colour-scheme changes inside Larks Settings remain
 live for portal-aware providers and do not require restarting the session.
 
 This path starts unlocked. That is intentional: a display manager such as GDM
@@ -195,49 +195,49 @@ same password twice without establishing a stronger login boundary.
 
 ## Autologin and direct startup
 
-If a session manager starts Denial without authenticating the user first, it
-must request Denial's own startup lock:
+If a session manager starts Larks without authenticating the user first, it
+must request Larks's own startup lock:
 
 ```sh
-/usr/bin/denial-session --start-locked
+/usr/bin/larks-session --start-locked
 ```
 
 `--start-locked` initializes the native authentication state and security gate
 as locked before Flutter starts. The shell's first visual state is therefore
-the lock screen, and the user must authenticate through Denial's password or
+the lock screen, and the user must authenticate through Larks's password or
 fingerprint unlock flow before using the session.
 
 For example, a greetd autologin can use:
 
 ```toml
 [initial_session]
-command = "/usr/bin/denial-session --start-locked"
+command = "/usr/bin/larks-session --start-locked"
 user = "alice"
 ```
 
 The regular, authenticated greeter path should continue to launch
-`denial-session` without `--start-locked`.
+`larks-session` without `--start-locked`.
 
-Denial handles logind and elogind session `Lock` requests, including
+Larks handles logind and elogind session `Lock` requests, including
 `loginctl lock-session` and `loginctl lock-sessions`, through the same native
 security gate as an explicit shell lock. It resolves its own session by PID,
 accepts signals only from logind's unique bus owner for that session, and
 publishes `LockedHint` after lock and unlock transitions. Logind `Unlock`
-signals do not unlock Denial; password or fingerprint authentication is still
+signals do not unlock Larks; password or fingerprint authentication is still
 required.
 
 Automatic idle, power-button display-off, and suspend locks check cached account
-capability before locking. For the default `login` PAM service, Denial queries
+capability before locking. For the default `login` PAM service, Larks queries
 AccountsService, falling back to the native user's read-only `passwd -S` status
 when that service is unavailable. A locked password, an absent password, or a
 password which must be set at next login disables automatic locking unless an
-enrolled fingerprint can also pass PAM account validation. Denial logs a warning
+enrolled fingerprint can also pass PAM account validation. Larks logs a warning
 when it skips automatic locking. Display blanking and suspend still work.
 Explicit shell locks, logind locks, and `--start-locked` remain unconditional.
 
 The probe runs off the compositor thread, checks again every 30 seconds, and
 defers automatic locking until its initial check finishes. Unknown account
-metadata and a custom `DENIAL_PAM_SERVICE` retain the configured locking policy;
+metadata and a custom `LARKS_PAM_SERVICE` retain the configured locking policy;
 local account metadata cannot establish what an arbitrary PAM stack supports.
 A failed metadata refresh retains a previously known unavailable unlock method.
 This is an advisory check, not proof that a password or biometric will succeed.
@@ -245,7 +245,7 @@ This is an advisory check, not proof that a password or biometric will succeed.
 For simultaneous lock and display-off deadlines, the native input gate closes
 immediately and the output scheduler stops new submissions before powering off.
 On locked wake, Flutter resumes rendering while KMS remains physically off.
-The `denial/lock_frame` handshake asks the secure stage to settle its lock
+The `larks/lock_frame` handshake asks the secure stage to settle its lock
 entrance, then acknowledge the current wake token after layout. Only subsequent
 render authorizations carry that token. Earlier frames are discarded with their
 GPU fence ownership preserved; a matching frame must finish rendering before it
@@ -254,33 +254,33 @@ This avoids showing the desktop on wake or flashing the lock UI before power-off
 Native and Flutter bundles must both support this handshake; a missing or stale
 acknowledgement keeps a locked display off rather than presenting old content.
 
-Denial also holds a logind-compatible `sleep` delay inhibitor and observes
+Larks also holds a logind-compatible `sleep` delay inhibitor and observes
 `PrepareForSleep` for system suspend and hibernation. Before releasing that
 inhibitor, the native authentication gate closes when automatic locking is
 available, and every output which was on
 is cleared through DRM DPMS. After resume, only those outputs are restored. For
 a locked session, the same lock-frame handshake keeps KMS off until Flutter has
-produced a fresh lock frame. This covers sleep requested by Denial, logind idle policy, lid
+produced a fresh lock frame. This covers sleep requested by Larks, logind idle policy, lid
 switches, and external logind clients without flashing the lock screen before
 the display goes black.
 
 ## Fingerprint unlock
 
 When fprintd is installed and the session user already has a fingerprint
-registered, Denial automatically verifies fingerprints while locked, including
+registered, Larks automatically verifies fingerprints while locked, including
 with `--start-locked`. A completed match unlocks the existing Flutter lock
 screen after PAM account validation succeeds. Successful unlock also wakes
-outputs blanked by Denial and resets the idle deadlines, including when no
+outputs blanked by Larks and resets the idle deadlines, including when no
 keyboard or pointer input occurred. Password authentication remains available
 in parallel.
 
-When a fingerprint is validated with the display off, Denial keeps the session
+When a fingerprint is validated with the display off, Larks keeps the session
 locked while waking the output, then waits 150 ms after the wake frame before
 publishing success. This lets the unlock animation run on the lit display.
 An already-lit display unlocks immediately. A new lock request cancels any
 validated fingerprint waiting for display wake.
 
-Denial talks directly to fprintd on the system bus, using the session user's
+Larks talks directly to fprintd on the system bus, using the session user's
 identity and the distribution's existing PolicyKit rules. No PAM fingerprint
 module or additional PolicyKit grant is needed for this integration. On Arch,
 install the optional `fprintd` package, which pulls in the libfprint drivers.
@@ -306,7 +306,7 @@ button. Enrollment reports scan progress and supports cancellation. Leaving
 the section closes the privileged session and releases any device claim;
 authorization also expires after five minutes.
 
-The Settings process launches `sudo -S -k -- deniald --fingerprint-settings`
+The Settings process launches `sudo -S -k -- larksd --fingerprint-settings`
 over private stdin/stdout pipes. The helper independently verifies the invoking
 user's password through the `sudo` PAM service, including on hosts configured
 with passwordless sudo, before reading any enrolled-finger metadata. It accepts
@@ -314,21 +314,21 @@ only listing, enrollment of a named finger, and cancellation for that user.
 Passwords are never passed in command arguments or logged. Settings requires
 `sudo` in addition to the optional `fprintd` package.
 
-The isolated fprintd mock tests run as part of `tools/denial-pc test`. They never
+The isolated fprintd mock tests run as part of `tools/larks-pc test`. They never
 access the system bus or real fingerprint hardware. For the focused Rust suite:
 
 ```sh
 cd compositor
-DENIAL_FPRINT_TEST_BUS=1 dbus-run-session -- \
-  cargo test --locked --features flutter --bin deniald authentication::
+LARKS_FPRINT_TEST_BUS=1 dbus-run-session -- \
+  cargo test --locked --features flutter --bin larksd authentication::
 ```
 
 ## NX809J native PIN authorization
 
-On NX809J, `deniald --lock-pin` uses the socket-activated
+On NX809J, `larksd --lock-pin` uses the socket-activated
 `goodix-gatekeeper-worker` through `/run/nx809j-gatekeeper/worker.sock`.
 The socket is owned by the configured session account and mode 0600; the
-service runs one root worker per connection. Denial checks the server's root
+service runs one root worker per connection. Larks checks the server's root
 peer credentials. Install the worker and the device's `nx809j-gatekeeper.socket`
 and `nx809j-gatekeeper@.service` units before enabling the socket.
 
@@ -358,23 +358,23 @@ provisioning is performed by the build.
 
 ## Renderer selection
 
-Denial engines are Slimpeller builds: deniald always runs Flutter on Impeller
+Larks engines are Slimpeller builds: larksd always runs Flutter on Impeller
 GLES, and Skia's Ganesh and Graphite renderers are not compiled.
 
-Denial environment variables use the `DENIAL_*` prefix. The former `DENIA_*`
+Larks environment variables use the `LARKS_*` prefix. The former `DENIA_*`
 spellings remain compatibility aliases during the transition; when both forms
-are present, the `DENIAL_*` value takes precedence.
+are present, the `LARKS_*` value takes precedence.
 
 Machines whose display controller and GPU are exposed as different DRM nodes
-can select the render node independently in `/etc/denial/session.conf`:
+can select the render node independently in `/etc/larks/session.conf`:
 
 ```sh
-DENIAL_DRM_DEVICE=/dev/dri/card0
-DENIAL_RENDER_DEVICE=/dev/dri/renderD128
+LARKS_DRM_DEVICE=/dev/dri/card0
+LARKS_RENDER_DEVICE=/dev/dri/renderD128
 ```
 
-Denial keeps KMS and scanout on `DENIAL_DRM_DEVICE`; GBM allocation, EGL, and
-Flutter rendering use `DENIAL_RENDER_DEVICE`. When the render override is
+Larks keeps KMS and scanout on `LARKS_DRM_DEVICE`; GBM allocation, EGL, and
+Flutter rendering use `LARKS_RENDER_DEVICE`. When the render override is
 unset, both paths continue to use the KMS device.
 
 When the effective render device uses the VMware `vmwgfx` kernel driver, the
@@ -382,18 +382,18 @@ installed launcher automatically passes `--software-rendering`. Mesa then uses
 its KMS software rasterizer for GBM/EGL while `vmwgfx` continues to own KMS
 scanout. This compatibility path avoids depending on VMware's accelerated EGL
 display, which can be unavailable even when the virtual display has working
-modesetting. `denial-session --check` reports the detected kernel driver and
+modesetting. `larks-session --check` reports the detected kernel driver and
 the selected Mesa policy.
 
 An explicitly inherited `LIBGL_ALWAYS_SOFTWARE` value or an assignment in
-`/etc/denial/session.conf` takes precedence over that automatic choice. Set it
+`/etc/larks/session.conf` takes precedence over that automatic choice. Set it
 to `0` to retry VMware acceleration for diagnostics, or to `1` to force Mesa
-software rendering on another driver. Direct `deniald` diagnostics can request
+software rendering on another driver. Direct `larksd` diagnostics can request
 the same software path with `--software-rendering`.
 
 ## Xwayland scaling compatibility
 
-Xwayland uses Denial's exact fractional output density by default. This lets
+Xwayland uses Larks's exact fractional output density by default. This lets
 DPI-aware X11 applications render directly at scales such as 125% instead of
 rendering at 200% and being reduced by the compositor.
 
@@ -401,7 +401,7 @@ An application that cannot handle fractional X11 DPI can use the former
 integer-upscale compatibility behavior for the whole session:
 
 ```sh
-DENIAL_XWAYLAND_SCALE_MODE=integer
+LARKS_XWAYLAND_SCALE_MODE=integer
 ```
 
 The accepted values are `fractional` (the default) and `integer`. A session
@@ -411,13 +411,13 @@ restart is required because the mode is selected when Xwayland starts.
 
 | Invocation | Result |
 | --- | --- |
-| `denial-session` | Start the packaged desktop after an authenticated display-manager login |
-| `denial-session --check` | Validate the installation, discovered session lifecycle, bundle, output configuration, DRM and Mesa renderer selection, Qt platform theme, and Xwayland without starting a compositor |
-| `denial-session --start-locked` | Start with Denial's native security gate and Flutter lock screen already locked |
+| `larks-session` | Start the packaged desktop after an authenticated display-manager login |
+| `larks-session --check` | Validate the installation, discovered session lifecycle, bundle, output configuration, DRM and Mesa renderer selection, Qt platform theme, and Xwayland without starting a compositor |
+| `larks-session --start-locked` | Start with Larks's native security gate and Flutter lock screen already locked |
 
-`denial-session` forwards other arguments to `deniald`. Those lower-level
+`larks-session` forwards other arguments to `larksd`. Those lower-level
 switches exist for controlled development and compositor diagnostics and are
-not the stable end-user configuration interface. Run `deniald --help` to
+not the stable end-user configuration interface. Run `larksd --help` to
 inspect the options provided by the installed build; persistent user settings
-belong in Denial Settings, while administrator overrides belong in
-`/etc/denial/session.conf`.
+belong in Larks Settings, while administrator overrides belong in
+`/etc/larks/session.conf`.

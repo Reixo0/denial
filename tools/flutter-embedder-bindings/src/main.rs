@@ -13,7 +13,7 @@ fn main() {
 fn generate() -> Result<(), Box<dyn Error>> {
     let mut arguments = env::args_os().skip(1);
     let header = PathBuf::from(arguments.next().ok_or(
-        "usage: denial-flutter-embedder-bindings HEADER OUTPUT ENGINE_REVISION FLUTTER_REVISION HEADER_SHA256",
+        "usage: larks-flutter-embedder-bindings HEADER OUTPUT ENGINE_REVISION FLUTTER_REVISION HEADER_SHA256",
     )?);
     let output = PathBuf::from(arguments.next().ok_or("missing output path")?);
     let engine_revision = arguments
@@ -40,7 +40,7 @@ fn generate() -> Result<(), Box<dyn Error>> {
     let bindings = bindgen::Builder::default()
         .header(header.to_string_lossy())
         .allowlist_function("FlutterEngine.*")
-        .allowlist_type("(Flutter|DenialFlutter).*")
+        .allowlist_type("(Flutter|LarksFlutter).*")
         .allowlist_var("FLUTTER_ENGINE_VERSION")
         .derive_default(true)
         .generate_comments(false)

@@ -1,7 +1,7 @@
 # Optical fingerprint presentation
 
-`compositor/protocol/denial-fingerprint-v1.xml` coordinates a trusted fingerprint
-worker with Denial's Flutter scene and native display policy. The image is an illumination
+`compositor/protocol/larks-fingerprint-v1.xml` coordinates a trusted fingerprint
+worker with Larks's Flutter scene and native display policy. The image is an illumination
 presentation target, never a captured biometric sample.
 
 1. A session resolves a sensor identifier to a protected hardware profile.
@@ -9,16 +9,16 @@ presentation target, never a captured biometric sample.
    height)`. The buffer comes from `linux-dmabuf`; geometry uses native,
    unrotated panel pixels and must match the profile.
 3. Native copies the supplied image into one compositor-owned Flutter external
-   texture and sends the logical geometry and scene epoch on `denial/fingerprint_scene`. Flutter
+   texture and sends the logical geometry and scene epoch on `larks/fingerprint_scene`. Flutter
    builds opaque black plus the texture for a screen-off wake, or overlays the
    texture on its existing UI when awake. Flutter acknowledges layout; only
    subsequently authorized frames carry that epoch through physical scanout.
    Native does not paint into, clear, or rewrite completed Flutter buffers.
 4. After that frame's actual page-flip completion (even when the kernel's
-   timestamp is zero), Denial enables local panel illumination and
+   timestamp is zero), Larks enables local panel illumination and
    waits for the configured settling interval before sending `ready(serial)`.
 5. UP, withdrawal, timeout, disconnect, or policy revocation ends acquisition.
-   Denial restores illumination and releases the client buffer. Flutter can
+   Larks restores illumination and releases the client buffer. Flutter can
    keep the owned image at ordinary brightness through the short authentication
    handoff, without delaying fprintd's result. A screen-off wake retains black
    for up to three idle seconds for quick retries and authentication completion. It then powers
@@ -28,7 +28,7 @@ presentation target, never a captured biometric sample.
    black until the trusted unlocked state arrives. Awake unlock retains the
    normal lock transition. The desktop widget subtree is never reparented.
 
-Authentication stays in fprintd and Denial's existing native authentication
+Authentication stays in fprintd and Larks's existing native authentication
 controller, including PAM account checks and lock-epoch validation. The
 Wayland protocol cannot assert a match or unlock the session.
 
@@ -38,7 +38,7 @@ must use cached identity because they execute under a backend lock. Unknown
 identity fails closed. Application IDs confer no authority.
 
 Enable presentation with a root-owned, non-writable-by-others regular file at
-`/etc/denial/fingerprint.json`. The Roadstr example is
+`/etc/larks/fingerprint.json`. The Roadstr example is
 `docs/hardware/roadstr-fingerprint.json`: DSI-1, 1220×2712, rectangle
 (508,2338,204,204), connector HBM value 2 for fingerprint illumination and 0
 for normal mode. Global maximum backlight is not a fallback. This board path
@@ -59,7 +59,7 @@ rotation needs a validated texture transform before enabling it.
 
 The presentation image and black guard share one Flutter opacity animation on
 trusted unlock (220 ms, immediate with reduced motion). Local HBM is disabled
-first. Denial copies only the supplied small icon into one owned external texture;
+first. Larks copies only the supplied small icon into one owned external texture;
 it never samples a released client buffer or paints a completed output frame.
 This permits immediate hardware cleanup and client release without waiting for
 a UI animation before fprintd can deliver its result. An unsuccessful contact

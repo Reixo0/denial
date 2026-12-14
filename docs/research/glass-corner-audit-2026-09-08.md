@@ -1,7 +1,7 @@
 # Mobile glass corner audit — 2026-09-08
 
 Audited Flutter engine: `814b06f098f2caf21b368b63f2275dca811da44f` in
-`/mnt/exty/denial-flutter-fork-3.44.7`. This investigation reads the current
+`/mnt/exty/larks-flutter-fork-3.44.7`. This investigation reads the current
 implementation; it does not infer the cause from commit history.
 
 The user reports glass overflowing the mobile status dropdown's bottom rounded
@@ -98,7 +98,7 @@ deployment, service restart, or reboot.
 
 Flutter commit `59a828a046906f3643a922dfd7438339145a58d9`
 (`Preserve rounded glass clipping and scene coverage`) implements the correction
-in the canonical fork. Denial's source lock remains unchanged. The user visually
+in the canonical fork. Larks's source lock remains unchanged. The user visually
 accepted this isolated experimental engine on 2026-09-08.
 
 - The default glass pipeline retains depth/stencil support. An offscreen variant
@@ -141,22 +141,22 @@ rendering path and its regression tests.
   `5ddb926162c1c5907b87060d557cb29d3bb132d30e447a358ed46ac463481687`.
 - Build logs, test JSON, numerical check, packaging/deployment scripts, and the
   76-file candidate manifest are retained in
-  `/mnt/development/moto70edge/build/denial-glass-corners-20260908`.
+  `/mnt/development/moto70edge/build/larks-glass-corners-20260908`.
 
 The user confirmed that everything works after checking the deployed glass fix
 on 2026-09-08. The agent performed no screenshots, UI test events, or visual
 inspection. The user explicitly forbids a device reboot; activation is
-restricted to a Denial service restart.
+restricted to a Larks service restart.
 
 ## Moto deployment
 
 The candidate is installed at
-`/var/lib/moto70-denial/glass-corners-release-59a828a04690` on Moto serial
+`/var/lib/moto70-larks/glass-corners-release-59a828a04690` on Moto serial
 `ZY22MMG59D`. All 76 installed file checksums, native/GTK dependencies, and the
 on-device release-engine ABI load test passed. The previously accepted candidate
 remains available in its separate versioned directory.
 
-`denial-moto70.service` restarted successfully: PID `1106` became `16253`, with
+`larks-moto70.service` restarted successfully: PID `1106` became `16253`, with
 the new candidate's engine mapped and the service active/running. The boot ID
 remained `7a3f8691-25c1-4a8a-a345-2593edce1fb4`; **no reboot occurred**. The
 settings launcher now selects the matching release GTK engine. Activation and
@@ -171,7 +171,7 @@ active/running with `Result=success` and no automatic restarts.
 
 ## Screen-off restart observation
 
-On 2026-09-08, the user reported that Denial seems to restart without hanging
+On 2026-09-08, the user reported that Larks seems to restart without hanging
 when the Moto's screen is already off. This records a useful observed condition
 for future authorized restarts; repeated confirmation is still needed to establish
 its reliability. The agent did not independently check or change the screen state.

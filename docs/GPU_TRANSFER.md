@@ -2,8 +2,8 @@
 
 The Flutter scene device and the KMS output owner are independent. For the
 current single-card KMS backend, select them with `--render-device` and
-`--device`, respectively. The packaged session accepts `DENIAL_RENDER_DEVICE`
-and `DENIAL_DRM_DEVICE`. These select devices, not Flutter rendering APIs:
+`--device`, respectively. The packaged session accepts `LARKS_RENDER_DEVICE`
+and `LARKS_DRM_DEVICE`. These select devices, not Flutter rendering APIs:
 Flutter continues using GLES.
 
 This first implementation supplies the native transfer boundary. Multi-card
@@ -14,12 +14,12 @@ are separate work. It does not change application launch preferences.
 
 Output storage belongs to the KMS owner. Physical device identity verifies the
 requested scene EGL device; it does not choose a transfer route. During pool
-allocation, Denial first probes the actual output-local DMA-BUF as a scene GLES
+allocation, Larks first probes the actual output-local DMA-BUF as a scene GLES
 FBO. Success retains the existing direct Flutter pool (and optional
 `--flutter-offscreen-blit` shader path), with no Vulkan requirement. Separate
 GEM handle namespaces still require PRIME framebuffer registration when needed.
 
-If the scene cannot render output-local scanout directly, Denial allocates a
+If the scene cannot render output-local scanout directly, Larks allocates a
 source on the selected scene GPU and tries destination GLES import of that
 actual source DMA-BUF first. Successful import keeps two distinct allocations:
 scene source and output-local scanout. The worker draws the full source into
@@ -37,7 +37,7 @@ distinct allocations:
 
 The source format is negotiated independently of the plane format. Packed
 ABGR/ARGB/XBGR/XRGB 8-bit sources are considered; the current final scanout is
-XR24. For direct import, Denial tries native GBM allocation and compatible
+XR24. For direct import, Larks tries native GBM allocation and compatible
 LINEAR storage using scene render and destination texture formats. An EGL
 import advertisement alone does not prove that GBM can allocate an arbitrary
 modifier. Vulkan fallback additionally uses DRM-modifier and external-memory
@@ -94,7 +94,7 @@ Startup logs identify the scene EGL node when available, destination
 DRM/EGL/GL identity, direct-pool imports or negotiated worker layouts, and
 the matched Vulkan device/queue only when fallback is required.
 The first runtime transfer completion is logged separately from setup probes.
-`DENIAL_RENDER_AUDIT=1` adds existing render and DRM completion diagnostics.
+`LARKS_RENDER_AUDIT=1` adds existing render and DRM completion diagnostics.
 
 ### Transfer stage audit and direct-first qualification
 
@@ -117,14 +117,14 @@ not measure this worker. An async completion outside the raster tracking
 interval can yield `raster_to_output_ready=0` without implying a free transfer.
 
 Direct destination source import is now the normal policy. The old
-`DENIAL_GPU_TRANSFER_DIRECT_SOURCE` opt-in is no longer read. Both direct and
+`LARKS_GPU_TRANSFER_DIRECT_SOURCE` opt-in is no longer read. Both direct and
 bridge worker paths redraw the entire output-local scanout, wait for the source
 fence and destination completion, export the destination writer fence, and
 retain the same slot leases and failure quarantine. Import rejection during
 fresh plan setup is recoverable; a failed or uncertain GPU completion is
 terminal and never triggers a route switch on in-flight storage.
 
-T142's offscreen harness accepts `DENIAL_GPU_TRANSFER_REJECT_DIRECT_IMPORT=1`
+T142's offscreen harness accepts `LARKS_GPU_TRANSFER_REJECT_DIRECT_IMPORT=1`
 to inject direct import rejection before any draw and exercise real Vulkan
 fallback. Normal compositor sessions never read that fault-injection flag.
 At native 2944×1840, 120-frame probes on TB373FU passed changing-pattern pixel
@@ -142,7 +142,7 @@ This removes both worker copies, not merely T138's Vulkan copy. Passive logs
 confirm source/scanout writer fences and physical DRM presentation feedback;
 process/artifact identity and unchanged engine/shell/boot were checked. Visual
 acceptance and sustained motion-rate qualification remain separate. The T138
-trial and new T142 candidate are retained under `/opt/denial/tests/`.
+trial and new T142 candidate are retained under `/opt/larks/tests/`.
 
 The earlier T138 opt-in trial measured the redundant copy's cost:
 
@@ -175,7 +175,7 @@ to the earlier interactive capture. Live GLES GPU timestamps were unavailable.
 Device evidence is in the TB373FU repository's
 `artifacts/presentation/2026-10-12-T138/`.
 
-The `denial-transfer-benchmark SOURCE_RENDER_NODE DESTINATION_RENDER_NODE
+The `larks-transfer-benchmark SOURCE_RENDER_NODE DESTINATION_RENDER_NODE
 [WIDTH HEIGHT FRAMES]` binary defaults to 2944×1840, 400 frames and fixed
 144Hz pacing. It verifies pixels outside the timed stream and prints per-frame
 CSV plus latency/CPU summaries. It retains its complete probe ownership graph

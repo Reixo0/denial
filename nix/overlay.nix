@@ -32,20 +32,20 @@ let
   };
 in
 {
-  denialFlutter = final.callPackage ./flutter-engine.nix (
+  larksFlutter = final.callPackage ./flutter-engine.nix (
     final.lib.optionalAttrs (flutterNixpkgs != null) { inherit flutterNixpkgs; }
   );
-  denialFlutterSource = final.callPackage ./flutter-engine.nix (
+  larksFlutterSource = final.callPackage ./flutter-engine.nix (
     {
       buildEngineFromSource = true;
     }
     // final.lib.optionalAttrs (flutterNixpkgs != null) { inherit flutterNixpkgs; }
   );
-  denial = final.callPackage ./package.nix {
+  larks = final.callPackage ./package.nix {
     src = cleanSrc;
     inherit version buildIdentity sourceRevision;
     taskbarSrc =
-      if pluginCollection == null then null else pluginCollection + "/plugins/denial_taskbar";
+      if pluginCollection == null then null else pluginCollection + "/plugins/larks_taskbar";
   };
-  denialPluginManager = final.denial.pluginManager;
+  larksPluginManager = final.larks.pluginManager;
 }

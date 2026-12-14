@@ -35,12 +35,12 @@ For either trusted branch, the owner-operated x86-64 runner:
 
 1. checks out the exact pushed commit in a fresh ephemeral workspace;
 2. audits committed inputs and qualifies the builder;
-3. builds the Nix package and checks, using the public Denial Cachix cache for
+3. builds the Nix package and checks, using the public Larks Cachix cache for
    substitution, and uploads those exact output paths to it at the end of the
    job, also when a later step fails;
 4. bootstraps the pinned Flutter and Rust toolchains;
 5. builds or reuses the native release Flutter Engine from the exact locked
-   Denial Flutter and Skia fork commits;
+   Larks Flutter and Skia fork commits;
 6. builds the release Flutter integration bundle;
 7. runs the Dart-only SDK tests, first-party plugin and Plugin Manager checks,
    release-path Rust compositor tests, and the Flutter tool's non-pausing
@@ -71,7 +71,7 @@ the actual final APK publication verifier as root. They use the synthetic
 local tag `v0.0.0` and a one-day disposable signing key, so the release-only
 mechanics are proven before a public version tag exists.
 
-The CachyOS host does not need to boot Alpine. `tools/package-denial-apk`
+The CachyOS host does not need to boot Alpine. `tools/package-larks-apk`
 verifies a pinned official Alpine 3.24.1 minirootfs, enters it through rootless
 Bubblewrap, installs declared build dependencies, then disables networking
 while `abuild` compiles the two small musl bridges and assembles the APKs.
@@ -79,8 +79,8 @@ while `abuild` compiles the two small musl bridges and assembles the APKs.
 The artifacts are named:
 
 ```text
-denial-dev-validated-candidate-RUN_ID
-denial-main-validated-candidate-RUN_ID
+larks-dev-validated-candidate-RUN_ID
+larks-main-validated-candidate-RUN_ID
 ```
 
 Their policy fields are:
@@ -101,19 +101,19 @@ The self-hosted runner is ephemeral. Arm one job immediately before each
 trusted branch push:
 
 ```sh
-tools/denial-builder install
+tools/larks-builder install
 
-tools/denial-builder arm
+tools/larks-builder arm
 git push origin dev
 
 # After dev is green, arm a new one-job runner immediately before merging.
-tools/denial-builder arm
+tools/larks-builder arm
 # Merge the exact validated dev tree into main without squashing or rebasing.
 ```
 
 `install` creates the credential-free persistent engine cache under
-`/srv/denial-builder/cache/flutter-engine` and configures the root-owned Nix
-daemon with Denial's public Cachix URL and signing key. The workflow populates
+`/srv/larks-builder/cache/flutter-engine` and configures the root-owned Nix
+daemon with Larks's public Cachix URL and signing key. The workflow populates
 the engine cache from the committed fork source lock. The runner validates or
 provisions an exact, detached Flutter/Skia projection; it never inherits an
 editable source checkout. Exact artifact hits are checksum-verified no-ops,
@@ -131,14 +131,14 @@ Either branch can also be built and watched through the controller. Both
 commands arm a fresh one-job runner:
 
 ```sh
-tools/denial-builder validate-dev
-tools/denial-builder validate
+tools/larks-builder validate-dev
+tools/larks-builder validate
 ```
 
 After a workflow finishes, remove any unexpected remaining registration with:
 
 ```sh
-tools/denial-builder cancel
+tools/larks-builder cancel
 ```
 
 ## Release boundary
@@ -149,7 +149,7 @@ Do not choose a public version merely to obtain a production build. A green
 After choosing and pushing a clean signed tag on that exact commit, run:
 
 ```sh
-tools/denial-builder release vMAJOR.MINOR.PATCH
+tools/larks-builder release vMAJOR.MINOR.PATCH
 ```
 
 This controller does not arm the builder. `.github/workflows/release.yml`
@@ -158,5 +158,5 @@ payloads to tag-derived `pkgver`/`pkgrel` metadata, verifies payload identity,
 signs in the protected `release-signing` environment, independently verifies
 the signed repository and direct APK downloads, and publishes only after every
 release gate passes. Alpine promotion consumes the already adapted payload and
-runs only `abuild rootpkg` under the no-compilation guard; no bridge or Denial
+runs only `abuild rootpkg` under the no-compilation guard; no bridge or Larks
 binary is rebuilt.

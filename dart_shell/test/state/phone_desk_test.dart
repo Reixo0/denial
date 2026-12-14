@@ -1,8 +1,8 @@
-import 'package:denial_desktop/src/core/output/phone_desk.dart';
-import 'package:denial_desktop/src/core/output/phone_desk_input.dart';
-import 'package:denial_flutter_sdk/input.dart';
-import 'package:denial_flutter_sdk/models.dart';
-import 'package:denial_flutter_sdk/platform.dart';
+import 'package:larks_desktop/src/core/output/phone_desk.dart';
+import 'package:larks_desktop/src/core/output/phone_desk_input.dart';
+import 'package:larks_flutter_sdk/input.dart';
+import 'package:larks_flutter_sdk/models.dart';
+import 'package:larks_flutter_sdk/platform.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -149,7 +149,7 @@ DisplayLayout _layout() => DisplayLayout(
   outputs: [_phone(), _desk()],
 );
 
-DenialWindow _window({required int objectId}) => DenialWindow(
+LarksWindow _window({required int objectId}) => LarksWindow(
   objectId: objectId,
   objectKind: 'xdg',
   surfaceId: objectId,
@@ -178,10 +178,10 @@ DenialWindow _window({required int objectId}) => DenialWindow(
   contentY: 0,
   contentWidth: 100,
   contentHeight: 100,
-  contentKind: DenialWindowContentKind.surfaceTree,
+  contentKind: LarksWindowContentKind.surfaceTree,
 );
 
-class _RecordingBridge extends DenialBridge {
+class _RecordingBridge extends LarksBridge {
   final published = <InputLayoutSnapshot>[];
 
   @override

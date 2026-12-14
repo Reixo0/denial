@@ -38,7 +38,7 @@ import re
 import sys
 import tarfile
 
-MAGIC = "denial-keyboard-language\t1"
+MAGIC = "larks-keyboard-language\t1"
 MIN_PAIR = 3
 SENTENCE_START = "."
 # A word in a sentence: letters, apostrophes inside and hyphens inside.

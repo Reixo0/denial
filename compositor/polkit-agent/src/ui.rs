@@ -53,7 +53,7 @@ impl Ui {
     pub fn spawn(config: &Config, id: u64, events: Sender<Event>) -> Result<Self, String> {
         let runtime = std::env::var_os("XDG_RUNTIME_DIR").ok_or("XDG_RUNTIME_DIR is required")?;
         let directory = tempfile::Builder::new()
-            .prefix("denial-polkit-")
+            .prefix("larks-polkit-")
             .tempdir_in(runtime)
             .map_err(|e| e.to_string())?;
         fs::set_permissions(directory.path(), fs::Permissions::from_mode(0o700))
@@ -74,7 +74,7 @@ impl Ui {
                 "--engine",
                 config.engine.to_str().ok_or("Non-UTF-8 engine path")?,
                 "--app-id",
-                "dev.denial.Polkit",
+                "dev.larks.Polkit",
                 "--title",
                 "Authentication",
                 // A centered, undecorated overlay with exclusive keyboard focus.
@@ -85,8 +85,8 @@ impl Ui {
                 "--height",
                 "520",
             ])
-            .env("DENIAL_POLKIT_SOCKET", &path)
-            .env("DENIAL_POLKIT_TOKEN", &token)
+            .env("LARKS_POLKIT_SOCKET", &path)
+            .env("LARKS_POLKIT_TOKEN", &token)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::inherit())

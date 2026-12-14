@@ -1,15 +1,15 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:denial_flutter_sdk/environment.dart';
-import 'package:denial_flutter_sdk/glass_configuration.dart';
-import 'package:denial_flutter_sdk/localization.dart';
-import 'package:denial_flutter_sdk/platform.dart';
-import 'package:denial_flutter_sdk/settings.dart';
-import 'package:denial_flutter_sdk/shell_color_scheme.dart';
-import 'package:denial_flutter_sdk/shell_theme.dart';
-import 'package:denial_flutter_sdk/state.dart' show denialBridgeProvider;
-import 'package:denial_flutter_sdk/wallpaper.dart';
+import 'package:larks_flutter_sdk/environment.dart';
+import 'package:larks_flutter_sdk/glass_configuration.dart';
+import 'package:larks_flutter_sdk/localization.dart';
+import 'package:larks_flutter_sdk/platform.dart';
+import 'package:larks_flutter_sdk/settings.dart';
+import 'package:larks_flutter_sdk/shell_color_scheme.dart';
+import 'package:larks_flutter_sdk/shell_theme.dart';
+import 'package:larks_flutter_sdk/state.dart' show larksBridgeProvider;
+import 'package:larks_flutter_sdk/wallpaper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -20,14 +20,14 @@ import 'prompt.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   final environment = StartupEnvironment.capture();
-  // denial-portal starts the same bundle for its Access requests.
-  final access = Platform.environment.containsKey('DENIAL_ACCESS_SOCKET');
+  // larks-portal starts the same bundle for its Access requests.
+  final access = Platform.environment.containsKey('LARKS_ACCESS_SOCKET');
   runApp(
     ProviderScope(
       overrides: [
         startupEnvironmentProvider.overrideWithValue(environment),
-        denialBridgeProvider.overrideWith((ref) {
-          final bridge = DenialBridge(useControlSocket: true);
+        larksBridgeProvider.overrideWith((ref) {
+          final bridge = LarksBridge(useControlSocket: true);
           ref.onDispose(bridge.dispose);
           return bridge;
         }),
@@ -37,7 +37,7 @@ void main() {
   );
 }
 
-/// The authentication prompt in the user's live Denial appearance.
+/// The authentication prompt in the user's live Larks appearance.
 ///
 /// Authentication policy and the conversation remain Rust's.
 class AuthenticationApp extends StatefulWidget {
@@ -73,7 +73,7 @@ class _AuthenticationAppState extends State<AuthenticationApp> {
   );
 }
 
-/// An Access request from denial-portal: whether an app may have something.
+/// An Access request from larks-portal: whether an app may have something.
 class AccessApp extends StatefulWidget {
   const AccessApp({super.key});
 
@@ -104,7 +104,7 @@ class _AccessAppState extends State<AccessApp> {
   );
 }
 
-/// A dialog in the user's live Denial appearance.
+/// A dialog in the user's live Larks appearance.
 ///
 /// Appearance is presentation only: an unavailable control socket leaves the
 /// defaults.

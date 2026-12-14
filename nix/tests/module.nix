@@ -10,18 +10,18 @@ let
     modules = [
       module
       {
-        # A consumer overlay must reach Denial's native runtime rather than
+        # A consumer overlay must reach Larks's native runtime rather than
         # being bypassed by self.packages from the flake's own package set.
         nixpkgs.overlays = [
           (_final: prev: {
             libgbm = prev.libgbm.overrideAttrs (_: {
-              pname = "denial-module-host-libgbm";
+              pname = "larks-module-host-libgbm";
             });
             libglvnd = prev.libglvnd.overrideAttrs (_: {
-              pname = "denial-module-host-libglvnd";
+              pname = "larks-module-host-libglvnd";
             });
             fontconfig = prev.fontconfig.overrideAttrs (_: {
-              pname = "denial-module-host-fontconfig";
+              pname = "larks-module-host-fontconfig";
             });
           })
         ];
@@ -30,7 +30,7 @@ let
           device = "none";
           fsType = "tmpfs";
         };
-        programs.denial.enable = true;
+        programs.larks.enable = true;
         system.stateVersion = "26.05";
       }
     ];
@@ -48,7 +48,7 @@ let
           device = "none";
           fsType = "tmpfs";
         };
-        programs.denial = {
+        programs.larks = {
           enable = true;
           polkitAgent.enable = false;
           ddc.enable = false;
@@ -73,58 +73,58 @@ let
       // args
     );
 in
-pkgs.runCommand "denial-module-evaluation" { } ''
-  test '${toString cfg.programs.denial.enable}' = 1
-  test '${toString (cfg.programs.denial.package.drvPath == hostPkgs.denial.drvPath)}' = 1
-  test '${toString (builtins.elem hostPkgs.libgbm cfg.programs.denial.package.compositor.buildInputs)}' = 1
+pkgs.runCommand "larks-module-evaluation" { } ''
+  test '${toString cfg.programs.larks.enable}' = 1
+  test '${toString (cfg.programs.larks.package.drvPath == hostPkgs.larks.drvPath)}' = 1
+  test '${toString (builtins.elem hostPkgs.libgbm cfg.programs.larks.package.compositor.buildInputs)}' = 1
   test '${
     toString (
-      cfg.programs.denial.package.compositor.stdenv.cc.libc.drvPath == hostPkgs.stdenv.cc.libc.drvPath
+      cfg.programs.larks.package.compositor.stdenv.cc.libc.drvPath == hostPkgs.stdenv.cc.libc.drvPath
     )
   }' = 1
   test '${
     toString (
       builtins.elem hostPkgs.fontconfig.drvPath (
-        map (dep: dep.drvPath) hostPkgs.denialFlutter.engine.buildInputs
+        map (dep: dep.drvPath) hostPkgs.larksFlutter.engine.buildInputs
       )
     )
   }' = 1
   test '${
-    toString (hostPkgs.denialFlutter.engine.nativeLibc.drvPath == hostPkgs.stdenv.cc.libc.drvPath)
+    toString (hostPkgs.larksFlutter.engine.nativeLibc.drvPath == hostPkgs.stdenv.cc.libc.drvPath)
   }' = 1
-  test '${toString (hostPkgs.denialFlutter.engine.buildStrategy == "cached-engine")}' = 1
+  test '${toString (hostPkgs.larksFlutter.engine.buildStrategy == "cached-engine")}' = 1
   test '${
-    toString (hostPkgs.denialFlutter.dart.drvPath == hostPkgs.denialFlutter.engine.dart.drvPath)
+    toString (hostPkgs.larksFlutter.dart.drvPath == hostPkgs.larksFlutter.engine.dart.drvPath)
   }' = 1
-  test '${toString (builtins.elem "--slimpeller" pkgs.denialFlutter.pinnedRawEngine.sourceEngine.release.configureFlags)}' = 1
+  test '${toString (builtins.elem "--slimpeller" pkgs.larksFlutter.pinnedRawEngine.sourceEngine.release.configureFlags)}' = 1
   test '${
     toString (
-      pkgs.lib.hasInfix "denial-args.gn" (
-        pkgs.denialFlutter.pinnedRawEngine.sourceEngine.release.preInstall or ""
+      pkgs.lib.hasInfix "larks-args.gn" (
+        pkgs.larksFlutter.pinnedRawEngine.sourceEngine.release.preInstall or ""
       )
     )
   }' = 1
   test '${
     toString (
-      hostPkgs.denialFlutter.engine.rawEngine.drvPath == pkgs.denialFlutter.pinnedRawEngine.drvPath
+      hostPkgs.larksFlutter.engine.rawEngine.drvPath == pkgs.larksFlutter.pinnedRawEngine.drvPath
     )
   }' = 1
   test '${
-    toString (disabledIntegrations.pkgs.denialFlutter.engine.buildStrategy == "host-source")
+    toString (disabledIntegrations.pkgs.larksFlutter.engine.buildStrategy == "host-source")
   }' = 1
   test '${
     toString (
-      disabledIntegrations.pkgs.denialFlutter.dart.drvPath
-      == disabledIntegrations.pkgs.denialFlutter.engine.dart.drvPath
+      disabledIntegrations.pkgs.larksFlutter.dart.drvPath
+      == disabledIntegrations.pkgs.larksFlutter.engine.dart.drvPath
     )
   }' = 1
   test '${
     toString (
-      disabledIntegrations.pkgs.denialFlutter.engine.nativeLibc.drvPath
+      disabledIntegrations.pkgs.larksFlutter.engine.nativeLibc.drvPath
       == disabledIntegrations.pkgs.stdenv.cc.libc.drvPath
     )
   }' = 1
-  test '${toString (builtins.elem cfg.programs.denial.package cfg.services.displayManager.sessionPackages)}' = 1
+  test '${toString (builtins.elem cfg.programs.larks.package cfg.services.displayManager.sessionPackages)}' = 1
   test '${toString cfg.security.polkit.enable}' = 1
   test '${toString cfg.security.rtkit.enable}' = 1
   test '${toString cfg.hardware.i2c.enable}' = 1
@@ -134,15 +134,15 @@ pkgs.runCommand "denial-module-evaluation" { } ''
   test '${toString (cfg.xdg.portal.wlr.settings.screencast.chooser_cmd == expectedChooser)}' = 1
   test '${
     toString (
-      cfg.systemd.user.services.denial-polkit-agent.serviceConfig.ExecStart == [
+      cfg.systemd.user.services.larks-polkit-agent.serviceConfig.ExecStart == [
         ""
-        "${cfg.programs.denial.package}/bin/denial-polkit-agent"
+        "${cfg.programs.larks.package}/bin/larks-polkit-agent"
       ]
     )
   }' = 1
-  test '${toString (builtins.elem "denial-session.target" cfg.systemd.user.services.denial-polkit-agent.wantedBy)}' = 1
+  test '${toString (builtins.elem "larks-session.target" cfg.systemd.user.services.larks-polkit-agent.wantedBy)}' = 1
   test '${toString (!disabledCfg.hardware.i2c.enable)}' = 1
-  test '${toString (!disabledCfg.systemd.user.units."denial-polkit-agent.service".enable)}' = 1
+  test '${toString (!disabledCfg.systemd.user.units."larks-polkit-agent.service".enable)}' = 1
   test '${toString (compatible { })}' = 1
   test '${
     toString (compatible {

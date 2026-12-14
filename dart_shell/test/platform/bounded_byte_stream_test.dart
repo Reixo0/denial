@@ -1,4 +1,4 @@
-import 'package:denial_flutter_sdk/src/platform/bounded_byte_stream.dart'
+import 'package:larks_flutter_sdk/src/platform/bounded_byte_stream.dart'
     show ByteStreamLimitExceeded, collectBoundedBytes, decodeBoundedUtf8Lines;
 
 import 'dart:async';

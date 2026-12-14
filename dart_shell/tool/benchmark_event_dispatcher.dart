@@ -1,4 +1,4 @@
-import 'package:denial_flutter_sdk/lifecycle.dart' show DeferredEventDispatcher;
+import 'package:larks_flutter_sdk/lifecycle.dart' show DeferredEventDispatcher;
 
 // Compile with the pinned Dart SDK, then run the resulting AOT executable:
 // dart compile exe tool/benchmark_event_dispatcher.dart -o /tmp/events-bench

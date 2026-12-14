@@ -4,15 +4,15 @@ set -eu
 
 SIGNING_KEY='AE4108FA5E91E26BE0EE331E0F5B3AD16E023091'
 PUBLIC_KEY_URL='https://denialwm.github.io/denial/denial-repo-key.asc'
-if [ -n "${DENIAL_SETUP_PUBLIC_KEY_URL:-}" ]; then
-  PUBLIC_KEY_URL="$DENIAL_SETUP_PUBLIC_KEY_URL"
+if [ -n "${LARKS_SETUP_PUBLIC_KEY_URL:-}" ]; then
+  PUBLIC_KEY_URL="$LARKS_SETUP_PUBLIC_KEY_URL"
 fi
-OS_RELEASE="${DENIAL_SETUP_OS_RELEASE:-/etc/os-release}"
-PACMAN_CONFIG="${DENIAL_SETUP_PACMAN_CONFIG:-/etc/pacman.conf}"
-APT_KEYRING="${DENIAL_SETUP_APT_KEYRING:-/etc/apt/keyrings/denial.asc}"
-APT_SOURCES="${DENIAL_SETUP_APT_SOURCES:-/etc/apt/sources.list.d/denial.sources}"
-RPM_KEY="${DENIAL_SETUP_RPM_KEY:-/etc/pki/rpm-gpg/RPM-GPG-KEY-denial}"
-DNF_REPOSITORY="${DENIAL_SETUP_DNF_REPOSITORY:-/etc/yum.repos.d/denial.repo}"
+OS_RELEASE="${LARKS_SETUP_OS_RELEASE:-/etc/os-release}"
+PACMAN_CONFIG="${LARKS_SETUP_PACMAN_CONFIG:-/etc/pacman.conf}"
+APT_KEYRING="${LARKS_SETUP_APT_KEYRING:-/etc/apt/keyrings/larks.asc}"
+APT_SOURCES="${LARKS_SETUP_APT_SOURCES:-/etc/apt/sources.list.d/larks.sources}"
+RPM_KEY="${LARKS_SETUP_RPM_KEY:-/etc/pki/rpm-gpg/RPM-GPG-KEY-larks}"
+DNF_REPOSITORY="${LARKS_SETUP_DNF_REPOSITORY:-/etc/yum.repos.d/larks.repo}"
 # Pacman expands this architecture variable when reading pacman.conf.
 # shellcheck disable=SC2016
 PACMAN_SERVER='https://denialwm.github.io/denial/$arch'
@@ -64,7 +64,7 @@ os_release_value() {
   ' "$OS_RELEASE"
 }
 
-# Report whether Pacman has no Denial section, the exact supported section, or
+# Report whether Pacman has no Larks section, the exact supported section, or
 # a conflicting section which must be reviewed instead of silently modified.
 pacman_repository_state() {
   awk -v expected_server="$PACMAN_SERVER" '
@@ -83,14 +83,14 @@ pacman_repository_state() {
       }
 
       if (line ~ /^\[[^]]+\]$/) {
-        in_denial = line == "[denial]"
-        if (in_denial) {
+        in_larks = line == "[larks]"
+        if (in_larks) {
           sections++
         }
         next
       }
 
-      if (!in_denial) {
+      if (!in_larks) {
         next
       }
 
@@ -144,7 +144,7 @@ exact_file_state() {
 }
 
 if [ "$(uname -m)" != x86_64 ]; then
-  fail 'Denial packages are currently available for x86-64 only.'
+  fail 'Larks packages are currently available for x86-64 only.'
 fi
 if [ ! -r "$OS_RELEASE" ]; then
   fail "Cannot read $OS_RELEASE."
@@ -164,27 +164,27 @@ compatibility_note=''
 case "$os_id:$os_version:$os_codename" in
   arch:* | cachyos:* | endeavouros:* | manjaro:*)
     mode='pacman'
-    install_command='sudo pacman -Syu denial'
+    install_command='sudo pacman -Syu larks'
     ;;
   debian:13:* | debian:*:trixie)
     mode='apt'
     suite='trixie'
-    install_command='sudo apt update && sudo apt install denial'
+    install_command='sudo apt update && sudo apt install larks'
     ;;
   debian:*:forky)
     mode='apt'
     suite='trixie'
-    install_command='sudo apt update && sudo apt install denial'
+    install_command='sudo apt update && sudo apt install larks'
     compatibility_note='Debian Forky/Sid uses the Debian 13 package repository on a best-effort basis.'
     ;;
   ubuntu:24.04:* | ubuntu:*:noble)
     mode='apt'
     suite='noble'
-    install_command='sudo apt update && sudo apt install denial'
+    install_command='sudo apt update && sudo apt install larks'
     ;;
   fedora:44:*)
     mode='dnf'
-    install_command='sudo dnf install denial'
+    install_command='sudo dnf install larks'
     ;;
   *)
     fail "Unsupported distribution: ${os_id:-unknown} ${os_version:-unknown} (${os_codename:-no-codename}). Supported: Arch and compatible derivatives, Debian 13, Ubuntu 24.04, Fedora 44."
@@ -227,12 +227,12 @@ expected_config="$work_tmp/repository.conf"
 case "$mode" in
   pacman)
     {
-      printf '[denial]\n'
+      printf '[larks]\n'
       printf 'SigLevel = Required TrustedOnly\n'
       printf 'Server = %s\n' "$PACMAN_SERVER"
     } >"$expected_config"
     repository_state="$(pacman_repository_state)"
-    configuration_name="[denial] entry in $PACMAN_CONFIG"
+    configuration_name="[larks] entry in $PACMAN_CONFIG"
     ;;
   apt)
     {
@@ -248,8 +248,8 @@ case "$mode" in
     ;;
   dnf)
     {
-      printf '[denial]\n'
-      printf 'name=Denial public beta\n'
+      printf '[larks]\n'
+      printf 'name=Larks public beta\n'
       printf 'baseurl=%s\n' "$DNF_SERVER"
       printf 'enabled=1\n'
       printf 'gpgcheck=1\n'
@@ -265,17 +265,17 @@ esac
 case "$repository_state" in
   absent | valid) ;;
   *)
-    fail "The existing Denial repository configuration at $configuration_name is not the exact supported configuration. Review it manually before continuing."
+    fail "The existing Larks repository configuration at $configuration_name is not the exact supported configuration. Review it manually before continuing."
     ;;
 esac
 
-printf '\nDenial repository setup\n'
+printf '\nLarks repository setup\n'
 printf '=======================\n\n'
 if [ -n "$compatibility_note" ]; then
   printf 'Compatibility note: %s\n\n' "$compatibility_note"
 fi
 printf 'This setup will:\n'
-printf '  1. Download the Denial public key and require this full fingerprint:\n'
+printf '  1. Download the Larks public key and require this full fingerprint:\n'
 printf '     %s\n' "$SIGNING_KEY"
 if [ "$repository_state" = valid ]; then
   printf '  2. Keep the verified repository configuration at %s.\n' \
@@ -298,8 +298,8 @@ if ! sudo -v; then
   fail 'Administrator access is required to configure the package manager.'
 fi
 
-key_file="$work_tmp/denial-repo-key.asc"
-printf '\n1/2  Downloading and verifying the Denial signing key...\n'
+key_file="$work_tmp/larks-repo-key.asc"
+printf '\n1/2  Downloading and verifying the Larks signing key...\n'
 if ! curl \
   --proto '=https' \
   --tlsv1.2 \
@@ -309,7 +309,7 @@ if ! curl \
   --location \
   --output "$key_file" \
   "$PUBLIC_KEY_URL"; then
-  fail "Could not download the Denial public key from $PUBLIC_KEY_URL."
+  fail "Could not download the Larks public key from $PUBLIC_KEY_URL."
 fi
 
 downloaded_fingerprint="$(
@@ -346,9 +346,9 @@ case "$mode" in
     sudo pacman-key --lsign-key "$SIGNING_KEY" \
       || fail 'The verified signing key could not be locally trusted.'
     if [ "$repository_state" = valid ]; then
-      printf '\n2/2  The signed Denial repository is already configured.\n'
+      printf '\n2/2  The signed Larks repository is already configured.\n'
     else
-      printf '\n2/2  Adding the signed Denial repository to %s...\n' \
+      printf '\n2/2  Adding the signed Larks repository to %s...\n' \
         "$PACMAN_CONFIG"
       {
         printf '\n'
@@ -361,9 +361,9 @@ case "$mode" in
       "$(dirname -- "$APT_SOURCES")"
     sudo install -m 0644 "$key_file" "$APT_KEYRING"
     if [ "$repository_state" = valid ]; then
-      printf '\n2/2  The signed Denial repository is already configured.\n'
+      printf '\n2/2  The signed Larks repository is already configured.\n'
     else
-      printf '\n2/2  Adding the signed Denial repository to %s...\n' \
+      printf '\n2/2  Adding the signed Larks repository to %s...\n' \
         "$APT_SOURCES"
       sudo install -m 0644 "$expected_config" "$APT_SOURCES"
     fi
@@ -375,16 +375,16 @@ case "$mode" in
     sudo rpmkeys --import "$RPM_KEY" \
       || fail 'The verified signing key could not be imported into RPM.'
     if [ "$repository_state" = valid ]; then
-      printf '\n2/2  The signed Denial repository is already configured.\n'
+      printf '\n2/2  The signed Larks repository is already configured.\n'
     else
-      printf '\n2/2  Adding the signed Denial repository to %s...\n' \
+      printf '\n2/2  Adding the signed Larks repository to %s...\n' \
         "$DNF_REPOSITORY"
       sudo install -m 0644 "$expected_config" "$DNF_REPOSITORY"
     fi
     ;;
 esac
 
-printf '\nDenial repository setup is complete. No packages were installed.\n'
-printf '\nInstall Denial when ready:\n'
+printf '\nLarks repository setup is complete. No packages were installed.\n'
+printf '\nInstall Larks when ready:\n'
 printf '\n  %s\n\n' "$install_command"
-printf 'The package manager will install denial-flutter-engine as a required dependency.\n\n'
+printf 'The package manager will install larks-flutter-engine as a required dependency.\n\n'

@@ -1,9 +1,9 @@
 # Wayland text input v3
 
-Denial advertises `zwp_text_input_manager_v3` version 2 and implements
+Larks advertises `zwp_text_input_manager_v3` version 2 and implements
 `zwp_text_input_v3` in the compositor. It uses a local adapter because the
 Smithay helpers couple application text input and external input-method state,
-while Denial's broker also serves Flutter editors.
+while Larks's broker also serves Flutter editors.
 
 Text-input focus follows the Smithay keyboard seat. Every object belonging to
 the focused client receives `enter` and `leave`; each object has its own commit
@@ -24,7 +24,7 @@ The built-in keyboard sends arbitrary Unicode to a native editor with
 remain seat events. This preserves shortcuts, grabs, repeat, and applications
 which deliberately edit in response to keyboard events.
 
-Denial exposes `zwp_input_method_manager_v2` and the companion
+Larks exposes `zwp_input_method_manager_v2` and the companion
 `zwp_virtual_keyboard_manager_v1` to ordinary session clients. The first valid
 input-method object owns the seat; later contenders receive `unavailable`.
 Virtual keyboards are accepted only from the Wayland client that owns that
@@ -43,7 +43,7 @@ and are clamped to the caret's output.
 
 Lock state, Flutter obscure fields, and Wayland password/PIN purposes deactivate
 the external engine and hide its candidates. Stale engine serials and stale
-Flutter generation/client identities cannot mutate an editor. Denial does not
+Flutter generation/client identities cannot mutate an editor. Larks does not
 launch, bundle, or configure a language engine; an engine such as Fcitx5 is
 started and configured by the user session.
 `show_input_panel` and `hide_input_panel` are accepted as optional hints, but

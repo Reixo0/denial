@@ -1,11 +1,11 @@
-import 'package:denial_flutter_sdk/materials.dart';
-import 'package:denial_flutter_sdk/shell_theme.dart';
+import 'package:larks_flutter_sdk/materials.dart';
+import 'package:larks_flutter_sdk/shell_theme.dart';
 import 'package:flutter/material.dart';
 
 import 'glass.dart';
 
 /// Hover and press feedback over a toolbar material, without transitions.
-Color pressOverlay(DenialApplicationColors colors, PressState state) =>
+Color pressOverlay(LarksApplicationColors colors, PressState state) =>
     state.pressed
     ? colors.foreground.withValues(alpha: .1)
     : state.hovered
@@ -128,7 +128,7 @@ class PromptButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = PromptPalette.of(ShellTheme.of(context));
     final colors = context.applicationColors;
-    const inset = DenialApplicationFrame.defaultInset;
+    const inset = LarksApplicationFrame.defaultInset;
     return Pressable(
       onPressed: onPressed,
       autofocus: autofocus,
@@ -138,7 +138,7 @@ class PromptButton extends StatelessWidget {
         return CustomPaint(
           foregroundPainter: state.focused
               ? OutlinePainter(
-                  borderRadius: DenialSurfaceGeometry.borderRadiusOf(
+                  borderRadius: LarksSurfaceGeometry.borderRadiusOf(
                     context,
                     inset: inset,
                   ),
@@ -146,8 +146,8 @@ class PromptButton extends StatelessWidget {
                   outset: 2.5,
                 )
               : null,
-          child: DenialMaterial(
-            role: DenialMaterialRole.toolbar,
+          child: LarksMaterial(
+            role: LarksMaterialRole.toolbar,
             floating: true,
             inset: inset,
             child: Container(

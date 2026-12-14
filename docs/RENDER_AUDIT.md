@@ -1,6 +1,6 @@
 # Window rendering diagnostics
 
-Denial can expose four compositor-visible stages that are often collapsed into
+Larks can expose four compositor-visible stages that are often collapsed into
 a single GPU-utilization number:
 
 1. A Wayland client commits surface state or new content.
@@ -16,7 +16,7 @@ requires external profiling or an explicitly instrumented development engine.
 ## Multi-surface window updates
 
 Pixel-only commits use the external-texture buffer path for both roots and
-subsurfaces. On publication, Denial compares the affected root's ordered
+subsurfaces. On publication, Larks compares the affected root's ordered
 surface state (parentage, viewport, pixel dimensions, transform, scale, alpha,
 and opaque regions). This catches Smithay subsurface reorders without requiring
 a desktop-wide snapshot for every child buffer. Synchronized children remain
@@ -39,7 +39,7 @@ a backdrop effect. Other combinations retain composed rendering, with stable
 surface keys and texture repaint boundaries. The sampled-surface set excludes
 covered layers so their buffer mailboxes do not wait for impossible samples.
 
-Headless coverage is exercised by `tools/denial-pc compositor-test` and the
+Headless coverage is exercised by `tools/larks-pc compositor-test` and the
 pinned Dart SDK running `dart_shell/tool/check_surface_occlusion.dart`. Flutter
 protocol and widget regressions live in `window_delta_test.dart` and
 `window_surface_plan_test.dart`; running those uses the repository's explicitly
@@ -50,17 +50,17 @@ The audit is compiled into release builds but is opt-in. Start a development
 session with:
 
 ```sh
-DENIAL_RENDER_AUDIT=1 tools/denial-pc session
+LARKS_RENDER_AUDIT=1 tools/larks-pc session
 ```
 
 To keep only the audit records in an interactive terminal:
 
 ```sh
-DENIAL_RENDER_AUDIT=1 tools/denial-pc session 2>&1 \
+LARKS_RENDER_AUDIT=1 tools/larks-pc session 2>&1 \
   | rg --line-buffered 'render_audit'
 ```
 
-Without `DENIAL_RENDER_AUDIT`, Denial creates no report timers, timing sample
+Without `LARKS_RENDER_AUDIT`, Larks creates no report timers, timing sample
 vectors, Flutter timing callback, or damage-summary strings. Audit mode retains
 every timing sample for one second and sorts those samples for percentiles. It
 is intentionally capable of adding overhead and should not be used as the
@@ -150,7 +150,7 @@ scheduling a Flutter frame. Counts are grouped by Wayland object ID:
   `p95`, `p99`, and `max` in microseconds.
 - `gpu_flutter_render_*`, `gpu_scanout_blit_*`, and `gpu_frame_*` use
   non-blocking `GL_EXT_disjoint_timer_query` timestamp markers to separate
-  each output's Flutter/Skia rendering from Denial's final render-target to
+  each output's Flutter/Skia rendering from Larks's final render-target to
   scanout copy. These are GPU-clock execution times, not CPU callback duration
   or exported-fence wait. `gpu_render_samples=0` means the driver lacks the
   extension (reported as `gpu_timestamps=false` when audit starts) or results

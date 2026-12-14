@@ -1,4 +1,4 @@
-import 'package:denial_flutter_sdk/src/state/app_audio_reconciliation.dart'
+import 'package:larks_flutter_sdk/src/state/app_audio_reconciliation.dart'
     show reconcileAppAudioStreams, updateAppAudioStreamVolume;
 
 // Compile with the pinned Dart SDK and run the resulting AOT executable:
@@ -7,7 +7,7 @@ import 'package:denial_flutter_sdk/src/state/app_audio_reconciliation.dart'
 import 'dart:io';
 import 'dart:math';
 
-import 'package:denial_flutter_sdk/models.dart';
+import 'package:larks_flutter_sdk/models.dart';
 
 int _checksum = 0;
 void main() {

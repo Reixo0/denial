@@ -1,10 +1,10 @@
 @Plugin()
 library;
 
-import 'package:denial_sdk/composition.dart';
-import 'package:denial_flutter_sdk/application.dart';
-import 'package:denial_flutter_sdk/shell.dart';
-import 'package:denial_flutter_sdk/state.dart';
+import 'package:larks_sdk/composition.dart';
+import 'package:larks_flutter_sdk/application.dart';
+import 'package:larks_flutter_sdk/shell.dart';
+import 'package:larks_flutter_sdk/state.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -18,7 +18,7 @@ class CustomShell implements ShellApplication {
   Widget createShell() => const _WindowStatus();
 }
 
-Future<void> main() => runDenialShell(shell: const CustomShell().createShell());
+Future<void> main() => runLarksShell(shell: const CustomShell().createShell());
 
 class _WindowStatus extends ConsumerWidget {
   const _WindowStatus();
@@ -32,7 +32,7 @@ class _WindowStatus extends ConsumerWidget {
         color: const Color(0xff101010),
         child: Center(
           child: Text(
-            state.locked ? 'Locked' : 'Custom Denial shell',
+            state.locked ? 'Locked' : 'Custom Larks shell',
             style: const TextStyle(color: Color(0xffffffff)),
           ),
         ),

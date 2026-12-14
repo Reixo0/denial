@@ -1,5 +1,5 @@
-name: denial_dart_shell
-description: Dart shell embedded by deniald.
+name: larks_dart_shell
+description: Dart shell embedded by larksd.
 publish_to: none
 # Source metadata only; signed Git tags supply release/runtime versions.
 version: 0.0.0
@@ -7,33 +7,28 @@ environment:
   sdk: ^3.13.0
   flutter: 3.47.5
 dependencies:
-  denial_clock:
-    path: ../plugins/denial_clock
-  denial_desktop:
-    path: ../plugins/denial_desktop
-  denial_flutter_sdk:
-    path: ../packages/denial_flutter_sdk
-  denial_launcher:
-    path: ../plugins/denial_launcher
-  denial_pets:
-    path: ../plugins/denial_pets
-  denial_top_bar:
-    path: ../plugins/denial_top_bar
+  larks_clock:
+    path: ../plugins/larks_clock
+  larks_desktop:
+    path: ../plugins/larks_desktop
+  larks_flutter_sdk:
+    path: ../packages/larks_flutter_sdk
+  larks_launcher:
+    path: ../plugins/larks_launcher
+  larks_pets:
+    path: ../plugins/larks_pets
+  larks_top_bar:
+    path: ../plugins/larks_top_bar
   flutter:
     sdk: flutter
 dev_dependencies:
-  denial_taskbar:
-    git:
-      url: https://github.com/denialwm/denial-plugins.git
-      path: plugins/denial_taskbar
-      ref: 4b7adf998852b09b9a91c1cfab48be58debf2e80
   fake_async: ^1.3.3
   flutter_lints: ^6.0.0
   flutter_test:
     sdk: flutter
   test: ^1.31.1
-  denial_sdk:
-    path: ../packages/denial_sdk
+  larks_sdk:
+    path: ../packages/larks_sdk
   archive: ^3.6.1
   collection: ^1.19.1
   crypto: ^3.0.5
@@ -49,12 +44,12 @@ dev_dependencies:
   motor: ^1.1.0
   path: ^1.9.1
   vector_graphics: ^1.2.2
-  denial_wire_protocol:
+  larks_wire_protocol:
     path: ../protocol/generated/dart
 dependency_overrides:
-  denial_sdk:
-    path: ../packages/denial_sdk
-  denial_flutter_sdk:
-    path: ../packages/denial_flutter_sdk
+  larks_sdk:
+    path: ../packages/larks_sdk
+  larks_flutter_sdk:
+    path: ../packages/larks_flutter_sdk
 flutter:
   uses-material-design: true

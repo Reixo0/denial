@@ -1,10 +1,10 @@
-import 'package:denial_flutter_sdk/src/services/mpris_playback_protocol.dart'
+import 'package:larks_flutter_sdk/src/services/mpris_playback_protocol.dart'
     show applyMprisPlayerProperties, parseMprisPlaybackState;
 
 import 'dart:io';
 
 import 'package:dbus/dbus.dart';
-import 'package:denial_flutter_sdk/system_services.dart';
+import 'package:larks_flutter_sdk/system_services.dart';
 
 import '../test/support/legacy_mpris_protocol.dart';
 

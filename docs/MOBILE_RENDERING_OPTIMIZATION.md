@@ -126,17 +126,17 @@ Validation completed:
 - 12 selected headless GLES tests, including the three new state-cache tests.
 - 42 targeted Flutter tests covering launcher, window indexing, SVG resources,
   launches, retained motion, keyboard, overview and shade. The consolidated
-  passing run is recorded in `/tmp/denial-dart-mobile-final-tests.log`.
+  passing run is recorded in `/tmp/larks-dart-mobile-final-tests.log`.
 - Static analysis of all Dart files changed in this pass, plus the final test
   fixture changes; `git diff --check` passes.
 
-The Dart suite runs through `tools/denial-pc flutter-test`. This pass reused the
+The Dart suite runs through `tools/larks-pc flutter-test`. This pass reused the
 clean, detached, lock-pinned Flutter projection already prepared by another
 build, with both source-root overrides set together. An empty `LUCI_CONTEXT`
 selects HEAD-based content hashing for that detached projection; otherwise
 Flutter's development-branch hash logic selects its upstream merge base and
 fails the expected GN-arguments check. The experimental canonical Flutter
-branch and Denial source lock were left at their existing commits.
+branch and Larks source lock were left at their existing commits.
 
 The cache test initially found that the SVG raster strategy used intrinsic
 dimensions when width/height were omitted. Explicit layout dimensions fix
@@ -146,11 +146,11 @@ that: the 85-logical-pixel square test icon now allocates 170×170 at DPR 2 and
 `SOURCE_LOCK.json` remains pinned to Flutter `9f9691d29cc14310d68f77445a7f2f15f97c5847`.
 The engine experiment must be accepted before advancing the source lock or
 refreshing release metadata. Any workstation candidate is built only through
-`tools/denial-pc engine-test-build` and checked without starting a session.
+`tools/larks-pc engine-test-build` and checked without starting a session.
 
 The check command previously filtered for a missing
 `loads_the_bundled_flutter_engine_abi` test. The new explicit `bundle_abi`
-integration test loads all required Flutter/Denial entry points and creates
+integration test loads all required Flutter/Larks entry points and creates
 and releases AOT data. It is ignored by ordinary unit-test runs and explicitly
 selected by `engine-test-check`, which requires the isolated bundle path.
 It does not run a Flutter engine or prove full Dart runtime compatibility.
@@ -158,7 +158,7 @@ It does not run a Flutter engine or prove full Dart runtime compatibility.
 The isolated x64 candidate was built, verified, and left inactive at:
 
 ```
-~/.cache/denial/engine-test/mobile-render-state/fc5e119c550ce86d5cafec6d273eab9f85127d31-32358b4f788b0db9/bundle
+~/.cache/larks/engine-test/mobile-render-state/fc5e119c550ce86d5cafec6d273eab9f85127d31-32358b4f788b0db9/bundle
 ```
 
 Engine SHA-256:
@@ -176,12 +176,12 @@ original bundle nor the global one-shot engine selection was modified.
 
 ### Moto Edge 70 installation (2026-09-08)
 
-The current Denial and Dart worktree snapshot was cross-built and installed on
+The current Larks and Dart worktree snapshot was cross-built and installed on
 `roadstr` using the device workspace's SSH key. Build inputs, immutable package,
 hashes, build commands and activation evidence are retained under
-`/mnt/development/moto70edge/build/denial-mobile-20260908`.
+`/mnt/development/moto70edge/build/larks-mobile-20260908`.
 
-The installed candidate is `mobile-20260908-60605d9abd`, based on Denial commit
+The installed candidate is `mobile-20260908-60605d9abd`, based on Larks commit
 `2fd1753deaffd098be6d92e6ab564d166262bbeb` plus the captured working changes.
 Its source snapshot SHA-256 is
 `60605d9abd2599de7462da3acb386a303e5c7e77656581c3ac1114296ef81790`.
@@ -195,7 +195,7 @@ native dependency checks passed without missing libraries or unresolved
 symbols. The mandatory reboot gate independently verified all 247 boot-critical
 files against the installed `init_boot_b` manifest before rebooting.
 
-After reboot, `denial-moto70.service` was active with PID 1066 on boot
+After reboot, `larks-moto70.service` was active with PID 1066 on boot
 `1827d73c-ae5c-46f8-854a-71d92a7954cd`. Its running executable hash matches
 the package; its process maps contain the engine and AOT from the same
 candidate directory. All 40 packaged files passed their SHA-256 checks.
@@ -228,7 +228,7 @@ existing retained translation. Home entry retains its full carousel slide.
 The same upward flick threshold now opens recents from home and sends the
 foreground app home. Long pulls and cancelled drags retain their behavior.
 
-All 37 targeted tests pass through `tools/denial-pc flutter-test`, covering
+All 37 targeted tests pass through `tools/larks-pc flutter-test`, covering
 the new controller/gesture interactions, carousel entry and removal, retained
 window motion, keyboard and landscape previews. The early-entry sequence
 checks continuously advancing preview positions with zero widget rebuilds;
@@ -236,7 +236,7 @@ release into recents preserves the current position. Static analysis of the
 changed production and test files passes. No visual QA was performed.
 
 The follow-up package and installation evidence are retained under
-`/mnt/development/moto70edge/build/denial-recents-20260908`. It reuses the
+`/mnt/development/moto70edge/build/larks-recents-20260908`. It reuses the
 verified installed ARM64 compositor, engine and ICU; native source hashes and
 the engine's AOT compiler hashes are unchanged in the package. Native source
 provenance comes from the retained installed snapshot because concurrent
@@ -293,7 +293,7 @@ The mapped release engine still has hash
 `a47c9728e1a019c07b9203bfa1bc492aac22e6cc448f16eaa3e08e9a97036262`.
 All 38 packaged file checks and the device's headless ABI/AOT probe pass.
 Evidence and rollback paths are recorded under
-`/mnt/development/moto70edge/build/denial-home-fade-20260908`.
+`/mnt/development/moto70edge/build/larks-home-fade-20260908`.
 
 The initial service-unit journal query missed the refresh completion because
 later compositor messages are indexed outside that unit. Querying `_PID=1051`

@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 
 root = Path(__file__).resolve().parents[2]
-catalog = root / 'packages/denial_flutter_sdk/lib/l10n'
+catalog = root / 'packages/larks_flutter_sdk/lib/l10n'
 
 def load(path):
     def unique(pairs):
@@ -58,7 +58,7 @@ for path in sources.glob('*.dart'):
 print('PASS every added resource is used and app leaf text is localized')
 
 feedback = (sources / 'localized_feedback.dart').read_text()
-backend = (root / 'packages/denial_plugin_manager/lib/src/progress.dart').read_text()
+backend = (root / 'packages/larks_plugin_manager/lib/src/progress.dart').read_text()
 labels = set(re.findall(r"label = '([^']+)';", backend))
 labels.update(re.findall(r"=> '([^']+)'", backend))
 labels.update({'Compiling Dart sources', 'Optimizing and generating native code',

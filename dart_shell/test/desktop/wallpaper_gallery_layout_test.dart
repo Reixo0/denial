@@ -1,5 +1,5 @@
-import 'package:denial_desktop/src/wallpaper/widgets/wallpaper_gallery.dart';
-import 'package:denial_desktop/src/wallpaper/widgets/wallpaper_layout_switch.dart';
+import 'package:larks_desktop/src/wallpaper/widgets/wallpaper_gallery.dart';
+import 'package:larks_desktop/src/wallpaper/widgets/wallpaper_layout_switch.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

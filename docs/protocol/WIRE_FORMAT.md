@@ -1,15 +1,15 @@
-# Denial wire format
+# Larks wire format
 
 Protocol version 1 uses FlatBuffers 25.9.23 for structured messages. The root
-is `Denial.Wire.Envelope` with file identifier `DENW`. Generated Dart and Rust
+is `Larks.Wire.Envelope` with file identifier `DENW`. Generated Dart and Rust
 code is committed, so normal builds need neither network access nor `flatc`.
 
 Regenerate the committed bindings with the exact compiler version recorded in
 `protocol/FLATBUFFERS_VERSION`:
 
 ```sh
-tools/generate-denial-wire
-tools/generate-denial-wire --check
+tools/generate-larks-wire
+tools/generate-larks-wire --check
 ```
 
 The check form generates into a temporary directory and compares both
@@ -57,7 +57,7 @@ restores a minimized window through the same native manager.
 
 ## Fixed window-placement packet
 
-On the ordered `denial/wire/to_flutter` stream, a message beginning with
+On the ordered `larks/wire/to_flutter` stream, a message beginning with
 `DENP` carries exactly 80 bytes in little-endian order. Structured messages on
 the same stream retain the FlatBuffers `DENW` file identifier. Keeping both
 formats on one channel preserves the ordering of placement, activation,

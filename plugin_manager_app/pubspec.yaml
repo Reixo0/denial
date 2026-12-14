@@ -1,18 +1,18 @@
-name: denial_plugin_manager_app
-description: Standalone Wayland plugin manager for Denial.
+name: larks_plugin_manager_app
+description: Standalone Wayland plugin manager for Larks.
 publish_to: none
 version: 0.0.0
 environment:
   sdk: ^3.13.0
   flutter: 3.47.5
 dependencies:
-  denial_sdk:
-    path: ../packages/denial_sdk
+  larks_sdk:
+    path: ../packages/larks_sdk
   flutter:
     sdk: flutter
   flutter_svg: ^2.3.0
-  denial_flutter_sdk:
-    path: ../packages/denial_flutter_sdk
+  larks_flutter_sdk:
+    path: ../packages/larks_flutter_sdk
 dev_dependencies:
   flutter_lints: ^6.0.0
   flutter_test:
@@ -20,4 +20,4 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/denial.svg
+    - assets/larks.svg

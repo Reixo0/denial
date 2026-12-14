@@ -17,7 +17,7 @@ mod touch;
 use std::sync::Arc;
 
 pub use config::Config;
-pub use denial_flutter_engine;
+pub use larks_flutter_engine;
 pub use texture::{RgbaFrame, RgbaTexture};
 
 /// Handles an application's own platform channels. Return `None` for channels
@@ -61,7 +61,7 @@ pub unsafe fn prepare_graphics_environment() {
     unsafe { std::env::set_var("MESA_EXTENSION_OVERRIDE", extensions) };
 }
 
-// Read-only reuse of Denial's text editor needs this small value-type adapter.
+// Read-only reuse of Larks's text editor needs this small value-type adapter.
 mod wayland_frontend {
     pub(crate) mod input_method {
         #[derive(Clone, Debug, Default, Eq, PartialEq)]

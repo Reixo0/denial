@@ -1,4 +1,4 @@
-import 'package:denial_flutter_sdk/src/services/status_notifier_protocol.dart'
+import 'package:larks_flutter_sdk/src/services/status_notifier_protocol.dart'
     show
         StatusNotifierProtocol,
         StatusNotifierUpdateDecoder,
@@ -10,7 +10,7 @@ import 'package:denial_flutter_sdk/src/services/status_notifier_protocol.dart'
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:denial_flutter_sdk/models.dart';
+import 'package:larks_flutter_sdk/models.dart';
 
 int _checksum = 0;
 void main() {

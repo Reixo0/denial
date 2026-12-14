@@ -1,25 +1,25 @@
 # Tray icon replacement plan
 
-Denial should support a curated built-in tray icon pack and a user-owned icon
+Larks should support a curated built-in tray icon pack and a user-owned icon
 pack through one deterministic resolver. Adding a correctly named SVG must be
 enough to activate a replacement; neither pack should require a runtime
 manifest or an application-specific code path.
 
 The system must preserve dynamic tray state. In particular, an application
 that publishes a different unnamed pixmap for each state must be replaceable
-one pixmap at a time without Denial knowing what the application or state
+one pixmap at a time without Larks knowing what the application or state
 means.
 
 ## Goals
 
-- Give Denial a coherent, curated set of tray icons.
+- Give Larks a coherent, curated set of tray icons.
 - Let users override any built-in replacement from an XDG data directory.
-- Detect added, changed, and removed user SVGs without restarting Denial.
+- Detect added, changed, and removed user SVGs without restarting Larks.
 - Match named icons, exact rendered pixmaps, and deliberate whole-application
   overrides.
 - Preserve application-provided dynamic states unless a replacement exists
   for that exact state.
-- Provide `denialctl` diagnostics that print the exact replacement filename.
+- Provide `larksctl` diagnostics that print the exact replacement filename.
 - Keep icon discovery and rendering off the Flutter UI isolate where practical.
 - Fall back safely when a file is absent, malformed, unreadable, or removed.
 
@@ -31,25 +31,25 @@ means.
   network condition from image contents.
 - Do not add fcitx-, QQ-, Telegram-, or other application-specific adapters.
 - Do not use fuzzy or perceptual matching in the first implementation.
-- Do not require user icons to carry redistribution metadata. Denial's bundled
+- Do not require user icons to carry redistribution metadata. Larks's bundled
   icons still require attribution and compatible licences.
 - Do not capture screenshots or perform automated visual judgement. The user
   owns visual validation.
 
 ## Pack locations
 
-Denial owns two primary packs with identical filename rules:
+Larks owns two primary packs with identical filename rules:
 
 1. User pack:
 
    ```text
-   $XDG_DATA_HOME/denial/tray-icons/
+   $XDG_DATA_HOME/larks/tray-icons/
    ```
 
    When `XDG_DATA_HOME` is unset, this resolves to:
 
    ```text
-   ~/.local/share/denial/tray-icons/
+   ~/.local/share/larks/tray-icons/
    ```
 
 2. Built-in pack:
@@ -66,7 +66,7 @@ Both directories are flat. Subdirectories are ignored so asset enumeration,
 watching, collision detection, and error reporting remain predictable.
 
 The user directory contains data assets rather than preferences, so it belongs
-under `XDG_DATA_HOME`, not `XDG_CONFIG_HOME`. Denial may create the directory
+under `XDG_DATA_HOME`, not `XDG_CONFIG_HOME`. Larks may create the directory
 when its tray service starts. Failure to create or watch it must not prevent
 the tray from operating.
 
@@ -116,7 +116,7 @@ same key.
 
 `pixmap`
 
-: Matches the exact normalized pixels Denial would render. It is the generic
+: Matches the exact normalized pixels Larks would render. It is the generic
   state-preserving solution for applications that publish an empty icon name
   and change only `IconPixmap`. Each distinct source image receives a distinct
   replacement without application-specific knowledge.
@@ -127,7 +127,7 @@ same key.
   application identity. StatusNotifier's reported `Id` is the first identity
   candidate. Generic process, desktop-entry, and well-known-bus identities may
   be added as additional candidates when they can be established reliably.
-  `denialctl` must print the exact candidates Denial is using. A user who wants
+  `larksctl` must print the exact candidates Larks is using. A user who wants
   to preserve dynamic states should prefer `name` or `pixmap`.
 
 `xembed`
@@ -144,13 +144,13 @@ and 64 characters in a filename.
 The versioned preimage is:
 
 ```text
-ASCII("denial-tray-pixmap-v1\0")
+ASCII("larks-tray-pixmap-v1\0")
 + width as unsigned 32-bit big-endian
 + height as unsigned 32-bit big-endian
 + width * height * 4 premultiplied RGBA8888 bytes in row-major order
 ```
 
-Hash the same `SystemTrayIconPixmap` Denial passes to `RawImage`, after the
+Hash the same `SystemTrayIconPixmap` Larks passes to `RawImage`, after the
 existing StatusNotifier candidate selection, size limiting, channel conversion,
 and premultiplication. Do not hash raw D-Bus ARGB bytes or a PNG encoding.
 
@@ -184,11 +184,11 @@ for pack in [user, built-in]:
 
 application-provided named icon
 application-provided pixmap
-generic Denial fallback
+generic Larks fallback
 ```
 
 Root-first lookup is intentional. A user may use `app--qq.svg` to replace all
-QQ states even if Denial ships a more specific pixmap replacement. A user who
+QQ states even if Larks ships a more specific pixmap replacement. A user who
 wants only one state replaced uses its `pixmap--<sha256>.svg` instead.
 
 Invalid or unreadable user files do not shadow a valid built-in match. Log the
@@ -274,7 +274,7 @@ must never replace a valid current icon.
 Bundled replacements should normally be symbolic icons:
 
 - `viewBox="0 0 24 24"`;
-- designed for Denial's current 18-logical-pixel tray rendering area;
+- designed for Larks's current 18-logical-pixel tray rendering area;
 - transparent background and approximately a two-unit optical margin;
 - `currentColor` for symbolic foregrounds;
 - no scripts, event handlers, external references, embedded fonts, or embedded
@@ -294,20 +294,20 @@ grammar, canonical-key collisions, SVG safety, the 24-by-24 symbolic contract,
 size limits, and attribution coverage. Use the same parser and canonicalization
 rules as the runtime wherever possible.
 
-## `denialctl` interface
+## `larksctl` interface
 
 Add these read-only commands:
 
 ```sh
-denialctl tray paths
-denialctl tray fingerprints
-denialctl tray validate
+larksctl tray paths
+larksctl tray fingerprints
+larksctl tray validate
 ```
 
-`denialctl tray paths` prints the resolved user directory and states that the
+`larksctl tray paths` prints the resolved user directory and states that the
 built-in pack is embedded.
 
-`denialctl tray fingerprints` lists every live tray item with enough context to
+`larksctl tray fingerprints` lists every live tray item with enough context to
 choose a replacement:
 
 ```text
@@ -320,7 +320,7 @@ It must print the exact complete filename, never an abbreviated digest. Human
 output may additionally show the reported icon name and application identity
 candidates.
 
-`denialctl tray validate` validates the current user pack and returns nonzero
+`larksctl tray validate` validates the current user pack and returns nonzero
 when any candidate is invalid. Report every error in one run.
 
 All three commands support the existing global `--json` option. Define stable
@@ -348,10 +348,10 @@ JSON fields before implementation, including:
 
 The control command must not synchronously depend on a responsive Flutter UI.
 Have Flutter publish a bounded tray-diagnostics snapshot when tray state
-changes; retain the latest snapshot in `deniald` and expose it through a new
+changes; retain the latest snapshot in `larksd` and expose it through a new
 read-only control method such as `tray.icons.get`. An unavailable or stale
-snapshot is reported explicitly rather than making `denialctl` wait on
-Flutter. Native XEmbed state can be merged into the snapshot in `deniald`.
+snapshot is reported explicitly rather than making `larksctl` wait on
+Flutter. Native XEmbed state can be merged into the snapshot in `larksd`.
 
 This requires a bounded wire message containing metadata and fingerprints, not
 pixmap bytes. Update the FlatBuffers schema and regenerate its committed Rust
@@ -369,23 +369,23 @@ directory. Runtime matching must not depend on its attribution file.
 Maintain machine-checkable attribution for every distributed icon, recording:
 
 - file name;
-- source URL or an explicit statement that it is original Denial artwork;
+- source URL or an explicit statement that it is original Larks artwork;
 - author and copyright notice;
 - SPDX licence identifier;
 - whether the artwork was modified.
 
 The build validator fails if a bundled icon lacks attribution or uses an
-unapproved licence. User-pack files are outside this check because Denial does
+unapproved licence. User-pack files are outside this check because Larks does
 not distribute them.
 
 ## Packaging
 
 - Add the built-in tray directory to `dart_shell/pubspec.yaml` once.
-- Rely on the existing Flutter asset-bundle copy performed by Denial packaging;
+- Rely on the existing Flutter asset-bundle copy performed by Larks packaging;
   do not add a second installed copy under `/usr/share`.
 - Extend package validation to assert that a known fixture icon and the asset
   manifest entry survive staging.
-- Install any built-in attribution document with Denial's other licences and
+- Install any built-in attribution document with Larks's other licences and
   asset documentation.
 - Do not package or modify the user's XDG tray-icon directory.
 
@@ -440,9 +440,9 @@ not distribute them.
 - [ ] Add the bounded Flutter-to-native tray diagnostics snapshot.
 - [ ] Add `tray.icons.get` to the native control protocol.
 - [ ] Add `tray paths`, `tray fingerprints`, and `tray validate` parsing,
-      human output, and JSON output to `denialctl`.
-- [ ] Update `docs/DENIALCTL.md`, `docs/protocol/control-v1.md`, and the
-      `denialctl(1)` manual.
+      human output, and JSON output to `larksctl`.
+- [ ] Update `docs/LARKSCTL.md`, `docs/protocol/control-v1.md`, and the
+      `larksctl(1)` manual.
 
 ### 7. Repository and package validation
 
@@ -468,7 +468,7 @@ Unit tests must cover:
 - resolver-cache invalidation, including previous misses;
 - SVG size, type, path, symlink, and external-resource rejection;
 - bounded catalogues and bounded diagnostics snapshots;
-- human and JSON `denialctl` output;
+- human and JSON `larksctl` output;
 - Dart and Rust agreement on the fingerprint fixture.
 
 Widget tests should verify source switching and unchanged semantics without
@@ -479,16 +479,16 @@ events.
 Run targeted Flutter tests only through:
 
 ```sh
-tools/denial-pc flutter-test <test paths or arguments>
+tools/larks-pc flutter-test <test paths or arguments>
 ```
 
 Run the complete compositor and Flutter suite with:
 
 ```sh
-tools/denial-pc test
+tools/larks-pc test
 ```
 
-All `tools/denial-pc` invocations run outside the sandbox as required by the
+All `tools/larks-pc` invocations run outside the sandbox as required by the
 repository workflow.
 
 ## Completion criteria
@@ -496,15 +496,15 @@ repository workflow.
 The first milestone is complete when:
 
 - adding a valid SVG to the user directory changes a matching live tray icon
-  without a Denial restart;
+  without a Larks restart;
 - replacing or deleting that SVG updates or restores the fallback immediately;
 - user files override built-in files deterministically;
 - built-in files require no Dart registration entry;
 - an unnamed dynamic pixmap can be replaced per exact state with no
   application-specific code;
-- `denialctl tray fingerprints` prints the exact full filename for each live
+- `larksctl tray fingerprints` prints the exact full filename for each live
   pixmap;
 - invalid SVGs cannot blank the tray or shadow valid fallbacks;
 - packaged builds contain the curated icon pack and its attribution;
-- the complete Denial test suite passes;
+- the complete Larks test suite passes;
 - the user accepts the rendered icons through their own visual validation.

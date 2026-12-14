@@ -12,7 +12,7 @@ use zbus::{
 static OPEN: AtomicBool = AtomicBool::new(false);
 
 pub fn handles(channel: &str, data: &[u8]) -> bool {
-    channel == "denial/settings_activation"
+    channel == "larks/settings_activation"
         && serde_json::from_slice::<Value>(data)
             .ok()
             .is_some_and(|call| {
@@ -54,7 +54,7 @@ fn choose(data: &[u8]) -> Result<Option<String>, Box<dyn std::error::Error>> {
         .as_str()
         .trim_start_matches(':')
         .replace('.', "_");
-    let token = format!("denial_{}", std::process::id());
+    let token = format!("larks_{}", std::process::id());
     let path = format!("/org/freedesktop/portal/desktop/request/{name}/{token}");
     let request = Proxy::new(
         &connection,

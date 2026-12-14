@@ -1,7 +1,7 @@
 # Liquid motion
 
 The recipe behind the phone's volume indicator
-(`plugins/denial_desktop/lib/src/widgets/mobile_volume_hud.dart`). The user
+(`plugins/larks_desktop/lib/src/widgets/mobile_volume_hud.dart`). The user
 asked for it to be reused, so new mobile controls that appear, hold a value
 or follow a finger start from here.
 

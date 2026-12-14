@@ -1,9 +1,9 @@
-import 'package:denial_flutter_sdk/localization.dart';
-import 'package:denial_flutter_sdk/materials.dart';
+import 'package:larks_flutter_sdk/localization.dart';
+import 'package:larks_flutter_sdk/materials.dart';
 import 'package:flutter/material.dart';
 
 String pluginTitle(String name) => name
-    .replaceFirst(RegExp(r'^denial_'), '')
+    .replaceFirst(RegExp(r'^larks_'), '')
     .split('_')
     .where((word) => word.isNotEmpty)
     .map((word) => '${word[0].toUpperCase()}${word.substring(1)}')
@@ -59,8 +59,8 @@ class PluginSurface extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
   @override
-  Widget build(BuildContext context) => DenialMaterial(
-    role: DenialMaterialRole.card,
+  Widget build(BuildContext context) => LarksMaterial(
+    role: LarksMaterialRole.card,
     child: Builder(
       builder: (context) {
         final edges = padding.resolve(Directionality.of(context));
@@ -72,8 +72,8 @@ class PluginSurface extends StatelessWidget {
         ].reduce((a, b) => a < b ? a : b);
         return Padding(
           padding: padding,
-          child: DenialSurfaceGeometry(
-            radius: DenialSurfaceGeometry.nestedRadius(context, inset: inset),
+          child: LarksSurfaceGeometry(
+            radius: LarksSurfaceGeometry.nestedRadius(context, inset: inset),
             child: child,
           ),
         );
@@ -96,7 +96,7 @@ class PluginEmblem extends StatelessWidget {
     height: size,
     decoration: BoxDecoration(
       color: context.applicationColors.control,
-      borderRadius: DenialSurfaceGeometry.borderRadiusOf(context),
+      borderRadius: LarksSurfaceGeometry.borderRadiusOf(context),
     ),
     child: Icon(
       icon,
@@ -174,7 +174,7 @@ class PageBody extends StatelessWidget {
   const PageBody({required this.children, super.key});
   final List<Widget> children;
   @override
-  Widget build(BuildContext context) => DenialContentPane(
+  Widget build(BuildContext context) => LarksContentPane(
     sliversBuilder: (context, width) {
       final inset = width < 560 ? 24.0 : 32.0;
       final horizontal = ((width - 920) / 2).clamp(inset, double.infinity);

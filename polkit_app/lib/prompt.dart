@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:denial_flutter_sdk/localization.dart';
-import 'package:denial_flutter_sdk/materials.dart';
-import 'package:denial_flutter_sdk/shell_theme.dart';
-import 'package:denial_flutter_sdk/tokens.dart';
+import 'package:larks_flutter_sdk/localization.dart';
+import 'package:larks_flutter_sdk/materials.dart';
+import 'package:larks_flutter_sdk/shell_theme.dart';
+import 'package:larks_flutter_sdk/tokens.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -528,10 +528,10 @@ class _IdentityList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.applicationColors;
-    return DenialMaterial(
-      role: DenialMaterialRole.toolbar,
+    return LarksMaterial(
+      role: LarksMaterialRole.toolbar,
       floating: true,
-      inset: DenialApplicationFrame.defaultInset,
+      inset: LarksApplicationFrame.defaultInset,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxHeight: _rowHeight * 3),
         child: SingleChildScrollView(

@@ -1,6 +1,6 @@
 // Reference parser retained for differential tests and AOT benchmarks.
 import 'package:dbus/dbus.dart';
-import 'package:denial_flutter_sdk/models.dart';
+import 'package:larks_flutter_sdk/models.dart';
 
 MprisPlaybackState? legacyApplyMprisPlayerProperties(
   MprisPlaybackState current,

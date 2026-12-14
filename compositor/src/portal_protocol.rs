@@ -1,4 +1,4 @@
-//! Private, bounded protocol between `deniald` and `denial-portal`.
+//! Private, bounded protocol between `larksd` and `larks-portal`.
 //!
 //! Each message is one `SOCK_SEQPACKET` record. The fixed representation keeps
 //! parsing independent from the user-editable settings document and leaves no
@@ -8,7 +8,7 @@ use std::fmt;
 
 pub const PORTAL_SOCKET_FILE: &str = "portal.sock";
 pub const PROTOCOL_VERSION: u16 = 2;
-const MAGIC: [u8; 8] = *b"DENIALP\0";
+const MAGIC: [u8; 8] = *b"LARKSPT\0";
 const HEADER_BYTES: usize = 16;
 const SNAPSHOT_PAYLOAD_BYTES: usize = 20;
 pub const MAX_MESSAGE_BYTES: usize = HEADER_BYTES + SNAPSHOT_PAYLOAD_BYTES;
@@ -106,8 +106,8 @@ pub struct DesktopAccentColor {
 }
 
 impl DesktopAccentColor {
-    /// Denial's brand accent, used only until Flutter resolves a wallpaper.
-    pub const DENIAL_DEFAULT: Self = Self::new(0xd0, 0xbc, 0xff);
+    /// Larks's brand accent, used only until Flutter resolves a wallpaper.
+    pub const LARKS_DEFAULT: Self = Self::new(0xd0, 0xbc, 0xff);
 
     pub const fn new(red: u8, green: u8, blue: u8) -> Self {
         Self { red, green, blue }
@@ -136,7 +136,7 @@ impl DesktopAccentColor {
 
 impl Default for DesktopAccentColor {
     fn default() -> Self {
-        Self::DENIAL_DEFAULT
+        Self::LARKS_DEFAULT
     }
 }
 
@@ -156,7 +156,7 @@ impl DesktopThemeSnapshot {
             configured_preference,
             effective_brightness: configured_preference.effective_brightness(),
             portal_color_scheme: configured_preference.portal_value(),
-            accent_color: DesktopAccentColor::DENIAL_DEFAULT,
+            accent_color: DesktopAccentColor::LARKS_DEFAULT,
         }
     }
 

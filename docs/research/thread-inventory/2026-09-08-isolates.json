@@ -13,7 +13,7 @@
     },
     {
       "id": "isolates/6731858471168635",
-      "name": "denial-nvidia-worker",
+      "name": "larks-nvidia-worker",
       "number": "6731858471168635",
       "isSystemIsolate": false,
       "isolateGroupId": "isolateGroups/1474032915998350",

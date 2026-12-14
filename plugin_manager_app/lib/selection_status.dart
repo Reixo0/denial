@@ -11,7 +11,7 @@ String? compositionStartupError(Map<String, Object?> state) {
   return error is String && error.trim().isNotEmpty ? error : null;
 }
 
-/// What deniald waits to rebuild after Denial itself was updated, or null.
+/// What larksd waits to rebuild after Larks itself was updated, or null.
 /// The packaged shell runs meanwhile; this is neither an error nor a pending
 /// selection change.
 Map<String, Object?>? pluginRebuild(Map<String, Object?> state) {

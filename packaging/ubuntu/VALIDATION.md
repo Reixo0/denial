@@ -2,7 +2,7 @@
 
 ## Ubuntu 24.04.4 LTS
 
-Denial was validated on a representative `ubuntu-desktop-minimal`
+Larks was validated on a representative `ubuntu-desktop-minimal`
 installation with GDM 46.2, systemd 255, glibc 2.39, HWE kernel
 7.0.0-28-generic, and Mesa 25.2.8. The release pipeline now produces the
 shared Debian-family package pair against this glibc baseline. The runtime
@@ -15,22 +15,22 @@ The installation was bootstrapped noninteractively from Canonical's official
 `c1e67ef7b17a6300e136118bd1dc04725009cb376c1aad10abcf8cd453628d58`,
 and the matching checksum manifest was verified with Canonical's CD Image
 Automatic Signing Key. The resulting desktop root lives on the isolated
-`denial_lab/ubuntu2404` thin logical volume and boots hash-verified kernel and
+`larks_lab/ubuntu2404` thin logical volume and boots hash-verified kernel and
 initramfs copies from the shared lab boot partition.
 
-GDM started Denial through the same distribution-neutral Wayland session and
+GDM started Larks through the same distribution-neutral Wayland session and
 systemd user-session lifecycle used on Fedora, Debian, and NixOS. A cold boot
-reached a local `seat0` Wayland session on `tty2`; `denial-session --check`
+reached a local `seat0` Wayland session on `tty2`; `larks-session --check`
 found the installed compositor, control client, Flutter bundle, output
 configuration, DRM/render device, and Xwayland without an override. Both
-`denial-session.target` and `graphical-session.target` were active, with no
+`larks-session.target` and `graphical-session.target` were active, with no
 failed system or user units and no boot-priority errors.
 
 ## Hybrid graphics
 
 The laptop's internal 1920x1200, 144.004 Hz panel is connected to the AMD
 Radeon 890M, while the NVIDIA RTX 4060 has no connected connector in this boot.
-Denial therefore selected the AMD device for both KMS scanout and rendering.
+Larks therefore selected the AMD device for both KMS scanout and rendering.
 The GPUs do not have one unified memory pool: live GLX inspection reported
 8,188 MiB of private NVIDIA VRAM and marked both devices as non-unified. They
 do have the optimized Linux PRIME path. A compositor can allocate on a
@@ -41,17 +41,17 @@ blit path that does not require the foreign buffer to be scanned out directly.
 
 Both paths were tested. A `DRI_PRIME=1` Xwayland probe rendered through Zink on
 NVK while AMD continued to drive the panel. Ubuntu's recommended
-`nvidia-driver-595-open` driver was then installed in on-demand mode and Denial
+`nvidia-driver-595-open` driver was then installed in on-demand mode and Larks
 was started with the NVIDIA render node while retaining AMD KMS. With that
 driver, the standard PRIME render-offload variables also produced direct GLX
-rendering on `NVIDIA GeForce RTX 4060 Laptop GPU` using NVIDIA 595.84. Denial
+rendering on `NVIDIA GeForce RTX 4060 Laptop GPU` using NVIDIA 595.84. Larks
 opened the independent render node correctly, but NVIDIA's EGL-renderable XR24
 modifiers and the AMD primary plane's scanout modifiers had no intersection.
 Startup therefore failed explicitly with `no XR24 modifier is common to EGL
 rendering and the primary planes for eDP-2`; no unsafe implicit-modifier guess
 or CPU-copy fallback was made.
 
-This pair cannot use Denial's current direct shared-atlas path, even though
+This pair cannot use Larks's current direct shared-atlas path, even though
 application PRIME offload works. The automatic AMD choice is therefore the
 correct compatible default on this machine, not a general claim that an
 integrated GPU is faster. Under the controlled 144 Hz workload, 30 valid
@@ -76,10 +76,10 @@ GPU vendor names.
 - PipeWire/WirePlumber exposed the real audio sink, source, and camera devices.
   GTK and wlr portal backends were active, and native Wayland capture produced
   a 1920x1200 screenshot.
-- Wayland, X11, desktop, and Denial control endpoints were published to both
+- Wayland, X11, desktop, and Larks control endpoints were published to both
   systemd and D-Bus activation environments.
 
 The install-root bootstrap did not create Ubuntu's normal
 `display-manager.service` alias, so the lab setup supplied the standard alias
 to `gdm.service` before first graphical validation. This is an installation
-integration detail, not a Denial compatibility branch.
+integration detail, not a Larks compatibility branch.

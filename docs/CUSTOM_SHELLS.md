@@ -1,9 +1,9 @@
 # Custom Flutter shells
 
 A complete shell is a plugin implementing `ShellApplication` from
-`package:denial_flutter_sdk/application.dart`. The generated application selects
+`package:larks_flutter_sdk/application.dart`. The generated application selects
 one provider, calls `createShell()`, and passes that widget to the SDK's
-`runDenialShell` bootstrap. `dart_shell/lib/main.dart` is only the handwritten
+`runLarksShell` bootstrap. `dart_shell/lib/main.dart` is only the handwritten
 development composition; it has no public runtime API or default UI implementation.
 
 Use [PLUGIN_DEVELOPMENT.md](PLUGIN_DEVELOPMENT.md) for contribution declarations,
@@ -14,8 +14,8 @@ rather than pretending to be a complete window manager.
 
 ## SDK ownership
 
-`denial_sdk` contains Flutter-independent models and composition contracts.
-`denial_flutter_sdk` contains the Flutter platform client, reactive providers,
+`larks_sdk` contains Flutter-independent models and composition contracts.
+`larks_flutter_sdk` contains the Flutter platform client, reactive providers,
 bootstrap, system services, input/layout models, surface rendering, theme and
 materials. SDK libraries never depend on a UI plugin. Native Wayland ownership,
 resource lifetimes, authentication enforcement, engine integration and recovery
@@ -40,7 +40,7 @@ mount stock chrome. The selected root owns presentation and its subscriptions.
 
 Use `state.dart` for shared window, display, authentication, configuration and
 system-service providers. Subscribe with Riverpod and obtain the existing bridge
-with `ref.read(denialBridgeProvider)`; do not create a second embedded bridge or
+with `ref.read(larksBridgeProvider)`; do not create a second embedded bridge or
 replace native channel handlers. `platform.dart` exposes its typed operations.
 The bridge connects native reply handlers as soon as its provider is read.
 Display, settings and shortcut providers work independently of window state;
@@ -77,7 +77,7 @@ let provider-owned services retain their existing lifecycle.
 
 Assets and fonts use the SDK's package namespace and travel with its Pub package.
 Generated applications do not copy assets from a hidden runtime manifest.
-The old `denial_dart_shell/denial.dart` and `denial_default_shell.dart` facades are
+The old `larks_dart_shell/larks.dart` and `larks_default_shell.dart` facades are
 removed. Plugin planning rejects legacy runtime dependencies and private SDK
 imports, including conditional imports and relative access to `lib/src`.
 

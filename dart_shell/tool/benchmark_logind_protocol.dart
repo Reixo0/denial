@@ -1,4 +1,4 @@
-import 'package:denial_flutter_sdk/src/services/logind_protocol.dart'
+import 'package:larks_flutter_sdk/src/services/logind_protocol.dart'
     show parseLogindInhibitors;
 
 import 'dart:io';

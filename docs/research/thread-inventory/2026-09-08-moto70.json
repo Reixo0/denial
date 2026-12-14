@@ -1,8 +1,8 @@
 {
   "boot_id": "cf4bf14d-35de-4158-b542-c1fb4a47c3e7",
-  "kernel": "6.6.98-moto70-droidloom2-4k",
+  "kernel": "6.6.98-moto70-larksdroid2-4k",
   "collector_version": 1,
-  "denial_sha256": "897ea11dab8cb7fc609b5e07f165561e899a16fc0edaedc5c237d4c886158f75",
+  "larks_sha256": "897ea11dab8cb7fc609b5e07f165561e899a16fc0edaedc5c237d4c886158f75",
   "cpus": {
     "cpu7": {
       "capacity": "1024",
@@ -56,7 +56,7 @@
   "snapshots": [
     {
       "time_utc": "2026-09-08T10:36:12.329669+00:00",
-      "denial_pid": 1095,
+      "larks_pid": 1095,
       "descendants": [
         1102,
         1108,
@@ -69,7 +69,7 @@
       "peers": [],
       "processes": [
         {
-          "comm": "deniald",
+          "comm": "larksd",
           "state": "S",
           "ppid": 1,
           "pgrp": 1095,
@@ -81,7 +81,7 @@
           "starttime": 1717,
           "last_cpu": 0,
           "pid": 1095,
-          "exe": "/var/lib/moto70-denial/feedback-audit-897ea11dab8c/deniald",
+          "exe": "/var/lib/moto70-larks/feedback-audit-897ea11dab8c/larksd",
           "cgroup": "0::/user.slice/user-0.slice/session-4.scope",
           "status": {
             "Tgid": "1095",
@@ -96,7 +96,7 @@
           },
           "threads": [
             {
-              "comm": "deniald",
+              "comm": "larksd",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -147,7 +147,7 @@
               ]
             },
             {
-              "comm": "denial-portal-i",
+              "comm": "larks-portal-i",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -300,7 +300,7 @@
               ]
             },
             {
-              "comm": "denial-priority",
+              "comm": "larks-priority",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -351,7 +351,7 @@
               ]
             },
             {
-              "comm": "deniald:zfq0",
+              "comm": "larksd:zfq0",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -402,7 +402,7 @@
               ]
             },
             {
-              "comm": "denial:traceq0",
+              "comm": "larks:traceq0",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -453,7 +453,7 @@
               ]
             },
             {
-              "comm": "deniald:disk$0",
+              "comm": "larksd:disk$0",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -504,7 +504,7 @@
               ]
             },
             {
-              "comm": "deniald:zcq0",
+              "comm": "larksd:zcq0",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -555,7 +555,7 @@
               ]
             },
             {
-              "comm": "deniald:zcfq0",
+              "comm": "larksd:zcfq0",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -606,7 +606,7 @@
               ]
             },
             {
-              "comm": "deniald:gdrv0",
+              "comm": "larksd:gdrv0",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -657,7 +657,7 @@
               ]
             },
             {
-              "comm": "deniald:gl0",
+              "comm": "larksd:gl0",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -708,7 +708,7 @@
               ]
             },
             {
-              "comm": "deniald:zcfq1",
+              "comm": "larksd:zcfq1",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -759,7 +759,7 @@
               ]
             },
             {
-              "comm": "deniald:zcfq2",
+              "comm": "larksd:zcfq2",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -810,7 +810,7 @@
               ]
             },
             {
-              "comm": "deniald:gdrv0",
+              "comm": "larksd:gdrv0",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -861,7 +861,7 @@
               ]
             },
             {
-              "comm": "deniald:gl0",
+              "comm": "larksd:gl0",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -912,7 +912,7 @@
               ]
             },
             {
-              "comm": "denial-screenco",
+              "comm": "larks-screenco",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -963,7 +963,7 @@
               ]
             },
             {
-              "comm": "denial-control",
+              "comm": "larks-control",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -1014,7 +1014,7 @@
               ]
             },
             {
-              "comm": "denial-authenti",
+              "comm": "larks-authenti",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -1065,7 +1065,7 @@
               ]
             },
             {
-              "comm": "deniald:gdrv0",
+              "comm": "larksd:gdrv0",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -1116,7 +1116,7 @@
               ]
             },
             {
-              "comm": "deniald:gl0",
+              "comm": "larksd:gl0",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -1167,7 +1167,7 @@
               ]
             },
             {
-              "comm": "deniald:gdrv0",
+              "comm": "larksd:gdrv0",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -1218,7 +1218,7 @@
               ]
             },
             {
-              "comm": "deniald:gl0",
+              "comm": "larksd:gl0",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -1269,7 +1269,7 @@
               ]
             },
             {
-              "comm": "deniald:zcfq3",
+              "comm": "larksd:zcfq3",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -1320,7 +1320,7 @@
               ]
             },
             {
-              "comm": "denial-audio",
+              "comm": "larks-audio",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -1371,7 +1371,7 @@
               ]
             },
             {
-              "comm": "denial-brightne",
+              "comm": "larks-brightne",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -1422,7 +1422,7 @@
               ]
             },
             {
-              "comm": "denial-session-",
+              "comm": "larks-session-",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -1473,7 +1473,7 @@
               ]
             },
             {
-              "comm": "denial-notifica",
+              "comm": "larks-notifica",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -1626,7 +1626,7 @@
               ]
             },
             {
-              "comm": "denial-orientat",
+              "comm": "larks-orientat",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -1677,7 +1677,7 @@
               ]
             },
             {
-              "comm": "denial-screensh",
+              "comm": "larks-screensh",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -1728,7 +1728,7 @@
               ]
             },
             {
-              "comm": "deniald",
+              "comm": "larksd",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -1779,7 +1779,7 @@
               ]
             },
             {
-              "comm": "denial-xembed-t",
+              "comm": "larks-xembed-t",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -1881,7 +1881,7 @@
               ]
             },
             {
-              "comm": "deniald:gdrv0",
+              "comm": "larksd:gdrv0",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -1932,7 +1932,7 @@
               ]
             },
             {
-              "comm": "deniald:gl0",
+              "comm": "larksd:gl0",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -1983,7 +1983,7 @@
               ]
             },
             {
-              "comm": "deniald:gdrv0",
+              "comm": "larksd:gdrv0",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -2034,7 +2034,7 @@
               ]
             },
             {
-              "comm": "deniald:gl0",
+              "comm": "larksd:gl0",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -2595,7 +2595,7 @@
               ]
             },
             {
-              "comm": "denial-child-re",
+              "comm": "larks-child-re",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -2697,7 +2697,7 @@
               ]
             },
             {
-              "comm": "denial-control-",
+              "comm": "larks-control-",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -2901,7 +2901,7 @@
               ]
             }
           ],
-          "relation": "denial"
+          "relation": "larks"
         },
         {
           "comm": "(sd-pam)",
@@ -4869,7 +4869,7 @@
           "relation": "descendant"
         },
         {
-          "comm": "denial-settings",
+          "comm": "larks-settings",
           "state": "S",
           "ppid": 1095,
           "pgrp": 5483,
@@ -4881,7 +4881,7 @@
           "starttime": 10356,
           "last_cpu": 0,
           "pid": 5483,
-          "exe": "/var/lib/moto70-denial/settings1/bundle/denial-settings",
+          "exe": "/var/lib/moto70-larks/settings1/bundle/larks-settings",
           "cgroup": "0::/user.slice/user-0.slice/session-4.scope",
           "status": {
             "Tgid": "5483",
@@ -4896,7 +4896,7 @@
           },
           "threads": [
             {
-              "comm": "denial-settings",
+              "comm": "larks-settings",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -5202,7 +5202,7 @@
               ]
             },
             {
-              "comm": "denial-:disk$0",
+              "comm": "larks-:disk$0",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -5253,7 +5253,7 @@
               ]
             },
             {
-              "comm": "denial-se:zfq0",
+              "comm": "larks-se:zfq0",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -5304,7 +5304,7 @@
               ]
             },
             {
-              "comm": "denial:traceq0",
+              "comm": "larks:traceq0",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -5355,7 +5355,7 @@
               ]
             },
             {
-              "comm": "denial-:disk$0",
+              "comm": "larks-:disk$0",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -5406,7 +5406,7 @@
               ]
             },
             {
-              "comm": "denial-se:zcq0",
+              "comm": "larks-se:zcq0",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -5457,7 +5457,7 @@
               ]
             },
             {
-              "comm": "denial-s:zcfq0",
+              "comm": "larks-s:zcfq0",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -5508,7 +5508,7 @@
               ]
             },
             {
-              "comm": "denial-s:gdrv0",
+              "comm": "larks-s:gdrv0",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -5559,7 +5559,7 @@
               ]
             },
             {
-              "comm": "denial-set:gl0",
+              "comm": "larks-set:gl0",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -5610,7 +5610,7 @@
               ]
             },
             {
-              "comm": "denial-s:gdrv0",
+              "comm": "larks-s:gdrv0",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -5661,7 +5661,7 @@
               ]
             },
             {
-              "comm": "denial-set:gl0",
+              "comm": "larks-set:gl0",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -5712,7 +5712,7 @@
               ]
             },
             {
-              "comm": "denial-s:gdrv0",
+              "comm": "larks-s:gdrv0",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -5763,7 +5763,7 @@
               ]
             },
             {
-              "comm": "denial-set:gl0",
+              "comm": "larks-set:gl0",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -5814,7 +5814,7 @@
               ]
             },
             {
-              "comm": "denial-s:gdrv0",
+              "comm": "larks-s:gdrv0",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -5865,7 +5865,7 @@
               ]
             },
             {
-              "comm": "denial-set:gl0",
+              "comm": "larks-set:gl0",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -5916,7 +5916,7 @@
               ]
             },
             {
-              "comm": "denial-s:gdrv0",
+              "comm": "larks-s:gdrv0",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -5967,7 +5967,7 @@
               ]
             },
             {
-              "comm": "denial-set:gl0",
+              "comm": "larks-set:gl0",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -6375,7 +6375,7 @@
               ]
             },
             {
-              "comm": "denial-s:zcfq1",
+              "comm": "larks-s:zcfq1",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -6426,7 +6426,7 @@
               ]
             },
             {
-              "comm": "denial-s:zcfq2",
+              "comm": "larks-s:zcfq2",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -6477,7 +6477,7 @@
               ]
             },
             {
-              "comm": "denial-s:zcfq3",
+              "comm": "larks-s:zcfq3",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -6528,7 +6528,7 @@
               ]
             },
             {
-              "comm": "denial-:disk$1",
+              "comm": "larks-:disk$1",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -6579,7 +6579,7 @@
               ]
             },
             {
-              "comm": "denial-:disk$2",
+              "comm": "larks-:disk$2",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -6630,7 +6630,7 @@
               ]
             },
             {
-              "comm": "denial-:disk$3",
+              "comm": "larks-:disk$3",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -6735,8 +6735,8 @@
           "pgrp": 1095,
           "session": 1095,
           "starttime": 1717,
-          "comm": "deniald",
-          "exe": "/var/lib/moto70-denial/feedback-audit-897ea11dab8c/deniald",
+          "comm": "larksd",
+          "exe": "/var/lib/moto70-larks/feedback-audit-897ea11dab8c/larksd",
           "cgroup": "0::/user.slice/user-0.slice/session-4.scope",
           "num_threads": 55
         },
@@ -6790,9 +6790,9 @@
           "pgrp": 1160,
           "session": 1160,
           "starttime": 1810,
-          "comm": "droidloomd",
-          "exe": "/var/lib/moto70-droidloom/gapps1/runtime/droidloomd",
-          "cgroup": "0::/system.slice/droidloomd.service",
+          "comm": "larksdroidd",
+          "exe": "/var/lib/moto70-larksdroid/gapps1/runtime/larksdroidd",
+          "cgroup": "0::/system.slice/larksdroidd.service",
           "num_threads": 1
         },
         {
@@ -6801,9 +6801,9 @@
           "pgrp": 1161,
           "session": 1161,
           "starttime": 1810,
-          "comm": "droidloom-wayla",
-          "exe": "/var/lib/moto70-droidloom/root-aspect1/droidloom-wayland",
-          "cgroup": "0::/user.slice/user-0.slice/user@0.service/app.slice/droidloom.service",
+          "comm": "larksdroid-wayla",
+          "exe": "/var/lib/moto70-larksdroid/root-aspect1/larksdroid-wayland",
+          "cgroup": "0::/user.slice/user-0.slice/user@0.service/app.slice/larksdroid.service",
           "num_threads": 12
         },
         {
@@ -6812,9 +6812,9 @@
           "pgrp": 1361,
           "session": 1361,
           "starttime": 3008,
-          "comm": "droidloom-appli",
-          "exe": "/usr/bin/droidloom-applications",
-          "cgroup": "0::/user.slice/user-0.slice/user@0.service/app.slice/droidloom-applications.service",
+          "comm": "larksdroid-appli",
+          "exe": "/usr/bin/larksdroid-applications",
+          "cgroup": "0::/user.slice/user-0.slice/user@0.service/app.slice/larksdroid-applications.service",
           "num_threads": 1
         },
         {
@@ -6977,8 +6977,8 @@
           "pgrp": 5483,
           "session": 1095,
           "starttime": 10356,
-          "comm": "denial-settings",
-          "exe": "/var/lib/moto70-denial/settings1/bundle/denial-settings",
+          "comm": "larks-settings",
+          "exe": "/var/lib/moto70-larks/settings1/bundle/larks-settings",
           "cgroup": "0::/user.slice/user-0.slice/session-4.scope",
           "num_threads": 35
         }
@@ -6986,7 +6986,7 @@
     },
     {
       "time_utc": "2026-09-08T10:36:15.414048+00:00",
-      "denial_pid": 1095,
+      "larks_pid": 1095,
       "descendants": [
         1102,
         1108,
@@ -6999,7 +6999,7 @@
       "peers": [],
       "processes": [
         {
-          "comm": "deniald",
+          "comm": "larksd",
           "state": "S",
           "ppid": 1,
           "pgrp": 1095,
@@ -7011,7 +7011,7 @@
           "starttime": 1717,
           "last_cpu": 0,
           "pid": 1095,
-          "exe": "/var/lib/moto70-denial/feedback-audit-897ea11dab8c/deniald",
+          "exe": "/var/lib/moto70-larks/feedback-audit-897ea11dab8c/larksd",
           "cgroup": "0::/user.slice/user-0.slice/session-4.scope",
           "status": {
             "Tgid": "1095",
@@ -7026,7 +7026,7 @@
           },
           "threads": [
             {
-              "comm": "deniald",
+              "comm": "larksd",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -7077,7 +7077,7 @@
               ]
             },
             {
-              "comm": "denial-portal-i",
+              "comm": "larks-portal-i",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -7230,7 +7230,7 @@
               ]
             },
             {
-              "comm": "denial-priority",
+              "comm": "larks-priority",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -7281,7 +7281,7 @@
               ]
             },
             {
-              "comm": "deniald:zfq0",
+              "comm": "larksd:zfq0",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -7332,7 +7332,7 @@
               ]
             },
             {
-              "comm": "denial:traceq0",
+              "comm": "larks:traceq0",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -7383,7 +7383,7 @@
               ]
             },
             {
-              "comm": "deniald:disk$0",
+              "comm": "larksd:disk$0",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -7434,7 +7434,7 @@
               ]
             },
             {
-              "comm": "deniald:zcq0",
+              "comm": "larksd:zcq0",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -7485,7 +7485,7 @@
               ]
             },
             {
-              "comm": "deniald:zcfq0",
+              "comm": "larksd:zcfq0",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -7536,7 +7536,7 @@
               ]
             },
             {
-              "comm": "deniald:gdrv0",
+              "comm": "larksd:gdrv0",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -7587,7 +7587,7 @@
               ]
             },
             {
-              "comm": "deniald:gl0",
+              "comm": "larksd:gl0",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -7638,7 +7638,7 @@
               ]
             },
             {
-              "comm": "deniald:zcfq1",
+              "comm": "larksd:zcfq1",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -7689,7 +7689,7 @@
               ]
             },
             {
-              "comm": "deniald:zcfq2",
+              "comm": "larksd:zcfq2",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -7740,7 +7740,7 @@
               ]
             },
             {
-              "comm": "deniald:gdrv0",
+              "comm": "larksd:gdrv0",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -7791,7 +7791,7 @@
               ]
             },
             {
-              "comm": "deniald:gl0",
+              "comm": "larksd:gl0",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -7842,7 +7842,7 @@
               ]
             },
             {
-              "comm": "denial-screenco",
+              "comm": "larks-screenco",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -7893,7 +7893,7 @@
               ]
             },
             {
-              "comm": "denial-control",
+              "comm": "larks-control",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -7944,7 +7944,7 @@
               ]
             },
             {
-              "comm": "denial-authenti",
+              "comm": "larks-authenti",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -7995,7 +7995,7 @@
               ]
             },
             {
-              "comm": "deniald:gdrv0",
+              "comm": "larksd:gdrv0",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -8046,7 +8046,7 @@
               ]
             },
             {
-              "comm": "deniald:gl0",
+              "comm": "larksd:gl0",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -8097,7 +8097,7 @@
               ]
             },
             {
-              "comm": "deniald:gdrv0",
+              "comm": "larksd:gdrv0",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -8148,7 +8148,7 @@
               ]
             },
             {
-              "comm": "deniald:gl0",
+              "comm": "larksd:gl0",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -8199,7 +8199,7 @@
               ]
             },
             {
-              "comm": "deniald:zcfq3",
+              "comm": "larksd:zcfq3",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -8250,7 +8250,7 @@
               ]
             },
             {
-              "comm": "denial-audio",
+              "comm": "larks-audio",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -8301,7 +8301,7 @@
               ]
             },
             {
-              "comm": "denial-brightne",
+              "comm": "larks-brightne",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -8352,7 +8352,7 @@
               ]
             },
             {
-              "comm": "denial-session-",
+              "comm": "larks-session-",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -8403,7 +8403,7 @@
               ]
             },
             {
-              "comm": "denial-notifica",
+              "comm": "larks-notifica",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -8556,7 +8556,7 @@
               ]
             },
             {
-              "comm": "denial-orientat",
+              "comm": "larks-orientat",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -8607,7 +8607,7 @@
               ]
             },
             {
-              "comm": "denial-screensh",
+              "comm": "larks-screensh",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -8658,7 +8658,7 @@
               ]
             },
             {
-              "comm": "deniald",
+              "comm": "larksd",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -8709,7 +8709,7 @@
               ]
             },
             {
-              "comm": "denial-xembed-t",
+              "comm": "larks-xembed-t",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -8811,7 +8811,7 @@
               ]
             },
             {
-              "comm": "deniald:gdrv0",
+              "comm": "larksd:gdrv0",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -8862,7 +8862,7 @@
               ]
             },
             {
-              "comm": "deniald:gl0",
+              "comm": "larksd:gl0",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -8913,7 +8913,7 @@
               ]
             },
             {
-              "comm": "deniald:gdrv0",
+              "comm": "larksd:gdrv0",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -8964,7 +8964,7 @@
               ]
             },
             {
-              "comm": "deniald:gl0",
+              "comm": "larksd:gl0",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -9525,7 +9525,7 @@
               ]
             },
             {
-              "comm": "denial-child-re",
+              "comm": "larks-child-re",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -9627,7 +9627,7 @@
               ]
             },
             {
-              "comm": "denial-control-",
+              "comm": "larks-control-",
               "state": "S",
               "ppid": 1,
               "pgrp": 1095,
@@ -9882,7 +9882,7 @@
               ]
             }
           ],
-          "relation": "denial"
+          "relation": "larks"
         },
         {
           "comm": "(sd-pam)",
@@ -11850,7 +11850,7 @@
           "relation": "descendant"
         },
         {
-          "comm": "denial-settings",
+          "comm": "larks-settings",
           "state": "S",
           "ppid": 1095,
           "pgrp": 5483,
@@ -11862,7 +11862,7 @@
           "starttime": 10356,
           "last_cpu": 0,
           "pid": 5483,
-          "exe": "/var/lib/moto70-denial/settings1/bundle/denial-settings",
+          "exe": "/var/lib/moto70-larks/settings1/bundle/larks-settings",
           "cgroup": "0::/user.slice/user-0.slice/session-4.scope",
           "status": {
             "Tgid": "5483",
@@ -11877,7 +11877,7 @@
           },
           "threads": [
             {
-              "comm": "denial-settings",
+              "comm": "larks-settings",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -12183,7 +12183,7 @@
               ]
             },
             {
-              "comm": "denial-:disk$0",
+              "comm": "larks-:disk$0",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -12234,7 +12234,7 @@
               ]
             },
             {
-              "comm": "denial-se:zfq0",
+              "comm": "larks-se:zfq0",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -12285,7 +12285,7 @@
               ]
             },
             {
-              "comm": "denial:traceq0",
+              "comm": "larks:traceq0",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -12336,7 +12336,7 @@
               ]
             },
             {
-              "comm": "denial-:disk$0",
+              "comm": "larks-:disk$0",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -12387,7 +12387,7 @@
               ]
             },
             {
-              "comm": "denial-se:zcq0",
+              "comm": "larks-se:zcq0",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -12438,7 +12438,7 @@
               ]
             },
             {
-              "comm": "denial-s:zcfq0",
+              "comm": "larks-s:zcfq0",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -12489,7 +12489,7 @@
               ]
             },
             {
-              "comm": "denial-s:gdrv0",
+              "comm": "larks-s:gdrv0",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -12540,7 +12540,7 @@
               ]
             },
             {
-              "comm": "denial-set:gl0",
+              "comm": "larks-set:gl0",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -12591,7 +12591,7 @@
               ]
             },
             {
-              "comm": "denial-s:gdrv0",
+              "comm": "larks-s:gdrv0",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -12642,7 +12642,7 @@
               ]
             },
             {
-              "comm": "denial-set:gl0",
+              "comm": "larks-set:gl0",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -12693,7 +12693,7 @@
               ]
             },
             {
-              "comm": "denial-s:gdrv0",
+              "comm": "larks-s:gdrv0",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -12744,7 +12744,7 @@
               ]
             },
             {
-              "comm": "denial-set:gl0",
+              "comm": "larks-set:gl0",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -12795,7 +12795,7 @@
               ]
             },
             {
-              "comm": "denial-s:gdrv0",
+              "comm": "larks-s:gdrv0",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -12846,7 +12846,7 @@
               ]
             },
             {
-              "comm": "denial-set:gl0",
+              "comm": "larks-set:gl0",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -12897,7 +12897,7 @@
               ]
             },
             {
-              "comm": "denial-s:gdrv0",
+              "comm": "larks-s:gdrv0",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -12948,7 +12948,7 @@
               ]
             },
             {
-              "comm": "denial-set:gl0",
+              "comm": "larks-set:gl0",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -13356,7 +13356,7 @@
               ]
             },
             {
-              "comm": "denial-s:zcfq1",
+              "comm": "larks-s:zcfq1",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -13407,7 +13407,7 @@
               ]
             },
             {
-              "comm": "denial-s:zcfq2",
+              "comm": "larks-s:zcfq2",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -13458,7 +13458,7 @@
               ]
             },
             {
-              "comm": "denial-s:zcfq3",
+              "comm": "larks-s:zcfq3",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -13509,7 +13509,7 @@
               ]
             },
             {
-              "comm": "denial-:disk$1",
+              "comm": "larks-:disk$1",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -13560,7 +13560,7 @@
               ]
             },
             {
-              "comm": "denial-:disk$2",
+              "comm": "larks-:disk$2",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -13611,7 +13611,7 @@
               ]
             },
             {
-              "comm": "denial-:disk$3",
+              "comm": "larks-:disk$3",
               "state": "S",
               "ppid": 1095,
               "pgrp": 5483,
@@ -13716,8 +13716,8 @@
           "pgrp": 1095,
           "session": 1095,
           "starttime": 1717,
-          "comm": "deniald",
-          "exe": "/var/lib/moto70-denial/feedback-audit-897ea11dab8c/deniald",
+          "comm": "larksd",
+          "exe": "/var/lib/moto70-larks/feedback-audit-897ea11dab8c/larksd",
           "cgroup": "0::/user.slice/user-0.slice/session-4.scope",
           "num_threads": 56
         },
@@ -13771,9 +13771,9 @@
           "pgrp": 1160,
           "session": 1160,
           "starttime": 1810,
-          "comm": "droidloomd",
-          "exe": "/var/lib/moto70-droidloom/gapps1/runtime/droidloomd",
-          "cgroup": "0::/system.slice/droidloomd.service",
+          "comm": "larksdroidd",
+          "exe": "/var/lib/moto70-larksdroid/gapps1/runtime/larksdroidd",
+          "cgroup": "0::/system.slice/larksdroidd.service",
           "num_threads": 1
         },
         {
@@ -13782,9 +13782,9 @@
           "pgrp": 1161,
           "session": 1161,
           "starttime": 1810,
-          "comm": "droidloom-wayla",
-          "exe": "/var/lib/moto70-droidloom/root-aspect1/droidloom-wayland",
-          "cgroup": "0::/user.slice/user-0.slice/user@0.service/app.slice/droidloom.service",
+          "comm": "larksdroid-wayla",
+          "exe": "/var/lib/moto70-larksdroid/root-aspect1/larksdroid-wayland",
+          "cgroup": "0::/user.slice/user-0.slice/user@0.service/app.slice/larksdroid.service",
           "num_threads": 12
         },
         {
@@ -13793,9 +13793,9 @@
           "pgrp": 1361,
           "session": 1361,
           "starttime": 3008,
-          "comm": "droidloom-appli",
-          "exe": "/usr/bin/droidloom-applications",
-          "cgroup": "0::/user.slice/user-0.slice/user@0.service/app.slice/droidloom-applications.service",
+          "comm": "larksdroid-appli",
+          "exe": "/usr/bin/larksdroid-applications",
+          "cgroup": "0::/user.slice/user-0.slice/user@0.service/app.slice/larksdroid-applications.service",
           "num_threads": 1
         },
         {
@@ -13958,13 +13958,13 @@
           "pgrp": 5483,
           "session": 1095,
           "starttime": 10356,
-          "comm": "denial-settings",
-          "exe": "/var/lib/moto70-denial/settings1/bundle/denial-settings",
+          "comm": "larks-settings",
+          "exe": "/var/lib/moto70-larks/settings1/bundle/larks-settings",
           "cgroup": "0::/user.slice/user-0.slice/session-4.scope",
           "num_threads": 35
         }
       ]
     }
   ],
-  "scope": "Two non-atomic /proc snapshots of deniald and all contemporaneous PPID descendants; related-service index is filtered. No process arguments or environments collected."
+  "scope": "Two non-atomic /proc snapshots of larksd and all contemporaneous PPID descendants; related-service index is filtered. No process arguments or environments collected."
 }

@@ -64,7 +64,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "denial-flutter-embedder-bindings"
+name = "larks-flutter-embedder-bindings"
 version = "0.1.0"
 dependencies = [
  "bindgen",

@@ -317,15 +317,15 @@ impl Controller {
 
 fn config() -> Result<Option<ui::Config>, String> {
     let mut config = ui::Config {
-        runner: "/usr/lib/denial/polkit/denial-app".into(),
-        bundle: "/usr/lib/denial/polkit".into(),
-        engine: "/usr/lib/denial/polkit/lib/libflutter_engine.so".into(),
+        runner: "/usr/lib/larks/polkit/larks-app".into(),
+        bundle: "/usr/lib/larks/polkit".into(),
+        engine: "/usr/lib/larks/polkit/lib/libflutter_engine.so".into(),
     };
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         if matches!(arg.as_str(), "--help" | "-h") {
             println!(
-                "denial-polkit-agent [--runner FILE] [--bundle DIR] [--engine FILE]\nRegisters for the current logind session; opens a native Flutter dialog only on demand."
+                "larks-polkit-agent [--runner FILE] [--bundle DIR] [--engine FILE]\nRegisters for the current logind session; opens a native Flutter dialog only on demand."
             );
             return Ok(None);
         }
@@ -346,9 +346,9 @@ fn run() -> Result<(), String> {
     let Some(config) = config()? else {
         return Ok(());
     };
-    if std::env::var("DENIAL_POLKIT_AGENT").as_deref() == Ok("0") {
+    if std::env::var("LARKS_POLKIT_AGENT").as_deref() == Ok("0") {
         eprintln!(
-            "denial-polkit-agent: disabled (deniald --no-polkit-agent or DENIAL_POLKIT_AGENT=0)"
+            "larks-polkit-agent: disabled (larksd --no-polkit-agent or LARKS_POLKIT_AGENT=0)"
         );
         return Ok(());
     }
@@ -367,7 +367,7 @@ fn run() -> Result<(), String> {
                         let _ = bus_events.send(Event::Exit(Some(error.to_string())));
                         return;
                     }
-                    eprintln!("denial-polkit-agent: authority unavailable; retrying registration");
+                    eprintln!("larks-polkit-agent: authority unavailable; retrying registration");
                     std::thread::sleep(Duration::from_secs(1));
                 }
             }
@@ -411,7 +411,7 @@ fn run() -> Result<(), String> {
 
 fn main() {
     if let Err(error) = run() {
-        eprintln!("denial-polkit-agent: {error}");
+        eprintln!("larks-polkit-agent: {error}");
         std::process::exit(1);
     }
 }

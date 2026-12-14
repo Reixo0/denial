@@ -1,6 +1,6 @@
 {
-  "dart.sdkPath": "/usr/lib/denial/ui-development/flutter/bin/cache/dart-sdk",
-  "dart.flutterSdkPath": "/usr/lib/denial/ui-development/flutter",
+  "dart.sdkPath": "/usr/lib/larks/ui-development/flutter/bin/cache/dart-sdk",
+  "dart.flutterSdkPath": "/usr/lib/larks/ui-development/flutter",
   "dart.flutterHotReloadOnSave": "allIfDirty",
   "dart.devToolsLocation": {
     "default": "external",

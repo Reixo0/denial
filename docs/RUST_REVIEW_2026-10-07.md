@@ -5,7 +5,7 @@ from 15 reviewers; 109 adversarial verifications completed before the run was
 stopped. Items marked *(unverified)* were not independently checked.
 
 Context: DP-4 2560x1440 @ 240 Hz, DP-5 2560x1440 @ 165 Hz rotated 90° + VRR,
-amdgpu. deniald ~1.05 GiB VRAM. Live sample with Dart nearly idle (UI thread
+amdgpu. larksd ~1.05 GiB VRAM. Live sample with Dart nearly idle (UI thread
 ~56 wakes/s): raster ~880 wakes/s, volition-kms ~700/s, main thread ~2250/s.
 
 Overall code quality: ~7/10. Strong local engineering (comments, SAFETY notes,
@@ -88,7 +88,7 @@ Growth comes from caches:
 2. **Rolled-back hotplug still ends the session** (`return Err` at
    `flutter_event_loop.rs:1645`). Mirror the output-control rollback path.
 3. **Security: Flutter runtime restarted while locked starts unlocked.**
-   `DENIAL_START_LOCKED` is set once (`deniald.rs:407`). Pass the live lock
+   `LARKS_START_LOCKED` is set once (`larksd.rs:407`). Pass the live lock
    state per engine as an entrypoint argument.
 4. **fd soft limit 1024; EMFILE ends the session.** Raise to the hard limit at
    startup, restore in child `pre_exec`.

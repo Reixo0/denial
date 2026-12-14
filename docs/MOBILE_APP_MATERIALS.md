@@ -1,9 +1,9 @@
-# Denial mobile app materials
+# Larks mobile app materials
 
 Status: accepted (Islands, 2026-10-21; smoke islands and the light appearance
 the same day; content under the groups and the keyboard without a fade, the
 tab bar and the tab slide the same day).
-Implemented in `denial-apps/libraries/denial-look`, `denial-look-gpui`,
+Implemented in `larks-apps/libraries/larks-look`, `larks-look-gpui`,
 Messages and Calls. This governs native phone
 apps (Messages, Phone, Contacts, Settings and later ones). Desktop apps follow
 [APPLICATION_MATERIALS.md](APPLICATION_MATERIALS.md). The phone shell's insets
@@ -17,7 +17,7 @@ islands above the gesture zone. Every other screen is built to the same rules.
 ## Composition contract
 
 The window background is the user's glass tint at `glass.windowOpacity`, never
-below 3/255. Denial's phone shell draws one frost of the wallpaper under the
+below 3/255. Larks's phone shell draws one frost of the wallpaper under the
 whole window rectangle, transparent pixels included; there is no per-pixel
 cutoff on mobile. Nothing readable sits directly on that backing.
 
@@ -65,8 +65,8 @@ Rules that follow from the table:
   destructive action fill is #D2453B and appears only on a confirm button and
   the end-call button. The call fill #3E9B5B appears only on Call and Answer.
 - Glass groups, text fields with their Send, and the tab bar blur what the
-  app drew under them (`backdrop_blur` in Denial's GPUI fork, as Flutter's
-  `BackdropFilter`), then tint it. The frost behind the window is the compositor's: deniald has no
+  app drew under them (`backdrop_blur` in Larks's GPUI fork, as Flutter's
+  `BackdropFilter`), then tint it. The frost behind the window is the compositor's: larksd has no
   client blur protocol, so do not draw the wallpaper into the app. Chips are
   tint only.
 - A screen never sets an opaque region. At window opacity 1.0 the backing is
@@ -79,7 +79,7 @@ for 225 ppi; 1 dp is 225/160 lp, as `dp()` in Messages computes it.
 
 | Token | Value | Notes |
 | --- | --- | --- |
-| Gutter | **8** | denial-look `INSET`. Between islands, groups and the window edge. |
+| Gutter | **8** | larks-look `INSET`. Between islands, groups and the window edge. |
 | Window radius R | 28 × `cornerRadiusScale` | `Look::window_radius`. 14 at the user's 0.5. |
 | Island and group radius | max(4, R - 8) | `Look::group_radius`. 6 at R 14. |
 | Control radius inside an island | max(4, island radius - inset) | `nested_radius`. |
@@ -114,7 +114,7 @@ light. Apps select roles; they never copy hex values.
 
 | Zone | Size | Rule |
 | --- | --- | --- |
-| Status strip | **48** at the top | Denial paints it with the app buffer's pixel at (5, 5), alpha included. Keep that pixel on the window backing: the 8 lp gutter does this. |
+| Status strip | **48** at the top | Larks paints it with the app buffer's pixel at (5, 5), alpha included. Keep that pixel on the window backing: the 8 lp gutter does this. |
 | Top group | y 56, 56 dp tall | Back, title or avatar and name, one or two actions. A screen's text field (search, the To field) takes the group's place while it is in use. On the tabs of a tabbed app (Calls) the top holds the tab's search bar, a glass group, and a round glass menu button; a tab without search shows only the button. |
 | Content | from the top group's upper edge to the window's lower edge | Scrolls under the groups, the bars, the gesture zone and the keyboard. See Scrolling. |
 | Tab bar | the bottom edge up: the gesture zone, then **52** dp of tabs | A tabbed app's tabs. Anchored, not floating: the window's full width, island smoke over the backdrop blur (opaque raised in an opaque window), the floating edge along its top only, no radius, no shadow. The gesture zone lies under its tabs, inside the bar. Stays put while the keyboard is up, under its glass. |
@@ -124,8 +124,8 @@ light. Apps select roles; they never copy hex values.
 | Side edges | | The shell's Back swipe. No edge rails (no A to Z index). |
 
 Keyboard: a phone app lays itself out around the keyboard. It takes the
-keyboard inset (`denial_keyboard_inset_v1`, `Window::handle_keyboard_inset` in
-gpui-touch, see [MOBILE_APP_INSETS.md](MOBILE_APP_INSETS.md#keyboard-inset))
+keyboard inset (`larks_keyboard_inset_v1`, `Window::handle_keyboard_inset` in
+larks-gpui, see [MOBILE_APP_INSETS.md](MOBILE_APP_INSETS.md#keyboard-inset))
 and the shell stops lifting its window. The window keeps its size; the app is
 told the keyboard height and the shell's motion time once per show, change and
 hide. An app without the inset is lifted by min(30% of view height, **368**),
@@ -143,7 +143,7 @@ and its top 368 lp leave the screen. Therefore:
   first.
 - What rides on the keys keeps the gutter above them, so it sits
   max(keyboard height + **8**, 52) from the bottom (`mobile::bottom_inset` in
-  denial-look; never computed in an app).
+  larks-look; never computed in an app).
 - When the keyboard goes away while a field has focus (dragged down, Back),
   the field lets go of the focus, so tapping it brings the keyboard back.
 
@@ -238,7 +238,7 @@ Content scrolls as it is, never faded:
 - The scroll viewport runs from the top group's upper edge to the window's
   lower edge. Content passes under the top group, the bars, the composer, the
   gesture zone and the keyboard at full opacity. Only the gutter above the
-  top group clips it, so the pixel Denial paints the status strip with stays
+  top group clips it, so the pixel Larks paints the status strip with stays
   on the backing.
 - Content shows blurred through a group's or a field's tint (2026-10-21),
   and the keyboard, drawn by the shell, refracts it.
@@ -253,7 +253,7 @@ Content scrolls as it is, never faded:
 
 Islands move as objects: they rise, drop away and travel. Chips only fade.
 Glass groups stay in place and fade their contents. All durations go through
-`Look::tween`, so Denial's duration scale applies and 0 means reduced motion.
+`Look::tween`, so Larks's duration scale applies and 0 means reduced motion.
 
 | Moment | Motion | Timing |
 | --- | --- | --- |
@@ -272,7 +272,7 @@ travel. The end states are the same.
 
 ## Appearance and wallpapers
 
-- Dark and Light follow Denial's application appearance. Both use the same
+- Dark and Light follow Larks's application appearance. Both use the same
   four materials; only the palette, floors, shadow alpha and island edge change.
 - Islands read on any wallpaper: the island floor is measured against white
   frost.
@@ -282,9 +282,9 @@ travel. The end states are the same.
   on four reference wallpapers (warm gradient, bright sky, high-detail pattern,
   near-black night).
 
-## What denial-look provides
+## What larks-look provides
 
-Apps take every value from denial-look. No hardcoded colors, radii, alphas or
+Apps take every value from larks-look. No hardcoded colors, radii, alphas or
 durations in apps.
 
 - `palette` for dark and light, selected from the saved appearance, plus error
@@ -300,7 +300,7 @@ durations in apps.
   `content_bottom`.
 - Motion: `Look::tween`, `ease_out_cubic`, a decelerate curve, and a stagger
   helper (delay for item i).
-- Live settings: watch `denial/settings.json` (atomic replace) and update the
+- Live settings: watch `larks/settings.json` (atomic replace) and update the
   `Look` without a restart. Today `Look::load` reads once at launch.
 - GPUI builders `island()`, `island_run()`, `glass_group()`, `chip()` and
   `control_fill()` so apps do not repeat fills, edges and shadows.

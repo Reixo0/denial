@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import 'package:denial_flutter_sdk/platform.dart';
-import 'package:denial_flutter_sdk/settings.dart';
+import 'package:larks_flutter_sdk/platform.dart';
+import 'package:larks_flutter_sdk/settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -58,12 +58,12 @@ class _MemorySettingsTransport implements SettingsDocumentTransport {
   int maximumConcurrentWrites = 0;
 
   @override
-  Future<DenialSettingsDocument> read() async {
-    return DenialSettingsDocument(revision: revision, json: document);
+  Future<LarksSettingsDocument> read() async {
+    return LarksSettingsDocument(revision: revision, json: document);
   }
 
   @override
-  Future<DenialSettingsDocument> write({
+  Future<LarksSettingsDocument> write({
     required int expectedRevision,
     required String document,
   }) async {
@@ -84,6 +84,6 @@ class _MemorySettingsTransport implements SettingsDocumentTransport {
     }
     revision += 1;
     this.document = document;
-    return DenialSettingsDocument(revision: revision, json: document);
+    return LarksSettingsDocument(revision: revision, json: document);
   }
 }

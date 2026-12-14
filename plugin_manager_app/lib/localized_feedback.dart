@@ -1,4 +1,4 @@
-import 'package:denial_flutter_sdk/localization.dart';
+import 'package:larks_flutter_sdk/localization.dart';
 
 import 'controller.dart';
 import 'job_feedback.dart';
@@ -111,12 +111,12 @@ String compatibilitySummary(AppLocalizations l10n, Map<String, Object?> issue) {
   final requirement = issue['requirement'] as Map? ?? const {};
   final feature =
       requirement['contract'] ==
-              'package:denial_flutter_sdk/application.dart#ShellApplication' &&
-          requirement['owner'] == 'Denial'
+              'package:larks_flutter_sdk/application.dart#ShellApplication' &&
+          requirement['owner'] == 'Larks'
       ? l10n.pluginsDesktopFeature
       : requirement['label'] as String? ?? issue['contract'] as String? ?? '';
   final plugins = (issue['plugins'] as List? ?? const []).join(', ');
-  final owner = requirement['owner'] as String? ?? 'Denial';
+  final owner = requirement['owner'] as String? ?? 'Larks';
   return switch (issue['code']) {
     'stale_selection' => l10n.pluginsStaleSelection,
     'too_many_providers' => l10n.pluginsProviderConflict(

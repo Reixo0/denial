@@ -1,16 +1,16 @@
 //! Behaviour on the shipped word list, and an accuracy floor on a small
-//! message corpus. The full benchmark runs with `denial-predict bench`.
+//! message corpus. The full benchmark runs with `larks-predict bench`.
 
 use std::sync::OnceLock;
 
-use denial_text_prediction::bench::{self, Options, Typist};
-use denial_text_prediction::{KeyboardLayout, Lexicon, Point, Predictor, Tuning, Typed};
+use larks_text_prediction::bench::{self, Options, Typist};
+use larks_text_prediction::{KeyboardLayout, Lexicon, Point, Predictor, Tuning, Typed};
 
 fn predictor() -> &'static Predictor {
     static PREDICTOR: OnceLock<Predictor> = OnceLock::new();
     PREDICTOR.get_or_init(|| {
         let lexicon =
-            Lexicon::load(&denial_text_prediction::default_dictionary()).expect("word list");
+            Lexicon::load(&larks_text_prediction::default_dictionary()).expect("word list");
         Predictor::new(
             lexicon,
             KeyboardLayout::phone(632.0, 70.0),

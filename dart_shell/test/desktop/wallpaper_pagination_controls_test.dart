@@ -1,5 +1,5 @@
-import 'package:denial_desktop/src/wallpaper/widgets/wallpaper_pagination_controls.dart';
-import 'package:denial_flutter_sdk/localization.dart';
+import 'package:larks_desktop/src/wallpaper/widgets/wallpaper_pagination_controls.dart';
+import 'package:larks_flutter_sdk/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

@@ -1,5 +1,5 @@
 [package]
-name = "denial-text-prediction"
+name = "larks-text-prediction"
 version = "0.0.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
@@ -9,5 +9,5 @@ publish = false
 flate2 = "1.1.9"
 
 [[bin]]
-name = "denial-predict"
-path = "src/bin/denial-predict.rs"
+name = "larks-predict"
+path = "src/bin/larks-predict.rs"

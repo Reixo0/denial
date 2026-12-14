@@ -1,7 +1,7 @@
 import 'dart:collection';
 import 'dart:math';
 
-import 'package:denial_flutter_sdk/src/core/deferred_event_dispatcher.dart'
+import 'package:larks_flutter_sdk/src/core/deferred_event_dispatcher.dart'
     show DeferredEventDispatcher;
 import 'package:test/test.dart';
 

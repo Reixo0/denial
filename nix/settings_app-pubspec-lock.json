@@ -141,43 +141,43 @@
       "source": "hosted",
       "version": "0.7.15"
     },
-    "denial_clock_ui": {
+    "larks_clock_ui": {
       "dependency": "transitive",
       "description": {
-        "path": "../plugins/denial_clock/ui",
+        "path": "../plugins/larks_clock/ui",
         "relative": true
       },
       "source": "path",
       "version": "0.0.0"
     },
-    "denial_desktop": {
+    "larks_desktop": {
       "dependency": "direct main",
       "description": {
-        "path": "../plugins/denial_desktop",
+        "path": "../plugins/larks_desktop",
         "relative": true
       },
       "source": "path",
       "version": "0.0.0"
     },
-    "denial_flutter_sdk": {
+    "larks_flutter_sdk": {
       "dependency": "direct main",
       "description": {
-        "path": "../packages/denial_flutter_sdk",
+        "path": "../packages/larks_flutter_sdk",
         "relative": true
       },
       "source": "path",
       "version": "0.0.0"
     },
-    "denial_sdk": {
+    "larks_sdk": {
       "dependency": "transitive",
       "description": {
-        "path": "../packages/denial_sdk",
+        "path": "../packages/larks_sdk",
         "relative": true
       },
       "source": "path",
       "version": "0.0.0"
     },
-    "denial_wire_protocol": {
+    "larks_wire_protocol": {
       "dependency": "transitive",
       "description": {
         "path": "../protocol/generated/dart",

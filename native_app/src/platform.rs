@@ -1,12 +1,12 @@
-use denial_flutter_engine::{EngineError, RunningEngine};
+use larks_flutter_engine::{EngineError, RunningEngine};
 
-// Reuse these implementations verbatim. They are private Denial modules, so
+// Reuse these implementations verbatim. They are private Larks modules, so
 // this prototype deliberately builds from the same checkout as its host crate.
 #[allow(dead_code)]
-#[path = "../../compositor/src/bin/deniald/flutter_runtime/mouse_cursor.rs"]
+#[path = "../../compositor/src/bin/larksd/flutter_runtime/mouse_cursor.rs"]
 mod mouse_cursor;
 #[allow(dead_code)]
-#[path = "../../compositor/src/bin/deniald/flutter_runtime/text_input.rs"]
+#[path = "../../compositor/src/bin/larksd/flutter_runtime/text_input.rs"]
 pub(crate) mod text_input;
 
 #[derive(Default)]
@@ -29,7 +29,7 @@ impl Platform {
             close: false,
         };
         match channel {
-            "denial/settings_activation" => {
+            "larks/settings_activation" => {
                 if let Ok(call) = serde_json::from_slice::<serde_json::Value>(data) {
                     match call["method"].as_str() {
                         Some("closeWindow") => {

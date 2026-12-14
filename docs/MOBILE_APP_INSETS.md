@@ -9,16 +9,16 @@ logical pixels. The client is configured to the space between; its presented
 window canvas covers the whole output, with both strips filled from the app's
 top-left texel. The larger canvas is metadata, not a larger allocation.
 
-Android apps get the same bars from Droidloom as Android insets (see
-Droidloom's `docs/contracts/navigation-insets.md`) and declare themselves
+Android apps get the same bars from LarksDroid as Android insets (see
+LarksDroid's `docs/contracts/navigation-insets.md`) and declare themselves
 self-managed.
 
 ## Client declaration
 
-[`denial-insets-v1.xml`](../compositor/protocol/denial-insets-v1.xml) adds one
-optional global, `denial_insets_manager_v1`. An application that already knows
+[`larks-insets-v1.xml`](../compositor/protocol/larks-insets-v1.xml) adds one
+optional global, `larks_insets_manager_v1`. An application that already knows
 and applies its system insets calls `set_self_managed(wl_surface)` before its
-initial buffer commit. In Droidloom this is immediately before the initial
+initial buffer commit. In LarksDroid this is immediately before the initial
 task-window commit:
 
 ```rust
@@ -42,10 +42,10 @@ Desktop layout remains unaffected.
 
 ## Keyboard inset
 
-Version 2 of `denial_insets_manager_v1` lets an application lay a surface out
+Version 2 of `larks_insets_manager_v1` lets an application lay a surface out
 around the on-screen keyboard instead of having the shell lift it. The client
 calls `get_keyboard_inset(id, wl_surface)` and keeps the returned
-`denial_keyboard_inset_v1` for as long as it wants that behaviour. gpui-touch
+`larks_keyboard_inset_v1` for as long as it wants that behaviour. larks-gpui
 does this in `Window::handle_keyboard_inset`:
 
 ```rust
@@ -59,14 +59,14 @@ if window.handle_keyboard_inset() {
 
 The request is immediate state, like `set_self_managed`, and may be sent at
 any time, with or without a committed buffer. It does not require
-`set_self_managed`: an app that leaves the status strip to Denial can still
+`set_self_managed`: an app that leaves the status strip to Larks can still
 take over the keyboard. A surface has at most one object; a second
 request raises `keyboard_inset_exists`. Destroying the object returns the
 surface to the lift. Destroying the manager leaves existing objects in place.
-Clients bind version 1 when they need only `set_self_managed`, as Droidloom
+Clients bind version 1 when they need only `set_self_managed`, as LarksDroid
 does.
 
-While the object exists, deniald marks the window `keyboard_inset` in the
+While the object exists, larksd marks the window `keyboard_inset` in the
 scene snapshot, and the mobile scene stays in place while that window is the
 primary one. Touch routing follows: the window's input region stays in place
 and ends at the keyboard's top edge, and the 18 lp right-edge strip that pans
@@ -91,7 +91,7 @@ long the spring takes to come within a tenth of a logical pixel of rest
 keyboard by hand is reported when released, and a rotation that changes the
 keyboard height while it is shown is reported with zero duration. The report
 travels as one `KeyboardCommand` of kind `PanelMotion` from the shell to
-deniald, which forwards it to every keyboard inset object whose last height
+larksd, which forwards it to every keyboard inset object whose last height
 differs. A client that animates its layout over `duration`, decelerating,
 moves in step with the keyboard.
 
@@ -146,7 +146,7 @@ for nearest-neighbour sampling semantics.
 
 The separately exported engine extension and standard `FlutterOpenGLTexture`
 ABI are unchanged. Colour sampling is implemented entirely in the engine;
-native geometry, Flutter UI and Droidloom need no executable changes.
+native geometry, Flutter UI and LarksDroid need no executable changes.
 
 The mobile Flutter wrapper no longer builds an animated header, calculates
 synthetic texture heights, or sends post-frame viewport corrections. Input
@@ -158,34 +158,34 @@ of a separately painted header.
 ## Validation and build coupling
 
 The x86-64 release engine and shell AOT builds, Rust compositor build and
-`cargo check -p droidloom-wayland` passed. Shell analysis reported no errors;
+`cargo check -p larksdroid-wayland` passed. Shell analysis reported no errors;
 five existing diagnostics remain in unchanged desktop files. No unit tests,
 screenshots, app launches or interactive test events were run.
 
 Use the matching engine containing Flutter fork commit `490107e1` with this
 compositor: that commit introduces
-`DenialFlutterEngineSetExternalTexturePresentationCallback`. The source lock
+`LarksFlutterEngineSetExternalTexturePresentationCallback`. The source lock
 has not been advanced. The isolated release candidate and manifest live under
-`/mnt/exty/denial-insets-20260905/`; that x86-64 candidate has not been deployed.
+`/mnt/exty/larks-insets-20260905/`; that x86-64 candidate has not been deployed.
 
 An Aston ARM64 release candidate is also packaged under
-`/mnt/development/denial-ace3/work/native-insets-20260905/` (`current.json`
+`/mnt/development/larks-ace3/work/native-insets-20260905/` (`current.json`
 identifies the archive and checksums). It includes the compositor, shell
 AOT/assets, matching engine/ICU, native tools, and the successfully cross-built
-Droidloom Wayland presenter. Its engine is commit `00b84636`, which includes
+LarksDroid Wayland presenter. Its engine is commit `00b84636`, which includes
 the inset renderer and the subsequent glass damage-crop geometry fix. ARM64
 ELF architecture, required engine exports and AOT snapshot metadata were
-checked. The candidate was deployed to Aston, including its Droidloom presenter.
-The authorized Denial restart reproduced the kernel hang while exiting the
+checked. The candidate was deployed to Aston, including its LarksDroid presenter.
+The authorized Larks restart reproduced the kernel hang while exiting the
 previous `profile-a972794f-47f44948` candidate. Device actions stopped when SSH
 was lost; the user rebooted Aston manually.
 
-After that reboot, Denial PID `485` and Droidloom PID `545` were confirmed
+After that reboot, Larks PID `485` and LarksDroid PID `545` were confirmed
 active on boot `b9d4dd31-a11a-450f-9229-43ff618e186e`. The native executable,
 mapped engine and AOT files, presenter and installed native tools match the
 candidate hashes. `deployment-verified.json` records the checks. The previous
 candidate remains available, and service configuration/executable backups are
-under `/var/lib/denial/deployment-backups/native-insets-00b84636-34dd6451`.
+under `/var/lib/larks/deployment-backups/native-insets-00b84636-34dd6451`.
 Session-restart kernel hangs remain unresolved. SSH recovery now uses the
 persistent host identity `/home/logix/.ssh/id_ed25519` via `NYX_SSH_KEY`, with
 `NYX_SSH_KNOWN_HOSTS=/home/logix/.ssh/known_hosts`; the old key in `out/` was lost.
@@ -199,16 +199,16 @@ virtual canvas, so an app-frame notification also repaints its strip; no new
 damage propagation or frame scheduling is required.
 
 The ARM candidate is
-`/mnt/development/denial-ace3/work/inset-colour-20260905/inset-colour-arm64-release-22916303-34dd6451.tar.gz`.
+`/mnt/development/larks-ace3/work/inset-colour-20260905/inset-colour-arm64-release-22916303-34dd6451.tar.gz`.
 All 48 archived files were verified. It reuses the accepted compositor, shell,
-ICU, native tools and Droidloom presenter byte-for-byte and replaces only the
+ICU, native tools and LarksDroid presenter byte-for-byte and replaces only the
 engine. The embedder ABI and snapshot generator are unchanged. `current.json`
 beside the archive records the hashes and the separately staged x86-64 engine.
 This follow-up is deployed on Aston. Installation verified all 48 files and
 preserved the active session while selecting the new candidate. The user then
 explicitly requested a session restart, offering to force-reboot if it hung.
 The candidate was subsequently verified on boot
-`59dae583-149d-4578-bdd7-02982f626af4`, with Denial PID `483` and the expected
+`59dae583-149d-4578-bdd7-02982f626af4`, with Larks PID `483` and the expected
 engine/AOT mappings and hashes. The user confirmed the sampled fill works
 visually. `deployment-verified.json` beside the candidate records acceptance.
 Activation was observed after reboot; this does not establish a successful
@@ -219,7 +219,7 @@ agent visual validation were performed for the colour change.
 
 Version 3 adds `set_hidden_bars(wl_surface, bars)`: the bars (1 status,
 2 navigation) the application hides while the surface is in front, as
-Android's immersive mode. deniald marks the window `hidden_bars` in the scene
+Android's immersive mode. larksd marks the window `hidden_bars` in the scene
 snapshot; the shell slides those bars out, and an edge swipe shows both for
 2.25 s over the app (Android's transient bars) before a second swipe acts.
-Droidloom sends it for the front window of each Android task.
+LarksDroid sends it for the front window of each Android task.

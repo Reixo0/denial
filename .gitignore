@@ -12,7 +12,7 @@
 /plugins/*/build/
 /plugins/*/*/.dart_tool/
 /plugins/*/*/build/
-/.denial-ui-source.json
+/.larks-ui-source.json
 
 # Local credentials and environment overrides.
 /.env
@@ -24,7 +24,7 @@
 /prebuilt/flutter-engine/*/libflutter_engine.so
 /prebuilt/flutter-engine/*/libflutter_engine.so.local.sha256
 
-# In-tree makepkg output. Denial's packaging tool normally places all of this
+# In-tree makepkg output. Larks's packaging tool normally places all of this
 # under its external build root, but direct makepkg invocations must not dirty
 # the source checkout.
 /packaging/arch/src/
@@ -42,7 +42,7 @@
 
 # Local-only cursor reference; its license prohibits redistribution.
 /dart_shell/assets/cursors/yangyang_xuanling/
-/packages/denial_flutter_sdk/assets/cursors/yangyang_xuanling/
+/packages/larks_flutter_sdk/assets/cursors/yangyang_xuanling/
 /profiling
 
 # Local profiling bytecode and retained engine comparison artifacts.

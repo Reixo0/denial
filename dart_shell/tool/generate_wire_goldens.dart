@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flat_buffers/flat_buffers.dart' as fb;
-import 'package:denial_wire_protocol/denial_denial.wire_generated.dart' as wire;
+import 'package:larks_wire_protocol/larks_larks.wire_generated.dart' as wire;
 
 void main() {
   final output = Directory('../protocol/golden')..createSync(recursive: true);

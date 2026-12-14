@@ -1,6 +1,6 @@
 # Flutter Engine — Linux x64 profile
 
-`libflutter_engine.so` is Denial's optimized AOT profiling engine. It retains
+`libflutter_engine.so` is Larks's optimized AOT profiling engine. It retains
 the authenticated loopback VM service required by Flutter DevTools without
 using a debug or JIT runtime.
 
@@ -11,7 +11,7 @@ The authoritative source input is
 revision files record the derived build and ABI identities without duplicating
 mutable lock values in this document.
 
-All Denial changes are normal fork commits. The coupled generation's build
+All Larks changes are normal fork commits. The coupled generation's build
 checks and their hardware-validation boundary are retained in the
 [engine validation report](../../../docs/flutter-engine/3.47.5/VALIDATION.md).
 
@@ -20,7 +20,7 @@ checks and their hardware-validation boundary are retained in the
 Use the revision-keyed incremental builder:
 
 ```sh
-DENIAL_FLUTTER_ENGINE_DEVELOPMENT_MODES=1 tools/denial-flutter-engine build
+LARKS_FLUTTER_ENGINE_DEVELOPMENT_MODES=1 tools/larks-flutter-engine build
 ```
 
 The equivalent direct engine commands are:
@@ -33,14 +33,14 @@ The equivalent direct engine commands are:
   --gn-args=shell_enable_vulkan=false \
   --gn-args=test_enable_vulkan=false \
   --gn-args=skia_use_vulkan=false \
-  --target-dir=denial_host_profile
-/usr/bin/ninja -C out/denial_host_profile libflutter_engine.so
+  --target-dir=larks_host_profile
+/usr/bin/ninja -C out/larks_host_profile libflutter_engine.so
 ```
 
 Generated arguments must match `args.gn`; the result must match
 `libflutter_engine.so.sha256`, report AOT mode, and export
 `FlutterEngineGetProcAddresses`, `FlutterEngineRunsAOTCompiledDartCode`, and
-`DenialFlutterEngineScheduleFrameForExternalTextures`.
+`LarksFlutterEngineScheduleFrameForExternalTextures`.
 Before checksum verification, the builder canonicalizes the stripped
 library's GNU build ID from the shipped ELF content. Full-file SHA-256
 verification therefore remains exact across independent build paths.

@@ -1,17 +1,17 @@
 # Minimal native Flutter app runner
 
-`denial-app` runs an existing release AOT bundle in its own Wayland process.
-It reuses Denial's raw engine host, text editor and cursor decoder. Settings,
+`larks-app` runs an existing release AOT bundle in its own Wayland process.
+It reuses Larks's raw engine host, text editor and cursor decoder. Settings,
 Welcome, Plugin Manager and the Polkit dialog use this runner for their windows
 and input; none links a GTK runner. Flutter assets are assembled directly.
 
 The rendering path is Flutter → reusable RGBA8 framebuffer → GPU blit →
-alpha-capable EGL/Wayland window. Denial still supplies the desktop glass.
+alpha-capable EGL/Wayland window. Larks still supplies the desktop glass.
 The runner preserves the application's alpha; it does not synthesize blur.
 Before graphics startup, it appends `-GL_EXT_shader_framebuffer_fetch` to
 `MESA_EXTENSION_OVERRIDE`, preserving other overrides. This avoids the engine
 buffer transition that corrupts layers below the final backdrop filter on .188.
-The workaround affects this app process; Denial's shell keeps its capabilities.
+The workaround affects this app process; Larks's shell keeps its capabilities.
 Old-size frames are discarded during resize. Frame callbacks pace animation;
 the event loop sleeps until Wayland events or engine task deadlines arrive.
 
@@ -27,10 +27,10 @@ cargo clippy --manifest-path native_app/Cargo.toml --all-targets --locked -- -D 
 Run from an existing Wayland terminal:
 
 ```sh
-native_app/target/release/denial-app \
+native_app/target/release/larks-app \
   --bundle settings_app/build/linux/x64/release/bundle \
   --engine dart_shell/build/linux/x64/release/bundle/lib/libflutter_engine.so \
-  --app-id dev.denial.Settings --title Settings
+  --app-id dev.larks.Settings --title Settings
 ```
 
 `--overlay` presents a centered, undecorated wlr-layer-shell surface on the
@@ -46,14 +46,14 @@ This repository builds Slimpeller, so Skia is unavailable in its engine.
 The runner supports one window/view and seat, integer display scaling, resize,
 pointer/buttons/scrolling, multi-touch, keyboard layout/compose/repeat, basic text
 editing, cursor shapes and window close. Dart entrypoint arguments follow `--`.
-Installed `denial-settings` and `denial-plugin-manager` executables find their
+Installed `larks-settings` and `larks-plugin-manager` executables find their
 adjacent bundles; Settings also accepts `--welcome`, `--autostart`, and `--page=`.
 Welcome retains its completion-marker check before opening a window.
 Plugin Manager retains its installation descriptor beside the runner.
 
 Settings file selection uses the external FileChooser portal, and Welcome web
 links use `xdg-open`. The portal backend can be supplied by any desktop toolkit;
-it does not handle Denial application windows or input. Accessibility, external
+it does not handle Larks application windows or input. Accessibility, external
 IME, clipboard, activation/single-instance handling and platform plugins
 remain outside this runner's current scope.
 
@@ -64,21 +64,21 @@ from Wayland and never calls GTK.
 The source inclusion of the two private input modules is deliberate read-only
 reuse for this first version. A small transaction type adapter satisfies the
 text editor's import. This creates a checkout dependency, not a new public SDK
-contract; extracting those modules later would require a separate Denial change.
+contract; extracting those modules later would require a separate Larks change.
 
 Difficulty: moderate for this MVP because engine startup and platform logic
 already exist. Correct GPU ownership, resize commits and scheduling are the
 hard parts. Broader platform-plugin compatibility is a larger follow-up.
 The user validated correct rendering and glass on .188 with framebuffer fetch
-disabled on 2026-09-30. All standalone Denial apps now share that process-local
+disabled on 2026-09-30. All standalone Larks apps now share that process-local
 workaround through this runner.
 
 ## Native application extensions
 
-The `denial_app` library offers `run_with_extension(config, AppExtension)` for
+The `larks_app` library offers `run_with_extension(config, AppExtension)` for
 applications that supply their own native content. The CLI uses an empty
 extension; installed applications retain their existing startup, rendering and
-platform handlers. The engine fork and Denial compositor require no changes.
+platform handlers. The engine fork and Larks compositor require no changes.
 
 An extension can register positive, unique `RgbaTexture` IDs and an optional
 `PlatformMessageHandler`. In Dart, display a texture with

@@ -1,4 +1,4 @@
-import 'package:denial_flutter_sdk/models.dart';
+import 'package:larks_flutter_sdk/models.dart';
 
 DesktopNotificationEvent notificationEvent(
   int id, {

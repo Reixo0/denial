@@ -1,7 +1,7 @@
 # Welcome
 
 Welcome is a standalone application with the Wayland/GApplication identity
-`dev.denial.Welcome`. Its launcher invokes `denial-settings --welcome`: the two
+`dev.larks.Welcome`. Its launcher invokes `larks-settings --welcome`: the two
 applications share the packaged GTK runner and synchronized settings host, but
 have independent single-instance windows. Settings can remain open alongside it.
 
@@ -21,9 +21,9 @@ between desktop, workspace and tiling groups. Neutral content surfaces and
 contrast-checked accent labels keep controls readable.
 
 Finish and confirmed Exit flush pending settings, atomically persist
-`$XDG_CONFIG_HOME/denial/welcome` (default `~/.config/denial/welcome`), and close
+`$XDG_CONFIG_HOME/larks/welcome` (default `~/.config/larks/welcome`), and close
 only the Welcome window. Cancel makes no lifecycle change. The launcher always
-opens Welcome, even after completion. Each full Denial startup launches the app
+opens Welcome, even after completion. Each full Larks startup launches the app
 with `--autostart` after initial scanout and session environment publication.
 This is independent of systemd and XDG autostart. Bounded diagnostics, test runs,
 and Flutter bundle refreshes do not start it. The runner checks completion before
@@ -37,13 +37,13 @@ In stacking mode, Welcome ignores saved placement and centers on the opening
 monitor after the client supplies its actual size. This one-time placement does
 not recenter later moves or resizes. Dwindle and scrolling own placement normally.
 
-`tools/denial-pc settings` builds both applications. `tools/denial-pc welcome`
+`tools/larks-pc settings` builds both applications. `tools/larks-pc welcome`
 also installs Welcome's development launcher entry. All commands
 run outside the sandbox. Do not rebuild over a bundle mapped by a running app;
 build an isolated copy and use the following to point Welcome at that bundle:
 
 ```sh
-DENIAL_SETTINGS_BINARY=/path/to/denial-settings tools/denial-pc install-welcome-entry
+LARKS_SETTINGS_BINARY=/path/to/larks-settings tools/larks-pc install-welcome-entry
 ```
 
 The app is localized in English and simplified Chinese. Donation destinations

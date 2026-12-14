@@ -1,25 +1,25 @@
 # Maintainer: Doctor Logix <doctor.logix@gmail.com>
 
-pkgname=denial
-pkgver="${DENIAL_PACKAGE_VERSION:-0}"
-pkgrel="${DENIAL_PACKAGE_RELEASE:-1}"
+pkgname=larks
+pkgver="${LARKS_PACKAGE_VERSION:-0}"
+pkgrel="${LARKS_PACKAGE_RELEASE:-1}"
 pkgdesc='Flutter-native Wayland compositor and desktop shell'
 arch=('x86_64')
-url='https://github.com/denialwm/denial'
+url='https://github.com/Reixo0/larks'
 license=(
   'GPL-3.0-or-later'
   'CC-BY-SA-4.0'
   'GPL-3.0-only'
   'OFL-1.1'
 )
-_flutter_generation='3.47.5.denial1'
+_flutter_generation='3.47.5.larks1'
 depends=(
   'adobe-source-han-sans-cn-fonts'
   'bash'
   'coreutils'
   'ddcutil'
-  'denial-flutter-engine'
-  "denial-flutter-engine-abi=${_flutter_generation}"
+  'larks-flutter-engine'
+  "larks-flutter-engine-abi=${_flutter_generation}"
   'dbus'
   'glibc'
   'git'
@@ -53,30 +53,30 @@ optdepends=(
   'power-profiles-daemon: system power profiles'
   'sddm: graphical login and session selection'
   'upower: battery and power status'
-  'denial-plugin-manager: develop, install, and compose Denial plugins'
+  'larks-plugin-manager: develop, install, and compose Larks plugins'
 )
-conflicts=('denial-git')
+conflicts=('larks-git')
 backup=(
-  'etc/denial/outputs.conf'
-  'etc/denial/session.conf'
-  'etc/xdg/xdg-desktop-portal-wlr/Denial'
-  'etc/geoclue/conf.d/90-denial.conf'
+  'etc/larks/outputs.conf'
+  'etc/larks/session.conf'
+  'etc/xdg/xdg-desktop-portal-wlr/Larks'
+  'etc/geoclue/conf.d/90-larks.conf'
 )
 options=('!strip' '!debug')
 source=(
-  'denial-session'
-  "denial-session.target::file://$startdir/../denial-session.target"
-  "denial-suspend-mode::file://$startdir/../denial-suspend-mode"
-  'denial.desktop'
-  'dev.denial.Settings.desktop'
-  'denial-portal.service'
-  'denial.portal'
-  'denial-portals.conf'
-  'org.freedesktop.impl.portal.desktop.denial.service'
+  'larks-session'
+  "larks-session.target::file://$startdir/../larks-session.target"
+  "larks-suspend-mode::file://$startdir/../larks-suspend-mode"
+  'larks.desktop'
+  'dev.larks.Settings.desktop'
+  'larks-portal.service'
+  'larks.portal'
+  'larks-portals.conf'
+  'org.freedesktop.impl.portal.desktop.larks.service'
   'outputs.conf'
   'session.conf'
-  'xdg-desktop-portal-wlr-Denial'
-  'geoclue-denial.conf'
+  'xdg-desktop-portal-wlr-Larks'
+  'geoclue-larks.conf'
 )
 sha256sums=(
   'ee7f248d8fed9cad0df9c931087600fa0ded75eb7082c351593ef97265a589ef'
@@ -95,35 +95,35 @@ sha256sums=(
 )
 
 package() {
-  local repository_root="${DENIAL_PACKAGE_SOURCE_ROOT:-$(realpath "$startdir/../..")}"
+  local repository_root="${LARKS_PACKAGE_SOURCE_ROOT:-$(realpath "$startdir/../..")}"
   local cache_root="${XDG_CACHE_HOME:-$HOME/.cache}"
-  local binary="${DENIAL_PACKAGE_BINARY:-$cache_root/denial/pc-build/rust/release/deniald}"
-  local control_binary="${DENIAL_PACKAGE_CONTROL_BINARY:-$cache_root/denial/pc-build/rust/release/denialctl}"
-  local portal_binary="${DENIAL_PACKAGE_PORTAL_BINARY:-$cache_root/denial/pc-build/rust/release/denial-portal}"
-  local bundle="${DENIAL_PACKAGE_BUNDLE:-$repository_root/dart_shell/build/linux/x64/release/bundle}"
-  local settings_bundle="${DENIAL_PACKAGE_SETTINGS_BUNDLE:-$repository_root/settings_app/build/linux/x64/release/bundle}"
-  local payload_root="${DENIAL_PACKAGE_PAYLOAD_ROOT:-}"
-  local runtime_version_file="${DENIAL_PACKAGE_RUNTIME_VERSION_FILE:-}"
+  local binary="${LARKS_PACKAGE_BINARY:-$cache_root/larks/pc-build/rust/release/larksd}"
+  local control_binary="${LARKS_PACKAGE_CONTROL_BINARY:-$cache_root/larks/pc-build/rust/release/larksctl}"
+  local portal_binary="${LARKS_PACKAGE_PORTAL_BINARY:-$cache_root/larks/pc-build/rust/release/larks-portal}"
+  local bundle="${LARKS_PACKAGE_BUNDLE:-$repository_root/dart_shell/build/linux/x64/release/bundle}"
+  local settings_bundle="${LARKS_PACKAGE_SETTINGS_BUNDLE:-$repository_root/settings_app/build/linux/x64/release/bundle}"
+  local payload_root="${LARKS_PACKAGE_PAYLOAD_ROOT:-}"
+  local runtime_version_file="${LARKS_PACKAGE_RUNTIME_VERSION_FILE:-}"
   local runtime_version
 
   install_runtime_version() {
     [[ -n "$runtime_version_file" ]] || return 0
     if [[ ! -f "$runtime_version_file" ]]; then
-      error "Denial runtime-version file is missing: $runtime_version_file"
+      error "Larks runtime-version file is missing: $runtime_version_file"
       return 1
     fi
     runtime_version="$(<"$runtime_version_file")"
     if [[ ! "$runtime_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-      error "Denial runtime version is invalid: $runtime_version"
+      error "Larks runtime version is invalid: $runtime_version"
       return 1
     fi
     install -Dm644 "$runtime_version_file" \
-      "$pkgdir/usr/share/denial/version"
+      "$pkgdir/usr/share/larks/version"
   }
 
   if [[ -n "$payload_root" ]]; then
     if [[ ! -d "$payload_root" ]]; then
-      error "Denial promotion payload is missing: $payload_root"
+      error "Larks promotion payload is missing: $payload_root"
       return 1
     fi
     cp -a --no-preserve=ownership -- "$payload_root/." "$pkgdir/"
@@ -132,132 +132,132 @@ package() {
   fi
 
   if [[ ! -x "$binary" ]]; then
-    error "Denial compositor is missing: $binary"
-    error "Build through tools/denial-pc arch-package."
+    error "Larks compositor is missing: $binary"
+    error "Build through tools/larks-pc arch-package."
     return 1
   fi
   if [[ ! -x "$control_binary" ]]; then
-    error "Denial control client is missing: $control_binary"
-    error "Build through tools/denial-pc arch-package."
+    error "Larks control client is missing: $control_binary"
+    error "Build through tools/larks-pc arch-package."
     return 1
   fi
   if [[ ! -x "$portal_binary" ]]; then
-    error "Denial portal backend is missing: $portal_binary"
-    error "Build through tools/denial-pc arch-package."
+    error "Larks portal backend is missing: $portal_binary"
+    error "Build through tools/larks-pc arch-package."
     return 1
   fi
   for required in \
     "$bundle/data/flutter_assets/AssetManifest.bin" \
     "$bundle/lib/libapp.so" \
-    "$settings_bundle/denial-settings" \
+    "$settings_bundle/larks-settings" \
     "$settings_bundle/data/flutter_assets/AssetManifest.bin" \
     "$settings_bundle/lib/libapp.so" \
     "$settings_bundle/lib/libflutter_engine.so"; do
     if [[ ! -f "$required" ]]; then
       error "Flutter bundle component is missing: $required"
-      error "Build through tools/denial-pc arch-package."
+      error "Build through tools/larks-pc arch-package."
       return 1
     fi
   done
 
-  install -Dm755 "$binary" "$pkgdir/usr/bin/deniald"
-  install -Dm755 "$control_binary" "$pkgdir/usr/bin/denialctl"
-  install -Dm755 "$portal_binary" "$pkgdir/usr/bin/denial-portal"
-  install -Dm755 "$srcdir/denial-session" "$pkgdir/usr/bin/denial-session"
-  install -Dm644 "$srcdir/denial-session.target" \
-    "$pkgdir/usr/lib/systemd/user/denial-session.target"
-  install -Dm644 "$srcdir/denial-portal.service" \
-    "$pkgdir/usr/lib/systemd/user/denial-portal.service"
-  install -dm755 "$pkgdir/usr/lib/systemd/user/denial-session.target.wants"
-  ln -s ../denial-portal.service \
-    "$pkgdir/usr/lib/systemd/user/denial-session.target.wants/denial-portal.service"
-  install -Dm644 "$srcdir/geoclue-denial.conf" \
-    "$pkgdir/etc/geoclue/conf.d/90-denial.conf"
-  install -Dm755 "$srcdir/denial-suspend-mode" \
-    "$pkgdir/usr/lib/systemd/system-sleep/denial-suspend-mode"
-  install -Dm755 "$srcdir/denial-suspend-mode" \
-    "$pkgdir/usr/lib/elogind/system-sleep/denial-suspend-mode"
+  install -Dm755 "$binary" "$pkgdir/usr/bin/larksd"
+  install -Dm755 "$control_binary" "$pkgdir/usr/bin/larksctl"
+  install -Dm755 "$portal_binary" "$pkgdir/usr/bin/larks-portal"
+  install -Dm755 "$srcdir/larks-session" "$pkgdir/usr/bin/larks-session"
+  install -Dm644 "$srcdir/larks-session.target" \
+    "$pkgdir/usr/lib/systemd/user/larks-session.target"
+  install -Dm644 "$srcdir/larks-portal.service" \
+    "$pkgdir/usr/lib/systemd/user/larks-portal.service"
+  install -dm755 "$pkgdir/usr/lib/systemd/user/larks-session.target.wants"
+  ln -s ../larks-portal.service \
+    "$pkgdir/usr/lib/systemd/user/larks-session.target.wants/larks-portal.service"
+  install -Dm644 "$srcdir/geoclue-larks.conf" \
+    "$pkgdir/etc/geoclue/conf.d/90-larks.conf"
+  install -Dm755 "$srcdir/larks-suspend-mode" \
+    "$pkgdir/usr/lib/systemd/system-sleep/larks-suspend-mode"
+  install -Dm755 "$srcdir/larks-suspend-mode" \
+    "$pkgdir/usr/lib/elogind/system-sleep/larks-suspend-mode"
 
   install -dm755 \
-    "$pkgdir/usr/lib/denial/flutter/data" \
-    "$pkgdir/usr/lib/denial/flutter/lib"
+    "$pkgdir/usr/lib/larks/flutter/data" \
+    "$pkgdir/usr/lib/larks/flutter/lib"
   cp -a -- "$bundle/data/flutter_assets" \
-    "$pkgdir/usr/lib/denial/flutter/data/flutter_assets"
+    "$pkgdir/usr/lib/larks/flutter/data/flutter_assets"
   chmod -R u=rwX,go=rX \
-    "$pkgdir/usr/lib/denial/flutter/data/flutter_assets"
+    "$pkgdir/usr/lib/larks/flutter/data/flutter_assets"
   install -m755 "$bundle/lib/libapp.so" \
-    "$pkgdir/usr/lib/denial/flutter/lib/libapp.so"
+    "$pkgdir/usr/lib/larks/flutter/lib/libapp.so"
 
-  install -dm755 "$pkgdir/usr/lib/denial/settings"
-  cp -a -- "$settings_bundle/." "$pkgdir/usr/lib/denial/settings/"
-  chmod -R u=rwX,go=rX "$pkgdir/usr/lib/denial/settings"
-  ln -s ../lib/denial/settings/denial-settings \
-    "$pkgdir/usr/bin/denial-settings"
-  "$repository_root/tools/stage-denial-polkit-agent" "$pkgdir" \
-    "${DENIAL_PACKAGE_POLKIT_BINARY:-$cache_root/denial/pc-build/rust/release/denial-polkit-agent}" \
-    "${DENIAL_PACKAGE_POLKIT_BUNDLE:-$repository_root/polkit_app/build/linux/x64/release/bundle}"
+  install -dm755 "$pkgdir/usr/lib/larks/settings"
+  cp -a -- "$settings_bundle/." "$pkgdir/usr/lib/larks/settings/"
+  chmod -R u=rwX,go=rX "$pkgdir/usr/lib/larks/settings"
+  ln -s ../lib/larks/settings/larks-settings \
+    "$pkgdir/usr/bin/larks-settings"
+  "$repository_root/tools/stage-larks-polkit-agent" "$pkgdir" \
+    "${LARKS_PACKAGE_POLKIT_BINARY:-$cache_root/larks/pc-build/rust/release/larks-polkit-agent}" \
+    "${LARKS_PACKAGE_POLKIT_BUNDLE:-$repository_root/polkit_app/build/linux/x64/release/bundle}"
   install -Dm644 \
-    "${DENIAL_PACKAGE_PLUGIN_BUILD_KIT:-$cache_root/denial/pc-build/plugin-manager/build-kit}/runtime/.denial-ui-source.json" \
-    "$pkgdir/usr/lib/denial/flutter/.denial-ui-source.json"
+    "${LARKS_PACKAGE_PLUGIN_BUILD_KIT:-$cache_root/larks/pc-build/plugin-manager/build-kit}/runtime/.larks-ui-source.json" \
+    "$pkgdir/usr/lib/larks/flutter/.larks-ui-source.json"
 
-  install -Dm644 "$srcdir/denial.desktop" \
-    "$pkgdir/usr/share/wayland-sessions/denial.desktop"
-  install -Dm644 "$srcdir/dev.denial.Settings.desktop" \
-    "$pkgdir/usr/share/applications/dev.denial.Settings.desktop"
-  install -Dm644 "$repository_root/packaging/dev.denial.Welcome.desktop" \
-    "$pkgdir/usr/share/applications/dev.denial.Welcome.desktop"
-  install -Dm644 "$srcdir/denial-portals.conf" \
-    "$pkgdir/usr/share/xdg-desktop-portal/denial-portals.conf"
-  install -Dm644 "$srcdir/denial.portal" \
-    "$pkgdir/usr/share/xdg-desktop-portal/portals/denial.portal"
-  install -Dm644 "$srcdir/org.freedesktop.impl.portal.desktop.denial.service" \
-    "$pkgdir/usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.denial.service"
-  install -Dm644 "$srcdir/xdg-desktop-portal-wlr-Denial" \
-    "$pkgdir/etc/xdg/xdg-desktop-portal-wlr/Denial"
-  install -Dm644 "$srcdir/outputs.conf" "$pkgdir/etc/denial/outputs.conf"
-  install -Dm644 "$srcdir/session.conf" "$pkgdir/etc/denial/session.conf"
+  install -Dm644 "$srcdir/larks.desktop" \
+    "$pkgdir/usr/share/wayland-sessions/larks.desktop"
+  install -Dm644 "$srcdir/dev.larks.Settings.desktop" \
+    "$pkgdir/usr/share/applications/dev.larks.Settings.desktop"
+  install -Dm644 "$repository_root/packaging/dev.larks.Welcome.desktop" \
+    "$pkgdir/usr/share/applications/dev.larks.Welcome.desktop"
+  install -Dm644 "$srcdir/larks-portals.conf" \
+    "$pkgdir/usr/share/xdg-desktop-portal/larks-portals.conf"
+  install -Dm644 "$srcdir/larks.portal" \
+    "$pkgdir/usr/share/xdg-desktop-portal/portals/larks.portal"
+  install -Dm644 "$srcdir/org.freedesktop.impl.portal.desktop.larks.service" \
+    "$pkgdir/usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.larks.service"
+  install -Dm644 "$srcdir/xdg-desktop-portal-wlr-Larks" \
+    "$pkgdir/etc/xdg/xdg-desktop-portal-wlr/Larks"
+  install -Dm644 "$srcdir/outputs.conf" "$pkgdir/etc/larks/outputs.conf"
+  install -Dm644 "$srcdir/session.conf" "$pkgdir/etc/larks/session.conf"
 
   install -Dm644 "$repository_root/README.md" \
-    "$pkgdir/usr/share/doc/denial/README.md"
+    "$pkgdir/usr/share/doc/larks/README.md"
   "$repository_root/tools/generate-denial-package-copyright" \
     denial "$pkgdir/usr/share/doc/denial/copyright"
-  install -Dm644 "$repository_root/docs/man/denialctl.1" \
-    "$pkgdir/usr/share/man/man1/denialctl.1"
-  install -Dm644 "$repository_root/docs/man/deniald.1" \
-    "$pkgdir/usr/share/man/man1/deniald.1"
-  install -Dm644 "$repository_root/docs/man/denial-session.1" \
-    "$pkgdir/usr/share/man/man1/denial-session.1"
-  install -Dm644 "$repository_root/docs/man/denial-portal.1" \
-    "$pkgdir/usr/share/man/man1/denial-portal.1"
+  install -Dm644 "$repository_root/docs/man/larksctl.1" \
+    "$pkgdir/usr/share/man/man1/larksctl.1"
+  install -Dm644 "$repository_root/docs/man/larksd.1" \
+    "$pkgdir/usr/share/man/man1/larksd.1"
+  install -Dm644 "$repository_root/docs/man/larks-session.1" \
+    "$pkgdir/usr/share/man/man1/larks-session.1"
+  install -Dm644 "$repository_root/docs/man/larks-portal.1" \
+    "$pkgdir/usr/share/man/man1/larks-portal.1"
   install -Dm644 \
-    "$repository_root/packages/denial_flutter_sdk/assets/wallpapers/ATTRIBUTION.md" \
-    "$pkgdir/usr/share/doc/denial/WALLPAPERS.md"
+    "$repository_root/packages/larks_flutter_sdk/assets/wallpapers/ATTRIBUTION.md" \
+    "$pkgdir/usr/share/doc/larks/WALLPAPERS.md"
   install -Dm644 \
-    "$repository_root/packages/denial_flutter_sdk/assets/cursors/BIBATA_MODERN_ICE.md" \
-    "$pkgdir/usr/share/doc/denial/CURSORS.md"
+    "$repository_root/packages/larks_flutter_sdk/assets/cursors/BIBATA_MODERN_ICE.md" \
+    "$pkgdir/usr/share/doc/larks/CURSORS.md"
   install -Dm644 \
-    "$repository_root/packages/denial_flutter_sdk/assets/cursors/bibata_modern_ice.sha256" \
-    "$pkgdir/usr/share/doc/denial/BIBATA_MODERN_ICE.sha256"
-  install -Dm644 "$repository_root/packages/denial_flutter_sdk/assets/fonts/README.md" \
-    "$pkgdir/usr/share/doc/denial/FONTS.md"
+    "$repository_root/packages/larks_flutter_sdk/assets/cursors/bibata_modern_ice.sha256" \
+    "$pkgdir/usr/share/doc/larks/BIBATA_MODERN_ICE.sha256"
+  install -Dm644 "$repository_root/packages/larks_flutter_sdk/assets/fonts/README.md" \
+    "$pkgdir/usr/share/doc/larks/FONTS.md"
   install -Dm644 \
-    "$repository_root/packages/denial_flutter_sdk/assets/fonts/JetBrainsMono.sha256" \
-    "$pkgdir/usr/share/doc/denial/JETBRAINS_MONO.sha256"
+    "$repository_root/packages/larks_flutter_sdk/assets/fonts/JetBrainsMono.sha256" \
+    "$pkgdir/usr/share/doc/larks/JETBRAINS_MONO.sha256"
   install -Dm644 \
-    "$repository_root/packages/denial_flutter_sdk/assets/fonts/roboto_flex/RobotoFlex.sha256" \
-    "$pkgdir/usr/share/doc/denial/ROBOTO_FLEX.sha256"
+    "$repository_root/packages/larks_flutter_sdk/assets/fonts/roboto_flex/RobotoFlex.sha256" \
+    "$pkgdir/usr/share/doc/larks/ROBOTO_FLEX.sha256"
   install -Dm644 \
     "$repository_root/third_party/bibata/Bibata_Cursor-v2.0.7-source.tar.gz" \
-    "$pkgdir/usr/share/doc/denial/sources/Bibata_Cursor-v2.0.7-source.tar.gz"
+    "$pkgdir/usr/share/doc/larks/sources/Bibata_Cursor-v2.0.7-source.tar.gz"
   install -Dm644 "$repository_root/LICENSES/CC-BY-SA-4.0.txt" \
-    "$pkgdir/usr/share/licenses/denial/CC-BY-SA-4.0.txt"
+    "$pkgdir/usr/share/licenses/larks/CC-BY-SA-4.0.txt"
   install -Dm644 "$repository_root/LICENSES/GPL-3.0-only.txt" \
-    "$pkgdir/usr/share/licenses/denial/GPL-3.0-only.txt"
-  install -Dm644 "$repository_root/packages/denial_flutter_sdk/assets/fonts/OFL.txt" \
-    "$pkgdir/usr/share/licenses/denial/OFL-1.1.txt"
-  install -Dm644 "$repository_root/packages/denial_flutter_sdk/assets/fonts/roboto_flex/OFL.txt" \
-    "$pkgdir/usr/share/licenses/denial/OFL-1.1-RobotoFlex.txt"
+    "$pkgdir/usr/share/licenses/larks/GPL-3.0-only.txt"
+  install -Dm644 "$repository_root/packages/larks_flutter_sdk/assets/fonts/OFL.txt" \
+    "$pkgdir/usr/share/licenses/larks/OFL-1.1.txt"
+  install -Dm644 "$repository_root/packages/larks_flutter_sdk/assets/fonts/roboto_flex/OFL.txt" \
+    "$pkgdir/usr/share/licenses/larks/OFL-1.1-RobotoFlex.txt"
   install -Dm644 "$repository_root/LICENSE" \
-    "$pkgdir/usr/share/licenses/denial/LICENSE"
+    "$pkgdir/usr/share/licenses/larks/LICENSE"
   install_runtime_version
 }

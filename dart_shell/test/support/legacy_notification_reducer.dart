@@ -1,6 +1,6 @@
 // Previous event reducer retained for differential tests and AOT benchmarks.
-import 'package:denial_flutter_sdk/models.dart';
-import 'package:denial_flutter_sdk/state.dart';
+import 'package:larks_flutter_sdk/models.dart';
+import 'package:larks_flutter_sdk/state.dart';
 
 class LegacyNotificationReducer {
   static const maxActiveNotifications = 256;

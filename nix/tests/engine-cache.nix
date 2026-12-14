@@ -3,14 +3,14 @@
   pkgs,
   runCommand,
   python3,
-  denialFlutter,
-  denial,
+  larksFlutter,
+  larks,
   expectedRawEngine,
   newerDriver ? null,
 }:
 let
-  raw = denialFlutter.pinnedRawEngine;
-  engine = denialFlutter.engine;
+  raw = larksFlutter.pinnedRawEngine;
+  engine = larksFlutter.engine;
   probe = pkgs.callPackage ../engine-probe.nix {
     embedderHeader = "${raw}/out/host_release/flutter_embedder.h";
   };
@@ -19,7 +19,7 @@ in
 assert lib.assertMsg (
   raw.drvPath == expectedRawEngine.drvPath
 ) "Host Nixpkgs changed the cached engine producer";
-runCommand "denial-engine-cache-contract"
+runCommand "larks-engine-cache-contract"
   {
     nativeBuildInputs = [
       python3
@@ -27,16 +27,16 @@ runCommand "denial-engine-cache-contract"
     ];
     exportReferencesGraph = [
       "runtime-closure"
-      denial
+      larks
     ];
   }
   ''
     python3 ${../engine-manifest.py} verify ${raw} \
       --source-lock ${../../prebuilt/flutter-engine/SOURCE_LOCK.json} \
       --nix-lock ${../flutter-engine-lock.json} --platform ${pkgs.stdenv.hostPlatform.system}
-    ${probe}/bin/denial-engine-probe \
+    ${probe}/bin/larks-engine-probe \
       ${engine}/out/host_release/libflutter_engine.so \
-      ${denial.dartShell}/lib/libapp.so --driver ${driver} >engine-driver.log
+      ${larks.dartShell}/lib/libapp.so --driver ${driver} >engine-driver.log
     # The composed runtime must not retain another package set's libc.
     for path in $(sed -n '/^\/nix\/store\/.*-glibc-/p' runtime-closure); do
       case "$path" in
@@ -53,9 +53,9 @@ runCommand "denial-engine-cache-contract"
       if [ -n "$required_glibc" ] \
         && [ "$required_glibc" != "$host_glibc" ] \
         && [ "$(printf '%s\n' "$host_glibc" "$required_glibc" | sort -V | tail -n 1)" = "$required_glibc" ]; then
-        if ${probe}/bin/denial-engine-probe \
+        if ${probe}/bin/larks-engine-probe \
           ${engine}/out/host_release/libflutter_engine.so \
-          ${denial.dartShell}/lib/libapp.so --driver ${newerDriver} \
+          ${larks.dartShell}/lib/libapp.so --driver ${newerDriver} \
           >mismatched-driver.log 2>&1; then
           echo "Expected the older libc to reject the newer driver" >&2
           exit 1

@@ -1,9 +1,9 @@
-import 'package:denial_flutter_sdk/models.dart';
-import 'package:denial_flutter_sdk/rendering.dart';
+import 'package:larks_flutter_sdk/models.dart';
+import 'package:larks_flutter_sdk/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/widgets.dart';
 
-DenialSurfaceLayer layer(
+LarksSurfaceLayer layer(
   int id, {
   bool opaque = true,
   double opacity = 1,
@@ -12,15 +12,15 @@ DenialSurfaceLayer layer(
   double y = 0,
   double height = 80,
   bool popup = false,
-}) => DenialSurfaceLayer(
+}) => LarksSurfaceLayer(
   surfaceId: id,
   parentSurfaceId: id == 1 ? 0 : 1,
   popupRootSurfaceId: popup ? id : 0,
   role: popup
-      ? DenialSurfaceRole.popup
+      ? LarksSurfaceRole.popup
       : id == 1
-      ? DenialSurfaceRole.root
-      : DenialSurfaceRole.subsurface,
+      ? LarksSurfaceRole.root
+      : LarksSurfaceRole.subsurface,
   textureId: id,
   width: 100,
   height: 80,
@@ -39,10 +39,10 @@ DenialSurfaceLayer layer(
   opacity: opacity,
 );
 
-DenialWindow window(
-  List<DenialSurfaceLayer> layers, {
-  DenialClientTexture? client,
-}) => DenialWindow(
+LarksWindow window(
+  List<LarksSurfaceLayer> layers, {
+  LarksClientTexture? client,
+}) => LarksWindow(
   objectId: 1,
   objectKind: 'root_surface',
   surfaceId: 1,
@@ -73,7 +73,7 @@ DenialWindow window(
 
 void main() {
   test('native client image selects one texture and preserves input and popup tree', () {
-    const client = DenialClientTexture(
+    const client = LarksClientTexture(
       textureId: 1 << 62,
       width: 126,
       height: 101,
@@ -119,7 +119,7 @@ void main() {
     }
   });
   test('opaque base with interior children can draw directly', () {
-    bool direct(List<DenialSurfaceLayer> layers, {bool backdrop = false}) {
+    bool direct(List<LarksSurfaceLayer> layers, {bool backdrop = false}) {
       final app = window(layers);
       return canDrawWindowLayersDirectly(
         window: app,

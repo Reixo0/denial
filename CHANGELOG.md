@@ -1,6 +1,6 @@
 # Changelog
 
-This file records user-visible changes to Denial. Denial is currently a public
+This file records user-visible changes to Larks. Larks is currently a public
 beta: native APIs, the Flutter shell contract, configuration, and package
 boundaries may change before 1.0.
 
@@ -21,47 +21,47 @@ boundaries may change before 1.0.
   [docs/PHONE_AND_MONITOR.md](docs/PHONE_AND_MONITOR.md).
 - Color management. Output buffers are 10-bit where the display planes allow
   it, and each display gets the desktop converted from sRGB to its own gamut,
-  read from its EDID. `denialctl color correction off` and `on` compare a
+  read from its EDID. `larksctl color correction off` and `on` compare a
   display with and without it. Screenshots and screen capture stay sRGB.
-- `denialctl color lut load FILE.cube` grades the whole desktop with a 3D LUT,
-  and `denialctl color app APP_ID lut load FILE.cube` grades one app's
+- `larksctl color lut load FILE.cube` grades the whole desktop with a 3D LUT,
+  and `larksctl color app APP_ID lut load FILE.cube` grades one app's
   windows. Display color settings are saved and applied again at the next
   start.
-- HDR on displays whose EDID offers PQ. `denialctl color hdr OUTPUT on`
+- HDR on displays whose EDID offers PQ. `larksctl color hdr OUTPUT on`
   switches the output to BT.2100 with SDR content at a chosen white (203 cd/m²
   by default), and HDR windows keep the display's headroom. `srgb` is for
   displays that ignore BT.2020 and show PQ with sRGB primaries.
 - Apps can describe their colors through `wp_color_management_v1` and
-  `wp_color_representation_v1`; Denial converts tagged windows into the
+  `wp_color_representation_v1`; Larks converts tagged windows into the
   desktop's colors.
-- A color tuning panel, opened with Super+Alt+P or `denialctl color tune`,
+- A color tuning panel, opened with Super+Alt+P or `larksctl color tune`,
   grades the desktop or a tapped app live: lift, gamma and gain wheels and
   exposure, contrast, saturation, vibrance, warmth and tint sliders, over a
-  base look from `~/.local/share/denial/luts`. It has built-in looks (Warm,
+  base look from `~/.local/share/larks/luts`. It has built-in looks (Warm,
   Cool, Logix, Matte, Film, Night and Mono), shows the target ungraded while
   Before is held, and saves on release.
 - Mouse & touchpad settings can switch mouse acceleration off, which gives
   libinput's flat pointer profile.
 - `zwp_input_timestamps_v1`: clients get libinput's microsecond time for each
   key, pointer and touch event.
-- `denial_keyboard_inset_v1` lets an app follow the on-screen keyboard's
+- `larks_keyboard_inset_v1` lets an app follow the on-screen keyboard's
   height as it opens, closes and is dragged, and lay itself out around the
   keys instead of being moved above them.
 - Input deck: a touch display can become a full-screen keyboard and touchpad
   for the desktop shown on another display.
 - Remote desktops, virtual machines and other apps that ask for it through
-  `zwp_keyboard_shortcuts_inhibit_v1` can now receive Super and Denial's other
-  shortcuts while they have focus. Denial asks first: Allow once, Always allow,
+  `zwp_keyboard_shortcuts_inhibit_v1` can now receive Super and Larks's other
+  shortcuts while they have focus. Larks asks first: Allow once, Always allow,
   Decline once or Never allow. The pointer release shortcut (Super+Escape by default), VT
   switching, the emergency exit and the volume and brightness keys stay with
-  Denial, and the release shortcut gives the shortcuts back until the app is
+  Larks, and the release shortcut gives the shortcuts back until the app is
   focused again.
-- Settings has a Permissions page. It lists the apps that asked for Denial's
+- Settings has a Permissions page. It lists the apps that asked for Larks's
   keyboard shortcuts and sets each to Ask, Always allow or Never allow,
   effective at once.
-- `denial-portal` now implements `org.freedesktop.impl.portal.Access`, so
+- `larks-portal` now implements `org.freedesktop.impl.portal.Access`, so
   portal permission questions, such as camera access for sandboxed apps,
-  appear in Denial's own dialog.
+  appear in Larks's own dialog.
 - Notifications stay until they are closed, are grouped, and open their app
   on tap. A notification alerts once; an update alerts again only when its
   summary, body or image changed.
@@ -70,7 +70,7 @@ boundaries may change before 1.0.
   words. Space or punctuation corrects a mistyped word and the next Backspace
   takes the correction back; a long press on a vowel offers its accents, and a
   double tap on Shift locks capitals. English is built in; another language
-  turns on when `denial/dictionaries/<language>.words.gz` is installed in a
+  turns on when `larks/dictionaries/<language>.words.gz` is installed in a
   data directory.
 - The mobile lock screen asks for a six-digit PIN; a PIN of 4 to 12 digits set
   earlier keeps working until it is changed. Fingerprint unlock needs that PIN,
@@ -79,11 +79,11 @@ boundaries may change before 1.0.
   and swipe away, and a double tap turns the screen off. An account with no
   password, PIN or fingerprint still locks, and opens with a swipe.
 - Always-on display for the mobile shell, on panels that keep showing their
-  last frame while the output is off. `/etc/denial/ambient-display.json` names
+  last frame while the output is off. `/etc/larks/ambient-display.json` names
   the output; the locked phone then shows the time, the date, the wallpaper's
   subject and the fingerprint mark on black, and the clock moves on each
   minute.
-- With Phonewave's optional `wallpaper-depth` program installed, the lock
+- With LarksPhone's optional `wallpaper-depth` program installed, the lock
   screen draws its clock behind the wallpaper's subject. The mask is made in
   the background when the wallpaper picker closes and kept for that file.
 - The mobile shell moves as one app deck: opening, switching, recents and
@@ -91,7 +91,7 @@ boundaries may change before 1.0.
   their icon. The volume indicator, quick settings tiles, toggles and sliders
   move like liquid.
 - On the mobile shell, Power plus Volume Down takes a screenshot.
-- The shade has a Screen recording tile when Phonewave's `screen-record` is
+- The shade has a Screen recording tile when LarksPhone's `screen-record` is
   installed, and the shell's clocks can show 24-hour time.
 - The mobile home screen keeps its own layout for portrait and for landscape,
   and in landscape its cells shrink to fit and the keyboard gets taller rows.
@@ -103,18 +103,18 @@ boundaries may change before 1.0.
 
 - Output views are composed from retained slices by default.
 - Client buffers are released as soon as the last frame that sampled them is
-  done. Denial follows upstream Smithay instead of a fork.
-- An idle Denial wakes far less often. deniald, the polkit agent, the X11 tray,
+  done. Larks follows upstream Smithay instead of a fork.
+- An idle Larks wakes far less often. larksd, the polkit agent, the X11 tray,
   the lock check and the input device scans wait for events instead of
   polling, and shell telemetry and the thread priority guard sleep while the
   outputs are off.
-- While any screen is lit, Denial holds Wi-Fi power save off on drivers that
+- While any screen is lit, Larks holds Wi-Fi power save off on drivers that
   offer `power_save_allowed`, so a reply after a quiet gap no longer waits for
   the chip to wake. Power save comes back once every screen is dark.
 - Minimized mobile windows pause, and on the mobile shell every app stays
   suspended while the session is locked.
 - On the mobile shell the power button only turns the screen off and on.
-- Auto-rotation follows Phonewave's `steinerd` (`org.steinerd.Sensors1`)
+- Auto-rotation follows LarksPhone's `steinerd` (`org.steinerd.Sensors1`)
   instead of iio-sensor-proxy.
 - Do not disturb, lock-screen previews, waking the screen for notifications,
   keyboard vibration and fingerprint unlock are keys in the settings
@@ -124,38 +124,38 @@ boundaries may change before 1.0.
 
 ### Removed
 
-- The Skia renderer. Denial engines are Impeller-only Slimpeller builds, and
-  deniald no longer accepts `--flutter-renderer`; `denial-app` no longer
+- The Skia renderer. Larks engines are Impeller-only Slimpeller builds, and
+  larksd no longer accepts `--flutter-renderer`; `larks-app` no longer
   accepts `--renderer`.
 
 ### Fixed
 
-- Logging in to Denial from LightDM no longer drops back to the greeter with
+- Logging in to Larks from LightDM no longer drops back to the greeter with
   "libseat did not activate the current TTY session". Display managers that
   start the session before logind activates it are now waited for, also with
   libseat 0.8 (#185).
-- Returning to full brightness, and quitting Denial, restore the display's
+- Returning to full brightness, and quitting Larks, restore the display's
   original gamma LUT instead of leaving the output dimmed (#176).
-- When the session ends, Denial gives the systemd user manager back the
+- When the session ends, Larks gives the systemd user manager back the
   environment it replaced, so a later Plasma login no longer waits about two
   minutes on the portal (#152).
 - A monitor that disconnects while it sleeps no longer disconnects every
   Wayland client, Xwayland included, with "Invalid binding of wl_output".
 - A client that renders faster than the display no longer stalls on buffers
-  Denial held; Denial keeps only its newest frame.
+  Larks held; Larks keeps only its newest frame.
 - Coming back from another VT no longer logs "could not acquire Flutter
   embedder backing store ... MissingAuthorization".
 - An output no longer stays black after a frame ends without presenting.
-- When a shell bundle refresh fails, Denial starts the shell again.
+- When a shell bundle refresh fails, Larks starts the shell again.
 - Presentation times stay in order on drivers that repeat the previous
   completion timestamp, such as msm.
 - With Fcitx, a modifier released after the input method dropped its grab no
   longer stays held.
 - The Plugin Manager runs with the Dart SDK it was built with, not whichever
   Dart comes first on `PATH`.
-- Android apps under Droidloom no longer show a notification twice after it
+- Android apps under LarksDroid no longer show a notification twice after it
   times out.
-- Started through UWSM, Denial finds its logind session: `loginctl
+- Started through UWSM, Larks finds its logind session: `loginctl
   lock-session` locks it, logind sees whether it is locked, and it no longer
   retries the lookup every two seconds.
 
@@ -166,11 +166,11 @@ section as it stood at their tag.
 
 ### Added
 
-- Denial can now compose its Flutter shell from typed built-in and external
-  plugins. The optional `denial-plugin-manager` package provides the graphical
+- Larks can now compose its Flutter shell from typed built-in and external
+  plugins. The optional `larks-plugin-manager` package provides the graphical
   manager, CLI, version-matched compiler kit, validated Apply/recovery flow,
-  and Git-based installation without publishing Denial SDKs on pub.dev.
-- After a Denial update, your plugins now come back on their own. Denial keeps
+  and Git-based installation without publishing Larks SDKs on pub.dev.
+- After a Larks update, your plugins now come back on their own. Larks keeps
   them and their settings, rebuilds them for the new release in the
   background while its standard desktop runs, and switches back at a quiet
   moment without a logout. One notification follows the rebuild; if it cannot
@@ -183,10 +183,10 @@ section as it stood at their tag.
   three-finger swipe speed independently from two-finger content scrolling.
 - Workspace transitions can now move horizontally or vertically, and
   four-finger workspace gestures work on either axis.
-- Systemd-managed Denial sessions now launch standard XDG desktop autostart
+- Systemd-managed Larks sessions now launch standard XDG desktop autostart
   entries after the compositor and its discovered display endpoints are ready.
 - Settings can configure environment variables for applications launched by
-  Denial, globally or for a selected desktop application. Rust validates and
+  Larks, globally or for a selected desktop application. Rust validates and
   atomically persists rules keyed by standard desktop-file IDs; variables can
   be set, set to an empty string, or removed without changing the compositor
   or systemd activation environment. Shortcut Application targets preserve the
@@ -208,10 +208,10 @@ section as it stood at their tag.
 ### Changed
 
 - The reference desktop, top bar, launcher, and clock are first-party plugins
-  built against the extracted `denial_sdk` and `denial_flutter_sdk` contracts.
+  built against the extracted `larks_sdk` and `larks_flutter_sdk` contracts.
   Release validation now builds and verifies the separate Plugin Manager for
   Pacman, APT, DNF, Alpine direct downloads, and Nix.
-- Denial environment variables now prefer the consistent `DENIAL_*` prefix
+- Larks environment variables now prefer the consistent `LARKS_*` prefix
   while accepting every existing `DENIA_*` spelling as a compatibility alias.
 - Clipboard history now provides searchable text, image and file cards, drag-to-drop actions, privacy states, and accessible controls.
 - KMS and rendering devices can now be selected independently, with automatic display-owned scanout allocation for split-GPU hardware.
@@ -235,14 +235,14 @@ section as it stood at their tag.
 - Scrolling layouts now retain each workspace's active viewport, column order,
   and resized widths when workspace or output membership is reconciled.
 - Direct-boot diagnostic sessions now detect unbound primary planes and start
-  without requiring a predecessor framebuffer. `DENIAL_NO_PREDECESSOR=1`
+  without requiring a predecessor framebuffer. `LARKS_NO_PREDECESSOR=1`
   remains available to force that path on unusual DRM implementations.
-- UI workspace setup now honors `DENIAL_CONTROL_TOOL` and
-  `DENIAL_DEVELOPMENT_TOOL`, allowing installations outside `/usr/bin` to use
+- UI workspace setup now honors `LARKS_CONTROL_TOOL` and
+  `LARKS_DEVELOPMENT_TOOL`, allowing installations outside `/usr/bin` to use
   the shell's built-in setup action.
 - Delayed display edges can no longer replay stale frame ticks or supersede a ready Flutter frame before presentation.
 - Mobile edge panels, status text, wallpaper queries, and local-application home-grid persistence now behave consistently across compact layouts.
-- Denial now keeps the Wayland session alive when every DRM output disconnects
+- Larks now keeps the Wayland session alive when every DRM output disconnects
   and rebuilds the display state when an output returns.
 - Physical keyboard lock LEDs now follow the compositor's XKB state.
 - Overview transitions now interpolate window layout geometry without making
@@ -262,7 +262,7 @@ section as it stood at their tag.
 
 ### Changed
 
-- Impeller is now Denial's default Flutter renderer. The retained Skia/Ganesh
+- Impeller is now Larks's default Flutter renderer. The retained Skia/Ganesh
   path remains available through `--flutter-renderer skia` or the packaged
   `DENIA_FLUTTER_RENDERER=skia` session override.
 - High-rate external-texture frames now preserve precise rotating-atlas
@@ -272,7 +272,7 @@ section as it stood at their tag.
   snapshots are rebuilt only after state changes.
 - The guided Arch setup now stops after trusting the release key and adding
   the signed repository. Package installation remains an explicit
-  `sudo pacman -Syu denial` command.
+  `sudo pacman -Syu larks` command.
 - Signed tags now provide package and user-visible runtime versions without a
   predictive Cargo, Dart, PKGBUILD, manual-page, or changelog version bump.
 - `dev` candidates are never published. After an exact validated merge,
@@ -281,12 +281,12 @@ section as it stood at their tag.
 
 ### Fixed
 
-- Managed X11 toplevels now always receive Denial's frame, rounded corners,
+- Managed X11 toplevels now always receive Larks's frame, rounded corners,
   and shadow, preventing decoration-free Xwayland windows from corrupting
   Impeller backdrop blur and shadow damage when minimized.
 - Retained window-frame layers now include their shadow outset in partial
   repaint damage instead of clipping repair to the window's layout bounds.
-- Denial now clears non-primary DRM planes inherited from the display manager
+- Larks now clears non-primary DRM planes inherited from the display manager
   before its first compositor frame, preventing a stale hardware cursor or
   overlay image from remaining latched above the Flutter desktop.
 - Retained builder checkouts now run Flutter revision-transition hooks with
@@ -317,9 +317,9 @@ section as it stood at their tag.
 - The native compositor plus Flutter's display and raster threads now request
   minimum-priority `SCHED_RR` only under a non-fatal realtime envelope, with
   RTKit-backed high-priority normal scheduling as the fallback. Realtime
-  overruns demote Denial instead of terminating the graphical session;
+  overruns demote Larks instead of terminating the graphical session;
   background workers and launched applications remain ordinary tasks.
-- Signed release tags now directly version the Denial, Flutter Engine, and UI
+- Signed release tags now directly version the Larks, Flutter Engine, and UI
   development archives. The engine's Flutter ABI remains separate metadata,
   and a Pacman epoch safely migrates from its former Flutter-numbered package.
 
@@ -333,30 +333,30 @@ section as it stood at their tag.
 
 ### Added
 
-- `denialctl`, a native compositor status, control, and recovery client which
+- `larksctl`, a native compositor status, control, and recovery client which
   remains usable when the Flutter shell cannot render.
 - A Developer page in Settings and a versioned native protocol for selecting,
   preparing, starting, inspecting, and restoring Flutter shell runtimes.
 - In-process switching between the official optimized AOT shell and a JIT
   development shell without ending the Wayland session or its applications.
-- The optional `denial-ui-development` package with a pinned JIT engine,
+- The optional `larks-ui-development` package with a pinned JIT engine,
   curated Flutter and Dart tooling, locked shell dependencies, editor
   configuration, source metadata, and licenses.
-- `denialctl ui setup`, which creates a version-matched editable Git checkout,
+- `larksctl ui setup`, which creates a version-matched editable Git checkout,
   prepares it with the packaged toolchain, selects it, and enters live
   development.
 - VSCodium hot reload on save and Flutter Inspector support for the running
   desktop shell.
-- `denial-session --start-locked` for autologin and direct-start setups which
-  need Denial's native security gate closed before Flutter presents its first
+- `larks-session --start-locked` for autologin and direct-start setups which
+  need Larks's native security gate closed before Flutter presents its first
   frame.
 - A repository-owned guided installer which verifies the complete signing-key
-  fingerprint, rejects conflicting Pacman configuration, and installs Denial
+  fingerprint, rejects conflicting Pacman configuration, and installs Larks
   through a normal full-system upgrade.
 
 ### Changed
 
-- Denial's supported editor attachment is deliberately non-pausing. It keeps
+- Larks's supported editor attachment is deliberately non-pausing. It keeps
   hot reload and Inspector functionality without granting DAP breakpoint,
   pause, stepping, or expression-evaluation control over the desktop isolate.
 - Output configuration and runtime state now remain available through the
@@ -366,7 +366,7 @@ section as it stood at their tag.
 - The desktop shell is now the fail-safe default. The mobile shell is selected
   only by an exact, explicit `DENIA_SHELL_PROFILE=mobile` request.
 - Normal display-manager sessions start unlocked after the display manager has
-  authenticated the user; unattended startup can opt into Denial's own initial
+  authenticated the user; unattended startup can opt into Larks's own initial
   lock instead of imposing a duplicate password prompt on every login.
 - Main-branch and signed-release validation now build, inspect, and retain the
   optional development package alongside the two required runtime packages.
@@ -395,21 +395,21 @@ section as it stood at their tag.
   before accepting work, and the runner permits the capability-free
   `AF_NETLINK` access required to initialize that isolated namespace.
 - The alpha contribution policy now explicitly defers pull requests until
-  Denial exits alpha while continuing to welcome issue reports and technical
+  Larks exits alpha while continuing to welcome issue reports and technical
   feedback.
 
 ### Safety and recovery
 
 - Failed JIT preparation or startup falls back to the packaged optimized
   shell.
-- `denialctl ui restore` provides a native recovery path from a terminal or
+- `larksctl ui restore` provides a native recovery path from a terminal or
   virtual console.
 - VM-service discovery remains authenticated, loopback-only, unadvertised over
   mDNS, and stored in a user-private runtime file.
 
 ### Known limitations
 
-- Denial and `denial-ui-development` remain Arch Linux x86-64 public-alpha
+- Larks and `larks-ui-development` remain Arch Linux x86-64 public-alpha
   packages.
 - Live development consumes substantially more storage, memory, and CPU than
   the optimized shell.

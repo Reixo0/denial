@@ -2,7 +2,7 @@
 
 This separately locked maintenance tool converts Flutter's C Embedder API into
 the Rust bindings committed at `compositor/flutter-engine/src/sys.rs`.
-Ordinary Denial builds never compile this tool and therefore do not require
+Ordinary Larks builds never compile this tool and therefore do not require
 Clang, libclang, or `bindgen`.
 
 Run the repository wrapper during a controlled Flutter engine upgrade:
@@ -21,6 +21,6 @@ locked in this directory, and stamps both revisions and the header SHA-256
 into the output.
 
 To generate from an already available engine checkout or downloaded header,
-set `DENIAL_FLUTTER_EMBEDDER_HEADER` to its exact `embedder.h` path. The pinned
+set `LARKS_FLUTTER_EMBEDDER_HEADER` to its exact `embedder.h` path. The pinned
 engine and Flutter revisions remain authoritative and are still recorded in
 the output.

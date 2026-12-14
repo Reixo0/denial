@@ -111,10 +111,10 @@
       "source": "hosted",
       "version": "0.7.15"
     },
-    "denial_sdk": {
+    "larks_sdk": {
       "dependency": "direct main",
       "description": {
-        "path": "../denial_sdk",
+        "path": "../larks_sdk",
         "relative": true
       },
       "source": "path",

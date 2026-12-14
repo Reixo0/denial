@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=org.freedesktop.impl.portal.desktop.larks
+Exec=/usr/bin/larks-portal
+SystemdService=larks-portal.service

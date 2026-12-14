@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:denial_plugin_manager_app/selection_draft.dart';
-import 'package:denial_sdk/plugin_selection.dart';
+import 'package:larks_plugin_manager_app/selection_draft.dart';
+import 'package:larks_sdk/plugin_selection.dart';
 
 void main() {
   void check(String name, bool value) {
@@ -59,8 +59,8 @@ void main() {
   );
 
   const desktop =
-      'package:denial_flutter_sdk/application.dart#ShellApplication';
-  const panel = 'package:denial_flutter_sdk/panels.dart#ShellPanel';
+      'package:larks_flutter_sdk/application.dart#ShellApplication';
+  const panel = 'package:larks_flutter_sdk/panels.dart#ShellPanel';
   Map<String, Object?> facts(
     String name,
     String contract, {

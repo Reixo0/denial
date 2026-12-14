@@ -1,24 +1,24 @@
 # Maintainer: Doctor Logix <doctor.logix@gmail.com>
 
-pkgname=denial-ui-development
-pkgver="${DENIAL_PACKAGE_VERSION:-0}"
-pkgrel="${DENIAL_PACKAGE_RELEASE:-1}"
-pkgdesc='Pinned live Flutter UI development environment for Denial'
+pkgname=larks-ui-development
+pkgver="${LARKS_PACKAGE_VERSION:-0}"
+pkgrel="${LARKS_PACKAGE_RELEASE:-1}"
+pkgdesc='Pinned live Flutter UI development environment for Larks'
 arch=('x86_64')
-url='https://github.com/denialwm/denial'
+url='https://github.com/Reixo0/larks'
 license=('BSD-3-Clause' 'GPL-3.0-or-later')
-_denial_version_before="${DENIAL_PACKAGE_DENIAL_VERSION_BEFORE:-0.3.0}"
+_larks_version_before="${LARKS_PACKAGE_LARKS_VERSION_BEFORE:-0.3.0}"
 depends=(
-  "denial>=$pkgver"
-  "denial<$_denial_version_before"
-  'denial-flutter-engine-abi=3.47.5.denial1'
+  "larks>=$pkgver"
+  "larks<$_larks_version_before"
+  'larks-flutter-engine-abi=3.47.5.larks1'
   'fontconfig'
   'git'
   'glibc'
   'libgcc'
 )
-provides=('denial-ui-development-engine=3.47.5.denial1')
-conflicts=('denial-ui-development-git')
+provides=('larks-ui-development-engine=3.47.5.larks1')
+conflicts=('larks-ui-development-git')
 options=('!strip' '!debug')
 source=('manifest.json')
 sha256sums=('058c46ef8548f9658d832523d169b626e68b2fff93bd245c6be64064a3ec6210')
@@ -34,23 +34,23 @@ _dartaotruntime_sha256='b5d1e787ec2243de46e1ceea0a35fdd48dbb6950dcf9cc54d940c667
 _icu_sha256='325a86063d26334c2eabe1743cea073b612540fbf3d8fc2ef0b5708e3763a8c7'
 
 package() {
-  local repository_root="${DENIAL_PACKAGE_SOURCE_ROOT:-$(realpath "$startdir/../../..")}"
+  local repository_root="${LARKS_PACKAGE_SOURCE_ROOT:-$(realpath "$startdir/../../..")}"
   local cache_root="${XDG_CACHE_HOME:-$HOME/.cache}"
-  local development_binary="${DENIAL_PACKAGE_UI_BINARY:-$cache_root/denial/pc-build/rust/release/denial-ui}"
-  local flutter_sdk="${DENIAL_PACKAGE_FLUTTER_SDK:-$cache_root/denial/pc-dependencies/flutter}"
-  local flutter_tool_snapshot="${DENIAL_PACKAGE_FLUTTER_TOOL_SNAPSHOT:-$cache_root/denial/pc-build/ui-development/flutter-tools/flutter_tools.snapshot}"
-  local flutter_tool_runtime="${DENIAL_PACKAGE_FLUTTER_TOOL_RUNTIME:-$cache_root/denial/pc-build/ui-development/flutter-tools/runtime}"
-  local flutter_sdk_runtime="${DENIAL_PACKAGE_FLUTTER_SDK_RUNTIME:-$cache_root/denial/pc-build/ui-development/flutter-sdk-runtime}"
-  local workspace_template="${DENIAL_PACKAGE_UI_WORKSPACE_TEMPLATE:-$cache_root/denial/pc-build/ui-development/workspace-template}"
+  local development_binary="${LARKS_PACKAGE_UI_BINARY:-$cache_root/larks/pc-build/rust/release/larks-ui}"
+  local flutter_sdk="${LARKS_PACKAGE_FLUTTER_SDK:-$cache_root/larks/pc-dependencies/flutter}"
+  local flutter_tool_snapshot="${LARKS_PACKAGE_FLUTTER_TOOL_SNAPSHOT:-$cache_root/larks/pc-build/ui-development/flutter-tools/flutter_tools.snapshot}"
+  local flutter_tool_runtime="${LARKS_PACKAGE_FLUTTER_TOOL_RUNTIME:-$cache_root/larks/pc-build/ui-development/flutter-tools/runtime}"
+  local flutter_sdk_runtime="${LARKS_PACKAGE_FLUTTER_SDK_RUNTIME:-$cache_root/larks/pc-build/ui-development/flutter-sdk-runtime}"
+  local workspace_template="${LARKS_PACKAGE_UI_WORKSPACE_TEMPLATE:-$cache_root/larks/pc-build/ui-development/workspace-template}"
   local flutter_tool_root="$repository_root/prebuilt/flutter-tools/3.47.5"
   local source_lock="$repository_root/prebuilt/flutter-engine/SOURCE_LOCK.json"
   local engine_root="$repository_root/prebuilt/flutter-engine/linux-x64-debug"
-  local engine="${DENIAL_PACKAGE_DEBUG_ENGINE_SOURCE:-$engine_root/libflutter_engine.so}"
+  local engine="${LARKS_PACKAGE_DEBUG_ENGINE_SOURCE:-$engine_root/libflutter_engine.so}"
   local profile_engine_root="$repository_root/prebuilt/flutter-engine/linux-x64-profile"
-  local profile_engine="${DENIAL_PACKAGE_PROFILE_ENGINE_SOURCE:-$profile_engine_root/libflutter_engine.so}"
+  local profile_engine="${LARKS_PACKAGE_PROFILE_ENGINE_SOURCE:-$profile_engine_root/libflutter_engine.so}"
   local icu="$flutter_sdk/bin/cache/artifacts/engine/linux-x64/icudtl.dat"
-  local destination="$pkgdir/usr/lib/denial/ui-development"
-  local payload_root="${DENIAL_PACKAGE_PAYLOAD_ROOT:-}"
+  local destination="$pkgdir/usr/lib/larks/ui-development"
+  local payload_root="${LARKS_PACKAGE_PAYLOAD_ROOT:-}"
   local actual
 
   if [[ -n "$payload_root" ]]; then
@@ -69,7 +69,7 @@ package() {
     "$flutter_tool_snapshot" \
     "$flutter_tool_runtime/package_config.json" \
     "$flutter_tool_runtime/pub-cache" \
-    "$flutter_tool_runtime/pub-cache/.denial-generation" \
+    "$flutter_tool_runtime/pub-cache/.larks-generation" \
     "$flutter_sdk_runtime/bin/cache/dart-sdk/bin/dart" \
     "$flutter_sdk_runtime/bin/cache/dart-sdk/bin/dartvm" \
     "$flutter_sdk_runtime/bin/cache/dart-sdk/bin/dartaotruntime" \
@@ -92,19 +92,19 @@ package() {
     "$flutter_sdk_runtime/bin/cache/pkg/sky_engine/lib/_embedder.yaml" \
     "$flutter_sdk_runtime/bin/cache/pkg/sky_engine/lib/ui/ui.dart" \
     "$flutter_sdk_runtime/packages/flutter/lib/src/gestures/binding.dart" \
-    "$workspace_template/.denial-ui-source.json" \
+    "$workspace_template/.larks-ui-source.json" \
     "$workspace_template/dart_shell/.vscode/launch.json" \
     "$workspace_template/dart_shell/.vscode/settings.json" \
     "$workspace_template/dart_shell/pubspec.yaml" \
     "$workspace_template/dart_shell/lib/main.dart" \
-    "$workspace_template/packages/denial_sdk/pubspec.yaml" \
-    "$workspace_template/packages/denial_sdk/lib/denial_sdk.dart" \
-    "$workspace_template/packages/denial_flutter_sdk/pubspec.yaml" \
-    "$workspace_template/packages/denial_flutter_sdk/lib/panels.dart" \
-    "$workspace_template/plugins/denial_top_bar/pubspec.yaml" \
-    "$workspace_template/plugins/denial_taskbar/pubspec.yaml" \
-    "$workspace_template/plugins/denial_top_bar/lib/denial_top_bar.dart" \
-    "$workspace_template/plugins/denial_taskbar/lib/denial_taskbar.dart" \
+    "$workspace_template/packages/larks_sdk/pubspec.yaml" \
+    "$workspace_template/packages/larks_sdk/lib/larks_sdk.dart" \
+    "$workspace_template/packages/larks_flutter_sdk/pubspec.yaml" \
+    "$workspace_template/packages/larks_flutter_sdk/lib/panels.dart" \
+    "$workspace_template/plugins/larks_top_bar/pubspec.yaml" \
+    "$workspace_template/plugins/larks_taskbar/pubspec.yaml" \
+    "$workspace_template/plugins/larks_top_bar/lib/larks_top_bar.dart" \
+    "$workspace_template/plugins/larks_taskbar/lib/larks_taskbar.dart" \
     "$workspace_template/protocol/generated/dart/pubspec.yaml" \
     "$flutter_tool_root/BUILD_INFO.md" \
     "$flutter_tool_root/flutter_tools.snapshot.sha256" \
@@ -164,8 +164,8 @@ package() {
     fi
   done
 
-  install -Dm755 "$development_binary" "$pkgdir/usr/bin/denial-ui"
-  ln -s denial-ui "$pkgdir/usr/bin/denial-flutter"
+  install -Dm755 "$development_binary" "$pkgdir/usr/bin/larks-ui"
+  ln -s larks-ui "$pkgdir/usr/bin/larks-flutter"
   install -Dm755 "$engine" "$destination/lib/libflutter_engine.so"
   install -Dm755 "$profile_engine" \
     "$destination/profile/lib/libflutter_engine.so"
@@ -182,62 +182,62 @@ package() {
   install -Dm644 "$flutter_tool_runtime/package_config.json" \
     "$destination/flutter/packages/flutter_tools/.dart_tool/package_config.json"
   cp -a -- "$flutter_tool_runtime/pub-cache" "$destination/pub-cache"
-  install -dm755 "$pkgdir/usr/share/denial/ui-development"
+  install -dm755 "$pkgdir/usr/share/larks/ui-development"
   cp -a -- "$workspace_template" \
-    "$pkgdir/usr/share/denial/ui-development/workspace"
+    "$pkgdir/usr/share/larks/ui-development/workspace"
 
   chmod -R u=rwX,go=rX \
     "$destination/flutter" \
     "$destination/pub-cache" \
-    "$pkgdir/usr/share/denial/ui-development/workspace"
+    "$pkgdir/usr/share/larks/ui-development/workspace"
   find \
     "$destination/flutter" \
     "$destination/pub-cache" \
-    "$pkgdir/usr/share/denial/ui-development/workspace" \
+    "$pkgdir/usr/share/larks/ui-development/workspace" \
     -type d \
     -exec chmod 0755 -- {} +
 
   install -Dm644 "$srcdir/manifest.json" \
-    "$pkgdir/usr/share/denial/ui-development/manifest.json"
+    "$pkgdir/usr/share/larks/ui-development/manifest.json"
   install -Dm644 "$source_lock" \
-    "$pkgdir/usr/share/denial/ui-development/SOURCE_LOCK.json"
+    "$pkgdir/usr/share/larks/ui-development/SOURCE_LOCK.json"
   install -Dm644 "$engine_root/libflutter_engine.so.sha256" \
-    "$pkgdir/usr/share/denial/ui-development/libflutter_engine.so.sha256"
+    "$pkgdir/usr/share/larks/ui-development/libflutter_engine.so.sha256"
   install -Dm644 "$engine_root/ENGINE_REVISION" \
-    "$pkgdir/usr/share/denial/ui-development/ENGINE_REVISION"
+    "$pkgdir/usr/share/larks/ui-development/ENGINE_REVISION"
   install -Dm644 "$engine_root/FLUTTER_REVISION" \
-    "$pkgdir/usr/share/denial/ui-development/FLUTTER_REVISION"
+    "$pkgdir/usr/share/larks/ui-development/FLUTTER_REVISION"
   install -Dm644 "$engine_root/args.gn" \
-    "$pkgdir/usr/share/denial/ui-development/args.gn"
+    "$pkgdir/usr/share/larks/ui-development/args.gn"
   install -Dm644 "$engine_root/BUILD_INFO.md" \
-    "$pkgdir/usr/share/doc/denial-ui-development/BUILD_INFO.md"
+    "$pkgdir/usr/share/doc/larks-ui-development/BUILD_INFO.md"
   install -Dm644 "$profile_engine_root/libflutter_engine.so.sha256" \
-    "$pkgdir/usr/share/denial/ui-development/profile/libflutter_engine.so.sha256"
+    "$pkgdir/usr/share/larks/ui-development/profile/libflutter_engine.so.sha256"
   install -Dm644 "$profile_engine_root/ENGINE_REVISION" \
-    "$pkgdir/usr/share/denial/ui-development/profile/ENGINE_REVISION"
+    "$pkgdir/usr/share/larks/ui-development/profile/ENGINE_REVISION"
   install -Dm644 "$profile_engine_root/FLUTTER_REVISION" \
-    "$pkgdir/usr/share/denial/ui-development/profile/FLUTTER_REVISION"
+    "$pkgdir/usr/share/larks/ui-development/profile/FLUTTER_REVISION"
   install -Dm644 "$profile_engine_root/args.gn" \
-    "$pkgdir/usr/share/denial/ui-development/profile/args.gn"
+    "$pkgdir/usr/share/larks/ui-development/profile/args.gn"
   install -Dm644 "$profile_engine_root/BUILD_INFO.md" \
-    "$pkgdir/usr/share/doc/denial-ui-development/PROFILE_ENGINE_BUILD_INFO.md"
+    "$pkgdir/usr/share/doc/larks-ui-development/PROFILE_ENGINE_BUILD_INFO.md"
   install -Dm644 "$flutter_tool_root/BUILD_INFO.md" \
-    "$pkgdir/usr/share/doc/denial-ui-development/FLUTTER_TOOL_BUILD_INFO.md"
+    "$pkgdir/usr/share/doc/larks-ui-development/FLUTTER_TOOL_BUILD_INFO.md"
   install -Dm644 "$flutter_tool_root/flutter_tools.snapshot.sha256" \
-    "$pkgdir/usr/share/denial/ui-development/flutter_tools.snapshot.sha256"
+    "$pkgdir/usr/share/larks/ui-development/flutter_tools.snapshot.sha256"
   install -Dm644 "$repository_root/docs/UI_DEVELOPMENT.md" \
-    "$pkgdir/usr/share/doc/denial-ui-development/UI_DEVELOPMENT.md"
-  install -Dm644 "$repository_root/docs/man/denial-ui.1" \
-    "$pkgdir/usr/share/man/man1/denial-ui.1"
+    "$pkgdir/usr/share/doc/larks-ui-development/UI_DEVELOPMENT.md"
+  install -Dm644 "$repository_root/docs/man/larks-ui.1" \
+    "$pkgdir/usr/share/man/man1/larks-ui.1"
 
   install -Dm644 \
     "$repository_root/prebuilt/flutter-engine/linux-x64-release/LICENSE.flutter" \
-    "$pkgdir/usr/share/licenses/denial-ui-development/LICENSE.flutter"
+    "$pkgdir/usr/share/licenses/larks-ui-development/LICENSE.flutter"
   install -Dm644 \
     "$repository_root/prebuilt/flutter-engine/linux-x64-release/LICENSE.third_party" \
-    "$pkgdir/usr/share/licenses/denial-ui-development/LICENSE.flutter-third-party"
+    "$pkgdir/usr/share/licenses/larks-ui-development/LICENSE.flutter-third-party"
   install -Dm644 "$flutter_sdk/bin/cache/dart-sdk/LICENSE" \
-    "$pkgdir/usr/share/licenses/denial-ui-development/LICENSE.dart"
+    "$pkgdir/usr/share/licenses/larks-ui-development/LICENSE.dart"
   install -Dm644 "$repository_root/LICENSE" \
-    "$pkgdir/usr/share/licenses/denial-ui-development/LICENSE.denial"
+    "$pkgdir/usr/share/licenses/larks-ui-development/LICENSE.larks"
 }

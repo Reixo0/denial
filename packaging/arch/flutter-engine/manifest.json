@@ -1,15 +1,15 @@
 {
   "schema_version": 1,
   "stage": "public-beta",
-  "generation": "flutter-3.47.5-engine-af7e796e-denial-r1",
+  "generation": "flutter-3.47.5-engine-af7e796e-larks-r1",
   "package": {
-    "name": "denial-flutter-engine",
-    "version_source": "denial-release-tag",
+    "name": "larks-flutter-engine",
+    "version_source": "larks-release-tag",
     "epoch": 1,
     "architecture": "x86_64"
   },
   "compatibility": {
-    "flutter_engine_abi": "3.47.5.denial1"
+    "flutter_engine_abi": "3.47.5.larks1"
   },
   "sources": {
     "flutter_version": "3.47.5",
@@ -19,7 +19,7 @@
     "dart_version": "3.13.4",
     "dart_revision": "b530c21f7de367b94fb04787bfed9d8e989d75e8",
     "skia_revision": "8df24be66531469e576a806749a0202ae26b8d08",
-    "flutter_repository": "https://github.com/denialwm/flutter.git",
+    "flutter_repository": "https://github.com/Reixo0/larks-flutter.git",
     "flutter_fork_revision": "37ec4361f038c15c1ad1ca92ee8b9b5ec8f4f52c",
     "skia_repository": "https://github.com/denialwm/skia.git",
     "skia_fork_revision": "5b495e3e15a59ee76af882d83316d351654c1e88"
@@ -30,7 +30,7 @@
   },
   "abi": {
     "official_embedder_header_sha256": "94122469b254a932394bb5bb5c625317426eefd6e23d4366e32372c70ac5be37",
-    "denial_embedder_header_sha256": "6501724f32d957bd8827162e77e6999c9cf65d990c54775dfefac9be03f67c33",
+    "larks_embedder_header_sha256": "6501724f32d957bd8827162e77e6999c9cf65d990c54775dfefac9be03f67c33",
     "generated_rust_bindings_sha256": "9a41a4c9032bac3a77afe0cac7e47eebff72cfa28a38c7ae5537fab75f625f81"
   },
   "artifacts": {

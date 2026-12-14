@@ -1,4 +1,4 @@
-import 'package:denial_flutter_sdk/src/services/linux_cpu_usage.dart'
+import 'package:larks_flutter_sdk/src/services/linux_cpu_usage.dart'
     show parseProcStat;
 
 // Compile with the pinned SDK, then run the resulting AOT executable:
@@ -6,7 +6,7 @@ import 'package:denial_flutter_sdk/src/services/linux_cpu_usage.dart'
 // /tmp/proc-stat-bench
 import 'dart:io';
 
-import 'package:denial_flutter_sdk/system_services.dart';
+import 'package:larks_flutter_sdk/system_services.dart';
 
 int _checksum = 0;
 void main() {

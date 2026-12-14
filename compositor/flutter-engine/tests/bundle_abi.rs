@@ -1,22 +1,22 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use denial_flutter_engine::EngineLibrary;
+use larks_flutter_engine::EngineLibrary;
 
 /// Load the real embedder ABI and AOT ELF without starting a Flutter engine,
 /// opening a display, or interacting with the compositor's running session.
 #[test]
-#[ignore = "requires an isolated bundle; run tools/denial-pc engine-test-check"]
+#[ignore = "requires an isolated bundle; run tools/larks-pc engine-test-check"]
 fn loads_the_bundled_flutter_engine_abi() {
     let bundle = PathBuf::from(
-        std::env::var_os("DENIAL_TEST_FLUTTER_BUNDLE")
-            .expect("DENIAL_TEST_FLUTTER_BUNDLE must name the isolated candidate"),
+        std::env::var_os("LARKS_TEST_FLUTTER_BUNDLE")
+            .expect("LARKS_TEST_FLUTTER_BUNDLE must name the isolated candidate"),
     );
     let library = Arc::new(
         EngineLibrary::load(bundle.join("lib/libflutter_engine.so"))
-            .expect("candidate must export the Flutter and Denial embedder ABI"),
+            .expect("candidate must export the Flutter and Larks embedder ABI"),
     );
-    let mode = std::env::var("DENIAL_TEST_FLUTTER_RUNTIME_MODE")
+    let mode = std::env::var("LARKS_TEST_FLUTTER_RUNTIME_MODE")
         .unwrap_or_else(|_| String::from("release"));
     match mode.as_str() {
         "debug" => {

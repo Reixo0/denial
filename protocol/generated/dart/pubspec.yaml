@@ -1,5 +1,5 @@
-name: denial_wire_protocol
-description: Generated Denial FlatBuffers wire types.
+name: larks_wire_protocol
+description: Generated Larks FlatBuffers wire types.
 publish_to: none
 version: 0.1.0
 

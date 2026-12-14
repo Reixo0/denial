@@ -36,7 +36,7 @@ snapshots repeatedly being stored again on cursor frames. Two unchanged cache
 identities were found on all 778 lookups from damage planning and all 778
 lookups from drawing, yet were rebuilt/stored 778 times each. Coverage rejection
 was then confirmed with a second trace. Diagnostic runs are outside this comparison, under
-`~/.cache/denial/benchmarks/cursor-backdrop-23bfb1e3/`.
+`~/.cache/larks/benchmarks/cursor-backdrop-23bfb1e3/`.
 
 The bounds trace found a coordinate-space mismatch in the first experiment:
 damage's top-left target `[1465, 5, 1564, 30]` was compared to a cached snapshot

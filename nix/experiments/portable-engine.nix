@@ -12,14 +12,14 @@
 let
   rawEngine = builtins.path {
     path = engineRoot;
-    name = "denial-portable-engine-raw";
+    name = "larks-portable-engine-raw";
   };
   rawBundle = builtins.path {
     path = bundle;
-    name = "denial-portable-shell-raw";
+    name = "larks-portable-shell-raw";
   };
   engine = pkgs.stdenvNoCC.mkDerivation {
-    pname = "denial-portable-engine-experiment";
+    pname = "larks-portable-engine-experiment";
     version = "0";
     src = rawEngine;
     nativeBuildInputs = [
@@ -61,13 +61,13 @@ let
     };
     meta.platforms = [ "x86_64-linux" ];
   };
-  runtime = pkgs.runCommand "denial-portable-runtime-experiment" { } ''
+  runtime = pkgs.runCommand "larks-portable-runtime-experiment" { } ''
     cp -R ${rawBundle} $out
     chmod -R u+w $out
     cp ${engine}/out/host_release/libflutter_engine.so $out/lib/libflutter_engine.so
   '';
   probe = pkgs.stdenv.mkDerivation {
-    pname = "denial-portable-engine-probe";
+    pname = "larks-portable-engine-probe";
     version = "0";
     dontUnpack = true;
     nativeBuildInputs = [ pkgs.pkg-config ];
@@ -82,7 +82,7 @@ let
         $(pkg-config --cflags --libs gbm egl glesv2) -ldl
     '';
     installPhase = ''
-      install -Dm755 probe $out/bin/denial-portable-engine-probe
+      install -Dm755 probe $out/bin/larks-portable-engine-probe
     '';
   };
 in

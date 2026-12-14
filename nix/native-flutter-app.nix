@@ -1,8 +1,8 @@
-{ lib, denialFlutter, nativeApp }:
+{ lib, larksFlutter, nativeApp }:
 { name, app, src, pubspecLock, sourceLockHash, version, postInstall ? "" }:
 assert lib.assertMsg (pubspecLock.source_sha256 == sourceLockHash)
-  "${app}/pubspec.lock changed; run tools/denial-nix refresh-pub-locks";
-denialFlutter.buildFlutterApplication {
+  "${app}/pubspec.lock changed; run tools/larks-nix refresh-pub-locks";
+larksFlutter.buildFlutterApplication {
   pname = name;
   inherit version src pubspecLock;
   sourceRoot = "source/${app}";
@@ -22,9 +22,9 @@ denialFlutter.buildFlutterApplication {
     install -d "$bundle/data/flutter_assets" "$bundle/lib" $out/bin $debug
     cp -R build/nix-assembly/flutter_assets/. "$bundle/data/flutter_assets/"
     install -m755 build/nix-assembly/lib/libapp.so "$bundle/lib/libapp.so"
-    install -m644 ${denialFlutter.engine}/out/host_release/icudtl.dat "$bundle/data/icudtl.dat"
-    install -m755 ${denialFlutter.engine}/out/host_release/libflutter_engine.so "$bundle/lib/libflutter_engine.so"
-    install -m755 ${nativeApp}/bin/denial-app "$bundle/${name}"
+    install -m644 ${larksFlutter.engine}/out/host_release/icudtl.dat "$bundle/data/icudtl.dat"
+    install -m755 ${larksFlutter.engine}/out/host_release/libflutter_engine.so "$bundle/lib/libflutter_engine.so"
+    install -m755 ${nativeApp}/bin/larks-app "$bundle/${name}"
     ln -s "$bundle/${name}" "$out/bin/${name}"
     runHook postInstall
   '';

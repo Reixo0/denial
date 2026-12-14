@@ -1,8 +1,8 @@
-import 'package:denial_flutter_sdk/localization.dart';
+import 'package:larks_flutter_sdk/localization.dart';
 
 import 'localized_feedback.dart';
 
-import 'package:denial_flutter_sdk/materials.dart';
+import 'package:larks_flutter_sdk/materials.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -46,7 +46,7 @@ class _ManagerPageState extends State<ManagerPage> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: controller,
     builder: (context, _) => Material(
-      // The frame reveals Denial above a continuous opaque content surface.
+      // The frame reveals Larks above a continuous opaque content surface.
       color: Colors.transparent,
       child: SafeArea(
         child: CallbackShortcuts(
@@ -101,7 +101,7 @@ class _ManagerPageState extends State<ManagerPage> {
                       : () => controller.submit(controller.applyOperation),
                 );
                 final page = controller.loading
-                    ? DenialContentPane(
+                    ? LarksContentPane(
                         sliversBuilder: (context, width) => const [
                           SliverFillRemaining(
                             child: Center(child: CircularProgressIndicator()),
@@ -131,8 +131,8 @@ class _ManagerPageState extends State<ManagerPage> {
                             controller.error != null))
                       Padding(
                         padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-                        child: DenialMaterial(
-                          role: DenialMaterialRole.toolbar,
+                        child: LarksMaterial(
+                          role: LarksMaterialRole.toolbar,
                           floating: true,
                           inset: 16,
                           child: ApplyBar(controller: controller),
@@ -140,12 +140,12 @@ class _ManagerPageState extends State<ManagerPage> {
                       ),
                   ],
                 );
-                return DenialApplicationFrame(
+                return LarksApplicationFrame(
                   compact: compact,
                   navigation: navigation,
                   toolbar: toolbar,
                   footer: footer,
-                  content: DenialContentSwitcher(
+                  content: LarksContentSwitcher(
                     contentKey: ValueKey(destination),
                     duration: MediaQuery.disableAnimationsOf(context)
                         ? Duration.zero

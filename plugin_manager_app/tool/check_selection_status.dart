@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:denial_plugin_manager_app/selection_status.dart';
+import 'package:larks_plugin_manager_app/selection_status.dart';
 
 void main() {
   void check(String name, Map<String, Object?> state, bool expected) {
@@ -94,7 +94,7 @@ void main() {
       'plugin_bundle': '/new',
     },
   }, false);
-  // After a Denial update deniald runs the packaged shell without an error
+  // After a Larks update larksd runs the packaged shell without an error
   // and waits for the composition it had confirmed.
   final updated = <String, Object?>{
     ...applied,

@@ -2,10 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:denial_flutter_sdk/applications.dart';
-import 'package:denial_flutter_sdk/localization.dart';
-import 'package:denial_flutter_sdk/rendering.dart';
-import 'package:denial_flutter_sdk/shell_theme.dart';
+import 'package:larks_flutter_sdk/applications.dart';
+import 'package:larks_flutter_sdk/localization.dart';
+import 'package:larks_flutter_sdk/rendering.dart';
+import 'package:larks_flutter_sdk/shell_theme.dart';
 import 'package:flutter/material.dart';
 
 import 'card.dart';
@@ -34,7 +34,7 @@ class AccessChoice {
 
 enum AccessPhase { connecting, asking, unavailable }
 
-/// Schema-1 client of the Access backend in `denial-portal`.
+/// Schema-1 client of the Access backend in `larks-portal`.
 ///
 /// The caller decides what the answer means and keeps it; this only shows
 /// the question and relays the user's answer.
@@ -57,10 +57,10 @@ class AccessSession extends ChangeNotifier {
 
   Future<void> connect() async {
     try {
-      final path = Platform.environment['DENIAL_ACCESS_SOCKET'];
-      final token = Platform.environment['DENIAL_ACCESS_TOKEN'];
+      final path = Platform.environment['LARKS_ACCESS_SOCKET'];
+      final token = Platform.environment['LARKS_ACCESS_TOKEN'];
       if (path == null || token == null) {
-        throw StateError('Start this dialog through denial-portal.');
+        throw StateError('Start this dialog through larks-portal.');
       }
       final connection = await Socket.connect(
         InternetAddress(path, type: InternetAddressType.unix),

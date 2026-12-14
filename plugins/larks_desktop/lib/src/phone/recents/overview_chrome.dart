@@ -1,0 +1,69 @@
+import 'package:flutter/widgets.dart';
+
+import 'package:larks_flutter_sdk/motion.dart';
+import 'package:larks_flutter_sdk/shell_theme.dart';
+import 'package:larks_flutter_sdk/localization.dart';
+import 'package:larks_flutter_sdk/rendering.dart';
+
+class OverviewScrim extends StatelessWidget {
+  const OverviewScrim({super.key, required this.opacity, required this.onTap});
+
+  /// The scrim over the scene behind recents: Launcher3's
+  /// overviewScrimColorBlur, black at 0.5 (white at 0.5 in a light theme).
+  /// Translucent cards draw it over their cached glass too, so it must match
+  /// what they cover.
+  static Color colorOf(BuildContext context) =>
+      context.shellColors.brightness == Brightness.dark
+      ? const Color(0x80000000)
+      : const Color(0x80FFFFFF);
+
+  final Animation<double> opacity;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: RepaintBoundary(
+        child: FadeTransition(
+          opacity: opacity,
+          child: ColoredBox(color: colorOf(context)),
+        ),
+      ),
+    );
+  }
+}
+
+class EmptyOverviewState extends StatelessWidget {
+  const EmptyOverviewState({super.key, required this.progress});
+
+  final Animation<double> progress;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: RetainedTranslation(
+        translation: Tween<Offset>(
+          begin: const Offset(0, 28),
+          end: Offset.zero,
+        ).chain(CurveTween(curve: Motion.standard)).animate(progress),
+        child: FadeTransition(
+          opacity: progress.drive(
+            CurveTween(curve: const Interval(0, 1 / 1.3)),
+          ),
+          child: Text(
+            context.l10n.overviewNoWindows,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: context.shellColors.textPrimary,
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              decoration: TextDecoration.none,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

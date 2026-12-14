@@ -5,7 +5,7 @@
 //! pair it ends with, and the word itself when the word list lacks it. Next
 //! words come from those pairs first, then from a small built-in seed.
 //!
-//! Everything learned stays on the device, in the file deniald gives it;
+//! Everything learned stays on the device, in the file larksd gives it;
 //! hidden and sensitive editors never ask, so passwords are never learned.
 
 use std::collections::HashMap;
@@ -120,7 +120,7 @@ impl History {
     }
 
     pub fn serialize(&self) -> String {
-        let mut out = String::from("# Denial keyboard: learned word pairs (p) and words (w)\n");
+        let mut out = String::from("# Larks keyboard: learned word pairs (p) and words (w)\n");
         let mut pairs: Vec<_> = self.pairs.iter().collect();
         pairs.sort_by(|a, b| a.0.cmp(b.0));
         for (previous, next) in pairs {

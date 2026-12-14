@@ -1,6 +1,6 @@
-# Denial build trust
+# Larks build trust
 
-Denial publishes only claims supported by its current evidence. The signed
+Larks publishes only claims supported by its current evidence. The signed
 public beta prioritizes ordinary installation, verified updates, and
 transparent build ownership. Complete offline closure and independent
 reproducibility remain later goals. The project does not treat a CI badge,
@@ -13,13 +13,13 @@ As of 2026-08-21:
 - the x86-64 source-built Flutter Engine and split Pacman package prototype
   have passed source reconstruction, tests, package transactions, and
   real-hardware validation;
-- Denial 0.1.0 was published through the signed-tag workflow and installed
+- Larks 0.1.0 was published through the signed-tag workflow and installed
   successfully from the signed first-party Pages repository;
 - the permanent release identity
   `AE4108FA5E91E26BE0EE331E0F5B3AD16E023091` is backed up and its signing
   subkey is installed in the GitHub `release-signing` environment;
 - the current candidate path is release-engine-only and does not build or
-  publish the optional `denial-ui-development` package;
+  publish the optional `larks-ui-development` package;
 - the release candidate also emits byte-identical Debian-family and Fedora
   runtime/engine pairs from one GLIBC-gated staging tree; the signed-tag path
   republishes those exact payloads through signed APT and DNF repositories and
@@ -45,7 +45,7 @@ work and release gates are in
 ## Builder disclosure
 
 The initial x86-64 release builder is a dedicated CachyOS laptop owned and
-operated by the Denial maintainer. CachyOS is the host; a recreated clean Arch
+operated by the Larks maintainer. CachyOS is the host; a recreated clean Arch
 environment must become the Stage 2 package build authority. The machine is
 manually armed for one trusted `dev` or `main` build at a time. It never
 executes pull-request, fork, signing, or publication jobs.
@@ -71,7 +71,7 @@ declared dependency acquisition, network-disabled compilation, and
 reproducibility work. The public beta states plainly that it has not reached
 those gates.
 
-The implemented host uses a locked `denial-builder` account, a checksum-pinned
+The implemented host uses a locked `larks-builder` account, a checksum-pinned
 official runner, a static hardened systemd service, and an ephemeral
 repository-scoped registration. It stores neither a GitHub PAT nor a signing
 key. See [the builder runbook](packaging/arch/BUILDER.md).
@@ -80,7 +80,7 @@ key. See [the builder runbook](packaging/arch/BUILDER.md).
 
 | Evidence | Establishes | Does not establish |
 |---|---|---|
-| OpenPGP package signature | Denial approved these exact bytes | The bytes match public source |
+| OpenPGP package signature | Larks approved these exact bytes | The bytes match public source |
 | GitHub artifact attestation | A public workflow associated a digest with a repository, revision, and event | The self-hosted machine was uncompromised |
 | Clean offline build | Compilation used the declared local closure rather than fetching ambient inputs | The builder was honest |
 | Same-builder double build | The inputs appear deterministic in fresh local environments | Independent agreement |
@@ -105,15 +105,15 @@ Every public-beta release publishes:
   rebuilding, SBOMs, and AArch64 binary packages.
 
 The signed package set contains two Arch archives: one
-`denial-flutter-engine` and one `denial`. It also contains a matching pair for
+`larks-flutter-engine` and one `larks`. It also contains a matching pair for
 Debian-family systems and another pair for Fedora. The optional
-`denial-ui-development` archive is not built for the release-only Flutter
+`larks-ui-development` archive is not built for the release-only Flutter
 3.47.5 generation.
-The set also contains a `denial-flutter-engine`/`denial` APK pair for Alpine
+The set also contains a `larks-flutter-engine`/`larks` APK pair for Alpine
 3.24. Those APKs have adjacent OpenPGP signatures; APK-native RSA signatures
 and an APKINDEX are not claimed yet.
 Every archive takes its package identity directly from the verified signed tag. The
-engine's `denial-flutter-engine-abi` capability is an independent
+engine's `larks-flutter-engine-abi` capability is an independent
 compatibility contract; its one-time epoch only preserves Pacman ordering
 across the transition from the former Flutter-numbered package. Arch packages
 and repository databases and every direct download receive an adjacent
@@ -137,14 +137,14 @@ The eventual independent verification path is:
 git verify-tag vX.Y.Z
 git checkout vX.Y.Z
 cd packaging/arch
-makerepropkg /path/to/denial-X.Y.Z-1-x86_64.pkg.tar.zst
+makerepropkg /path/to/larks-X.Y.Z-1-x86_64.pkg.tar.zst
 ```
 
 This command is not yet a public-beta claim: the current PKGBUILD consumes
 cache-backed build outputs. It becomes a release gate only after Stage 2
 replaces those inputs with a complete immutable closure.
 
-Until an external rebuilder exists, Denial will report:
+Until an external rebuilder exists, Larks will report:
 
 ```text
 same-builder reproducible: yes|no
@@ -158,7 +158,7 @@ It will never call two builds performed by the owner-operated machine
 
 The public GitHub workflows are part of the reviewable build instructions:
 
-- no `pull_request` trigger targets a Denial-owned runner;
+- no `pull_request` trigger targets a Larks-owned runner;
 - manual builder qualification runs only from `main`;
 - `dev` candidates are never releasable;
 - `main` independently builds and verifies the production candidate before a
@@ -177,6 +177,6 @@ The public GitHub workflows are part of the reviewable build instructions:
   package together with its detached signature and the signed complete
   checksum manifest.
 
-`tools/denial-release` implements the machine and source audits used by those
+`tools/larks-release` implements the machine and source audits used by those
 workflows. Passing a development source audit is necessary but is not
 authorization to publish; only the manual signed-tag release path can do so.

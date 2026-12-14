@@ -62,7 +62,7 @@ native binary was restored atomically from immutable native artifact
 `e5de786f858d35eeb6f30dfe`. The working-tree edits and new local build were left
 intact. The session restart needed the existing bounded retry after UWSM cleanup.
 
-An independent check confirmed new `deniald` PID 21063 maps the new engine,
+An independent check confirmed new `larksd` PID 21063 maps the new engine,
 while native and shell AOT hashes match the original baseline. All three
 benchmark runs independently recorded matching controls, output geometry and
 refresh rate.
@@ -77,6 +77,6 @@ The source lock remains unchanged. Keep native artifact
 deployment command rebuilds the current native working tree.
 
 Raw samples, stage traces, decoded summaries, bounded diagnostic runs and build
-logs are under `~/.cache/denial/benchmarks/cursor-raster-58d8036b/`.
+logs are under `~/.cache/larks/benchmarks/cursor-raster-58d8036b/`.
 Both temporary probe groups were independently verified removed. No screenshots
 or pixel inspection were performed.

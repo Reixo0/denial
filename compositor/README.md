@@ -1,4 +1,4 @@
-# Denial compositor
+# Larks compositor
 
 The Rust workspace contains four deliberately separate layers:
 
@@ -15,7 +15,7 @@ output renders ahead. Pools prefer XRGB2101010 and fall back to XRGB8888.
 Builds without the `flutter` feature allocate one desktop-wide atlas instead,
 and every CRTC scans a different source rectangle of it. Pathological layouts
 are rejected before GBM allocation if a scanout axis exceeds 16384 pixels or
-the pools exceed 1 GiB in total. The pre-Denial atomic state and framebuffer objects are pinned
+the pools exceed 1 GiB in total. The pre-Larks atomic state and framebuffer objects are pinned
 before the first modeset and restored on normal exit.
 
 ## Fast checks
@@ -32,7 +32,7 @@ Flutter Embedder API bindings and verifies them against the locally staged
 engine and AOT library. Normal builds do not need Clang or libclang:
 
 ```sh
-cargo test --manifest-path compositor/Cargo.toml -p denial-flutter-engine
+cargo test --manifest-path compositor/Cargo.toml -p larks-flutter-engine
 ```
 
 Only a controlled Flutter engine upgrade regenerates the bindings:
@@ -46,7 +46,7 @@ tools/generate-flutter-embedder-bindings --check
 
 ```sh
 cargo run --release --features nested --manifest-path compositor/Cargo.toml \
-  --bin denial-nested -- \
+  --bin larks-nested -- \
   --cycle-ms 2500 --exit-after-ms 10000
 ```
 
@@ -60,10 +60,10 @@ target DRM device.  Every finite command below restores the captured state:
 
 ```sh
 cargo build --release --features kms --manifest-path compositor/Cargo.toml \
-  --bin deniald
+  --bin larksd
 
-compositor/target/release/deniald --frames 60
-compositor/target/release/deniald \
+compositor/target/release/larksd --frames 60
+compositor/target/release/larksd \
   --frames 2400 --wayland
 ```
 
@@ -73,16 +73,16 @@ normal-exit path then restores the captured atomic KMS state:
 
 ```sh
 cargo build --release --features flutter --manifest-path compositor/Cargo.toml \
-  --bin deniald --bin denialctl
+  --bin larksd --bin larksctl
 
-compositor/target/release/deniald \
-  --wayland --flutter-bundle /path/to/denial/bundle
+compositor/target/release/larksd \
+  --wayland --flutter-bundle /path/to/larks/bundle
 ```
 
 The `flutter` feature includes `kms`; `xwayland` is enabled by default and adds
 the Smithay XWM integration plus the optional `x11rb` tray and XIM support. A
 binary built with only `kms` cannot load the Flutter bundle. While that session is running,
-`compositor/target/release/denialctl status` inspects its output and Flutter UI
+`compositor/target/release/larksctl status` inspects its output and Flutter UI
 state without depending on the shell.
 
 When built with the `xwayland` feature, the KMS compositor starts a rootless
@@ -91,7 +91,7 @@ Pass `--no-xwayland` to suppress that server for one session. A build with
 `--no-default-features --features flutter` contains neither Smithay's Xwayland
 feature nor the `x11rb` dependency and never publishes `DISPLAY`.
 
-Denial remembers the last normal rectangle and maximized/fullscreen state of
+Larks remembers the last normal rectangle and maximized/fullscreen state of
 each application and restores them before that application's first frame is
 configured. Native Wayland windows use `xdg_toplevel.app_id`; managed X11
 windows use `WM_CLASS`. Records are kept output-relative by connector, so
@@ -102,7 +102,7 @@ eligible for restoration, including new windows opened by single-instance
 applications.
 
 The Desktop Layout settings page can switch window placement between
-`stacking`, `dwindle`, and `scrolling` at runtime. Stacking preserves Denial's
+`stacking`, `dwindle`, and `scrolling` at runtime. Stacking preserves Larks's
 freely overlapping placement. Dwindle follows Hyprland's binary-tree model: a
 new window splits the focused tile, each parent chooses its split direction
 from its current aspect ratio, and removing a window collapses the empty
@@ -125,22 +125,22 @@ another tile to swap their leaves without rebuilding the tree. Switching back
 to stacking restores the windows' pre-tiling rectangles.
 
 Layout algorithms are protocol-independent implementations of `WindowLayout`
-in `src/bin/deniald/window_layout.rs`. To add one, implement that trait and add
+in `src/bin/larksd/window_layout.rs`. To add one, implement that trait and add
 it to `WindowLayoutKind` and `create_window_layout`; the Smithay adapter owns
 window eligibility, output work areas, saved stacking geometry, and protocol
 configures, so a layout implementation only manages IDs and returns logical
 rectangles.
 
 The bounded state file is written atomically at
-`${XDG_STATE_HOME:-$HOME/.local/state}/denial/window-placements.json`. Removing
+`${XDG_STATE_HOME:-$HOME/.local/state}/larks/window-placements.json`. Removing
 that file resets remembered placements.
 
 For the first full-session attempt on the current development workstation,
 keep teardown bounded while exercising the real Flutter/Wayland path:
 
 ```sh
-compositor/target/release/deniald \
-  --output-config dev/denial-outputs.conf \
+compositor/target/release/larksd \
+  --output-config dev/larks-outputs.conf \
   --wayland --flutter-bundle dart_shell/build/linux/x64/release/bundle \
   --commit-seconds 120
 ```
@@ -160,7 +160,7 @@ resizes it, and a two-finger downward swipe begun in the bottom 48 logical pixel
 minimizes it. Three- and four-finger swipes use the shared shortcut bindings;
 a four-finger inward crush closes the target window. Recognition
 is resolved before ordinary touch routing; when a later finger promotes a
-client touch to a window gesture, Denial cancels that client sequence and emits
+client touch to a window gesture, Larks cancels that client sequence and emits
 the same placement, minimize, and close actions used by non-touch controls.
 
 A window pinch requires both contacts to move at least 8 logical pixels, with
@@ -174,10 +174,10 @@ window gestures still use their dedicated routes.
 
 Physical placement is configuration, not connector-order policy. An output
 file contains one `NAME=X,Y[,REFRESH_HZ]` assignment per line. When refresh is
-configured, Denial selects the matching mode at the connector's native
+configured, Larks selects the matching mode at the connector's native
 resolution; otherwise it selects the fastest native mode. Set `primary=NAME`
 to choose the display that owns primary shell surfaces and the render ticker;
-when omitted or temporarily disconnected, Denial uses the enabled output with
+when omitted or temporarily disconnected, Larks uses the enabled output with
 the highest refresh rate. Use
 `transform=NAME,normal|90|180|270|flipped|flipped-90|flipped-180|flipped-270`
 for rotation and reflection; angles follow Wayland's counterclockwise
@@ -187,13 +187,13 @@ layout axis per output; an omitted or `auto` value follows the output transform.
 Use `disabled=NAME` to leave a connected output outside the KMS and
 Wayland topology. Flutter projects transformed outputs directly
 into their native, unrotated scanout buffers; the KMS mode and primary-plane
-rotation remain unchanged, including for 90/270-degree transforms. Denial
+rotation remain unchanged, including for 90/270-degree transforms. Larks
 validates mode and VRR changes with an atomic `TEST_ONLY` commit before
 changing live KMS state. Unlisted outputs use the deterministic left-to-right
 fallback.
 
-When steinerd (Phonewave `services/sensors/steinerd`) offers orientation,
-Denial automatically rotates built-in `DSI-*`, `eDP-*`, and `LVDS-*` panels.
+When steinerd (LarksPhone `services/sensors/steinerd`) offers orientation,
+Larks automatically rotates built-in `DSI-*`, `eDP-*`, and `LVDS-*` panels.
 The configured `transform=` is the panel's fixed mounting transform; sensor
 rotation is transient and is not written back to the output file. Sensor and
 manual transform-only changes keep the Flutter engine, native output buffers,
@@ -204,20 +204,20 @@ final quarter. Projection-only frames do not drive Dart or advance client
 textures.
 
 `disabled=` is a preference rather than a hard rule. When the preferences
-disable every connected output, Denial lights one anyway: a built-in panel
+disable every connected output, Larks lights one anyway: a built-in panel
 whose lid is open first, then any external output. While the lid is closed and
 another enabled output stays lit, built-in panels turn off. Neither decision is
 written to the file. The saved preferences apply again once a preferred output
 returns or the lid opens, and applying Settings in the meantime keeps them
 unless the user turns an output on or off. logind supplies the lid position at
 startup, after a VT switch, and after system sleep; libinput reports it
-otherwise. With no output it can light, Denial keeps the session alive and
+otherwise. With no output it can light, Larks keeps the session alive and
 begins presenting when one appears, including at login.
 
 Command-line position assignments override the file:
 
 ```text
-# ~/.config/denial/outputs.conf
+# ~/.config/larks/outputs.conf
 primary=DP-5
 DP-5=0,0,200
 transform=DP-5,90
@@ -228,19 +228,19 @@ disabled=HDMI-A-1
 ```
 
 ```sh
-compositor/target/release/deniald \
-  --output-config ~/.config/denial/outputs.conf --frames 60
+compositor/target/release/larksd \
+  --output-config ~/.config/larks/outputs.conf --frames 60
 ```
 
 Dynamic-layout and hotplug regression harnesses:
 
 ```sh
-compositor/target/release/deniald \
+compositor/target/release/larksd \
   --frames 120 --reconfigure-at-frame 60 \
   --next-output-position DP-4=0,0 \
   --next-output-position DP-5=0,1440
 
-compositor/target/release/deniald \
+compositor/target/release/larksd \
   --frames 150 --wayland --simulate-hotplug-at-frame 60
 ```
 
@@ -249,7 +249,7 @@ shell, `xdg-foreign-v2` cross-client parent relationships, SHM,
 `wp_viewporter` crop-and-scale support, `linux-dmabuf` v4 feedback
 for the EGL render node, and `zwlr-output-power-management-v1`. It advertises
 `wlr-gamma-control-unstable-v1` for wl-gammarelay-rs, gammastep, wlsunset, and
-other gamma-ramp clients. Denial's per-output software dimmer is composed with
+other gamma-ramp clients. Larks's per-output software dimmer is composed with
 that client ramp at the CRTC, leaving captured buffers at their original
 brightness. It also advertises
 `ext-output-image-capture-source-v1`,
@@ -272,10 +272,10 @@ topology. A Vulkan Wayland client has been validated through DP-5
 removal/reconnection while its four dma-bufs remained imported and the client
 kept presenting.
 
-Denial also owns the desktop application colour-scheme and accent preferences.
+Larks also owns the desktop application colour-scheme and accent preferences.
 Committed settings select the Flutter shell's semantic dark/light theme;
-Flutter resolves custom or wallpaper-derived accent color, and deniald copies
-the complete state as a bounded snapshot to the separate `denial-portal`
+Flutter resolves custom or wallpaper-derived accent color, and larksd copies
+the complete state as a bounded snapshot to the separate `larks-portal`
 process. That helper implements `org.freedesktop.impl.portal.Settings` and
 `org.freedesktop.impl.portal.Access`; it neither parses the settings document
 nor runs D-Bus work on the compositor event loop.

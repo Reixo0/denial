@@ -1,4 +1,4 @@
-//! Linux-only `polling` for Denial: the part of the polling 3.11 API that
+//! Linux-only `polling` for Larks: the part of the polling 3.11 API that
 //! calloop 0.14 uses, on epoll.
 //!
 //! Upstream re-arms a timerfd and a one-shot notifier around every wait,

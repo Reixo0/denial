@@ -1,7 +1,7 @@
 {
   lib,
   buildDartApplication,
-  denialFlutter,
+  larksFlutter,
   gitMinimal,
   coreutils,
   src,
@@ -14,43 +14,43 @@ let
   installationMetadata = builtins.toJSON {
     schema = 1;
     buildKit = "${pluginBuildKit}";
-    denialctl = "${compositor}/bin/denialctl";
+    larksctl = "${compositor}/bin/larksctl";
   };
 in
 assert lib.assertMsg (pubspecLock.source_sha256 == sourceLockHash) ''
-  packages/denial_plugin_manager/pubspec.lock changed without regenerating its Nix lock;
-  run `tools/denial-nix refresh-pub-locks`
+  packages/larks_plugin_manager/pubspec.lock changed without regenerating its Nix lock;
+  run `tools/larks-nix refresh-pub-locks`
 '';
-(buildDartApplication.override { dart = denialFlutter.dart; }) {
-  pname = "denial-plugins";
+(buildDartApplication.override { dart = larksFlutter.dart; }) {
+  pname = "larks-plugins";
   version = "0.0.0";
   inherit src pubspecLock;
-  sourceRoot = "source/packages/denial_plugin_manager";
-  dartEntryPoints."bin/denial-plugins" = "bin/denial_plugins.dart";
+  sourceRoot = "source/packages/larks_plugin_manager";
+  dartEntryPoints."bin/larks-plugins" = "bin/larks_plugins.dart";
   extraWrapProgramArgs = "--prefix PATH : ${
     lib.makeBinPath [
-      denialFlutter.dart
+      larksFlutter.dart
       gitMinimal
       coreutils
     ]
   }";
   preFixup = ''
-    installDenialPluginMetadata() {
+    installLarksPluginMetadata() {
       printf '%s\n' ${lib.escapeShellArg installationMetadata} \
-        > $out/bin/denial-plugins.installation.json
+        > $out/bin/larks-plugins.installation.json
     }
     # The Dart fixup hook wraps every existing bin/* entry. Add metadata after
     # that hook so it stays beside the executable without being treated as one.
-    postFixupHooks+=(installDenialPluginMetadata)
+    postFixupHooks+=(installLarksPluginMetadata)
   '';
   doInstallCheck = true;
   installCheckPhase = ''
-    $out/bin/denial-plugins --help > help.txt
+    $out/bin/larks-plugins --help > help.txt
     grep --fixed-strings 'submit COMMAND' help.txt
-    test -f $out/bin/denial-plugins.installation.json
+    test -f $out/bin/larks-plugins.installation.json
   '';
   meta = {
-    description = "Build-time plugin composition manager for Denial";
+    description = "Build-time plugin composition manager for Larks";
     license = lib.licenses.gpl3Plus;
     platforms = [ "x86_64-linux" ];
   };

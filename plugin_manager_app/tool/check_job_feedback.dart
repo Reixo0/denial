@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:denial_plugin_manager_app/job_feedback.dart';
+import 'package:larks_plugin_manager_app/job_feedback.dart';
 
 void main() {
   void check(String name, bool value) {
@@ -115,7 +115,7 @@ void main() {
   check(
     'Panel conflict explains how to recover',
     failureKind(
-          'requires package:denial_flutter_sdk/panels.dart#ShellPanel; found 2 providers',
+          'requires package:larks_flutter_sdk/panels.dart#ShellPanel; found 2 providers',
         ) ==
         FailureKind.panel,
   );
@@ -145,7 +145,7 @@ void main() {
         null,
   );
   const raw =
-      'Operation failed (1). Snapshotting\nResolving packages\ndenial-plugins: requires package:denial_flutter_sdk/panels.dart#ShellPanel; found 2 providers';
+      'Operation failed (1). Snapshotting\nResolving packages\nlarks-plugins: requires package:larks_flutter_sdk/panels.dart#ShellPanel; found 2 providers';
   check(
     'Legacy details extract only the actual error',
     failureCause(raw).startsWith('requires ') &&

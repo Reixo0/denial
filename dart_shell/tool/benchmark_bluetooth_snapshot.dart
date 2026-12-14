@@ -1,7 +1,7 @@
 // This benchmark exercises the SDK's internal snapshot implementation.
 // ignore_for_file: invalid_use_of_visible_for_testing_member
 
-import 'package:denial_flutter_sdk/src/services/bluetooth_backend.dart'
+import 'package:larks_flutter_sdk/src/services/bluetooth_backend.dart'
     show buildBluetoothSnapshot;
 
 import 'dart:io';

@@ -74,7 +74,7 @@ tests passed, including an ordinary Gaussian-blur renderer regression covering
 successful reuse, immediate refresh, continuously changing generations and stale
 reuse evidence. The user performed visual validation before measurement.
 
-The deployed artifact is `56628c5de8550d1e-42912d6292277854`, running as `deniald`
+The deployed artifact is `56628c5de8550d1e-42912d6292277854`, running as `larksd`
 PID 21063 at capture. The source lock remains unchanged. See the
 [`experiment notes`](../backdrop-refresh-experiment.md) for the implementation
 and deployment controls.

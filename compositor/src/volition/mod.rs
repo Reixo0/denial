@@ -1,6 +1,6 @@
 //! Volition: ordered atomic-KMS presentation lookahead.
 //!
-//! Volition is Denial's in-tree display synchronization library. It owns the
+//! Volition is Larks's in-tree display synchronization library. It owns the
 //! DRM file descriptor, atomic plane requests, and a bounded deadline scheduler
 //! which approaches each compositor-selected physical display edge without
 //! blocking in a DRM ioctl. The compositor remains responsible for deciding *what*
@@ -39,7 +39,7 @@ const LOOKAHEAD_RETRY_INTERVAL: Duration = Duration::from_micros(100);
 const LOOKAHEAD_MAX_WAIT: Duration = Duration::from_millis(100);
 static NEXT_INSTANCE: AtomicU64 = AtomicU64::new(1);
 
-/// Maximum number of generations Denial may retain for one output stream.
+/// Maximum number of generations Larks may retain for one output stream.
 ///
 /// The compositor owns the scanning generation. Volition may own exactly one
 /// successor, either sleeping until its target or submitted to DRM awaiting
@@ -70,7 +70,7 @@ pub struct PlaneProperties {
 /// Reusable atomic state for one output plane.
 ///
 /// DRM copies these fixed arrays during each ioctl. A request can therefore
-/// be retained by Denial and cloned into a Volition lookahead job.
+/// be retained by Larks and cloned into a Volition lookahead job.
 #[derive(Clone, Debug)]
 pub struct PlaneCommit {
     objects: [u32; 1],
@@ -146,7 +146,7 @@ pub struct CommitId {
     pub frame: usize,
 }
 
-/// Result of attempting to enter the lookahead scheduler without blocking Denial.
+/// Result of attempting to enter the lookahead scheduler without blocking Larks.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[must_use]
 pub enum Submission {
@@ -542,7 +542,7 @@ fn lookahead_not_before(
         .max(now)
 }
 
-/// Ordered atomic-KMS presentation engine used by Denial.
+/// Ordered atomic-KMS presentation engine used by Larks.
 pub struct Volition {
     instance: u64,
     scheduler: CommitScheduler,

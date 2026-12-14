@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:denial_plugin_manager_app/setup_status.dart';
+import 'package:larks_plugin_manager_app/setup_status.dart';
 
 void main() {
   void check(String name, bool value) {

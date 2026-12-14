@@ -23,7 +23,7 @@ let
       x86_64-linux = nixLock.dart.hash;
     }
     .${stdenv.hostPlatform.system}
-      or (throw "Denial Flutter does not support ${stdenv.hostPlatform.system}");
+      or (throw "Larks Flutter does not support ${stdenv.hostPlatform.system}");
 
   dart = pkgs.dart-bin.overrideAttrs (_: {
     version = dartVersion;
@@ -37,7 +37,7 @@ let
   # (packaging/arch/runner/install-host), so an engine commit recompiles only
   # what it changed. Without it the wrapper compiles directly; the output is
   # the same either way.
-  ccacheDir = "/var/cache/denial-nix-ccache";
+  ccacheDir = "/var/cache/larks-nix-ccache";
   # GN calls this before every clang compile. Ninja runs below the output
   # path, which changes with every engine commit; debug info records "."
   # instead, so objects do not depend on it and the linked build-ids match
@@ -97,7 +97,7 @@ let
       package.overrideAttrs (oldAttrs: {
         # Retain the actual configuration for the raw artifact's manifest.
         preInstall = (oldAttrs.preInstall or "") + ''
-          cp $out/out/host_release/args.gn $out/denial-args.gn
+          cp $out/out/host_release/args.gn $out/larks-args.gn
         '';
         nativeBuildInputs = (oldAttrs.nativeBuildInputs or [ ]) ++ [ engineCcache ];
         preBuild = (oldAttrs.preBuild or "") + engineCcacheSetup;
@@ -153,7 +153,7 @@ assert lib.assertMsg (
     && nixLock.depot_tools.revision == sourceLock.depot_tools.revision
     && nixLock.engine.revision == engineVersion
   )
-) "Engine source locks differ; run tools/denial-nix refresh-engine-lock";
+) "Engine source locks differ; run tools/larks-nix refresh-engine-lock";
 rawEngine.overrideAttrs (oldAttrs: {
   runtimeModes = [ "release" ];
   altRuntimeMode = "release";

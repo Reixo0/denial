@@ -29,7 +29,7 @@ let
       x86_64-linux = nixLock.dart.hash;
     }
     .${stdenv.hostPlatform.system}
-      or (throw "Denial Flutter does not support ${stdenv.hostPlatform.system}");
+      or (throw "Larks Flutter does not support ${stdenv.hostPlatform.system}");
 
   bootstrapDart = pkgs.dart-bin.overrideAttrs (_: {
     version = dartVersion;
@@ -40,7 +40,7 @@ let
   });
 
   fetchedFlutter = fetchFromGitHub {
-    owner = "denialwm";
+    owner = "larks";
     repo = "flutter";
     rev = flutterRevision;
     hash = nixLock.flutter.hash;
@@ -53,7 +53,7 @@ let
 
   # Flutter expects these cache markers even when the engine is supplied by
   # Nix. Keep the fetched source immutable and add only the generated markers.
-  flutterSource = runCommand "denial-flutter-${flutterVersion}-source" { } ''
+  flutterSource = runCommand "larks-flutter-${flutterVersion}-source" { } ''
     cp --recursive ${fetchedFlutter} $out
     chmod --recursive u+w $out/bin
     mkdir --parents $out/bin/cache
@@ -65,7 +65,7 @@ let
     actual_pubspec_hash="$(sha256sum $out/packages/flutter_tools/pubspec.yaml | cut -d ' ' -f 1)"
     test "$actual_pubspec_hash" = '${pubspecLock.source_pubspec_sha256}' || {
       echo 'Flutter tools pubspec.yaml changed without regenerating nix/flutter-pubspec-lock.json' >&2
-      echo 'run `tools/denial-nix refresh-pub-locks`' >&2
+      echo 'run `tools/larks-nix refresh-pub-locks`' >&2
       exit 1
     }
   '';
@@ -121,7 +121,7 @@ let
   # just the same Dart version. Keep the source-built SDK with its engine.
   dart = releaseEngine.dart or bootstrapDart;
   # Application compilation only needs the locked Flutter GPU declarations.
-  applicationEngineSource = runCommand "denial-engine-source-projection" { } ''
+  applicationEngineSource = runCommand "larks-engine-source-projection" { } ''
     mkdir -p $out/src
     ln -s ${fetchedFlutter}/engine/src/flutter $out/src/flutter
   '';
@@ -199,7 +199,7 @@ let
           # plugin compilation checks it against SOURCE_LOCK.json.
           postBuild = (oldAttrs.postBuild or "") + ''
             jq --arg revision '${flutterRevision}' \
-              '.frameworkRevision = $revision | .repositoryUrl = "https://github.com/denialwm/flutter.git"' \
+              '.frameworkRevision = $revision | .repositoryUrl = "https://github.com/Reixo0/larks-flutter.git"' \
               bin/cache/flutter.version.json > bin/cache/flutter.version.json.new
             mv bin/cache/flutter.version.json.new bin/cache/flutter.version.json
           '';
@@ -219,7 +219,7 @@ let
           };
         });
 
-    # Denial builds Linux applications only, with the locked release engine.
+    # Larks builds Linux applications only, with the locked release engine.
     # buildFlutterApplication normally re-enables universal and target artifact
     # downloads through `override`; keep this wrapper on our supplied engine instead.
     wrapped = wrappedBase // {
@@ -253,7 +253,7 @@ else
   ) "unsupported nix/flutter-engine-lock.json schema";
   assert lib.assertMsg (nixLock.source_lock_sha256 == sourceLockHash) ''
     prebuilt/flutter-engine/SOURCE_LOCK.json changed without refreshing nix/flutter-engine-lock.json;
-    run `tools/denial-nix refresh-engine-lock`
+    run `tools/larks-nix refresh-engine-lock`
   '';
   assert lib.assertMsg (
     nixLock.flutter.revision == flutterRevision
@@ -269,6 +269,6 @@ else
   ) "Flutter engine revisions differ between the engine locks";
   assert lib.assertMsg (pubspecLock.flutter_revision == flutterRevision) ''
     Flutter changed without regenerating nix/flutter-pubspec-lock.json;
-    run `tools/denial-nix refresh-pub-locks`
+    run `tools/larks-nix refresh-pub-locks`
   '';
   packages.wrapped

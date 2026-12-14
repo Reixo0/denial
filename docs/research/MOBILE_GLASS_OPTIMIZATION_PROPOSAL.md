@@ -98,5 +98,5 @@ Flutter's upstream documentation explains
 [shared backdrop inputs and overlap constraints](https://api.flutter.dev/flutter/widgets/BackdropFilter-class.html)
 and the cost of
 [offscreen layers and clipping](https://docs.flutter.dev/perf/best-practices).
-The implementation decisions above also depend on the installed Denial fork,
+The implementation decisions above also depend on the installed Larks fork,
 not just those upstream defaults.

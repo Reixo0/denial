@@ -1,8 +1,8 @@
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:denial_flutter_sdk/shell_theme.dart';
-import 'package:denial_flutter_sdk/tokens.dart';
+import 'package:larks_flutter_sdk/shell_theme.dart';
+import 'package:larks_flutter_sdk/tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -39,8 +39,8 @@ class _PromptCanvasState extends State<PromptCanvas> {
   /// frosts windows. The card then fills the surface, which follows the
   /// card's height.
   static final _phone =
-      Platform.environment['DENIAL_SHELL_PROFILE'] == 'mobile';
-  static const _overlay = MethodChannel('denial/overlay', JSONMethodCodec());
+      Platform.environment['LARKS_SHELL_PROFILE'] == 'mobile';
+  static const _overlay = MethodChannel('larks/overlay', JSONMethodCodec());
   final _cardKey = GlobalKey();
   Size? _fitted;
 

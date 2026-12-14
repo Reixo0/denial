@@ -1,16 +1,16 @@
-import 'package:denial_flutter_sdk/src/state/desktop_notification_reducer.dart'
+import 'package:larks_flutter_sdk/src/state/desktop_notification_reducer.dart'
     show DesktopNotificationReducer;
 
-import 'package:denial_flutter_sdk/models.dart';
-import 'package:denial_flutter_sdk/state.dart';
+import 'package:larks_flutter_sdk/models.dart';
+import 'package:larks_flutter_sdk/state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/notification_event_fixtures.dart';
 
 void main() {
-  // History must hold exactly what deniald still holds: a card for a closed
+  // History must hold exactly what larksd still holds: a card for a closed
   // notification would offer actions nobody can answer.
-  test('history follows the notifications deniald holds', () {
+  test('history follows the notifications larksd holds', () {
     final reducer = DesktopNotificationReducer();
     var state = const DesktopNotificationsState();
     DesktopNotificationsState apply(DesktopNotificationEvent event) =>

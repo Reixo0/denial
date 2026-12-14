@@ -1,6 +1,6 @@
 # Hardware wake gestures
 
-A touch controller's double tap reaches Denial as KEY_WAKEUP (143) through
+A touch controller's double tap reaches Larks as KEY_WAKEUP (143) through
 libinput, from any input device. It needs no configuration: a kernel driver
 that reports its wake gesture as KEY_WAKEUP is enough.
 

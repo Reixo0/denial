@@ -26,11 +26,11 @@ artifact `119e18cfe94de7c0-aa3ef2af98a1592f`. SHA-256 identities:
 ```text
 engine  ba1c03f88b1a0c8c6a67010f953422690a7ae09b2e6bbfe5b35a8ba0aa6a2668
 AOT     bd82201287119a1fc82b1b42f615b801392922af36ba33444ff392c9e0ebc95e
-deniald 83043dc22f4788d07d8c34a47870d2e01db0cbc3a03abdfa0bc5e3426d4b871f
+larksd 83043dc22f4788d07d8c34a47870d2e01db0cbc3a03abdfa0bc5e3426d4b871f
 ```
 
 A separate profiled run is retained locally at
-`~/.cache/denial/benchmarks/cursor-baseline-20260904/`, including matching
+`~/.cache/larks/benchmarks/cursor-baseline-20260904/`, including matching
 unstripped engine symbols and `cpu.data`. It is excluded from this baseline.
 Self samples were concentrated in the raster thread's graphics driver,
 engine command encoding, and libc. The available report does not establish

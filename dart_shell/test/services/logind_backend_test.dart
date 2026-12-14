@@ -1,9 +1,9 @@
-import 'package:denial_flutter_sdk/service_backends.dart' show LogindService;
+import 'package:larks_flutter_sdk/service_backends.dart' show LogindService;
 
 import 'dart:async';
 
 import 'package:dbus/dbus.dart';
-import 'package:denial_flutter_sdk/system_services.dart';
+import 'package:larks_flutter_sdk/system_services.dart';
 import 'package:test/test.dart';
 
 void main() {

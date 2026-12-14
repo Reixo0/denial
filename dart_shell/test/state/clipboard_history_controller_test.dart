@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:denial_flutter_sdk/models.dart';
-import 'package:denial_flutter_sdk/system_services.dart';
-import 'package:denial_flutter_sdk/state.dart';
+import 'package:larks_flutter_sdk/models.dart';
+import 'package:larks_flutter_sdk/system_services.dart';
+import 'package:larks_flutter_sdk/state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

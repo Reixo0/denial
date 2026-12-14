@@ -2,8 +2,8 @@
   lib,
   stdenvNoCC,
   makeWrapper,
-  denialFlutter,
-  denial,
+  larksFlutter,
+  larks,
   pluginManagerApp,
   pluginManagerBackend,
   pluginBuildKit,
@@ -12,51 +12,51 @@
 }:
 
 stdenvNoCC.mkDerivation {
-  pname = "denial-plugin-manager";
+  pname = "larks-plugin-manager";
   inherit version;
   dontUnpack = true;
   nativeBuildInputs = [ makeWrapper ];
 
   installPhase = ''
     runHook preInstall
-    install -d $out/bin $out/lib/denial
-    makeWrapper ${pluginManagerApp}/bin/denial-plugin-manager \
-      $out/bin/denial-plugin-manager \
-      --prefix PATH : ${lib.makeBinPath [ denialFlutter.dart denial ]}
-    ln -s ${pluginManagerBackend}/bin/denial-plugins $out/bin/denial-plugins
-    ln -s ${pluginManagerBackend}/bin/denial-plugins.installation.json \
-      $out/bin/denial-plugins.installation.json
-    ln -s ${pluginBuildKit} $out/lib/denial/plugin-build-kit
+    install -d $out/bin $out/lib/larks
+    makeWrapper ${pluginManagerApp}/bin/larks-plugin-manager \
+      $out/bin/larks-plugin-manager \
+      --prefix PATH : ${lib.makeBinPath [ larksFlutter.dart larks ]}
+    ln -s ${pluginManagerBackend}/bin/larks-plugins $out/bin/larks-plugins
+    ln -s ${pluginManagerBackend}/bin/larks-plugins.installation.json \
+      $out/bin/larks-plugins.installation.json
+    ln -s ${pluginBuildKit} $out/lib/larks/plugin-build-kit
 
-    install -Dm644 ${packageSrc}/packaging/dev.denial.PluginManager.desktop \
-      $out/share/applications/dev.denial.PluginManager.desktop
-    substituteInPlace $out/share/applications/dev.denial.PluginManager.desktop \
-      --replace-fail '/usr/bin/denial-plugin-manager' \
-      "$out/bin/denial-plugin-manager"
+    install -Dm644 ${packageSrc}/packaging/dev.larks.PluginManager.desktop \
+      $out/share/applications/dev.larks.PluginManager.desktop
+    substituteInPlace $out/share/applications/dev.larks.PluginManager.desktop \
+      --replace-fail '/usr/bin/larks-plugin-manager' \
+      "$out/bin/larks-plugin-manager"
     install -Dm644 ${packageSrc}/docs/PLUGIN_DEVELOPMENT.md \
-      $out/share/doc/denial-plugin-manager/PLUGIN_DEVELOPMENT.md
+      $out/share/doc/larks-plugin-manager/PLUGIN_DEVELOPMENT.md
     install -Dm644 ${packageSrc}/LICENSE \
-      $out/share/licenses/denial-plugin-manager/LICENSE
+      $out/share/licenses/larks-plugin-manager/LICENSE
     runHook postInstall
   '';
 
   doInstallCheck = true;
   installCheckPhase = ''
-    test -x $out/bin/denial-plugin-manager
-    test -x $out/bin/denial-plugins
-    test -f $out/lib/denial/plugin-build-kit/kit.json
-    test ! -e $out/lib/denial/plugin-build-kit/flutter/bin/cache/dart-sdk
+    test -x $out/bin/larks-plugin-manager
+    test -x $out/bin/larks-plugins
+    test -f $out/lib/larks/plugin-build-kit/kit.json
+    test ! -e $out/lib/larks/plugin-build-kit/flutter/bin/cache/dart-sdk
     grep --fixed-strings '"dartVersion"' \
-      $out/lib/denial/plugin-build-kit/kit.json
+      $out/lib/larks/plugin-build-kit/kit.json
     grep --fixed-strings '"dartConstraint"' \
-      $out/lib/denial/plugin-build-kit/kit.json
+      $out/lib/larks/plugin-build-kit/kit.json
   '';
 
   meta = {
-    description = "Plugin development and composition tools for Denial";
-    homepage = "https://github.com/denialwm/denial";
+    description = "Plugin development and composition tools for Larks";
+    homepage = "https://github.com/Reixo0/larks";
     license = lib.licenses.gpl3Plus;
-    mainProgram = "denial-plugin-manager";
+    mainProgram = "larks-plugin-manager";
     platforms = [ "x86_64-linux" ];
   };
 }

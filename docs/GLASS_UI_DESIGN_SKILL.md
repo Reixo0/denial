@@ -1,9 +1,9 @@
 ---
-name: denial-glass-ui
-description: Refactor Denial Flutter apps to the accepted Plugins design: floating neutral glass navigation and commands, a scrolling opaque content sheet, inherited corner geometry, and content-only transitions.
+name: larks-glass-ui
+description: Refactor Larks Flutter apps to the accepted Plugins design: floating neutral glass navigation and commands, a scrolling opaque content sheet, inherited corner geometry, and content-only transitions.
 ---
 
-# Denial application design contract
+# Larks application design contract
 
 ## Authority and use
 
@@ -13,21 +13,21 @@ was supplied in the conversation; it is not a packaged asset or a required local
 file for future agents. The rules below describe the implementation that produced
 it. They supersede this document's earlier speculative glass guidance.
 
-Use this contract for the next Denial app refactor. Preserve the target app's
+Use this contract for the next Larks app refactor. Preserve the target app's
 behavior, navigation, keyboard access and settings integration. Reuse the SDK;
 do not copy Plugins widgets wholesale or invent another material system.
 
 Read [APPLICATION_MATERIALS.md](APPLICATION_MATERIALS.md) for the SDK contract.
 Implementation references, relative to the repository root:
 
-- `packages/denial_flutter_sdk/lib/materials.dart`: public application API.
-- `packages/denial_flutter_sdk/lib/src/theme/application_theme.dart`: palette.
-- `packages/denial_flutter_sdk/lib/src/theme/application_material_policy.dart`:
+- `packages/larks_flutter_sdk/lib/materials.dart`: public application API.
+- `packages/larks_flutter_sdk/lib/src/theme/application_theme.dart`: palette.
+- `packages/larks_flutter_sdk/lib/src/theme/application_material_policy.dart`:
   opacity and filter policy.
-- `packages/denial_flutter_sdk/lib/src/widgets/application_material.dart`:
+- `packages/larks_flutter_sdk/lib/src/widgets/application_material.dart`:
   materials, frame, scrolling sheet and footer.
-- `packages/denial_flutter_sdk/lib/src/widgets/surface_geometry.dart`: radii.
-- `packages/denial_flutter_sdk/lib/src/widgets/content_switcher.dart`: transitions.
+- `packages/larks_flutter_sdk/lib/src/widgets/surface_geometry.dart`: radii.
+- `packages/larks_flutter_sdk/lib/src/widgets/content_switcher.dart`: transitions.
 - `plugin_manager_app/lib/{main,manager,navigation,presentation,panels}.dart`:
   the reference consumer, including live appearance updates.
 
@@ -39,7 +39,7 @@ application launches, screenshots, session control or unrelated feature changes.
 
 The user reaffirmed the Plugins composition after the three independent opacity
 controls were added, and requested the same layout for Settings. Both apps use
-`DenialApplicationFrame` and `DenialContentPane` in their default sheet mode.
+`LarksApplicationFrame` and `LarksContentPane` in their default sheet mode.
 Settings titles and descriptions belong on the opaque sheet; commands use small
 floating glass groups. Keep Appearance's grouped cards, collapsible controls and
 separate shell/window/app-panel opacity settings within that composition. Do not
@@ -48,7 +48,7 @@ width glass header for these apps.
 
 Settings → You is a deliberate exception to placing every card below the sheet
 edge: its single opaque profile card crosses the glass/content boundary using
-`DenialContentPane(leadingOverlap: 80)`, capped by the compact reveal gap. The
+`LarksContentPane(leadingOverlap: 80)`, capped by the compact reveal gap. The
 card and boundary scroll together. Other Settings tabs retain the default layout.
 
 ### Wallpaper presentation
@@ -65,8 +65,8 @@ text scales; it remains on the opaque content material.
 
 ### Welcome wizard refinement (2026-09-28)
 
-Welcome uses `DenialApplicationFrame(horizontalNavigation: true)` with inset
-floating glass progress across the upper region and `DenialContentPane` for its
+Welcome uses `LarksApplicationFrame(horizontalNavigation: true)` with inset
+floating glass progress across the upper region and `LarksContentPane` for its
 scrolling opaque sheet. Its Exit/Previous and Next/Finish controls are ordinary filled
 buttons at the bottom corners, without glass wrappers. The step indicator uses
 numbered circles with labels underneath, as in the original Welcome design. They overlay the
@@ -90,7 +90,7 @@ changing Theme alone does not establish DefaultTextStyle.
 
 Build these layers in this order:
 
-1. A barely opaque backing reveals Denial's desktop through the upper area.
+1. A barely opaque backing reveals Larks's desktop through the upper area.
 2. An opaque warm charcoal content sheet begins below that area and spans the
    entire client width, continuing underneath the sidebar.
 3. An inset glass navigation card spans the upper backdrop and lower content.
@@ -106,23 +106,23 @@ layout with unrelated left and right background surfaces.
 
 The upper area reveals the real desktop through client alpha. Do not insert a
 stock hero photograph, copy the wallpaper, render another client into the app,
-or add decorative gradients to demonstrate blur. Denial supplies the backdrop.
+or add decorative gradients to demonstrate blur. Larks supplies the backdrop.
 
 The sidebar is a freestanding rounded card, close to the window edges. It must
 not become a flat full-height strip attached to the window border. Top actions
 must not become an attached full-width toolbar sheet. Page headings belong to
 content; they are not another row of unbacked text over the desktop.
 
-This is Denial's design. Keep the material hierarchy and care of the reference;
+This is Larks's design. Keep the material hierarchy and care of the reference;
 do not add imitation macOS traffic lights, branding or unrelated imagery.
 
 ## Material assignment
 
-Import `package:denial_flutter_sdk/materials.dart` and choose by purpose.
+Import `package:larks_flutter_sdk/materials.dart` and choose by purpose.
 
 | Surface | SDK role | Backing |
 | --- | --- | --- |
-| Main content sheet | `content` / `DenialContentPane` | Opaque canvas |
+| Main content sheet | `content` / `LarksContentPane` | Opaque canvas |
 | Content cards, forms and informational groups | `card` | Opaque raised surface |
 | Navigation card | `sidebar`, `floating: true` | Neutral glass tint |
 | Search, action groups, bottom notice | `toolbar`, `floating: true` | Neutral glass tint |
@@ -145,7 +145,7 @@ readability. Reserve accent color for actions, selection and status.
 
 ## Glass, alpha and shadows
 
-Use Denial's shared material/filter implementation, not an app-local blur recipe.
+Use Larks's shared material/filter implementation, not an app-local blur recipe.
 Client-side filters sample available application pixels. They cannot sample the
 desktop behind another Wayland surface. The compositor supplies the desktop glass
 where the submitted client pixels are translucent. Over opaque content, the
@@ -160,7 +160,7 @@ The revealed background follows the window-opacity setting, with minimum alpha
 **3/255** (approximately **1.2% opacity**). Its RGB follows the neutral glass tint.
 This backing covers the full client area underneath other surfaces.
 
-Denial skips glass for fully transparent client pixels. With a zero pixel-alpha
+Larks skips glass for fully transparent client pixels. With a zero pixel-alpha
 cutoff, even faint shadow pixels receive glass. A zero-alpha background therefore
 made soft shadows produce isolated frosted patches surrounded by clear areas.
 The accepted fix is to keep the shadows and retain at least 3/255 uniform backing.
@@ -173,7 +173,7 @@ The faint backing is coverage for the existing window composition, not another
 full-window client-side blur panel. Do not wrap the whole app in an extra blur,
 or stack independent glass surfaces inside the same functional group.
 
-`DenialMaterial` uses `ShellBackdropBlur(separateChild: true)` so foreground text
+`LarksMaterial` uses `ShellBackdropBlur(separateChild: true)` so foreground text
 and controls paint after the filter. Settings and Plugins retain their established
 application optical profile and reveal geometry; Welcome refinements must not
 change them. Welcome's progress surface opts into `preserveGlassEffects: true`
@@ -194,7 +194,7 @@ These values belong in the SDK, not scattered through application widgets.
 
 ## Palette and appearance
 
-Use `DenialApplicationTheme.fromShell`, `context.applicationTheme` and
+Use `LarksApplicationTheme.fromShell`, `context.applicationTheme` and
 `context.applicationColors`. Do not hardcode these colors in app widgets.
 
 | Token | Dark | Light |
@@ -221,7 +221,7 @@ exist but are not evidence of user acceptance across every background.
 
 In glass mode, **`glass.windowOpacity` controls the application window background**.
 **`glass.appPanelOpacity` controls compatible application sidebars and toolbars**.
-**`glass.opacity` controls only Denial shell surfaces**, including the launcher,
+**`glass.opacity` controls only Larks shell surfaces**, including the launcher,
 Dashboard, taskbar and top cards. Sliders display **opacity** directly, increasing
 from clear to opaque. Keep all three mappings independent; do not use shell or
 window opacity to adjust app-panel tint. Preserve migration from shared opacity
@@ -239,7 +239,7 @@ Do not use legacy shell `panelColor` for application content: it substitutes
 black/white in glass mode. Existing shell panels and unmigrated apps retain their
 own behavior until deliberately migrated.
 
-## Geometry: derive nested corners from Denial
+## Geometry: derive nested corners from Larks
 
 Use the accepted rule:
 
@@ -249,12 +249,12 @@ R_min   = 4 logical pixels by default
 ```
 
 `R_container` is the already-resolved containing-surface radius. At the app
-boundary it defaults to `ShellTheme.windowRadius`, the shared Denial token with
+boundary it defaults to `ShellTheme.windowRadius`, the shared Larks token with
 the user's roundness scale already applied. `d` is the actual layout inset.
 Do not scale the subtraction result, inset or minimum a second time.
 
-Use `DenialSurfaceGeometry.radiusOf`, `nestedRadius` and `borderRadiusOf`.
-`DenialMaterial(inset: ...)` derives its geometry and publishes the result to
+Use `LarksSurfaceGeometry.radiusOf`, `nestedRadius` and `borderRadiusOf`.
+`LarksMaterial(inset: ...)` derives its geometry and publishes the result to
 children. A containing card's padding must propagate the inset geometry before
 building nested surfaces. Use a descendant `Builder` when a control needs the
 material's inherited radius. Never subtract the same inset twice.
@@ -265,7 +265,7 @@ surfaces square with the user's settings. The main sheet itself remains square;
 the minimum applies to nested surfaces. Do not independently assign large
 component radii or size-based squircle radii to these nested surfaces.
 
-At the approved settings, Denial's window radius is 14 pixels:
+At the approved settings, Larks's window radius is 14 pixels:
 
 | Surface | Derivation | Radius |
 | --- | --- | --- |
@@ -274,7 +274,7 @@ At the approved settings, Denial's window radius is 14 pixels:
 | Navigation selection, inset 12 from sidebar | `max(4, 6 - 12)` | 4 |
 | Card inside square content sheet | `max(4, 0 - d)` | 4 |
 
-These are examples, not fixed app radii. Changing Denial's roundness must update
+These are examples, not fixed app radii. Changing Larks's roundness must update
 the inherited geometry. The SDK exposes `minimumRadius` for explicit variations;
 do not silently vary it in individual widgets during a refactor.
 
@@ -287,7 +287,7 @@ screen-size-independent constraint on every application.
 | Element | Reference layout |
 | --- | --- |
 | Sidebar width | 216 |
-| Sidebar top, bottom and outer side inset | **8**, via `DenialApplicationFrame.defaultInset` |
+| Sidebar top, bottom and outer side inset | **8**, via `LarksApplicationFrame.defaultInset` |
 | Top command-area padding | **8 on all sides**, using that same constant |
 | Initial content-sheet top | 36% of client height, clamped to 160–280; Welcome uses 42%, clamped to 180–320 |
 | Actual scroll reveal gap | Initial sheet top minus measured toolbar height, minimum 56 |
@@ -316,7 +316,7 @@ reveal gap, preserving layout under text scaling and wrapping.
 
 ## Scrolling, transitions and bottom notices
 
-**Scroll the entire sheet.** One `DenialContentPane` viewport owns the leading
+**Scroll the entire sheet.** One `LarksContentPane` viewport owns the leading
 reveal gap and a `DecoratedSliver` around content. Its background and content move
 together. Do not put an opaque, stationary card around a separately scrolling
 list. The trailing fill gives the sheet at least one viewport of height excluding
@@ -326,7 +326,7 @@ Keep the sidebar and top groups fixed. Keep the sheet opaque while scrolling.
 **There is no top-edge fade, gradient mask or whole-card opacity animation.**
 The previous scroll-edge fade was explicitly removed.
 
-For tab changes use `DenialContentSwitcher(contentKey:, child:)`. It fades the
+For tab changes use `LarksContentSwitcher(contentKey:, child:)`. It fades the
 outgoing contents and then the incoming contents; the decorated sheet remains
 opaque throughout. The default is 160 ms total (80 out, 80 in), with no initial
 page fade. `SliverFadeTransition` applies to content slivers, not their backing.
@@ -374,11 +374,11 @@ of a visual migration.
 1. Read the target app and the SDK references above. Identify its real content,
    navigation, commands, errors and long-running operations.
 2. Adopt the shared application theme and preserve live appearance settings.
-3. Compose `DenialApplicationFrame` with navigation, grouped toolbar, content and
+3. Compose `LarksApplicationFrame` with navigation, grouped toolbar, content and
    footer. Preserve native alpha for the revealed upper area.
-4. Move pages to `DenialContentPane(sliversBuilder:)`; the builder receives the
+4. Move pages to `LarksContentPane(sliversBuilder:)`; the builder receives the
    readable width excluding navigation. Use lazy slivers for long collections.
-5. Use `DenialContentSwitcher` for page transitions. Keep all persistent material
+5. Use `LarksContentSwitcher` for page transitions. Keep all persistent material
    backings outside content opacity animations.
 6. Derive nested radii with the minimum-radius rule and real insets. Reuse shared
    edge spacing, palette, opacity and shadow tokens instead of local copies.

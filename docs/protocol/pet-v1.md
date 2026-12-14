@@ -1,6 +1,6 @@
-# Denial pet protocol v1
+# Larks pet protocol v1
 
-`denial-pet-v1` (`compositor/protocol/denial-pet-v1.xml`) lets a layer
+`larks-pet-v1` (`compositor/protocol/larks-pet-v1.xml`) lets a layer
 surface become a desktop pet. The user can drop a pet on a window's edge or
 corner, and the window then carries it: the pet moves, hides and shows with
 the window until the window lets it go.
@@ -46,11 +46,11 @@ whose it is. It learns only this:
 | The pet's client | Says which point holds on (`set_anchor`), what may hold it (`set_holds`) and how it stacks (`set_stacking`); starts drags from presses on itself |
 | The compositor | Checks the press and runs the drag. Keeps the pet's protocol state. Checks every decision the shell makes. Tells the pet only what the table above allows. Releases pets whose window closes, maximizes or goes fullscreen |
 | The shell | While the user drags a pet, decides which window would hold it, from what the user sees. Draws a held pet with its window. Reports how fast a held pet moves on screen |
-| A pet plugin | Provides the shell's rule for holds, the `ShellPetHolds` contract, and what a held pet casts on its window, `ShellPetShadows`. The first-party `denial_pets` plugin snaps to edges and corners within 12 px and casts a contact shadow |
+| A pet plugin | Provides the shell's rule for holds, the `ShellPetHolds` contract, and what a held pet casts on its window, `ShellPetShadows`. The first-party `larks_pets` plugin snaps to edges and corners within 12 px and casts a contact shadow |
 
 ## Shell wire
 
-The compositor publishes each pet layer in `Window` (`protocol/denial.fbs`):
+The compositor publishes each pet layer in `Window` (`protocol/larks.fbs`):
 - `pet`, `pet_holds`, `pet_anchor_x/y`, `pet_below` and `pet_dragged`;
 - `held_by_window_id`, `held_hold` and `held_share` for the window holding
   it. While the pet is dragged, these name the hold it takes if let go now.
@@ -66,8 +66,8 @@ The shell answers with `PetRequest`:
   px/s, every animation of its window included. The compositor forwards it
   to a held pet and ignores it for any other.
 
-In the SDK, these are `DenialBridge.holdPet` and `DenialBridge.carryPet`. A
-pet's state is `DenialWindow.pet` (`package:denial_flutter_sdk/pets.dart`).
+In the SDK, these are `LarksBridge.holdPet` and `LarksBridge.carryPet`. A
+pet's state is `LarksWindow.pet` (`package:larks_flutter_sdk/pets.dart`).
 
 ## In the reference desktop
 

@@ -32,11 +32,11 @@ Build commands are in the README.
 - Generated SHA-256:
   `0dba149885e1e76521c7023020c684a9d670d8f84d496efb66656587a3631aba`
 - License: the supplement is
-  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), so Denial
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), so Larks
   distributes `it.words.gz` under CC BY-SA 4.0. The full text is in
   [`LICENSES/CC-BY-SA-4.0.txt`](../../../LICENSES/CC-BY-SA-4.0.txt).
 
-### Denial modifications to the supplement
+### Larks modifications to the supplement
 
 Words LatinIME lacks were added with frequencies fitted to LatinIME's scale,
 less a fixed penalty. Words with apostrophes, letters Italian does not use,
@@ -65,8 +65,8 @@ accented words were left out.
 
 ## es.dkl
 
-The Spanish keyboard language pack, installed with Denial as
-`/usr/share/denial/keyboard/languages/es.dkl`. Built by
+The Spanish keyboard language pack, installed with Larks as
+`/usr/share/larks/keyboard/languages/es.dkl`. Built by
 `tools/build-language-pack packs/es.spec` on 2026-12-12; its own
 `[credits]` section repeats this.
 

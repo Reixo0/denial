@@ -48,10 +48,10 @@ def snapshot(pid):
         try: tids=sorted(int(t.name) for t in Path(f'/proc/{p}/task').iterdir())
         except OSError:continue
         s['threads']=[row for t in tids if (row:=task(p,t)) is not None]
-        s['relation']='denial' if p==pid else 'descendant' if p in selected else 'session_or_cgroup_peer'
-    return dict(time_utc=datetime.datetime.now(datetime.timezone.utc).isoformat(),denial_pid=pid,descendants=sorted(selected-{pid}),peers=sorted(peers),processes=[allp[p] for p in sorted(selected|peers) if p in allp],process_index=[{k:s[k] for k in ['pid','ppid','pgrp','session','starttime','comm','exe','cgroup','num_threads']} for s in allp.values() if s['exe']])
-pid=int(subprocess.check_output(['systemctl','show','denial-moto70.service','-p','MainPID','--value']))
-assert pid>0 and Path(f'/proc/{pid}/comm').read_text().strip()=='deniald'
+        s['relation']='larks' if p==pid else 'descendant' if p in selected else 'session_or_cgroup_peer'
+    return dict(time_utc=datetime.datetime.now(datetime.timezone.utc).isoformat(),larks_pid=pid,descendants=sorted(selected-{pid}),peers=sorted(peers),processes=[allp[p] for p in sorted(selected|peers) if p in allp],process_index=[{k:s[k] for k in ['pid','ppid','pgrp','session','starttime','comm','exe','cgroup','num_threads']} for s in allp.values() if s['exe']])
+pid=int(subprocess.check_output(['systemctl','show','larks-moto70.service','-p','MainPID','--value']))
+assert pid>0 and Path(f'/proc/{pid}/comm').read_text().strip()=='larksd'
 boot=read('/proc/sys/kernel/random/boot_id')
 first=snapshot(pid)
 time.sleep(3)
@@ -59,4 +59,4 @@ second=snapshot(pid)
 assert read('/proc/sys/kernel/random/boot_id')==boot
 assert first['processes'][[p['pid'] for p in first['processes']].index(pid)]['starttime']==second['processes'][[p['pid'] for p in second['processes']].index(pid)]['starttime']
 cpus={p.name:{'capacity':read(p/'cpu_capacity'),'online':read(p/'online'),'cluster_id':read(p/'topology/cluster_id'),'core_id':read(p/'topology/core_id')} for p in Path('/sys/devices/system/cpu').glob('cpu[0-9]*')}
-print(json.dumps(dict(boot_id=boot,kernel=platform.release(),collector_version=1,denial_sha256=hashlib.file_digest(open(f'/proc/{pid}/exe','rb'),'sha256').hexdigest(),cpus=cpus,snapshots=[first,second]),indent=2))
+print(json.dumps(dict(boot_id=boot,kernel=platform.release(),collector_version=1,larks_sha256=hashlib.file_digest(open(f'/proc/{pid}/exe','rb'),'sha256').hexdigest(),cpus=cpus,snapshots=[first,second]),indent=2))

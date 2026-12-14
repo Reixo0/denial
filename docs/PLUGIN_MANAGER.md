@@ -1,4 +1,4 @@
-# Denial Plugin Manager: agent implementation contract
+# Larks Plugin Manager: agent implementation contract
 
 Status: accepted product/distribution direction; implementation and integration validation underway.
 Decision date: 2026-09-27.
@@ -22,9 +22,9 @@ repository locations, or a finalized storage/IPC schema.
 - Plugin authors MUST NOT need a pub.dev account or publication step.
 - Plugins remain ordinary Dart packages with `pubspec.yaml` and annotated Dart
   contribution libraries. Git distribution does not eliminate package structure.
-- Supply Denial's public SDK packages in the installed release compiler kit so
-  authors can reference them without cloning Denial or requiring pub.dev hosting.
-- Show built-in plugins and entries from a Denial-owned catalog repository.
+- Supply Larks's public SDK packages in the installed release compiler kit so
+  authors can reference them without cloning Larks or requiring pub.dev hosting.
+- Show built-in plugins and entries from a Larks-owned catalog repository.
 - Support direct Git installation independently of catalog inclusion.
 - A repository may contain multiple independently selectable plugin packages.
 - Pub remains the dependency authority. Activation remains compile-time.
@@ -39,13 +39,13 @@ setup in [plugin development](PLUGIN_DEVELOPMENT.md), without a new setup helper
 
 | Concern | Authority |
 | --- | --- |
-| Built-in availability and matching source versions | Installed Denial release manifest |
-| External catalog membership | Denial-owned catalog |
+| Built-in availability and matching source versions | Installed Larks release manifest |
+| External catalog membership | Larks-owned catalog |
 | Explicitly selected plugins | User composition configuration |
 | Package names, dependencies, version constraints | Package pubspecs |
 | Exact resolved dependency graph and Git commits | Pub resolution and retained application lockfile |
 | Contributions and contract identities | Static analysis of annotated libraries |
-| Denial runtime, engine, and toolchain identity | Installed release/source compatibility metadata |
+| Larks runtime, engine, and toolchain identity | Installed release/source compatibility metadata |
 | Active bundle and recovery | Existing native shell-control infrastructure |
 
 Catalog inclusion MUST NOT activate a plugin. Removing a catalog entry MUST NOT
@@ -150,10 +150,10 @@ Report source/version conflicts instead of silently selecting a winner.
 ## 5. Catalog and built-ins
 
 The default catalog is
-[`denialwm/denial-plugins/plugins.yaml`](https://github.com/denialwm/denial-plugins/blob/main/plugins.yaml).
+[`larks/larks-plugins/plugins.yaml`](https://github.com/denialwm/denial-plugins/blob/main/plugins.yaml).
 The repository is a collection: each independently selectable plugin lives in
 `plugins/PACKAGE_NAME/`; ordinary shared libraries may live in `packages/`.
-Its root is not a Dart package. The initial entry is `plugins/denial_taskbar`.
+Its root is not a Dart package. The initial entry is `plugins/larks_taskbar`.
 
 First use fetches this catalog automatically. Later reads use cached results;
 Refresh deliberately fetches again. An initial network failure is cached as a
@@ -189,8 +189,8 @@ do not claim that capability until the complete toolchain/input set is available
 
 Ship these existing package boundaries in the matching release compiler kit:
 
-- `denial_sdk`: Dart-only public types and contribution metadata.
-- `denial_flutter_sdk`: Flutter contracts, shared presentation, and input APIs.
+- `larks_sdk`: Dart-only public types and contribution metadata.
+- `larks_flutter_sdk`: Flutter contracts, shared presentation, and input APIs.
 
 Plugin dependencies for the current source metadata versions:
 
@@ -198,8 +198,8 @@ Plugin dependencies for the current source metadata versions:
 dependencies:
   flutter:
     sdk: flutter
-  denial_sdk: '0.0.0'
-  denial_flutter_sdk: '0.0.0'
+  larks_sdk: '0.0.0'
+  larks_flutter_sdk: '0.0.0'
 ```
 
 The manager supplies one installed SDK snapshot through root Pub overrides before
@@ -218,15 +218,15 @@ automatically and does not need the author's paths or publication to pub.dev.
 
 Current SDKs use `publish_to: none` and source metadata version `0.0.0`. This is
 not a stable API compatibility promise. SDK API versioning and supported ranges
-still require an explicit policy independent of Denial's signed release version.
+still require an explicit policy independent of Larks's signed release version.
 The installed source/runtime/toolchain identity remains mandatory even if package
 versions match. Each release must identify its supported SDK inputs and matching
 runtime/toolchain. Optional future hosting does not change this authority.
 
-The kit supplies Denial's matching Flutter fork and release compiler inputs.
+The kit supplies Larks's matching Flutter fork and release compiler inputs.
 Compilation of fork-dependent APIs requires that toolchain; do not substitute
 stock Flutter merely because Pub successfully resolves a package graph. The
-optional `denial-ui-development` package is for the separate live-development
+optional `larks-ui-development` package is for the separate live-development
 workflow, not a prerequisite for plugin installation or release builds.
 
 ## 7. Backend and application boundary
@@ -247,7 +247,7 @@ Proposed operations, not finalized method names or an implemented API:
 | Activate(build) | Ask existing native control to switch to the prepared compatible bundle |
 | Restore | Ask existing native control to restore the packaged shell |
 
-The manager owns a generated application workspace based on the installed Denial
+The manager owns a generated application workspace based on the installed Larks
 source revision. It MUST NOT edit the installed checkout or an arbitrary user's
 development project when changing plugin selections. Persist selection intent
 separately from generated files and exact successful build provenance.
@@ -256,7 +256,7 @@ Candidate pipeline:
 
 1. Identify release/runtime/toolchain and obtain matching build inputs.
 2. Materialize a candidate generated project from selection and retained lock.
-3. Resolve via `flutter pub get` using Denial's pinned toolchain.
+3. Resolve via `flutter pub get` using Larks's pinned toolchain.
 4. Inspect typed contributions, validate contracts, generate direct composition.
 5. Compile and validate a new immutable bundle.
 6. Request activation through existing native control; retain previous working
@@ -309,23 +309,23 @@ isolation: plugins compile into the shell's process and failure domain.
 
 ## 9. Implementation progress (2026-09-27)
 
-Implementation is authorized and underway. The pre-manager checkpoint is Denial
+Implementation is authorized and underway. The pre-manager checkpoint is Larks
 `cbed587` and the sibling taskbar repository's `e776434`; neither was pushed.
 
 Implemented so far:
 
-- `packages/denial_plugin_manager`: pure Dart backend, actual-type analyzer
+- `packages/larks_plugin_manager`: pure Dart backend, actual-type analyzer
   discovery, constructor-injection validation, deterministic direct Dart emission,
   Git root/subdirectory inspection and pinning, source snapshots, candidate planning,
   release compilation, JSON state, OS mutation lock, detached job submission.
-  The regular `tools/denial-pc plugin-check` runs the backend test suite.
-- `tools/denial-plugins`: JSON CLI for those operations. See the backend README.
+  The regular `tools/larks-pc plugin-check` runs the backend test suite.
+- `tools/larks-plugins`: JSON CLI for those operations. See the backend README.
 - `ShellApplication` is a required exclusive SDK contract for complete shell
-  composition. `plugins/denial_desktop` supplies the reference composition.
+  composition. `plugins/larks_desktop` supplies the reference composition.
 - Runtime package dependencies no longer include either panel. Panels remain dev
   dependencies for the handwritten local entry point/tests, which keep the external
   taskbar selected. Generated applications introduce selected roots explicitly.
-- `DenialShellApp` accepts its panel through its constructor; a missing panel has
+- `LarksShellApp` accepts its panel through its constructor; a missing panel has
   no reserved work area. The runtime does not select plugins.
 - A real local taskbar/reference-desktop plan compiled to an isolated release
   bundle using the pinned engine. Real Git/Pub planning was also validated for
@@ -334,7 +334,7 @@ Implemented so far:
 
 Additional implementation now present:
 
-- Native `denialctl ui activate BUNDLE`, release-mode runtime replacement using
+- Native `larksctl ui activate BUNDLE`, release-mode runtime replacement using
   the existing native refresh path and packaged engine, sealed hash validation,
   installed-source identity matching, frame/startup confirmation, persistent
   last-working selection, rollback, interrupted-start recovery and bounded rapid
@@ -346,7 +346,7 @@ Additional implementation now present:
   used as the basis of subsequent ordinary apply. Repeated activation retains
   previous history. Plan validation fingerprints assets, package mapping and
   resolved package sources as well as generated code and local snapshots.
-- `tools/prepare-denial-plugin-kit`: relocatable source snapshot, vendored Flutter
+- `tools/prepare-larks-plugin-kit`: relocatable source snapshot, vendored Flutter
   tool dependencies, a preferred Dart version and supported version constraint,
   and existing release compiler artifacts. The
   manager's `prepare` operation verifies the manifest and copies tools into a
@@ -354,7 +354,7 @@ Additional implementation now present:
   internal locations expected by Flutter. It never rebuilds Rust/the engine or
   modifies installed tools.
 - Native packages distribute the manager app, CLI, and compiler kit as
-  `denial-plugin-manager`, separate from `denial`. Arch declares `dart` directly;
+  `larks-plugin-manager`, separate from `larks`. Arch declares `dart` directly;
   Nix supplies its exact Dart derivation; other formats rely on the app's missing
   or incompatible Dart warning where no simple native Dart dependency exists.
 - The compiled CLI successfully planned and built the reference desktop/top bar
@@ -376,15 +376,15 @@ Remaining validation/publication boundaries (updated after the audits below):
 
 The user subsequently requested deployment of all current changes to `.188`.
 The deployment is active at
-`/home/logix/.cache/denial/lab/artifacts/plugin-manager-95d275298746d52b`.
+`/home/logix/.cache/larks/lab/artifacts/plugin-manager-95d275298746d52b`.
 The compositor, shell, Settings, Plugins app, CLI, compiler kit and adapted local
 taskbar source are installed. The per-user manager is prepared and selects
-`denial_desktop` plus `denial_taskbar`; the top bar remains disabled. Local SDK
+`larks_desktop` plus `larks_taskbar`; the top bar remains disabled. Local SDK
 substitution is explicitly configured for the still-unpublished SDKs.
 
 Deployment verification found and fixed the CLI's unsupported `--wait` argument:
-`denialctl` waits by default, with `--no-wait` as its opt-out. Live manager/native
-status and catalog access now succeed. New `deniald` PID 9086 replaced PID 624;
+`larksctl` waits by default, with `--no-wait` as its opt-out. Live manager/native
+status and catalog access now succeed. New `larksd` PID 9086 replaced PID 624;
 its executable hash is `30eda3049c4a8925990d15520960abea8f677d1191f527cec58107db06d6f6f1`.
 The original toolkit-isolation/native-bundle tests did not cover this real CLI
 invocation, so retain live protocol integration coverage in the final audit.
@@ -392,7 +392,7 @@ invocation, so retain live protocol integration coverage in the final audit.
 On this host the installed `greetd(5)` manual says `/run/greetd.run` suppresses
 initial-session startup even across daemon restarts. The first restart therefore
 entered the greeter. Removing that ephemeral marker and restarting
-`greetd.service` directly started the configured Denial session. No reboot was
+`greetd.service` directly started the configured Larks session. No reboot was
 needed. Visual validation remains exclusively the user's responsibility; no app
 was launched for inspection and no screenshot was captured. Do not mark the
 manager complete based only on discovery tests or standalone compilation.
@@ -405,7 +405,7 @@ observed phase was typed discovery; SSH subsequently reset connections and timed
 out, so its final state is unverified.
 
 The latest deployment is now on `.18` at
-`/home/logix/.cache/denial/lab/artifacts/plugin-manager-632aab94a9e7e413`.
+`/home/logix/.cache/larks/lab/artifacts/plugin-manager-632aab94a9e7e413`.
 It includes the read-only source snapshot fix, compiler launcher engine selection
 for Pub commands, built-in source migration across kit upgrades, and complete
 worker failure diagnostics. The kit manifest SHA-256 is
@@ -416,11 +416,11 @@ Native PID 2339 replaced the old experimental compositor PID 1285; the native
 binary hash remains the one recorded above. The manager is prepared with the
 reference desktop and taskbar selected, top bar disabled. The initial greetd
 restart raced with teardown of the old UWSM session; a second direct restart
-after teardown, clearing its configured `/run/greetd-denial-initial-session`
+after teardown, clearing its configured `/run/greetd-larks-initial-session`
 marker, started the new session. Previous binaries and configurations are retained
 under the deployment's `previous-native/` directory.
 
-`tools/denial-pc compositor-test` passes after the native activation changes
+`tools/larks-pc compositor-test` passes after the native activation changes
 (332 main binary tests, with the separate library/CLI/integration tests also
 passing; opt-in artifact tests remain ignored in the regular suite). A Nix
 application/backend derivation evaluation was attempted using the locked Nixpkgs
@@ -438,7 +438,7 @@ job `1790512401130373-2593`, candidate `1790512401147456-2602`, approximately
 no error. Manager `active.json` identifies that exact candidate. `/proc/2339/maps`
 confirms the new candidate's `libapp.so` and the unchanged packaged
 `libflutter_engine.so`; the compositor PID remains 2339. The runtime dependency
-closure discovers only `denial_desktop` and `denial_taskbar` as plugins, with no
+closure discovers only `larks_desktop` and `larks_taskbar` as plugins, with no
 top-bar contribution. The session prerequisite check passes and the error-priority
 journal has no entries since the new session started. This validates installed
 Pub resolution, typed discovery, Dart AOT compilation, sealing, native activation
@@ -454,14 +454,14 @@ matching the established Settings startup sequence. The release app rebuilt
 successfully. Its new runner SHA-256 is
 `d908fb7fa19f18f2c8429805ceab538549403fb34ddd9330d8fda5f7697d8d5c`;
 `.18` now selects the verified immutable app directory
-`/home/logix/.cache/denial/lab/artifacts/plugin-manager-app-d908fb7fa19f18f2`.
+`/home/logix/.cache/larks/lab/artifacts/plugin-manager-app-d908fb7fa19f18f2`.
 No running app or desktop process was terminated. The user must close their old
 Plugins window and reopen it to exercise the corrected first activation; visual
 confirmation is pending with the user.
 
 ## 10. App presentation and apply performance (2026-09-27)
 
-The standalone app uses `denial_flutter_sdk` ShellTheme tokens, Denial's wordmark,
+The standalone app uses `larks_flutter_sdk` ShellTheme tokens, Larks's wordmark,
 Settings-style navigation and grouped rounded surfaces. It observes saved
 appearance preferences (light/dark, custom accent, font and roundness). Primary
 pages are My plugins, Discover and Activity; compiler paths and local SDK options
@@ -521,7 +521,7 @@ asset preservation, typed composition, provisioning and recovery; static analysi
 and the standalone release app build pass.
 
 Deployment: `.18` now selects app/backend artifact
-`/home/logix/.cache/denial/lab/artifacts/plugins-e0f03dc8e0b25be8` and prepared kit
+`/home/logix/.cache/larks/lab/artifacts/plugins-e0f03dc8e0b25be8` and prepared kit
 `b6dc6599a71fa1165dcd7725a5a194090bf0a673f5a9e3e9367c35ce540451a2`.
 App/backend checksums and every kit manifest file/link were verified before
 switching installed symlinks. The kit retains the prior runtime source identity.
@@ -551,7 +551,7 @@ The two sliders leave foreground controls and whole-window focus opacity alone.
 
 ### Floating application layout
 
-Plugins follows `docs/GLASS_UI_DESIGN_SKILL.md`. The upper area reveals Denial's
+Plugins follows `docs/GLASS_UI_DESIGN_SKILL.md`. The upper area reveals Larks's
 desktop through a faint 3/255-alpha backing rather than a decorative photograph.
 This preserves shadows without isolated frosted patches at a zero pixel-alpha
 cutoff. Sidebar and command glass use neutral black tint in dark appearance.
@@ -566,7 +566,7 @@ Installed plugins use separated rows; Discover uses adaptive tiles.
 
 Shared materials and the frame come from the SDK's `materials.dart`, specified in
 [APPLICATION_MATERIALS.md](APPLICATION_MATERIALS.md). Plugins is the first consumer
-for Denial theming. Client filters sample available app pixels; the compositor
+for Larks theming. Client filters sample available app pixels; the compositor
 supplies desktop glass where upper-region client pixels are translucent. The lower
 content stays opaque. Palette, floating edges, shadows and curvature are SDK
 choices. Window opacity and live settings updates govern functional glass.
@@ -578,7 +578,7 @@ Ctrl+1/2/3 selects Installed/Discover/Activity. Apply remains available in the
 explicit toolbar overflow menu. Actionable errors are shown at the bottom outside
 the scrolling sheet, retaining View details and Dismiss. The entire bottom region
 has opaque content backing, including padding. Nested surface corners derive from
-Denial's window radius with `max(4, outerRadius - inset)` through the SDK geometry
+Larks's window radius with `max(4, outerRadius - inset)` through the SDK geometry
 scope, rather than independent roundness tokens. Sidebar and top command groups
 use a shared 8-pixel outer inset; the minimum nested radius is 4 logical pixels. An inset glass
 status group appears
@@ -631,7 +631,7 @@ validation is recorded in sections 12–13.
 Nix compiler-kit wiring is now implemented but not build-verified:
 `nix/plugin-build-kit.nix` packages the existing Nix engine/compiler and runtime
 sources through the shared kit builder. The installed CLI sets
-`DENIAL_PLUGIN_BUILD_KIT`, and the installed shell receives that kit's exact source
+`LARKS_PLUGIN_BUILD_KIT`, and the installed shell receives that kit's exact source
 marker. Nix records its own engine output hash; it must not claim the checksum of
 the independently packaged native build. The immutable Flutter SDK's metadata now
 records the locked framework revision instead of Nixpkgs' synthetic revision.
@@ -653,13 +653,13 @@ Nix hashes, not bypassing the lock assertions.
 That failed fetch exposed a maintenance transaction bug: its EXIT trap referred
 to a function-local backup after the scope unwound. The backup now survives until
 commit/rollback. Both the actual fetch failure and the offline regression command
-`tools/test-denial-nix-lock-rollback` confirm byte-identical restoration of the
+`tools/test-larks-nix-lock-rollback` confirm byte-identical restoration of the
 original lock.
 
 ## 12. Native package and recovery audit
 
 Native staging completed at
-`/home/logix/.cache/denial/plugin-package-validation/input/native`, version
+`/home/logix/.cache/larks/plugin-package-validation/input/native`, version
 `0.2.1.r139.gcbed587a.dirty-1`. The staging check now includes shipped compiler
 executables in the GLIBC 2.39 baseline, in addition to the compositor and apps.
 The engine build was a verified no-op; routine staging rebuilt the native
@@ -669,7 +669,7 @@ Using that staged payload, the repository package scripts built Debian, Fedora
 RPM and openSUSE RPM artifacts successfully. Their control/metadata checks and
 byte-for-byte payload comparisons pass, including the new manager files.
 Artifacts are retained under
-`/home/logix/.cache/denial/plugin-package-validation/packages`.
+`/home/logix/.cache/larks/plugin-package-validation/packages`.
 
 The Debian packages installed with their declared dependencies in an isolated
 Ubuntu 24.04 container. Service startup was disabled. App loader dependency checks
@@ -695,7 +695,7 @@ Recovery audit fixes after that packaging snapshot:
   30 tests, and static analysis passes.
 
 The latest compiled backend is deployed on `.18` at
-`/home/logix/.cache/denial/lab/artifacts/plugin-backend-1e75cb32bd00da98`, SHA-256
+`/home/logix/.cache/larks/lab/artifacts/plugin-backend-1e75cb32bd00da98`, SHA-256
 `1e75cb32bd00da98d0730866a59c3de8f20a02e83711291c93f0bec893e88c53`.
 Native PID 2339/generation 2 remain healthy with desktop/taskbar selected. The
 standalone app and shell were not restarted. The package artifacts above predate
@@ -718,10 +718,10 @@ retains the full development identity.
 
 APK extraction previously used `--exclude '.*'`, unintentionally omitting nested
 compiler inputs such as `.dart_tool/package_config.json` and the installed shell's
-`.denial-ui-source.json`. The old payload verifier repeated the exclusion and
-therefore missed the damage. Both paths now use `tools/extract-denial-apk-payload`,
+`.larks-ui-source.json`. The old payload verifier repeated the exclusion and
+therefore missed the damage. Both paths now use `tools/extract-larks-apk-payload`,
 which preserves hidden payload entries and removes only known root APK metadata.
-Unknown root dotfiles fail verification. `tools/test-denial-apk-payload` exercises
+Unknown root dotfiles fail verification. `tools/test-larks-apk-payload` exercises
 the extraction and real verifier; the corrected verifier rejects the previous
 incomplete retained payload, and the rebuilt retained payload passes. This also
 preserves the source identity required for custom bundle activation.
@@ -732,9 +732,9 @@ packaged compiler kit. Its raw engine hash remains
 `924c80b40b1edb14481698fa10158078888f8051f0e2de7f9bd9d92af634f216`.
 Native activation was disabled for this container check.
 
-Evidence logs are retained in `/tmp/denial-plugin-{fedora,suse,arch}-check.log`,
-`/tmp/denial-plugin-apk-build.log` and
-`/tmp/denial-plugin-apk-installed-{check,plan,build}.log`. The Debian release build
+Evidence logs are retained in `/tmp/larks-plugin-{fedora,suse,arch}-check.log`,
+`/tmp/larks-plugin-apk-build.log` and
+`/tmp/larks-plugin-apk-installed-{check,plan,build}.log`. The Debian release build
 evidence is recorded in section 12. The Nix source-publication dependency described
 in section 11 remains unresolved; neither source lock has been changed to bypass it.
 
@@ -743,15 +743,15 @@ in section 11 remains unresolved; neither source lock has been changed to bypass
 
 Accepted requirement: users MUST NOT configure source, compiler, engine, backend,
 or control-tool paths, set flags, or enable a development mode to use Plugins.
-The sole optional plugin-infrastructure override is `DENIAL_SDK_PATH`, pointing
-to the directory containing `denial_sdk/` and `denial_flutter_sdk/`. Ordinary
+The sole optional plugin-infrastructure override is `LARKS_SDK_PATH`, pointing
+to the directory containing `larks_sdk/` and `larks_flutter_sdk/`. Ordinary
 HOME/XDG conventions and plugin source/ref/package choices are not tool setup.
 This section supersedes earlier manual setup examples and kit-location variables.
 
 Implementation:
 
-- Build/packaging-owned `denial-plugin-manager.installation.json` beside the app
-  locates the compiled backend. `denial-plugins.installation.json` beside that
+- Build/packaging-owned `larks-plugin-manager.installation.json` beside the app
+  locates the compiled backend. `larks-plugins.installation.json` beside that
   backend locates native control and the matching release compiler kit. Paths
   are relative for native/development installations and store-owned for Nix.
   Discovery does not depend on the launcher's working directory or PATH.
@@ -767,13 +767,13 @@ Implementation:
 - Both SDK packages always resolve from one installed SDK snapshot. Local plugin
   path dependencies are redirected before snapshotting so another checkout (or
   an absent old checkout) cannot create duplicate SDK identities. Hosted version
-  constraints remain validated. `DENIAL_SDK_PATH` substitutes only those SDK
+  constraints remain validated. `LARKS_SDK_PATH` substitutes only those SDK
   inputs, never the installed compiler, engine, or native compatibility checks.
 - Applying checks native activation support before expensive planning/building.
   A running pre-activation compositor reports that a logout/login is needed.
   The app does not terminate the session. Subsequent plugin changes use the
   existing bundle replacement and startup-health path, without an engine build.
-- `tools/denial-pc plugin-manager` writes development discovery metadata and
+- `tools/larks-pc plugin-manager` writes development discovery metadata and
   retains the previous app bundle to avoid overwriting mapped libraries. The
   development session installs the Plugins desktop entry automatically when the
   built app exists. Native staging rewrites metadata for its installed prefix;
@@ -792,10 +792,10 @@ Validation completed on the local development machine (2026-09-27):
   initialization/default persistence, SDK path substitution, installation
   relocation, and old/unavailable/current native preflight. App analysis and all
   eight pure-Dart selection-status checks pass. No Flutter debug engine was built.
-- `tools/denial-pc compositor` and `compositor-test` pass, including sealed bundle
-  source/engine validation and startup recovery. Prepared `deniald` SHA-256:
+- `tools/larks-pc compositor` and `compositor-test` pass, including sealed bundle
+  source/engine validation and startup recovery. Prepared `larksd` SHA-256:
   `30eda3049c4a8925990d15520960abea8f677d1191f527cec58107db06d6f6f1`.
-- `tools/denial-pc plugin-manager` built the updated app, backend and release kit.
+- `tools/larks-pc plugin-manager` built the updated app, backend and release kit.
   Two consecutive bootstrap calls reused initialization job
   `1790539047257923-308418`; it completed with no user configuration.
 - A relocated native staging tree resolves its app/backend/kit paths correctly
@@ -804,7 +804,7 @@ Validation completed on the local development machine (2026-09-27):
 - Built-in top bar candidate `1790539126553682-309158` and external taskbar
   candidate `1790539252511593-310598` both compiled and sealed. Both retain raw
   engine SHA-256 `924c80b40b1edb14481698fa10158078888f8051f0e2de7f9bd9d92af634f216`.
-- Planning again with `DENIAL_SDK_PATH=/home/logix/denial/packages` produced
+- Planning again with `LARKS_SDK_PATH=/home/logix/larks/packages` produced
   `1790539404708170-315063`. Identical SDK bytes reused typed discovery and the
   verified taskbar binary: planning 2.35 seconds, reuse/sealing 2.80 seconds.
   These timings exclude native activation and are not a cold-build promise.
@@ -813,7 +813,7 @@ Validation completed on the local development machine (2026-09-27):
   points to the updated app. No environment override was persisted.
 - Native PID 1175 remains the old mapped executable. No bundle was activated,
   graphical app launched, screenshot taken, or session restarted. User logout
-  and login to `Denial (development)` are still required before real activation
+  and login to `Larks (development)` are still required before real activation
   can be checked. No experimental engine is armed. Do not claim live switching
   is verified until that native session transition and user test occur.
 
@@ -835,8 +835,8 @@ polling resurrecting the same failure. Reopening shows the latest failed request
 not older errors preceding a successful operation. Nested planning jobs cannot
 produce duplicate operation notices. The opaque footer backing is unchanged.
 
-The reported local failure was a panel conflict: both `denial_top_bar` and
-`denial_taskbar` were selected. Native work-area reservation now uses the exclusive `ShellWorkArea`; UI surfaces are a collection.
+The reported local failure was a panel conflict: both `larks_top_bar` and
+`larks_taskbar` were selected. Native work-area reservation now uses the exclusive `ShellWorkArea`; UI surfaces are a collection.
 The GUI explains that one panel must be disabled, and new compiler diagnostics
 list the conflicting provider types. No automatic selection change is made.
 
@@ -858,14 +858,14 @@ package dependency resolver, runtime plugin registry, or replacement for Pub.
 Schema in the plugin's existing `pubspec.yaml`:
 
 ```yaml
-denial_plugin:
+larks_plugin:
   schema: 1
   name: Reference Desktop
   provides:
-    - contract: package:denial_flutter_sdk/application.dart#ShellApplication
+    - contract: package:larks_flutter_sdk/application.dart#ShellApplication
       # count: 1 is the default; positive counts may represent multiple providers.
   requires:
-    - contract: package:denial_flutter_sdk/surfaces.dart#ShellWorkArea
+    - contract: package:larks_flutter_sdk/surfaces.dart#ShellWorkArea
       label: Desktop panel
       min: 0
       max: 1
@@ -905,7 +905,7 @@ Detached workers preserve the actual multiline diagnostic; progress remains in
 its log. `job-details ID` returns that log on demand with validated job IDs.
 The dialog leads with an actionable explanation, then separate collapsed
 Technical details and Build log sections with selectable, monospaced output.
-Legacy errors are split at their recorded `denial-plugins:` diagnostic marker,
+Legacy errors are split at their recorded `larks-plugins:` diagnostic marker,
 so old failure records also receive the new presentation without rewriting them.
 
 Validation: backend analysis and all 43 backend tests pass; app analysis, eighteen
@@ -924,7 +924,7 @@ restart, activation, screenshot, or interactive test event was performed.
 Switches MUST change only an in-memory draft. They MUST NOT invoke a subprocess,
 resolve sources, write selection/installed state, create jobs, set busy/loading,
 or restart polling. Enable from Discover, Add after repository inspection, and
-Use Denial defaults also stage a draft. Repository inspection remains explicit
+Use Larks defaults also stage a draft. Repository inspection remains explicit
 I/O to discover packages; it does not select them. Closing the app discards an
 unapplied draft. Discard restores the latest saved selection.
 
@@ -949,13 +949,13 @@ selection. Do not offer Apply solely because startup fell back to the packaged
 shell. A subsequent selection change or newly built candidate can still require
 Apply. Engine compatibility failures must remain enforced; a session using an
 experimental engine cannot load a bundle built for a different engine hash.
-A composition rejected because Denial itself was updated is not a recovery
+A composition rejected because Larks itself was updated is not a recovery
 error; section 21 rebuilds it instead.
 
 `SelectionPreflight.describe` collects normalized declaration facts and dependency
 edges for disabled as well as enabled installed/catalog packages. Status and
 catalog transport these caches to the app. Both clients use the pure Dart
-`denial_sdk/plugin_selection.dart` evaluator; switch-time checking traverses only
+`larks_sdk/plugin_selection.dart` evaluator; switch-time checking traverses only
 memory. Unknown declarations retain section 16's partial-check semantics.
 Actual files and actual Dart types remain authoritative at Apply time.
 
@@ -980,7 +980,7 @@ all three installed plugin declarations. No user selection was applied, app
 launched, session restarted, or visual test triggered during this change.
 
 Development installation metadata must survive Flutter's destructive CMake
-bundle install. `denial-pc plugin-manager` now writes the app sidecar in the
+bundle install. `larks-pc plugin-manager` now writes the app sidecar in the
 release build directory, outside `bundle/`, before building the app. CMake copies
 it into each rebuilt bundle. Do not postpone app metadata publication until the
 larger compiler-kit packaging step completes. Clean distribution builds omit the
@@ -998,9 +998,9 @@ constructor injection and implementation types; never replace it with claims
 from `pubspec.yaml` or execute plugins to discover their declarations.
 
 Typed discovery limits candidates to packages whose declared dependency closure
-reaches `denial_sdk`, including transitive SDK imports through re-exporting
+reaches `larks_sdk`, including transitive SDK imports through re-exporting
 packages. Unrelated Flutter/platform/web libraries with library annotations
-(e.g. `@JS`) are not Denial plugin candidates. Preserve prefixed/re-exported
+(e.g. `@JS`) are not Larks plugin candidates. Preserve prefixed/re-exported
 annotations and actual element identity checks. Resolve SDK marker classes once
 per discovery, not once per library.
 
@@ -1085,7 +1085,7 @@ executable exists. On Linux, fresh discovery reads `/proc/self/exe` to follow a
 renamed retained application rather than relying exclusively on Dart's cached
 startup path. It first reads the executable-adjacent sidecar. A development
 installation may also provide an independent parent descriptor explicitly marked
-`application: denial-plugin-manager` with an absolute backend path. `denial-pc`
+`application: larks-plugin-manager` with an absolute backend path. `larks-pc`
 publishes that descriptor and backend metadata by rename before replacing the
 bundle; CMake also copies the descriptor beside the new application. Ordinary
 packaged/Nix sidecars and their relative/absolute paths remain supported. Never
@@ -1119,7 +1119,7 @@ kit upgrade that introduces a default launcher while preserving the selected bar
 
 The first public collection is
 [`denialwm/denial-plugins`](https://github.com/denialwm/denial-plugins), with
-`denial_taskbar` at `plugins/denial_taskbar`. Commit
+`larks_taskbar` at `plugins/larks_taskbar`. Commit
 `4b7adf998852b09b9a91c1cfab48be58debf2e80` is pinned by the shell Pub lock and
 the Nix flake input. The catalog points at the repository and package path without
 selecting or activating it.
@@ -1140,10 +1140,10 @@ development workspace performs the equivalent vendoring from Pub's exact resolve
 Git package, so local, packaged, and Nix builds no longer depend on an adjacent
 standalone taskbar checkout.
 
-## 21. Restoring plugins after a Denial update
+## 21. Restoring plugins after a Larks update
 
-Every Denial release changes the installed source identity. At the next login
-deniald therefore rejects the composition it last confirmed and starts the
+Every Larks release changes the installed source identity. At the next login
+larksd therefore rejects the composition it last confirmed and starts the
 packaged shell. Previously nothing explained the change: the selection stayed
 saved but inactive until the user opened Plugins and applied it again. A
 package hook cannot rebuild for the user: it runs as root, outside the session,
@@ -1152,28 +1152,28 @@ while the packaged shell keeps the desktop usable.
 
 Accepted behavior (2026-10-03):
 
-- deniald treats a rejection as an update only for the selected composition it
+- larksd treats a rejection as an update only for the selected composition it
   had confirmed before, and only when validation rejects it for a different
   Flutter generation or installed source identity. An engine-only mismatch with
   the same source identity is an engine experiment, not an update. Seal,
   checksum, manifest, interrupted-start and repeated-start rejections keep the
   section 17 recovery error.
-- For an update, deniald keeps the selection, reports no error, and publishes
+- For an update, larksd keeps the selection, reports no error, and publishes
   `plugin_rebuild: {reason, bundle, version, installed_source}` in its UI
   state. `reason` is `source` or `flutter_generation`; `version` is the
-  installed release from `share/denial/version`, or the build identity of a
+  installed release from `share/larks/version`, or the build identity of a
   development build; `installed_source` is the packaged shell's
-  `.denial-ui-source.json`, absent for a development bundle without one. The
+  `.larks-ui-source.json`, absent for a development bundle without one. The
   field clears when a composition is confirmed or the packaged shell is
   explicitly restored.
-- deniald starts `denial-plugins resume` once per compositor start when it
+- larksd starts `larks-plugins resume` once per compositor start when it
   reports `plugin_rebuild` and the Plugin Manager is installed. The packaged
-  session exports `DENIAL_PLUGINS_BINARY`; otherwise deniald searches `PATH`.
+  session exports `LARKS_PLUGINS_BINARY`; otherwise larksd searches `PATH`.
 - `resume` posts a notification at once, submits one detached `rebuild` job,
   and mirrors only its outcome. The job is visible in Plugins with its stages:
   preparing, checking compatibility, compiling, verifying, switching when you
   pause, and applying. A single `resume.lock` keeps one notifier per session.
-- `rebuild` restores the composition deniald was running: that candidate's
+- `rebuild` restores the composition larksd was running: that candidate's
   roots, provider selections, ordering, Pub lock and Git revisions, with
   built-in sources from the installed release. It never fetches newer plugin
   revisions; **Check for updates** remains the explicit update operation. When
@@ -1184,21 +1184,21 @@ Accepted behavior (2026-10-03):
   source. Local plugins are read from their folders as they are now, like
   Apply.
 - Before compiling, `rebuild` requires the prepared build kit's runtime identity
-  to equal the installed one that deniald reports. A mismatch means the Plugin
-  Manager package and Denial differ; nothing is compiled.
+  to equal the installed one that larksd reports. A mismatch means the Plugin
+  Manager package and Larks differ; nothing is compiled.
 - An automatic rebuild switches the shell only at a quiet moment: the session is
   unlocked, no input arrived for 2.5 seconds, the shell does not capture the
   keyboard, no visible application inhibits idling (a playing video, for
-  example), and no runtime transition is running. deniald reports these facts
+  example), and no runtime transition is running. larksd reports these facts
   as `session_activity: {locked, input_idle_ms, shell_captures_keyboard,
   idle_inhibited}` in every `ui status` reply; the policy lives in the backend,
   which asks again just after the idle threshold would pass. The manager lock
   is released while waiting, so Plugins stays usable. Someone watching the
   rebuild in Plugins is rarely idle, so Plugins offers **Switch now** while it
-  waits (`denial-plugins rebuild-now`). `rebuild --now`, used by Plugins'
+  waits (`larks-plugins rebuild-now`). `rebuild --now`, used by Plugins'
   **Rebuild plugins** and the **Try again** action, switches as soon as it is
   built, like Apply.
-- Activating a rebuild candidate requires that deniald still waits for the same
+- Activating a rebuild candidate requires that larksd still waits for the same
   composition. If the user restored the packaged shell or applied another
   composition meanwhile, the rebuild finishes without switching.
 - Automatic rebuilding runs once per installed build kit and composition,
@@ -1229,34 +1229,34 @@ bundles, compositions or source identities.
 `resume` stays until the rebuild finishes, even when its progress notification
 was dismissed, because the outcome still matters. Afterwards it keeps running
 only while its notification can still be acted on: it exits when that closes,
-and closes a failure notification itself once deniald no longer reports
+and closes a failure notification itself once larksd no longer reports
 `plugin_rebuild`, because the user fixed it in Plugins or chose the packaged
 shell. A session that stays unavailable for a minute ends it. When the user
 restores the packaged shell during a rebuild, the notification closes quietly.
 Plugins is opened through its desktop entry, with the activation token that
 came with the action; the action is offered only when that entry is
-installed. deniald launches `resume` before its event loop serves
+installed. larksd launches `resume` before its event loop serves
 notifications and control requests, so `resume` waits for both. It never
 D-Bus-activates the notification service: that could start another daemon in
-place of Denial's. Without a notification server the rebuild still runs.
+place of Larks's. Without a notification server the rebuild still runs.
 
-Example copy for Denial 0.3.0:
+Example copy for Larks 0.3.0:
 
-- Rebuilding: "Denial 0.3.0 is installed. Your plugins and their settings are
+- Rebuilding: "Larks 0.3.0 is installed. Your plugins and their settings are
   safe: they're being rebuilt in the background and will come back on their
   own. No need to log out."
-- Restored: "Everything is as you left it, now on Denial 0.3.0. Thanks for
+- Restored: "Everything is as you left it, now on Larks 0.3.0. Thanks for
   waiting."
-- Failed: "One of them may need an update for Denial 0.3.0. Meanwhile, Denial
+- Failed: "One of them may need an update for Larks 0.3.0. Meanwhile, Larks
   uses its standard desktop. Your plugins and their settings are safe."
 
-A development build is described as "Denial was updated" or "this Denial
+A development build is described as "Larks was updated" or "this Larks
 build", never as a release, and gets no **What's new** action.
 
 Follow-up, not implemented: building the new composition before the next login.
 The old session keeps running after a package upgrade, so the manager could
 notice the new build kit, rebuild in the background, and stage the result for
-deniald to try first at the next login with the usual startup confirmation.
+larksd to try first at the next login with the usual startup confirmation.
 This needs a staged-candidate field that the old compositor never rewrites, and
 must not activate a candidate in the old session: that compositor still maps the
 old engine while validating against the new files on disk.

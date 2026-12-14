@@ -25,16 +25,16 @@ headers/library and `gen/const_finder.dart.snapshot`). The Dart SDK is supplied
 separately from the lock-matched maintenance package. Keep a matching release
 shell bundle for the probe.
 
-For example, a local `experiment.nix` next to a Denial checkout named `source`
+For example, a local `experiment.nix` next to a Larks checkout named `source`
 and verified artifacts below `inputs`:
 
 ```nix
 let
-  denial = builtins.getFlake "path:${toString ./source}";
+  larks = builtins.getFlake "path:${toString ./source}";
   host = builtins.getFlake "github:NixOS/nixpkgs/<exact-host-revision>";
   base = import host { system = "x86_64-linux"; };
   maintenance = base.callPackage ./source/nix/flutter-engine.nix {
-    flutterNixpkgs = denial.inputs.nixpkgs;
+    flutterNixpkgs = larks.inputs.nixpkgs;
     maintenanceOnly = true;
   };
   experiment = import ./source/nix/experiments/portable-engine.nix {
@@ -48,10 +48,10 @@ let
   pkgs = import host {
     system = "x86_64-linux";
     overlays = [
-      denial.overlays.default
+      larks.overlays.default
       (final: _: {
-        denialFlutter = final.callPackage ./source/nix/flutter-engine.nix {
-          flutterNixpkgs = denial.inputs.nixpkgs;
+        larksFlutter = final.callPackage ./source/nix/flutter-engine.nix {
+          flutterNixpkgs = larks.inputs.nixpkgs;
           releaseEngineOverride = experiment.engine;
         };
       })
@@ -59,7 +59,7 @@ let
   };
 in {
   inherit (experiment) engine runtime probe identity;
-  package = pkgs.denial;
+  package = pkgs.larks;
 }
 ```
 
@@ -69,15 +69,15 @@ access to it. This creates no window or scanout:
 ```sh
 nix build --impure --file experiment.nix probe --out-link probe
 nix build --impure --file experiment.nix runtime --out-link runtime
-./probe/bin/denial-portable-engine-probe \
+./probe/bin/larks-portable-engine-probe \
   ./runtime/lib/libflutter_engine.so ./runtime/lib/libapp.so /dev/dri/renderD128
 nix build --impure --file experiment.nix package --out-link package
-./package/bin/denial-session --check
+./package/bin/larks-session --check
 ```
 
-The probe checks the Denial extension symbols, Flutter procedure table, release
+The probe checks the Larks extension symbols, Flutter procedure table, release
 AOT data loading, GBM driver loading, and surfaceless EGL/GLES initialization.
-It does not initialize Flutter or execute Dart. A full Denial session on each
+It does not initialize Flutter or execute Dart. A full Larks session on each
 actual host graphics stack is therefore required too. Record the process's
 mapped engine, AOT library, libc and Mesa driver and the session service health.
 Visual validation remains user-owned.

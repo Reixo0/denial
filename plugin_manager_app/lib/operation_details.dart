@@ -1,4 +1,4 @@
-import 'package:denial_flutter_sdk/localization.dart';
+import 'package:larks_flutter_sdk/localization.dart';
 import 'package:flutter/material.dart';
 
 import 'localized_feedback.dart';

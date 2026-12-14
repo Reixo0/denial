@@ -28,9 +28,9 @@ def invoke(root, *, config=None, manual=False):
     return subprocess.run(command, env=env, capture_output=True, timeout=10)
 
 
-with tempfile.TemporaryDirectory(prefix="denial-welcome-startup-") as directory:
+with tempfile.TemporaryDirectory(prefix="larks-welcome-startup-") as directory:
     root = Path(directory)
-    marker = root / "config/denial/welcome"
+    marker = root / "config/larks/welcome"
     marker.parent.mkdir(parents=True)
     # No sentinel: startup proceeds to native activation and fails only because
     # this fixture has neither a session bus nor a display.
@@ -41,7 +41,7 @@ with tempfile.TemporaryDirectory(prefix="denial-welcome-startup-") as directory:
     marker.unlink()
     assert invoke(root).returncode != 0
 
-    legacy = root / "state/denial/welcome-completed"
+    legacy = root / "state/larks/welcome-completed"
     legacy.parent.mkdir(parents=True)
     legacy.write_text("1\n")
     assert invoke(root).returncode == 0
@@ -50,7 +50,7 @@ with tempfile.TemporaryDirectory(prefix="denial-welcome-startup-") as directory:
     marker.unlink()
     assert invoke(root).returncode != 0
 
-    fallback = root / ".config/denial/welcome"
+    fallback = root / ".config/larks/welcome"
     fallback.parent.mkdir(parents=True)
     fallback.touch()
     assert invoke(root, config="").returncode == 0

@@ -6,7 +6,7 @@
   embedderHeader,
 }:
 stdenv.mkDerivation {
-  pname = "denial-engine-probe";
+  pname = "larks-engine-probe";
   version = "0";
   dontUnpack = true;
   nativeBuildInputs = [ pkg-config ];
@@ -21,6 +21,6 @@ stdenv.mkDerivation {
       $(pkg-config --cflags --libs gbm egl glesv2) -ldl
   '';
   installPhase = ''
-    install -Dm755 probe $out/bin/denial-engine-probe
+    install -Dm755 probe $out/bin/larks-engine-probe
   '';
 }

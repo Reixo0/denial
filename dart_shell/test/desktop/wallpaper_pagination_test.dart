@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:denial_flutter_sdk/src/launcher/runtime_paths.dart';
-import 'package:denial_flutter_sdk/wallpaper.dart';
+import 'package:larks_flutter_sdk/src/launcher/runtime_paths.dart';
+import 'package:larks_flutter_sdk/wallpaper.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

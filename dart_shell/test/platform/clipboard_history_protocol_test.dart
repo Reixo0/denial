@@ -1,9 +1,9 @@
-import 'package:denial_flutter_sdk/wire.dart' show ClipboardHistoryProtocol;
+import 'package:larks_flutter_sdk/wire.dart' show ClipboardHistoryProtocol;
 
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:denial_flutter_sdk/models.dart';
+import 'package:larks_flutter_sdk/models.dart';
 import 'package:test/test.dart';
 
 void main() {

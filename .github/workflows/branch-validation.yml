@@ -1,4 +1,4 @@
-name: Validate Denial branches
+name: Validate Larks branches
 run-name: Validate ${{ github.ref_name }} at ${{ github.sha }}
 
 on:
@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: denial-branch-validation-x86_64-${{ github.ref_name }}
+  group: larks-branch-validation-x86_64-${{ github.ref_name }}
   cancel-in-progress: ${{ github.ref == 'refs/heads/dev' }}
 
 jobs:
@@ -64,7 +64,7 @@ jobs:
       - self-hosted
       - linux
       - x64
-      - denial-builder
+      - larks-builder
     timeout-minutes: 240
 
     steps:
@@ -103,12 +103,12 @@ jobs:
           esac
           {
             printf 'CANDIDATE_CLASS=%s\n' "$candidate_class"
-            printf 'DENIAL_PACKAGE_RELEASE=%s\n' '0'
+            printf 'LARKS_PACKAGE_RELEASE=%s\n' '0'
             printf 'RELEASE_SIGNING_ELIGIBLE=%s\n' \
               "$release_signing_eligible"
             printf 'VALIDATION_BRANCH=%s\n' "$validation_branch"
             printf 'CANDIDATE_COMPILE_MODE=%s\n' "$compile_mode"
-            printf 'DENIAL_BUILD_IDENTITY=%s.g%s\n' \
+            printf 'LARKS_BUILD_IDENTITY=%s.g%s\n' \
               "$validation_branch" "$GITHUB_SHA"
           } >>"$GITHUB_ENV"
 
@@ -118,46 +118,46 @@ jobs:
           set -euo pipefail
           {
             printf 'CARGO_HOME=%s\n' \
-              '/srv/denial-builder/cache/cargo'
+              '/srv/larks-builder/cache/cargo'
             printf 'PUB_CACHE=%s\n' \
-              '/srv/denial-builder/cache/pub'
-            printf 'DENIAL_PC_DEPENDENCY_ROOT=%s\n' \
-              '/srv/denial-builder/cache/dependencies'
-            printf 'DENIAL_PC_RUST_TARGET=%s\n' \
-              '/srv/denial-builder/cache/rust-target'
-            printf 'DENIAL_FLUTTER_ENGINE_CACHE_ROOT=%s\n' \
-              '/srv/denial-builder/cache/flutter-engine'
-            printf 'DENIAL_ALPINE_CACHE_ROOT=%s\n' \
-              '/srv/denial-builder/cache/alpine'
-            printf 'DENIAL_FLUTTER_ENGINE_JOBS=%s\n' '16'
+              '/srv/larks-builder/cache/pub'
+            printf 'LARKS_PC_DEPENDENCY_ROOT=%s\n' \
+              '/srv/larks-builder/cache/dependencies'
+            printf 'LARKS_PC_RUST_TARGET=%s\n' \
+              '/srv/larks-builder/cache/rust-target'
+            printf 'LARKS_FLUTTER_ENGINE_CACHE_ROOT=%s\n' \
+              '/srv/larks-builder/cache/flutter-engine'
+            printf 'LARKS_ALPINE_CACHE_ROOT=%s\n' \
+              '/srv/larks-builder/cache/alpine'
+            printf 'LARKS_FLUTTER_ENGINE_JOBS=%s\n' '16'
             printf 'EVIDENCE_ROOT=%s\n' \
-              "$RUNNER_TEMP/denial-${VALIDATION_BRANCH}-evidence"
+              "$RUNNER_TEMP/larks-${VALIDATION_BRANCH}-evidence"
             printf 'CANDIDATE_ROOT=%s\n' \
-              "$RUNNER_TEMP/denial-${VALIDATION_BRANCH}-candidate"
+              "$RUNNER_TEMP/larks-${VALIDATION_BRANCH}-candidate"
             printf 'CANDIDATE_ARCHIVE=%s\n' \
-              "$RUNNER_TEMP/denial-${VALIDATION_BRANCH}-candidate.tar"
-            printf 'DENIAL_PC_PACKAGE_ROOT=%s\n' \
-              "$RUNNER_TEMP/denial-${VALIDATION_BRANCH}-packages"
-            printf 'DENIAL_PC_MAKEPKG_ROOT=%s\n' \
-              "$RUNNER_TEMP/denial-${VALIDATION_BRANCH}-makepkg"
-            printf 'DENIAL_PC_PACKAGE_INPUT_ROOT=%s\n' \
-              "$RUNNER_TEMP/denial-${VALIDATION_BRANCH}-package-input"
-            printf 'DENIAL_PC_ALPINE_ROOT=%s\n' \
-              "$RUNNER_TEMP/denial-${VALIDATION_BRANCH}-alpine"
-            printf 'DENIAL_ALPINE_EVIDENCE_FILE=%s\n' \
-              "$RUNNER_TEMP/denial-${VALIDATION_BRANCH}-evidence/alpine-build-environment.txt"
+              "$RUNNER_TEMP/larks-${VALIDATION_BRANCH}-candidate.tar"
+            printf 'LARKS_PC_PACKAGE_ROOT=%s\n' \
+              "$RUNNER_TEMP/larks-${VALIDATION_BRANCH}-packages"
+            printf 'LARKS_PC_MAKEPKG_ROOT=%s\n' \
+              "$RUNNER_TEMP/larks-${VALIDATION_BRANCH}-makepkg"
+            printf 'LARKS_PC_PACKAGE_INPUT_ROOT=%s\n' \
+              "$RUNNER_TEMP/larks-${VALIDATION_BRANCH}-package-input"
+            printf 'LARKS_PC_ALPINE_ROOT=%s\n' \
+              "$RUNNER_TEMP/larks-${VALIDATION_BRANCH}-alpine"
+            printf 'LARKS_ALPINE_EVIDENCE_FILE=%s\n' \
+              "$RUNNER_TEMP/larks-${VALIDATION_BRANCH}-evidence/alpine-build-environment.txt"
           } >>"$GITHUB_ENV"
 
       - name: Check out the exact pushed commit
         shell: bash
         env:
-          DENIAL_CHECKOUT_TOKEN: ${{ github.token }}
+          LARKS_CHECKOUT_TOKEN: ${{ github.token }}
           EXPECTED_SHA: ${{ github.sha }}
           REPOSITORY_NAME: ${{ github.repository }}
         run: |
           set -euo pipefail
 
-          askpass="$RUNNER_TEMP/denial-git-askpass"
+          askpass="$RUNNER_TEMP/larks-git-askpass"
           trap 'rm -f -- "$askpass"' EXIT
           umask 077
           # The parameter expansions below are literal askpass-script source.
@@ -167,7 +167,7 @@ jobs:
             'set -euo pipefail' \
             'case "${1:-}" in' \
             '  *Username*) printf "%s\n" x-access-token ;;' \
-            '  *Password*) printf "%s\n" "${DENIAL_CHECKOUT_TOKEN:?}" ;;' \
+            '  *Password*) printf "%s\n" "${LARKS_CHECKOUT_TOKEN:?}" ;;' \
             '  *) exit 1 ;;' \
             'esac' \
             >"$askpass"
@@ -193,9 +193,9 @@ jobs:
           set -euo pipefail
           install -d -m 0755 "$EVIDENCE_ROOT"
           actionlint 2>&1 | tee "$EVIDENCE_ROOT/actionlint.txt"
-          tools/denial-release source-audit --branch "$VALIDATION_BRANCH" \
+          tools/larks-release source-audit --branch "$VALIDATION_BRANCH" \
             2>&1 | tee "$EVIDENCE_ROOT/source-audit.txt"
-          tools/denial-release doctor --ci --branch "$VALIDATION_BRANCH" \
+          tools/larks-release doctor --ci --branch "$VALIDATION_BRANCH" \
             2>&1 | tee "$EVIDENCE_ROOT/builder-doctor.txt"
 
       - name: Require Cachix write credential
@@ -218,14 +218,14 @@ jobs:
           cache_name="$(jq -er '.name' nix/cachix-cache.json)"
           # The newest build of each branch stays a GC root, so cleaning
           # the store keeps what the next run would otherwise rebuild.
-          nix_roots="/srv/denial-builder/cache/nix-roots/$VALIDATION_BRANCH"
+          nix_roots="/srv/larks-builder/cache/nix-roots/$VALIDATION_BRANCH"
           mkdir -p "$nix_roots"
           mapfile -t nix_paths < <(
             nix build \
-              .#denial \
-              .#denial-flutter \
-              .#denial-flutter-engine-raw \
-              .#denial-unstable \
+              .#larks \
+              .#larks-flutter \
+              .#larks-flutter-engine-raw \
+              .#larks-unstable \
               .#checks.x86_64-linux.locks \
               .#checks.x86_64-linux.module \
               .#checks.x86_64-linux.module-unstable \
@@ -261,7 +261,7 @@ jobs:
           set -euo pipefail
           mapfile -t cachix_paths < <(
             nix build \
-              .#denial-cachix-cli \
+              .#larks-cachix-cli \
               --accept-flake-config \
               --no-link \
               --print-out-paths
@@ -288,14 +288,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tools/denial-pc bootstrap \
+          tools/larks-pc bootstrap \
             2>&1 | tee "$EVIDENCE_ROOT/bootstrap.txt"
 
       - name: Build or reuse the locked Flutter engine
         shell: bash
         run: |
           set -euo pipefail
-          tools/denial-flutter-engine build \
+          tools/larks-flutter-engine build \
             --github-env "$GITHUB_ENV" \
             2>&1 | tee "$EVIDENCE_ROOT/flutter-engine.txt"
 
@@ -303,29 +303,29 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tools/denial-pc bundle \
+          tools/larks-pc bundle \
             2>&1 | tee "$EVIDENCE_ROOT/integration-test-bundle.txt"
 
       - name: Validate plugin SDK without a development engine
         shell: bash
         run: |
           set -euo pipefail
-          tools/denial-pc sdk-test \
+          tools/larks-pc sdk-test \
             2>&1 | tee "$EVIDENCE_ROOT/sdk-tests.txt"
-          tools/denial-pc plugin-check \
+          tools/larks-pc plugin-check \
             2>&1 | tee "$EVIDENCE_ROOT/plugin-checks.txt"
 
       - name: Run release-path compositor tests
         shell: bash
         env:
           # The hardened runner denies the test's SCHED_RESET_ON_FORK syscall.
-          DENIAL_SKIP_CPU_CAPACITY_TEST: "1"
+          LARKS_SKIP_CPU_CAPACITY_TEST: "1"
         run: |
           set -euo pipefail
-          tools/denial-pc compositor-test \
-            2>&1 | tee "$EVIDENCE_ROOT/denial-tests.txt"
+          tools/larks-pc compositor-test \
+            2>&1 | tee "$EVIDENCE_ROOT/larks-tests.txt"
           (
-            cd "$DENIAL_PC_DEPENDENCY_ROOT/flutter/packages/flutter_tools"
+            cd "$LARKS_PC_DEPENDENCY_ROOT/flutter/packages/flutter_tools"
             ../../bin/flutter test \
               test/general.shard/dap/flutter_adapter_test.dart
           ) 2>&1 | tee "$EVIDENCE_ROOT/flutter-tool-tests.txt"
@@ -333,17 +333,17 @@ jobs:
       - name: Build candidate packages
         shell: bash
         env:
-          DENIAL_PACKAGE_PACKAGER: Doctor Logix <doctor.logix@gmail.com>
-          DENIAL_PACKAGE_SKIP_STAGE: "1"
-          DENIAL_REBUILD_ENGINE_PACKAGE: "1"
+          LARKS_PACKAGE_PACKAGER: Doctor Logix <doctor.logix@gmail.com>
+          LARKS_PACKAGE_SKIP_STAGE: "1"
+          LARKS_REBUILD_ENGINE_PACKAGE: "1"
         run: |
           set -euo pipefail
           TIMEFORMAT=$'real_seconds=%3R\nuser_seconds=%3U\nsystem_seconds=%3S\ncpu_percent=%P'
           {
-            time tools/stage-denial-runtime
-            time tools/denial-pc arch-package
-            time tools/denial-pc native-packages
-            time tools/denial-pc alpine-package
+            time tools/stage-larks-runtime
+            time tools/larks-pc arch-package
+            time tools/larks-pc native-packages
+            time tools/larks-pc alpine-package
           } 2>&1 | tee "$EVIDENCE_ROOT/package-build.txt"
 
       - name: Collect failed build diagnostics
@@ -351,7 +351,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          failure_root="$RUNNER_TEMP/denial-$GITHUB_REF_NAME-failure"
+          failure_root="$RUNNER_TEMP/larks-$GITHUB_REF_NAME-failure"
           install -d -m 0755 "$failure_root"
           if [[ -n "${EVIDENCE_ROOT:-}" && -d "$EVIDENCE_ROOT" ]]; then
             cp -a -- "$EVIDENCE_ROOT" "$failure_root/evidence"
@@ -372,8 +372,8 @@ jobs:
         if: ${{ failure() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: denial-${{ github.ref_name }}-failure-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/denial-${{ github.ref_name }}-failure
+          name: larks-${{ github.ref_name }}-failure-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/larks-${{ github.ref_name }}-failure
           if-no-files-found: ignore
           retention-days: 1
           compression-level: 0
@@ -382,7 +382,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          package_root="$DENIAL_PC_PACKAGE_ROOT"
+          package_root="$LARKS_PC_PACKAGE_ROOT"
           install -d -m 0755 \
             "$CANDIDATE_ROOT/packages" \
             "$CANDIDATE_ROOT/evidence/package-metadata"
@@ -448,10 +448,10 @@ jobs:
           )
           cp --reflink=auto -- "${packages[@]}" "$CANDIDATE_ROOT/packages/"
           cp -a -- \
-            "$DENIAL_PC_PACKAGE_INPUT_ROOT/native" \
+            "$LARKS_PC_PACKAGE_INPUT_ROOT/native" \
             "$CANDIDATE_ROOT/native-payload"
           cp -a -- \
-            "$DENIAL_PC_PACKAGE_INPUT_ROOT/alpine" \
+            "$LARKS_PC_PACKAGE_INPUT_ROOT/alpine" \
             "$CANDIDATE_ROOT/alpine-payload"
           (
             cd "$CANDIDATE_ROOT/native-payload"
@@ -478,7 +478,7 @@ jobs:
             dpkg-deb --field "$package" \
               >"$CANDIDATE_ROOT/evidence/package-metadata/${package_name}.control"
           done
-          rpm_query_db="$RUNNER_TEMP/denial-rpm-query-db"
+          rpm_query_db="$RUNNER_TEMP/larks-rpm-query-db"
           install -d -m 0755 "$rpm_query_db"
           for package in "${rpm_packages[@]}"; do
             package_name="$(basename -- "$package")"
@@ -499,12 +499,12 @@ jobs:
             printf 'release_signing_eligible=%s\n' \
               "$RELEASE_SIGNING_ELIGIBLE"
             printf 'signature_status=unsigned\n'
-            printf 'package_release=%s\n' "$DENIAL_PACKAGE_RELEASE"
+            printf 'package_release=%s\n' "$LARKS_PACKAGE_RELEASE"
             printf 'package_formats=arch,deb,rpm,apk\n'
             printf 'native_payload_schema=1\n'
             printf 'alpine_payload_schema=1\n'
             printf 'compile_mode=%s\n' "$CANDIDATE_COMPILE_MODE"
-            printf 'build_identity=%s\n' "$DENIAL_BUILD_IDENTITY"
+            printf 'build_identity=%s\n' "$LARKS_BUILD_IDENTITY"
             printf 'source_commit=%s\n' "$GITHUB_SHA"
             printf 'source_ref=%s\n' "$GITHUB_REF"
             printf 'workflow_run=%s\n' "$GITHUB_RUN_ID"
@@ -514,7 +514,7 @@ jobs:
             printf 'runner_os=%s\n' "$RUNNER_OS"
             printf 'runner_arch=%s\n' "$RUNNER_ARCH"
             printf 'logical_cpus=%s\n' "$(nproc)"
-            printf 'rust_build_jobs=%s\n' "${DENIAL_BUILD_JOBS:-$(nproc)}"
+            printf 'rust_build_jobs=%s\n' "${LARKS_BUILD_JOBS:-$(nproc)}"
             printf 'created_utc=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
             uname -a
           } >"$CANDIDATE_ROOT/evidence/provenance.txt"
@@ -535,7 +535,7 @@ jobs:
             cd compositor
             rustc -vV
           ) >"$CANDIDATE_ROOT/evidence/rustc.txt"
-          "$DENIAL_PC_DEPENDENCY_ROOT/flutter/bin/flutter" \
+          "$LARKS_PC_DEPENDENCY_ROOT/flutter/bin/flutter" \
             --version \
             >"$CANDIDATE_ROOT/evidence/flutter.txt"
 
@@ -555,8 +555,8 @@ jobs:
       - name: Upload branch validation candidate
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: denial-${{ github.ref_name }}-validated-candidate-${{ github.run_id }}
-          path: ${{ runner.temp }}/denial-${{ github.ref_name }}-candidate.tar
+          name: larks-${{ github.ref_name }}-validated-candidate-${{ github.run_id }}
+          path: ${{ runner.temp }}/larks-${{ github.ref_name }}-candidate.tar
           if-no-files-found: error
           retention-days: ${{ github.ref == 'refs/heads/main' && 90 || 7 }}
           compression-level: 0
@@ -593,15 +593,15 @@ jobs:
       - name: Download candidate artifact
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          name: denial-${{ github.ref_name }}-validated-candidate-${{ github.run_id }}
-          path: ${{ runner.temp }}/denial-${{ github.ref_name }}-candidate-transfer
+          name: larks-${{ github.ref_name }}-validated-candidate-${{ github.run_id }}
+          path: ${{ runner.temp }}/larks-${{ github.ref_name }}-candidate-transfer
 
       - name: Extract candidate artifact
         shell: bash
         run: |
           set -euo pipefail
-          candidate_root="$RUNNER_TEMP/denial-${GITHUB_REF_NAME}-candidate"
-          candidate_archive="$RUNNER_TEMP/denial-${GITHUB_REF_NAME}-candidate-transfer/denial-${GITHUB_REF_NAME}-candidate.tar"
+          candidate_root="$RUNNER_TEMP/larks-${GITHUB_REF_NAME}-candidate"
+          candidate_archive="$RUNNER_TEMP/larks-${GITHUB_REF_NAME}-candidate-transfer/larks-${GITHUB_REF_NAME}-candidate.tar"
           install -d -m 0755 "$candidate_root"
           tar \
             --extract \
@@ -612,7 +612,7 @@ jobs:
       - name: Verify provenance and package contents
         shell: bash
         env:
-          CANDIDATE_ROOT: ${{ runner.temp }}/denial-${{ github.ref_name }}-candidate
+          CANDIDATE_ROOT: ${{ runner.temp }}/larks-${{ github.ref_name }}-candidate
         run: |
           set -euo pipefail
           case "$GITHUB_REF" in
@@ -707,13 +707,13 @@ jobs:
             sha256sum --check --strict --quiet SHA256SUMS
           )
 
-          denial_packages=0
+          larks_packages=0
           engine_packages=0
           plugin_manager_packages=0
-          denial_arch_package=''
+          larks_arch_package=''
           engine_arch_package=''
           plugin_manager_arch_package=''
-          denial_version=''
+          larks_version=''
           engine_version=''
           expected_source_lock_sha="$(
             sha256sum prebuilt/flutter-engine/SOURCE_LOCK.json \
@@ -744,65 +744,65 @@ jobs:
             fi
 
             case "$package_name" in
-              denial)
-                denial_packages=$((denial_packages + 1))
-                denial_version="$package_version"
-                denial_arch_package="$package"
+              larks)
+                larks_packages=$((larks_packages + 1))
+                larks_version="$package_version"
+                larks_arch_package="$package"
                 test "$package_filename" = \
-                  "denial-${package_version}-x86_64.pkg.tar.zst"
+                  "larks-${package_version}-x86_64.pkg.tar.zst"
                 grep -Fxq \
-                  'depend = denial-flutter-engine-abi=3.47.5.denial1' \
+                  'depend = larks-flutter-engine-abi=3.47.5.larks1' \
                   <<<"$package_info"
                 bsdtar -tf "$package" \
-                  | grep -Fxq usr/bin/deniald
+                  | grep -Fxq usr/bin/larksd
                 bsdtar -tf "$package" \
-                  | grep -Fxq usr/bin/denialctl
+                  | grep -Fxq usr/bin/larksctl
                 bsdtar -tf "$package" \
-                  | grep -Fxq usr/lib/denial/flutter/lib/libapp.so
+                  | grep -Fxq usr/lib/larks/flutter/lib/libapp.so
                 if bsdtar -tf "$package" \
-                  | grep -Fxq usr/share/denial/version; then
+                  | grep -Fxq usr/share/larks/version; then
                   printf \
                     'Candidate package predicts a public runtime version: %s\n' \
                     "$package" >&2
                   exit 1
                 fi
                 ;;
-              denial-flutter-engine)
+              larks-flutter-engine)
                 engine_packages=$((engine_packages + 1))
                 engine_version="$package_version"
                 engine_arch_package="$package"
                 test "$package_filename" = \
-                  "denial-flutter-engine-${package_version}-x86_64.pkg.tar.zst"
+                  "larks-flutter-engine-${package_version}-x86_64.pkg.tar.zst"
                 grep -Fxq \
-                  'provides = denial-flutter-engine-abi=3.47.5.denial1' \
+                  'provides = larks-flutter-engine-abi=3.47.5.larks1' \
                   <<<"$package_info"
                 bsdtar -tf "$package" \
                   | grep -Fxq \
-                    usr/lib/denial/flutter/lib/libflutter_engine.so
+                    usr/lib/larks/flutter/lib/libflutter_engine.so
                 bsdtar -tf "$package" \
-                  | grep -Fxq usr/lib/denial/flutter/data/icudtl.dat
+                  | grep -Fxq usr/lib/larks/flutter/data/icudtl.dat
                 test "$(
                   bsdtar -xOf \
                     "$package" \
-                    usr/share/denial/flutter-engine/SOURCE_LOCK.json \
+                    usr/share/larks/flutter-engine/SOURCE_LOCK.json \
                     | sha256sum \
                     | awk '{ print $1 }'
                 )" = "$expected_source_lock_sha"
                 ;;
-              denial-plugin-manager)
+              larks-plugin-manager)
                 plugin_manager_packages=$((plugin_manager_packages + 1))
                 plugin_manager_arch_package="$package"
                 test "$package_filename" = \
-                  "denial-plugin-manager-${package_version}-x86_64.pkg.tar.zst"
+                  "larks-plugin-manager-${package_version}-x86_64.pkg.tar.zst"
                 grep -Fxq 'depend = dart' <<<"$package_info"
-                grep -Fxq "depend = denial=${denial_version}" \
+                grep -Fxq "depend = larks=${larks_version}" \
                   <<<"$package_info"
-                bsdtar -tf "$package" | grep -Fxq usr/bin/denial-plugin-manager
-                bsdtar -tf "$package" | grep -Fxq usr/bin/denial-plugins
+                bsdtar -tf "$package" | grep -Fxq usr/bin/larks-plugin-manager
+                bsdtar -tf "$package" | grep -Fxq usr/bin/larks-plugins
                 bsdtar -tf "$package" \
-                  | grep -Fxq usr/lib/denial/plugin-build-kit/kit.json
+                  | grep -Fxq usr/lib/larks/plugin-build-kit/kit.json
                 if bsdtar -tf "$package" \
-                    | grep -q '^usr/lib/denial/plugin-build-kit/flutter/bin/cache/dart-sdk/'; then
+                    | grep -q '^usr/lib/larks/plugin-build-kit/flutter/bin/cache/dart-sdk/'; then
                   printf 'Plugin Manager package embeds Dart: %s\n' "$package" >&2
                   exit 1
                 fi
@@ -813,25 +813,25 @@ jobs:
                 ;;
             esac
           done
-          test "$denial_packages" -eq 1
+          test "$larks_packages" -eq 1
           test "$engine_packages" -eq 1
           test "$plugin_manager_packages" -eq 1
-          test "$engine_version" = "1:${denial_version}"
-          test -n "$denial_arch_package"
+          test "$engine_version" = "1:${larks_version}"
+          test -n "$larks_arch_package"
           test -n "$engine_arch_package"
           test -n "$plugin_manager_arch_package"
 
           native_payload="$CANDIDATE_ROOT/native-payload"
-          test -d "$native_payload/denial"
-          test -d "$native_payload/denial-flutter-engine"
-          test -d "$native_payload/denial-plugin-manager"
+          test -d "$native_payload/larks"
+          test -d "$native_payload/larks-flutter-engine"
+          test -d "$native_payload/larks-plugin-manager"
           test -f "$native_payload/metadata.json"
           (
             cd "$native_payload"
             sha256sum --check --strict --quiet NATIVE-SHA256SUMS
           )
           mapfile -t native_metadata < <(
-            tools/read-denial-native-metadata \
+            tools/read-larks-native-metadata \
               "$native_payload/metadata.json"
           )
           test "${#native_metadata[@]}" -eq 7
@@ -849,27 +849,27 @@ jobs:
               show -s --format=%ct "$GITHUB_SHA"
           )"
           grep -Fxq "build_identity=$BUILD_IDENTITY" "$provenance"
-          test "$FLUTTER_ENGINE_ABI" = 3.47.5.denial1
+          test "$FLUTTER_ENGINE_ABI" = 3.47.5.larks1
           test "$FLUTTER_ENGINE_SHA256" = "$(
             awk 'NR == 1 { print $1 }' \
               prebuilt/flutter-engine/linux-x64-release/libflutter_engine.so.sha256
           )"
-          test ! -e "$native_payload/denial/usr/share/denial/version"
-          for package_root in denial denial-flutter-engine denial-plugin-manager; do
+          test ! -e "$native_payload/larks/usr/share/larks/version"
+          for package_root in larks larks-flutter-engine larks-plugin-manager; do
             (
               cd "$native_payload/$package_root"
               sha256sum --check --strict --quiet \
                 "$native_payload/${package_root}.sha256"
             )
           done
-          tools/verify-denial-package-payload \
-            arch "$denial_arch_package" "$native_payload/denial"
-          tools/verify-denial-package-payload \
+          tools/verify-larks-package-payload \
+            arch "$larks_arch_package" "$native_payload/larks"
+          tools/verify-larks-package-payload \
             arch "$engine_arch_package" \
-            "$native_payload/denial-flutter-engine"
-          tools/verify-denial-package-payload \
+            "$native_payload/larks-flutter-engine"
+          tools/verify-larks-package-payload \
             arch "$plugin_manager_arch_package" \
-            "$native_payload/denial-plugin-manager"
+            "$native_payload/larks-plugin-manager"
 
           deb_names=()
           for package in "${deb_packages[@]}"; do
@@ -879,17 +879,17 @@ jobs:
             test "$package_arch" = amd64
             test "$package_version" = "$PACKAGE_VERSION-$PACKAGE_RELEASE"
             case "$package_name" in
-              denial)
-                expected_file="denial_${PACKAGE_VERSION}-${PACKAGE_RELEASE}_amd64.deb"
-                expected_root="$native_payload/denial"
+              larks)
+                expected_file="larks_${PACKAGE_VERSION}-${PACKAGE_RELEASE}_amd64.deb"
+                expected_root="$native_payload/larks"
                 ;;
-              denial-flutter-engine)
-                expected_file="denial-flutter-engine_${PACKAGE_VERSION}-${PACKAGE_RELEASE}_amd64.deb"
-                expected_root="$native_payload/denial-flutter-engine"
+              larks-flutter-engine)
+                expected_file="larks-flutter-engine_${PACKAGE_VERSION}-${PACKAGE_RELEASE}_amd64.deb"
+                expected_root="$native_payload/larks-flutter-engine"
                 ;;
-              denial-plugin-manager)
-                expected_file="denial-plugin-manager_${PACKAGE_VERSION}-${PACKAGE_RELEASE}_amd64.deb"
-                expected_root="$native_payload/denial-plugin-manager"
+              larks-plugin-manager)
+                expected_file="larks-plugin-manager_${PACKAGE_VERSION}-${PACKAGE_RELEASE}_amd64.deb"
+                expected_root="$native_payload/larks-plugin-manager"
                 ;;
               *)
                 printf 'Unexpected Debian package: %s\n' "$package_name" >&2
@@ -897,17 +897,17 @@ jobs:
                 ;;
             esac
             test "$(basename -- "$package")" = "$expected_file"
-            tools/verify-denial-package-payload deb "$package" "$expected_root"
-            tools/verify-denial-native-package-metadata \
+            tools/verify-larks-package-payload deb "$package" "$expected_root"
+            tools/verify-larks-native-package-metadata \
               deb "$package" "$PACKAGE_VERSION" "$PACKAGE_RELEASE" \
               "$FLUTTER_ENGINE_ABI" "$GLIBC_BASELINE"
             deb_names+=("$package_name")
           done
           test "${deb_names[*]}" = \
-            'denial-flutter-engine denial-plugin-manager denial'
+            'larks-flutter-engine larks-plugin-manager larks'
 
           rpm_names=()
-          rpm_query_db="$RUNNER_TEMP/denial-rpm-verification-db"
+          rpm_query_db="$RUNNER_TEMP/larks-rpm-verification-db"
           install -d -m 0755 "$rpm_query_db"
           for package in "${rpm_packages[@]}"; do
             package_name="$(rpm --dbpath "$rpm_query_db" -qp --qf '%{NAME}' "$package")"
@@ -916,17 +916,17 @@ jobs:
             test "$package_arch" = x86_64
             test "$package_version" = "$PACKAGE_VERSION-$PACKAGE_RELEASE"
             case "$package_name" in
-              denial)
-                expected_file="denial-${PACKAGE_VERSION}-${PACKAGE_RELEASE}.x86_64.rpm"
-                expected_root="$native_payload/denial"
+              larks)
+                expected_file="larks-${PACKAGE_VERSION}-${PACKAGE_RELEASE}.x86_64.rpm"
+                expected_root="$native_payload/larks"
                 ;;
-              denial-flutter-engine)
-                expected_file="denial-flutter-engine-${PACKAGE_VERSION}-${PACKAGE_RELEASE}.x86_64.rpm"
-                expected_root="$native_payload/denial-flutter-engine"
+              larks-flutter-engine)
+                expected_file="larks-flutter-engine-${PACKAGE_VERSION}-${PACKAGE_RELEASE}.x86_64.rpm"
+                expected_root="$native_payload/larks-flutter-engine"
                 ;;
-              denial-plugin-manager)
-                expected_file="denial-plugin-manager-${PACKAGE_VERSION}-${PACKAGE_RELEASE}.x86_64.rpm"
-                expected_root="$native_payload/denial-plugin-manager"
+              larks-plugin-manager)
+                expected_file="larks-plugin-manager-${PACKAGE_VERSION}-${PACKAGE_RELEASE}.x86_64.rpm"
+                expected_root="$native_payload/larks-plugin-manager"
                 ;;
               *)
                 printf 'Unexpected RPM package: %s\n' "$package_name" >&2
@@ -934,19 +934,19 @@ jobs:
                 ;;
             esac
             test "$(basename -- "$package")" = "$expected_file"
-            tools/verify-denial-package-payload rpm "$package" "$expected_root"
-            tools/verify-denial-native-package-metadata \
+            tools/verify-larks-package-payload rpm "$package" "$expected_root"
+            tools/verify-larks-native-package-metadata \
               rpm "$package" "$PACKAGE_VERSION" "$PACKAGE_RELEASE" \
               "$FLUTTER_ENGINE_ABI" "$GLIBC_BASELINE"
             rpm_names+=("$package_name")
           done
           test "${rpm_names[*]}" = \
-            'denial denial-flutter-engine denial-plugin-manager'
+            'larks larks-flutter-engine larks-plugin-manager'
 
           alpine_payload="$CANDIDATE_ROOT/alpine-payload"
-          test -d "$alpine_payload/denial"
-          test -d "$alpine_payload/denial-flutter-engine"
-          test -d "$alpine_payload/denial-plugin-manager"
+          test -d "$alpine_payload/larks"
+          test -d "$alpine_payload/larks-flutter-engine"
+          test -d "$alpine_payload/larks-plugin-manager"
           test -f "$alpine_payload/metadata.json"
           test -f "$alpine_payload/adapter.txt"
           (
@@ -985,69 +985,69 @@ jobs:
             test "$package_arch" = x86_64
             test "$package_version" = "$apk_version-r$PACKAGE_RELEASE"
             case "$package_name" in
-              denial)
+              larks)
                 test "$(basename -- "$package")" = \
-                  "denial-${apk_version}-r${PACKAGE_RELEASE}.apk"
+                  "larks-${apk_version}-r${PACKAGE_RELEASE}.apk"
                 grep -Fxq \
-                  "depend = denial-flutter-engine=${apk_version}-r${PACKAGE_RELEASE}" \
+                  "depend = larks-flutter-engine=${apk_version}-r${PACKAGE_RELEASE}" \
                   <<<"$package_info"
-                bsdtar -tf "$package" | grep -Fxq usr/bin/deniald
+                bsdtar -tf "$package" | grep -Fxq usr/bin/larksd
                 bsdtar -tf "$package" \
                   | grep -Fxq \
-                    usr/lib/denial/alpine/libdenial-resolver-bridge.so.0
+                    usr/lib/larks/alpine/liblarks-resolver-bridge.so.0
                 if bsdtar -tf "$package" \
-                  | grep -Fxq usr/share/denial/version; then
+                  | grep -Fxq usr/share/larks/version; then
                   printf 'Candidate APK predicts a public runtime version\n' >&2
                   exit 1
                 fi
                 ;;
-              denial-flutter-engine)
+              larks-flutter-engine)
                 test "$(basename -- "$package")" = \
-                  "denial-flutter-engine-${apk_version}-r${PACKAGE_RELEASE}.apk"
+                  "larks-flutter-engine-${apk_version}-r${PACKAGE_RELEASE}.apk"
                 grep -Fxq \
-                  'provides = denial-flutter-engine-abi-3.47.5.denial1' \
+                  'provides = larks-flutter-engine-abi-3.47.5.larks1' \
                   <<<"$package_info"
                 ;;
-              denial-plugin-manager)
+              larks-plugin-manager)
                 test "$(basename -- "$package")" = \
-                  "denial-plugin-manager-${apk_version}-r${PACKAGE_RELEASE}.apk"
+                  "larks-plugin-manager-${apk_version}-r${PACKAGE_RELEASE}.apk"
                 grep -Fxq \
-                  "depend = denial=${apk_version}-r${PACKAGE_RELEASE}" \
+                  "depend = larks=${apk_version}-r${PACKAGE_RELEASE}" \
                   <<<"$package_info"
-                bsdtar -tf "$package" | grep -Fxq usr/bin/denial-plugin-manager
+                bsdtar -tf "$package" | grep -Fxq usr/bin/larks-plugin-manager
                 ;;
               *)
                 printf 'Unexpected Alpine package: %s\n' "$package_name" >&2
                 exit 1
                 ;;
             esac
-            tools/verify-denial-package-payload \
+            tools/verify-larks-package-payload \
               apk "$package" "$alpine_payload/$package_name"
             apk_names+=("$package_name")
           done
           test "$(printf '%s\n' "${apk_names[@]}" | sort | paste -sd' ' -)" = \
-            'denial denial-flutter-engine denial-plugin-manager'
+            'larks larks-flutter-engine larks-plugin-manager'
 
       - name: Rehearse signed APT and DNF repository generation
         shell: bash
         env:
-          CANDIDATE_ROOT: ${{ runner.temp }}/denial-${{ github.ref_name }}-candidate
+          CANDIDATE_ROOT: ${{ runner.temp }}/larks-${{ github.ref_name }}-candidate
         run: |
           set -euo pipefail
           mapfile -t native_metadata < <(
-            tools/read-denial-native-metadata \
+            tools/read-larks-native-metadata \
               "$CANDIDATE_ROOT/native-payload/metadata.json"
           )
           test "${#native_metadata[@]}" -eq 7
           test "${native_metadata[1]}" = 0
-          tools/test-denial-repository-generators \
+          tools/test-larks-repository-generators \
             "$CANDIDATE_ROOT/packages" \
             "${native_metadata[0]}" \
             "${native_metadata[1]}"
 
       - name: Test guided repository setup state handling
         shell: bash
-        run: tools/test-denial-repository-setup
+        run: tools/test-larks-repository-setup
 
       - name: Record validation result
         shell: bash
@@ -1085,23 +1085,23 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install --yes bubblewrap libarchive-tools jq
-          tools/prepare-denial-apk-promotion-host
+          tools/prepare-larks-apk-promotion-host
 
       - name: Download exact main candidate
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          name: denial-main-validated-candidate-${{ github.run_id }}
-          path: ${{ runner.temp }}/denial-main-candidate-transfer
+          name: larks-main-validated-candidate-${{ github.run_id }}
+          path: ${{ runner.temp }}/larks-main-candidate-transfer
 
       - name: Extract exact main candidate
         shell: bash
         run: |
           set -euo pipefail
-          install -d -m 0755 "$RUNNER_TEMP/denial-main-candidate"
+          install -d -m 0755 "$RUNNER_TEMP/larks-main-candidate"
           tar \
             --extract \
-            --file="$RUNNER_TEMP/denial-main-candidate-transfer/denial-main-candidate.tar" \
-            --directory="$RUNNER_TEMP/denial-main-candidate" \
+            --file="$RUNNER_TEMP/larks-main-candidate-transfer/larks-main-candidate.tar" \
+            --directory="$RUNNER_TEMP/larks-main-candidate" \
             --no-same-owner
 
       - name: Promote with disposable release metadata
@@ -1112,12 +1112,12 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           git tag "$REHEARSAL_TAG" "$GITHUB_SHA"
-          output_root="$RUNNER_TEMP/denial-apk-rehearsal/packages"
-          evidence_root="$RUNNER_TEMP/denial-apk-rehearsal/evidence"
+          output_root="$RUNNER_TEMP/larks-apk-rehearsal/packages"
+          evidence_root="$RUNNER_TEMP/larks-apk-rehearsal/evidence"
           install -d -m 0755 "$output_root" "$evidence_root"
-          tools/run-denial-promotion-no-build \
-            tools/promote-denial-apk-candidate \
-            "$RUNNER_TEMP/denial-main-candidate" \
+          tools/run-larks-promotion-no-build \
+            tools/promote-larks-apk-candidate \
+            "$RUNNER_TEMP/larks-main-candidate" \
             "$output_root" \
             "$REHEARSAL_TAG" \
             "$GITHUB_SHA" \
@@ -1129,15 +1129,15 @@ jobs:
           )
           tar \
             --create \
-            --file="$RUNNER_TEMP/denial-apk-rehearsal.tar" \
-            --directory="$RUNNER_TEMP/denial-apk-rehearsal" \
+            --file="$RUNNER_TEMP/larks-apk-rehearsal.tar" \
+            --directory="$RUNNER_TEMP/larks-apk-rehearsal" \
             .
 
       - name: Upload disposable APK promotion
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: denial-main-apk-rehearsal-${{ github.run_id }}
-          path: ${{ runner.temp }}/denial-apk-rehearsal.tar
+          name: larks-main-apk-rehearsal-${{ github.run_id }}
+          path: ${{ runner.temp }}/larks-apk-rehearsal.tar
           if-no-files-found: error
           retention-days: 1
           compression-level: 0
@@ -1168,18 +1168,18 @@ jobs:
       - name: Download disposable APK promotion
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          name: denial-main-apk-rehearsal-${{ github.run_id }}
-          path: ${{ runner.temp }}/denial-apk-rehearsal-transfer
+          name: larks-main-apk-rehearsal-${{ github.run_id }}
+          path: ${{ runner.temp }}/larks-apk-rehearsal-transfer
 
       - name: Extract disposable APK promotion
         shell: bash
         run: |
           set -euo pipefail
-          install -d -m 0755 "$RUNNER_TEMP/denial-apk-rehearsal"
+          install -d -m 0755 "$RUNNER_TEMP/larks-apk-rehearsal"
           tar \
             --extract \
-            --file="$RUNNER_TEMP/denial-apk-rehearsal-transfer/denial-apk-rehearsal.tar" \
-            --directory="$RUNNER_TEMP/denial-apk-rehearsal" \
+            --file="$RUNNER_TEMP/larks-apk-rehearsal-transfer/larks-apk-rehearsal.tar" \
+            --directory="$RUNNER_TEMP/larks-apk-rehearsal" \
             --no-same-owner
 
       - name: Sign with a disposable key and run the publication verifier
@@ -1190,8 +1190,8 @@ jobs:
           test "$(
             git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD
           )" = "$GITHUB_SHA"
-          tools/test-denial-apk-publication \
-            "$RUNNER_TEMP/denial-apk-rehearsal/packages" \
+          tools/test-larks-apk-publication \
+            "$RUNNER_TEMP/larks-apk-rehearsal/packages" \
             0.0.0 \
             1
 

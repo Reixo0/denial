@@ -2,9 +2,9 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Denial UI: Inspect live development",
+      "label": "Larks UI: Inspect live development",
       "type": "process",
-      "command": "/usr/bin/denial-ui",
+      "command": "/usr/bin/larks-ui",
       "args": [
         "doctor"
       ],
@@ -14,9 +14,9 @@
       "problemMatcher": []
     },
     {
-      "label": "Denial UI: Prepare live bundle",
+      "label": "Larks UI: Prepare live bundle",
       "type": "process",
-      "command": "/usr/bin/denial-ui",
+      "command": "/usr/bin/larks-ui",
       "args": [
         "prepare"
       ],

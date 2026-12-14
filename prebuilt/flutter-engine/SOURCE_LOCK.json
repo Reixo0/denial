@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "flutter": {
-    "repository": "https://github.com/Reixo0/flutter.git",
+    "repository": "https://github.com/Reixo0/larks-flutter.git",
     "branch": "nx809j/3.47.5",
-    "revision": "0e33b865f751dc9d0b013007e45d74fd380d4ba0",
+    "revision": "108c4b4574235f8d442b21b9bf2c5ac9323254cd",
     "upstream_revision": "6a19cca56475dbfba1478ee68d7bd0c2ef891da1"
   },
   "skia": {

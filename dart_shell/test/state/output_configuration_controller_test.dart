@@ -1,6 +1,6 @@
-import 'package:denial_flutter_sdk/models.dart';
-import 'package:denial_flutter_sdk/platform.dart';
-import 'package:denial_flutter_sdk/state.dart';
+import 'package:larks_flutter_sdk/models.dart';
+import 'package:larks_flutter_sdk/platform.dart';
+import 'package:larks_flutter_sdk/state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -8,13 +8,13 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('expiry refresh waits for the post-rollback snapshot', () async {
-    final bridge = _OutputBridge(<DenialOutputConfiguration>[
+    final bridge = _OutputBridge(<LarksOutputConfiguration>[
       _configuration(serial: 10, scale: 2, pendingToken: 11),
       _configuration(serial: 10, scale: 2, pendingToken: 11),
       _configuration(serial: 12, scale: 1),
     ]);
     final container = ProviderContainer.test(
-      overrides: [denialBridgeProvider.overrideWithValue(bridge)],
+      overrides: [larksBridgeProvider.overrideWithValue(bridge)],
     );
 
     try {
@@ -47,7 +47,7 @@ void main() {
   });
 }
 
-const _capabilities = DenialOutputCapabilities(
+const _capabilities = LarksOutputCapabilities(
   apply: true,
   enable: true,
   position: true,
@@ -59,23 +59,23 @@ const _capabilities = DenialOutputCapabilities(
   persistent: true,
 );
 
-const _mode = DenialOutputMode(
+const _mode = LarksOutputMode(
   width: 1920,
   height: 1080,
   refreshMillihz: 60000,
   preferred: true,
 );
 
-DenialOutputConfiguration _configuration({
+LarksOutputConfiguration _configuration({
   required int serial,
   required double scale,
   int? pendingToken,
 }) {
-  return DenialOutputConfiguration(
+  return LarksOutputConfiguration(
     serial: serial,
     capabilities: _capabilities,
-    outputs: <DenialOutput>[
-      DenialOutput(
+    outputs: <LarksOutput>[
+      LarksOutput(
         name: 'DP-1',
         description: 'Display',
         connected: true,
@@ -86,31 +86,31 @@ DenialOutputConfiguration _configuration({
         logicalWidth: (1920 / scale).round(),
         logicalHeight: (1080 / scale).round(),
         scale: scale,
-        transform: DenialOutputTransform.normal,
-        scrollingLayoutAxis: DenialScrollingLayoutAxis.auto,
+        transform: LarksOutputTransform.normal,
+        scrollingLayoutAxis: LarksScrollingLayoutAxis.auto,
         adaptiveSyncSupported: false,
         adaptiveSync: false,
         currentMode: _mode,
-        modes: const <DenialOutputMode>[_mode],
+        modes: const <LarksOutputMode>[_mode],
       ),
     ],
     pendingConfirmation: pendingToken == null
         ? null
-        : DenialOutputConfirmation(
+        : LarksOutputConfirmation(
             token: pendingToken,
             deadlineUnixMilliseconds: 1,
           ),
   );
 }
 
-class _OutputBridge extends DenialBridge {
+class _OutputBridge extends LarksBridge {
   _OutputBridge(this.configurations);
 
-  final List<DenialOutputConfiguration> configurations;
+  final List<LarksOutputConfiguration> configurations;
   var reads = 0;
 
   @override
-  Future<DenialOutputConfiguration> readOutputConfiguration() async {
+  Future<LarksOutputConfiguration> readOutputConfiguration() async {
     final index = reads.clamp(0, configurations.length - 1);
     reads += 1;
     return configurations[index];

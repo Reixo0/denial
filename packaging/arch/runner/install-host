@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-readonly RUNNER_USER='denial-builder'
-readonly RUNNER_GROUP='denial-builder'
-readonly RUNNER_HOME='/var/lib/denial-builder'
-readonly RUNNER_STATE='/srv/denial-builder'
+readonly RUNNER_USER='larks-builder'
+readonly RUNNER_GROUP='larks-builder'
+readonly RUNNER_HOME='/var/lib/larks-builder'
+readonly RUNNER_STATE='/srv/larks-builder'
 readonly BUILD_CACHE_ROOT="${RUNNER_STATE}/cache"
-readonly RUNNER_RELEASE_ROOT='/opt/denial-actions-runner'
+readonly RUNNER_RELEASE_ROOT='/opt/larks-actions-runner'
 readonly NIX_CONFIG_FILE='/etc/nix/nix.conf'
-readonly NIX_CACHE_CONFIG_FILE='/etc/nix/denial-cache.conf'
-readonly NIX_CACHE_INCLUDE='include /etc/nix/denial-cache.conf'
+readonly NIX_CACHE_CONFIG_FILE='/etc/nix/larks-cache.conf'
+readonly NIX_CACHE_INCLUDE='include /etc/nix/larks-cache.conf'
 # Shared by Nix builds through their sandbox; the engine derivation compiles
 # through it when present (nix/flutter-engine-source.nix).
-readonly NIX_CCACHE_DIR='/var/cache/denial-nix-ccache'
+readonly NIX_CCACHE_DIR='/var/cache/larks-nix-ccache'
 readonly NIX_CCACHE_MAX_SIZE='40G'
 
 fail() {
@@ -34,9 +34,9 @@ source_dir="$(readlink -f -- "$1")"
 for source_file in \
   cachix-cache.json \
   runner.env \
-  denial-actions-runner-arm \
-  denial-actions-runner-cleanup \
-  denial-actions-runner.service; do
+  larks-actions-runner-arm \
+  larks-actions-runner-cleanup \
+  larks-actions-runner.service; do
   [[ -f "${source_dir}/${source_file}" ]] \
     || fail "missing installer input: $source_file"
 done
@@ -46,15 +46,15 @@ source "${source_dir}/runner.env"
 
 [[ "$(uname -m)" == x86_64 ]] || fail 'host architecture must be x86_64'
 [[ -r /etc/arch-release ]] || fail 'host must be Arch Linux compatible'
-[[ "$DENIAL_ACTIONS_RUNNER_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+[[ "$LARKS_ACTIONS_RUNNER_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
   || fail 'invalid runner version'
-[[ "$DENIAL_ACTIONS_RUNNER_SHA256" =~ ^[0-9a-f]{64}$ ]] \
+[[ "$LARKS_ACTIONS_RUNNER_SHA256" =~ ^[0-9a-f]{64}$ ]] \
   || fail 'invalid runner checksum'
-[[ "$DENIAL_ACTIONS_RUNNER_FILENAME" == \
-  "actions-runner-linux-x64-${DENIAL_ACTIONS_RUNNER_VERSION}.tar.gz" ]] \
+[[ "$LARKS_ACTIONS_RUNNER_FILENAME" == \
+  "actions-runner-linux-x64-${LARKS_ACTIONS_RUNNER_VERSION}.tar.gz" ]] \
   || fail 'runner filename and version disagree'
-[[ "$DENIAL_ACTIONS_RUNNER_URL" == \
-  "https://github.com/actions/runner/releases/download/v${DENIAL_ACTIONS_RUNNER_VERSION}/${DENIAL_ACTIONS_RUNNER_FILENAME}" ]] \
+[[ "$LARKS_ACTIONS_RUNNER_URL" == \
+  "https://github.com/actions/runner/releases/download/v${LARKS_ACTIONS_RUNNER_VERSION}/${LARKS_ACTIONS_RUNNER_FILENAME}" ]] \
   || fail 'runner URL is not the expected official release URL'
 for required_command in \
   awk bsdtar cmp curl getent grep install jq mktemp mv nix readlink runuser \
@@ -65,11 +65,11 @@ done
 
 jq -e '
   .schema_version == 1
-  and .name == "denial"
+  and .name == "larks"
   and .uri == "https://denial.cachix.org"
   and (.public_key | test("^denial\\.cachix\\.org-1:[A-Za-z0-9+/]{43}=$"))
 ' "${source_dir}/cachix-cache.json" >/dev/null \
-  || fail 'invalid Denial Cachix configuration'
+  || fail 'invalid Larks Cachix configuration'
 cache_name="$(jq -er '.name' "${source_dir}/cachix-cache.json")"
 cache_uri="$(jq -er '.uri' "${source_dir}/cachix-cache.json")"
 cache_public_key="$(jq -er '.public_key' "${source_dir}/cachix-cache.json")"
@@ -85,16 +85,16 @@ chown root:nixbld "${NIX_CCACHE_DIR}/ccache.conf"
 chmod 0640 "${NIX_CCACHE_DIR}/ccache.conf"
 
 nix_cache_config_changed=0
-nix_cache_candidate="$(mktemp /etc/nix/denial-cache.conf.XXXXXX)"
+nix_cache_candidate="$(mktemp /etc/nix/larks-cache.conf.XXXXXX)"
 cleanup_nix_cache_candidate() {
-  if [[ "${nix_cache_candidate:-}" == /etc/nix/denial-cache.conf.* ]]; then
+  if [[ "${nix_cache_candidate:-}" == /etc/nix/larks-cache.conf.* ]]; then
     rm -f -- "$nix_cache_candidate"
   fi
 }
 trap cleanup_nix_cache_candidate EXIT
 {
   printf '%s\n' \
-    '# Managed by the Denial owner-operated runner installer.' \
+    '# Managed by the Larks owner-operated runner installer.' \
     'extra-experimental-features = nix-command flakes' \
     "extra-substituters = ${cache_uri}" \
     "extra-trusted-public-keys = ${cache_public_key}" \
@@ -170,65 +170,65 @@ install -d -m 0700 -o "$RUNNER_USER" -g "$RUNNER_GROUP" \
   "${BUILD_CACHE_ROOT}/pub" \
   "${BUILD_CACHE_ROOT}/rust-target"
 install -d -m 0755 -o root -g root \
-  /etc/denial-builder \
+  /etc/larks-builder \
   /usr/local/libexec \
   /usr/local/sbin \
   "$RUNNER_RELEASE_ROOT"
 
 install -m 0644 -o root -g root \
   "${source_dir}/runner.env" \
-  /etc/denial-builder/runner.env
+  /etc/larks-builder/runner.env
 install -m 0755 -o root -g root \
-  "${source_dir}/denial-actions-runner-arm" \
-  /usr/local/sbin/denial-actions-runner-arm
+  "${source_dir}/larks-actions-runner-arm" \
+  /usr/local/sbin/larks-actions-runner-arm
 install -m 0755 -o root -g root \
-  "${source_dir}/denial-actions-runner-cleanup" \
-  /usr/local/libexec/denial-actions-runner-cleanup
+  "${source_dir}/larks-actions-runner-cleanup" \
+  /usr/local/libexec/larks-actions-runner-cleanup
 install -m 0644 -o root -g root \
-  "${source_dir}/denial-actions-runner.service" \
-  /etc/systemd/system/denial-actions-runner.service
-release_dir="${RUNNER_RELEASE_ROOT}/${DENIAL_ACTIONS_RUNNER_VERSION}"
-source_record="${release_dir}/DENIAL_RUNNER_SOURCE.env"
+  "${source_dir}/larks-actions-runner.service" \
+  /etc/systemd/system/larks-actions-runner.service
+release_dir="${RUNNER_RELEASE_ROOT}/${LARKS_ACTIONS_RUNNER_VERSION}"
+source_record="${release_dir}/LARKS_RUNNER_SOURCE.env"
 
 if [[ -x "${release_dir}/config.sh" ]] \
-  && cmp -s -- /etc/denial-builder/runner.env "$source_record"; then
+  && cmp -s -- /etc/larks-builder/runner.env "$source_record"; then
   printf 'Reusing verified runner release %s\n' \
-    "$DENIAL_ACTIONS_RUNNER_VERSION"
+    "$LARKS_ACTIONS_RUNNER_VERSION"
 else
   [[ ! -e "$release_dir" ]] \
     || fail "runner release exists but its source record is invalid: $release_dir"
 
-  download_dir="$(mktemp -d /var/tmp/denial-runner-install.XXXXXX)"
-  partial_dir="${RUNNER_RELEASE_ROOT}/.${DENIAL_ACTIONS_RUNNER_VERSION}.$$"
+  download_dir="$(mktemp -d /var/tmp/larks-runner-install.XXXXXX)"
+  partial_dir="${RUNNER_RELEASE_ROOT}/.${LARKS_ACTIONS_RUNNER_VERSION}.$$"
 
   cleanup_download() {
-    if [[ "${download_dir:-}" == /var/tmp/denial-runner-install.* ]]; then
+    if [[ "${download_dir:-}" == /var/tmp/larks-runner-install.* ]]; then
       rm -rf --one-file-system -- "$download_dir"
     fi
     if [[ "${partial_dir:-}" == \
-      "${RUNNER_RELEASE_ROOT}/.${DENIAL_ACTIONS_RUNNER_VERSION}."* ]]; then
+      "${RUNNER_RELEASE_ROOT}/.${LARKS_ACTIONS_RUNNER_VERSION}."* ]]; then
       rm -rf --one-file-system -- "$partial_dir"
     fi
   }
   trap cleanup_download EXIT
 
-  archive="${download_dir}/${DENIAL_ACTIONS_RUNNER_FILENAME}"
+  archive="${download_dir}/${LARKS_ACTIONS_RUNNER_FILENAME}"
   curl \
     --fail \
     --location \
     --proto '=https' \
     --tlsv1.2 \
     --output "$archive" \
-    "$DENIAL_ACTIONS_RUNNER_URL"
+    "$LARKS_ACTIONS_RUNNER_URL"
 
-  printf '%s  %s\n' "$DENIAL_ACTIONS_RUNNER_SHA256" "$archive" \
+  printf '%s  %s\n' "$LARKS_ACTIONS_RUNNER_SHA256" "$archive" \
     | sha256sum --check --strict --quiet -
 
   install -d -m 0755 -o root -g root "$partial_dir"
   bsdtar --extract --file "$archive" --directory "$partial_dir"
   install -m 0644 -o root -g root \
     "${source_dir}/runner.env" \
-    "${partial_dir}/DENIAL_RUNNER_SOURCE.env"
+    "${partial_dir}/LARKS_RUNNER_SOURCE.env"
   chown -R root:root "$partial_dir"
   chmod -R go-w "$partial_dir"
   mv -- "$partial_dir" "$release_dir"
@@ -241,38 +241,38 @@ fi
 systemctl daemon-reload
 
 enabled_state="$(
-  systemctl is-enabled denial-actions-runner.service 2>/dev/null || true
+  systemctl is-enabled larks-actions-runner.service 2>/dev/null || true
 )"
 [[ "$enabled_state" == static ]] \
   || fail "runner service must remain static, got: ${enabled_state:-unknown}"
 
-/usr/local/libexec/denial-actions-runner-cleanup
+/usr/local/libexec/larks-actions-runner-cleanup
 install -d -m 0755 -o root -g root \
   "${RUNNER_STATE}/runner/current"
 ln -s /usr/bin/true "${RUNNER_STATE}/runner/current/run.sh"
-trap /usr/local/libexec/denial-actions-runner-cleanup EXIT
-systemd-analyze verify /etc/systemd/system/denial-actions-runner.service
-if ! systemctl start --wait denial-actions-runner.service; then
+trap /usr/local/libexec/larks-actions-runner-cleanup EXIT
+systemd-analyze verify /etc/systemd/system/larks-actions-runner.service
+if ! systemctl start --wait larks-actions-runner.service; then
   journalctl \
-    --unit denial-actions-runner.service \
+    --unit larks-actions-runner.service \
     --lines 50 \
     --no-pager >&2 || true
-  systemctl reset-failed denial-actions-runner.service >/dev/null 2>&1 || true
+  systemctl reset-failed larks-actions-runner.service >/dev/null 2>&1 || true
   fail 'runner service sandbox probe failed'
 fi
 service_result="$(
-  systemctl show denial-actions-runner.service \
+  systemctl show larks-actions-runner.service \
     --property=Result \
     --value
 )"
 [[ "$service_result" == success ]] \
   || fail "runner service sandbox probe returned: $service_result"
-/usr/local/libexec/denial-actions-runner-cleanup
-systemctl reset-failed denial-actions-runner.service >/dev/null 2>&1 || true
+/usr/local/libexec/larks-actions-runner-cleanup
+systemctl reset-failed larks-actions-runner.service >/dev/null 2>&1 || true
 trap - EXIT
 
 printf '%s\n' \
-  'Denial runner host installed.' \
+  'Larks runner host installed.' \
   'The static service sandbox and private-network probe passed.' \
   'No runner is registered.' \
-  'Use tools/denial-builder arm from the trusted operator workstation.'
+  'Use tools/larks-builder arm from the trusted operator workstation.'

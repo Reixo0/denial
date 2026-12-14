@@ -77,7 +77,7 @@ fn damage_slice_rejects_incoherent_and_pathological_lengths() {
 
 #[test]
 fn inbound_strings_and_payloads_are_bounded_before_copying() {
-    let channel = CString::new("denial/native").expect("static test channel has no NUL");
+    let channel = CString::new("larks/native").expect("static test channel has no NUL");
     assert_eq!(
         // SAFETY: channel owns a live NUL-terminated allocation for the
         // duration of the bounded scan.

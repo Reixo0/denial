@@ -4,7 +4,7 @@ use std::error::Error;
 use std::time::{Duration, Instant};
 
 use ::winit::event_loop::pump_events::PumpStatus;
-use denial_core::topology::{
+use larks_core::topology::{
     AtlasPlan, LogicalPoint, LogicalRect, OutputId, OutputSpec, OutputTransform, PixelRect,
     PixelSize, TopologyManager,
 };
@@ -63,7 +63,7 @@ impl Options {
                 }
                 "--help" | "-h" => {
                     println!(
-                        "Usage: denial-nested [--preset {}] [--cycle-ms N] [--exit-after-ms N]",
+                        "Usage: larks-nested [--preset {}] [--cycle-ms N] [--exit-after-ms N]",
                         PRESET_NAMES.join("|")
                     );
                     std::process::exit(0);
@@ -84,7 +84,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "denial_rs=info".into()),
+                .unwrap_or_else(|_| "larks_rs=info".into()),
         )
         .init();
 
@@ -128,14 +128,14 @@ fn main() -> Result<(), Box<dyn Error>> {
             let changes = next_snapshot
                 .outputs
                 .into_iter()
-                .map(denial_core::topology::TopologyChange::Upsert)
+                .map(larks_core::topology::TopologyChange::Upsert)
                 .chain(
                     topology
                         .snapshot()
                         .outputs
                         .into_iter()
                         .filter(|old| !next_ids.contains(&old.id))
-                        .map(|old| denial_core::topology::TopologyChange::Remove(old.id)),
+                        .map(|old| larks_core::topology::TopologyChange::Remove(old.id)),
                 )
                 .collect::<Vec<_>>();
             topology.apply(changes)?;

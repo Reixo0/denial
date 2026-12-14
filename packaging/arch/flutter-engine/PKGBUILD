@@ -1,17 +1,17 @@
 # Maintainer: Doctor Logix <doctor.logix@gmail.com>
 
-pkgname=denial-flutter-engine
-pkgver="${DENIAL_PACKAGE_VERSION:-0}"
-pkgrel="${DENIAL_PACKAGE_RELEASE:-1}"
+pkgname=larks-flutter-engine
+pkgver="${LARKS_PACKAGE_VERSION:-0}"
+pkgrel="${LARKS_PACKAGE_RELEASE:-1}"
 epoch=1
-pkgdesc='Pinned source-built Flutter Engine runtime for Denial'
+pkgdesc='Pinned source-built Flutter Engine runtime for Larks'
 arch=('x86_64')
-url='https://github.com/denialwm/denial'
+url='https://github.com/Reixo0/larks'
 license=('BSD-3-Clause')
 depends=('fontconfig' 'glibc')
-_flutter_generation='3.47.5.denial1'
-provides=("denial-flutter-engine-abi=${_flutter_generation}")
-conflicts=('denial-flutter-engine-git')
+_flutter_generation='3.47.5.larks1'
+provides=("larks-flutter-engine-abi=${_flutter_generation}")
+conflicts=('larks-flutter-engine-git')
 options=('!strip' '!debug')
 source=('manifest.json')
 sha256sums=('ccc2423dafaa6baa2f3eac77e4b0091603967ac528c5daed66381b930a610e63')
@@ -20,13 +20,13 @@ _engine_sha256='c5e0bccc8f60bcfd677252eea093db6ece57b1c160eedfb46fbb1467ea96fe44
 _icu_sha256='325a86063d26334c2eabe1743cea073b612540fbf3d8fc2ef0b5708e3763a8c7'
 
 package() {
-  local repository_root="${DENIAL_PACKAGE_SOURCE_ROOT:-$(realpath "$startdir/../../..")}"
-  local bundle="${DENIAL_PACKAGE_BUNDLE:-$repository_root/dart_shell/build/linux/x64/release/bundle}"
+  local repository_root="${LARKS_PACKAGE_SOURCE_ROOT:-$(realpath "$startdir/../../..")}"
+  local bundle="${LARKS_PACKAGE_BUNDLE:-$repository_root/dart_shell/build/linux/x64/release/bundle}"
   local engine_root="$repository_root/prebuilt/flutter-engine/linux-x64-release"
   local source_lock="$repository_root/prebuilt/flutter-engine/SOURCE_LOCK.json"
-  local engine="${DENIAL_PACKAGE_ENGINE_SOURCE:-$engine_root/libflutter_engine.so}"
+  local engine="${LARKS_PACKAGE_ENGINE_SOURCE:-$engine_root/libflutter_engine.so}"
   local icu="$bundle/data/icudtl.dat"
-  local payload_root="${DENIAL_PACKAGE_PAYLOAD_ROOT:-}"
+  local payload_root="${LARKS_PACKAGE_PAYLOAD_ROOT:-}"
   local actual
 
   if [[ -n "$payload_root" ]]; then
@@ -67,30 +67,30 @@ package() {
   fi
 
   install -Dm755 "$engine" \
-    "$pkgdir/usr/lib/denial/flutter/lib/libflutter_engine.so"
+    "$pkgdir/usr/lib/larks/flutter/lib/libflutter_engine.so"
   install -Dm644 "$icu" \
-    "$pkgdir/usr/lib/denial/flutter/data/icudtl.dat"
+    "$pkgdir/usr/lib/larks/flutter/data/icudtl.dat"
 
   install -Dm644 "$srcdir/manifest.json" \
-    "$pkgdir/usr/share/denial/flutter-engine/manifest.json"
+    "$pkgdir/usr/share/larks/flutter-engine/manifest.json"
   install -Dm644 "$source_lock" \
-    "$pkgdir/usr/share/denial/flutter-engine/SOURCE_LOCK.json"
+    "$pkgdir/usr/share/larks/flutter-engine/SOURCE_LOCK.json"
   install -Dm644 "$engine_root/libflutter_engine.so.sha256" \
-    "$pkgdir/usr/share/denial/flutter-engine/libflutter_engine.so.sha256"
+    "$pkgdir/usr/share/larks/flutter-engine/libflutter_engine.so.sha256"
   install -Dm644 "$engine_root/ENGINE_REVISION" \
-    "$pkgdir/usr/share/denial/flutter-engine/ENGINE_REVISION"
+    "$pkgdir/usr/share/larks/flutter-engine/ENGINE_REVISION"
   install -Dm644 "$engine_root/FLUTTER_REVISION" \
-    "$pkgdir/usr/share/denial/flutter-engine/FLUTTER_REVISION"
+    "$pkgdir/usr/share/larks/flutter-engine/FLUTTER_REVISION"
   install -Dm644 "$engine_root/args.gn" \
-    "$pkgdir/usr/share/denial/flutter-engine/args.gn"
+    "$pkgdir/usr/share/larks/flutter-engine/args.gn"
   install -Dm644 "$engine_root/BUILD_INFO.md" \
-    "$pkgdir/usr/share/doc/denial-flutter-engine/BUILD_INFO.md"
+    "$pkgdir/usr/share/doc/larks-flutter-engine/BUILD_INFO.md"
   "$repository_root/tools/generate-denial-package-copyright" \
-    denial-flutter-engine \
+    larks-flutter-engine \
     "$pkgdir/usr/share/doc/denial-flutter-engine/copyright"
 
   install -Dm644 "$engine_root/LICENSE.flutter" \
-    "$pkgdir/usr/share/licenses/denial-flutter-engine/LICENSE.flutter"
+    "$pkgdir/usr/share/licenses/larks-flutter-engine/LICENSE.flutter"
   install -Dm644 "$engine_root/LICENSE.third_party" \
-    "$pkgdir/usr/share/licenses/denial-flutter-engine/LICENSE.third_party"
+    "$pkgdir/usr/share/licenses/larks-flutter-engine/LICENSE.third_party"
 }

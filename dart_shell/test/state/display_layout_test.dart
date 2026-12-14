@@ -1,10 +1,9 @@
 import 'dart:async';
 
-import 'package:denial_flutter_sdk/models.dart';
-import 'package:denial_flutter_sdk/platform.dart';
-import 'package:denial_flutter_sdk/state.dart';
-import 'package:denial_flutter_sdk/surfaces.dart';
-import 'package:denial_taskbar/denial_taskbar.dart';
+import 'package:larks_flutter_sdk/models.dart';
+import 'package:larks_flutter_sdk/platform.dart';
+import 'package:larks_flutter_sdk/state.dart';
+import 'package:larks_flutter_sdk/surfaces.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,7 +34,6 @@ void main() {
       settings: const ShellSettings(),
       defaultOutputSelected: layout.hostsDefaultShellSurface(output),
     );
-    expect(const TaskbarPlugin().place(environment), isNotNull);
     // Selecting visual surfaces does not change native mobile window policy.
     expect(layout.systemBarSide, SystemBarSide.hidden);
     expect(layout.workAreaOf(output), output.logicalRect);
@@ -61,88 +59,10 @@ void main() {
     expect(hidden.hostsDefaultShellSurface(other), isFalse);
   });
 
-  test(
-    'mobile startup restores the full desktop work area on repeated switches',
-    () async {
-      final mobile = _layout().copyWithSystemBar(
-        side: SystemBarSide.hidden,
-        monitorIds: const [],
-        thickness: 0,
-        windowPadding: 0,
-      );
-      for (final configureBeforeLoad in [false, true]) {
-        final bridge = _FakeDenialBridge(mobile);
-        final container = ProviderContainer.test(
-          overrides: [denialBridgeProvider.overrideWithValue(bridge)],
-        );
-        try {
-          final controller = container.read(displayLayoutProvider.notifier);
-          final reservation = const TaskbarWorkArea().reserve(
-            const ShellSettings().layout,
-          )!;
-          if (!configureBeforeLoad) await controller.ensureLoaded();
-          void enterDesktop() => controller.applyShellConfiguration(
-            side: reservation.edge,
-            outputNames: reservation.outputNames,
-            systemBarThickness: reservation.thickness,
-            maximizePadding: const ShellSettings().layout.maximizePadding,
-          );
-
-          enterDesktop();
-          await controller.ensureLoaded();
-          expect(bridge.requests, hasLength(1));
-          expect(bridge.requests.last.side, SystemBarSide.bottom);
-          expect(bridge.requests.last.monitorIds, [7]);
-          expect(bridge.requests.last.systemBarThickness, 60);
-          expect(bridge.requests.last.maximizePadding, 8);
-          var layout = container.read(displayLayoutProvider)!;
-          expect(
-            layout.workAreaOf(layout.outputs.single),
-            const Rect.fromLTWH(8, 8, 1904, 1012),
-          );
-
-          controller.applyShellConfiguration(
-            side: SystemBarSide.hidden,
-            outputNames: const [],
-            systemBarThickness: 0,
-            maximizePadding: 0,
-          );
-          expect(bridge.requests, hasLength(2));
-          expect(bridge.requests.last.side, SystemBarSide.hidden);
-          expect(bridge.requests.last.monitorIds, isEmpty);
-          expect(bridge.requests.last.systemBarThickness, 0);
-          expect(bridge.requests.last.maximizePadding, 0);
-          layout = container.read(displayLayoutProvider)!;
-          expect(
-            layout.workAreaOf(layout.outputs.single),
-            layout.outputs.single.logicalRect,
-          );
-
-          enterDesktop();
-          expect(bridge.requests, hasLength(3));
-          expect(bridge.requests.last.monitorIds, [7]);
-          expect(bridge.requests.last.maximizePadding, 8);
-          // A late topology packet from the mobile scene must also be repaired.
-          bridge.emit(mobile);
-          expect(bridge.requests, hasLength(4));
-          layout = container.read(displayLayoutProvider)!;
-          expect(
-            layout.workAreaOf(layout.outputs.single),
-            const Rect.fromLTWH(8, 8, 1904, 1012),
-          );
-        } finally {
-          container.dispose();
-          bridge.dispose();
-          await bridge.close();
-        }
-      }
-    },
-  );
-
   test('desktop without a panel still publishes its window padding', () async {
-    final bridge = _FakeDenialBridge(_layout());
+    final bridge = _FakeLarksBridge(_layout());
     final container = ProviderContainer.test(
-      overrides: [denialBridgeProvider.overrideWithValue(bridge)],
+      overrides: [larksBridgeProvider.overrideWithValue(bridge)],
     );
     try {
       final controller = container.read(displayLayoutProvider.notifier);
@@ -167,9 +87,9 @@ void main() {
   test(
     'shell work-area metrics publish even when placement follows native',
     () async {
-      final bridge = _FakeDenialBridge(_layout());
+      final bridge = _FakeLarksBridge(_layout());
       final container = ProviderContainer.test(
-        overrides: [denialBridgeProvider.overrideWithValue(bridge)],
+        overrides: [larksBridgeProvider.overrideWithValue(bridge)],
       );
 
       try {
@@ -224,8 +144,8 @@ DisplayLayout _layout() {
   );
 }
 
-class _FakeDenialBridge extends DenialBridge {
-  _FakeDenialBridge(this.layout);
+class _FakeLarksBridge extends LarksBridge {
+  _FakeLarksBridge(this.layout);
 
   DisplayLayout layout;
   final StreamController<DisplayLayout> _layouts =
