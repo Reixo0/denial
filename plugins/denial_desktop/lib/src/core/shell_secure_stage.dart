@@ -437,6 +437,7 @@ class _FingerprintUnlockRippleState
     duration: const Duration(milliseconds: 620),
   );
   Offset _originFraction = const Offset(0.5, 0.753);
+  String _style = 'ripple';
 
   @override
   void dispose() {
@@ -446,7 +447,10 @@ class _FingerprintUnlockRippleState
 
   void _trigger(Rect? sensor) {
     if (!mounted || MediaQuery.disableAnimationsOf(context)) return;
-    if (!ref.read(shellSettingsProvider).lockScreen.fingerprintRipple) return;
+    final lockScreen = ref.read(shellSettingsProvider).lockScreen;
+    if (!lockScreen.fingerprintRipple) return;
+    if (lockScreen.udfpsAnimation == 'none') return;
+    _style = lockScreen.udfpsAnimation;
     _originFraction = sensor?.center ?? const Offset(0.5, 0.753);
     _ripple.forward(from: 0.0);
   }
@@ -472,6 +476,7 @@ class _FingerprintUnlockRippleState
               originFraction: _originFraction,
               color: scheme.primaryContainer,
               accent: scheme.primary,
+              style: _style,
             ),
           );
         },
@@ -486,12 +491,14 @@ class _AuthRipplePainter extends CustomPainter {
     required this.originFraction,
     required this.color,
     required this.accent,
+    required this.style,
   });
 
   final double progress;
   final Offset originFraction;
   final Color color;
   final Color accent;
+  final String style;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -503,25 +510,112 @@ class _AuthRipplePainter extends CustomPainter {
     final dx = math.max(origin.dx, size.width - origin.dx);
     final dy = math.max(origin.dy, size.height - origin.dy);
     final maxRadius = math.sqrt(dx * dx + dy * dy) * 1.15;
-    final radius = maxRadius * progress;
     final fade = (1.0 - progress) * (1.0 - progress * 0.45);
-    if (fade <= 0.001 || radius <= 1.0) return;
+    if (fade <= 0.001) return;
 
-    // Luminous expanding ring band (Android AuthRippleView).
-    final innerStop = (1.0 - 0.38 * (1.0 - progress * 0.35)).clamp(0.0, 0.92);
-    final midStop = (innerStop + (1.0 - innerStop) * 0.55).clamp(0.0, 0.98);
-    final shader = ui.Gradient.radial(
-      origin,
-      radius,
-      [
-        color.withValues(alpha: 0.0),
-        color.withValues(alpha: 0.50 * fade),
-        accent.withValues(alpha: 0.68 * fade),
-        accent.withValues(alpha: 0.0),
-      ],
-      [0.0, innerStop, midStop, 1.0],
-    );
-    canvas.drawCircle(origin, radius, Paint()..shader = shader);
+    switch (style) {
+      case 'pulse':
+        final baseR = size.width * 0.12;
+        final outerR = baseR + size.width * 0.58 * progress;
+        final innerR = baseR + size.width * 0.36 * progress;
+        canvas.drawCircle(
+          origin,
+          outerR,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 6.0 * (1.0 - progress * 0.6)
+            ..color = accent.withValues(alpha: 0.78 * fade),
+        );
+        canvas.drawCircle(
+          origin,
+          innerR,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3.5 * (1.0 - progress * 0.5)
+            ..color = color.withValues(alpha: 0.65 * fade),
+        );
+        final bloom = ui.Gradient.radial(
+          origin,
+          outerR,
+          [
+            accent.withValues(alpha: 0.40 * fade),
+            color.withValues(alpha: 0.16 * fade),
+            accent.withValues(alpha: 0.0),
+          ],
+          [0.0, 0.55, 1.0],
+        );
+        canvas.drawCircle(origin, outerR, Paint()..shader = bloom);
+      case 'orbit':
+        final r1 = size.width * (0.11 + 0.44 * progress);
+        final r2 = size.width * (0.09 + 0.28 * progress);
+        final sweep = math.pi * 0.55 * (1.0 - progress * 0.3);
+        final spin = progress * math.pi * 1.6;
+        final arcPaint = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = 5.0 * (1.0 - progress * 0.55)
+          ..color = accent.withValues(alpha: 0.85 * fade);
+        for (int i = 0; i < 3; i++) {
+          final start = spin + i * (2.0 * math.pi / 3.0);
+          canvas.drawArc(
+            Rect.fromCircle(center: origin, radius: r1),
+            start,
+            sweep,
+            false,
+            arcPaint,
+          );
+        }
+        final innerPaint = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = 3.0 * (1.0 - progress * 0.5)
+          ..color = color.withValues(alpha: 0.70 * fade);
+        for (int i = 0; i < 2; i++) {
+          final start = -spin * 1.25 + i * math.pi;
+          canvas.drawArc(
+            Rect.fromCircle(center: origin, radius: r2),
+            start,
+            sweep * 0.85,
+            false,
+            innerPaint,
+          );
+        }
+      case 'glow':
+        final r = size.width * (0.20 + 0.65 * progress);
+        final shader = ui.Gradient.radial(
+          origin,
+          r,
+          [
+            color.withValues(alpha: 0.72 * fade),
+            accent.withValues(alpha: 0.42 * fade),
+            accent.withValues(alpha: 0.0),
+          ],
+          [0.0, 0.45, 1.0],
+        );
+        canvas.drawCircle(origin, r, Paint()..shader = shader);
+      case 'ripple':
+      default:
+        final radius = maxRadius * progress;
+        if (radius <= 1.0) return;
+        // Luminous expanding ring band (Android AuthRippleView).
+        final innerStop = (1.0 - 0.38 * (1.0 - progress * 0.35)).clamp(
+          0.0,
+          0.92,
+        );
+        final midStop = (innerStop + (1.0 - innerStop) * 0.55).clamp(0.0, 0.98);
+        final shader = ui.Gradient.radial(
+          origin,
+          radius,
+          [
+            color.withValues(alpha: 0.0),
+            color.withValues(alpha: 0.50 * fade),
+            accent.withValues(alpha: 0.68 * fade),
+            accent.withValues(alpha: 0.0),
+          ],
+          [0.0, innerStop, midStop, 1.0],
+        );
+        canvas.drawCircle(origin, radius, Paint()..shader = shader);
+    }
   }
 
   @override
@@ -529,5 +623,6 @@ class _AuthRipplePainter extends CustomPainter {
       old.progress != progress ||
       old.originFraction != originFraction ||
       old.color != color ||
-      old.accent != accent;
+      old.accent != accent ||
+      old.style != style;
 }
