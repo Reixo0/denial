@@ -5346,6 +5346,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get lockFingerprintToContinue => 'Use fingerprint to continue';
+
+  @override
   String lockPinProgress(int entered, int length) {
     return 'PIN, $entered of $length digits entered';
   }

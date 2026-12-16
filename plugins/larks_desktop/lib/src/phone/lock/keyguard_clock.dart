@@ -460,7 +460,6 @@ class _KeyguardBottomArea extends ConsumerWidget {
     required this.face,
     required this.fadeDistance,
     required this.hint,
-    this.fingerprintToOpen,
   });
 
   final ValueListenable<Offset> face;
@@ -468,10 +467,6 @@ class _KeyguardBottomArea extends ConsumerWidget {
 
   /// Whether the swipe hint replaces the charging state.
   final ValueListenable<bool> hint;
-
-  /// "Use fingerprint to open <app>" after a tapped notification; it wins
-  /// over the swipe hint and the charging state.
-  final ValueListenable<String?>? fingerprintToOpen;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -530,12 +525,10 @@ class _KeyguardBottomArea extends ConsumerWidget {
                           _KeyguardGeometry.indicationHeight / 2) *
                       dp,
               height: _KeyguardGeometry.indicationHeight * dp,
-              child: AnimatedBuilder(
-                animation: Listenable.merge([hint, fingerprintToOpen]),
-                builder: (context, _) {
-                  final text =
-                      fingerprintToOpen?.value ??
-                      (hint.value ? l10n.lockIndicationSwipeUp : charging);
+              child: ValueListenableBuilder<bool>(
+                valueListenable: hint,
+                builder: (context, hinting, _) {
+                  final text = hinting ? l10n.lockIndicationSwipeUp : charging;
                   return AnimatedSwitcher(
                     duration: const Duration(milliseconds: 200),
                     // The chip takes touches: _KeyguardDynamicBar draws it.

@@ -9472,6 +9472,12 @@ abstract class AppLocalizations {
   /// **'Use fingerprint to open {applicationName}'**
   String lockFingerprintToOpen(String applicationName);
 
+  /// Lock screen prompt when something on the shade over the lock screen needs the unlock and the fingerprint can unlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Use fingerprint to continue'**
+  String get lockFingerprintToContinue;
+
   /// Screen reader label for the lock screen PIN dots.
   ///
   /// In en, this message translates to:

@@ -5091,6 +5091,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get lockFingerprintToContinue => '使用指纹继续';
+
+  @override
   String lockPinProgress(int entered, int length) {
     return 'PIN 码，已输入 $entered/$length 位';
   }

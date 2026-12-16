@@ -7156,6 +7156,10 @@
       }
     }
   },
+  "lockFingerprintToContinue": "Use fingerprint to continue",
+  "@lockFingerprintToContinue": {
+    "description": "Lock screen prompt when something on the shade over the lock screen needs the unlock and the fingerprint can unlock."
+  },
   "lockPinProgress": "PIN, {entered} of {length} digits entered",
   "@lockPinProgress": {
     "description": "Screen reader label for the lock screen PIN dots.",

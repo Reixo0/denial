@@ -232,7 +232,7 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
   /// by fingerprint lockout, in which case the bouncer stays open.
   void _screenPowerOffChanged(bool off) {
     // The alternate bouncer leaves with the screen, and the tap with it.
-    if (off && _fingerprintToOpen.value != null) _dropFingerprintToOpen();
+    if (off && _fingerprintToOpen.value != null) _cancelAuthentication();
     if (!off) {
       if (ref.read(authenticationProvider).fingerprintLockedOut) {
         _showAuthentication();
@@ -310,7 +310,7 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
     // A tap outside the alternate bouncer dismisses it and forgets the
     // notification it would have opened.
     if (_fingerprintToOpen.value != null) {
-      _dropFingerprintToOpen();
+      _cancelAuthentication();
       return;
     }
     _swipeHint.value = true;
@@ -449,6 +449,8 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
         if (next.locked && !(previous?.locked ?? false)) {
           _fingerprintOffered = null;
         }
+        // Unlocked: the alternate bouncer has done its job.
+        if (!next.locked) _fingerprintToOpen.value = null;
         if (next.locked &&
             next.fingerprintLockedOut &&
             !(previous?.fingerprintLockedOut ?? false)) {
@@ -461,7 +463,7 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
     if (widget.authenticationEnabled && !widget.desktop) {
       ref.listen<int>(
         unlockThenProvider.select((state) => state.request),
-        (_, _) => _showAuthentication(),
+        (_, _) => _askForUnlock(),
       );
       // Back on the credential over the shade.
       ref.listen<int>(
@@ -663,7 +665,6 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                         fadeDistance:
                             _dragDistance(size.height) * _unlockThreshold,
                         hint: _swipeHint,
-                        fingerprintToOpen: _fingerprintToOpen,
                       ),
                     ),
                     _KeyguardNowPlaying(
@@ -858,6 +859,16 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                 if (widget.authenticationEnabled && widget.desktop)
                   _LockFingerprintFeedback(
                     visible: authentication.fingerprintRejected,
+                  ),
+                if (widget.authenticationEnabled && !widget.desktop)
+                  ValueListenableBuilder<String?>(
+                    valueListenable: _fingerprintToOpen,
+                    builder: (context, message, _) => _AlternateBouncer(
+                      message: message,
+                      sensor: authentication.fingerprintSensor,
+                      onDismiss: _cancelAuthentication,
+                      onPin: _showAuthentication,
+                    ),
                   ),
               ],
             ),
@@ -1161,17 +1172,39 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
     _showAuthentication();
   }
 
+  /// The shade over the lock screen asked for the unlock (an opened
+  /// notification, an action): the fingerprint first, as on Android,
+  /// while it can unlock; the PIN after that or otherwise.
+  void _askForUnlock() {
+    if (_fingerprintToOpen.value == null &&
+        _fingerprintCanOpen(ref.read(authenticationProvider))) {
+      final l10n = context.l10n;
+      final groupKey = ref.read(lockNotificationOpenProvider);
+      final notification = groupKey == null
+          ? null
+          : ref
+                .read(desktopNotificationsProvider)
+                .groups
+                .where((group) => group.key == groupKey)
+                .firstOrNull
+                ?.newest
+                .notification;
+      _swipeHintTimer?.cancel();
+      _swipeHint.value = false;
+      _fingerprintToOpen.value = notification == null
+          ? l10n.lockFingerprintToContinue
+          : l10n.lockFingerprintToOpen(notificationAppName(notification, l10n));
+      return;
+    }
+    _showAuthentication();
+  }
+
   bool _fingerprintCanOpen(AuthenticationState authentication) =>
       authentication.locked &&
       authentication.fingerprintReader &&
       authentication.pinConfigured &&
       !authentication.fingerprintLockedOut &&
       !authentication.rateLimited;
-
-  void _dropFingerprintToOpen() {
-    _fingerprintToOpen.value = null;
-    ref.read(lockNotificationOpenProvider.notifier).clear();
-  }
 
   void _submitResponse() {
     final prompt = ref.read(authenticationProvider).prompt;
@@ -1405,4 +1438,112 @@ class _DesktopUnlockPrompt extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Android's alternate bouncer: after a tap on something the lock protects,
+/// while the fingerprint can unlock, the lock screen dims (ScrimState
+/// AUTH_SCRIMMED) around the sensor, whose mark stays bright, and asks for
+/// the fingerprint above it. A tap elsewhere dismisses it; a swipe up asks
+/// for the PIN instead.
+class _AlternateBouncer extends StatelessWidget {
+  const _AlternateBouncer({
+    required this.message,
+    required this.sensor,
+    required this.onDismiss,
+    required this.onPin,
+  });
+
+  /// What it asks; null while it is not up.
+  final String? message;
+
+  /// The under-display sensor, as panel fractions.
+  final Rect? sensor;
+  final VoidCallback onDismiss;
+  final VoidCallback onPin;
+
+  /// The scrim's darkness behind the alternate bouncer.
+  static const double _scrimAlpha = 0.66;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final dp = _KeyguardGeometry(size).dp;
+    final area =
+        sensor ??
+        Rect.fromCenter(center: const Offset(0.5, 0.753), width: 0, height: 0);
+    final center = Offset(
+      area.center.dx * size.width,
+      area.center.dy * size.height,
+    );
+    final radius = math.max(area.width * size.width / 2, 32 * dp) + 12 * dp;
+    final up = message != null;
+    final text = message;
+    return IgnorePointer(
+      ignoring: !up,
+      child: AnimatedOpacity(
+        opacity: up ? 1 : 0,
+        duration: const Duration(milliseconds: 200),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          // A touch on the sensor is the fingerprint, not a tap outside.
+          onTapUp: (details) {
+            if ((details.localPosition - center).distance > radius) onDismiss();
+          },
+          onVerticalDragEnd: (details) {
+            if ((details.primaryVelocity ?? 0) < 0) onPin();
+          },
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              CustomPaint(
+                painter: _SensorHoleScrim(
+                  center: center,
+                  radius: radius,
+                  color: Color.fromRGBO(0, 0, 0, _scrimAlpha),
+                ),
+              ),
+              if (text != null)
+                Positioned(
+                  left: 32 * dp,
+                  right: 32 * dp,
+                  top: center.dy - radius - 72 * dp,
+                  child: Text(
+                    text,
+                    textAlign: TextAlign.center,
+                    style: _keyguardDateStyle(dp).copyWith(
+                      fontSize: _KeyguardGeometry.indicationTextSize * dp,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SensorHoleScrim extends CustomPainter {
+  const _SensorHoleScrim({
+    required this.center,
+    required this.radius,
+    required this.color,
+  });
+
+  final Offset center;
+  final double radius;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(Offset.zero & size)
+      ..addOval(Rect.fromCircle(center: center, radius: radius));
+    canvas.drawPath(path, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_SensorHoleScrim old) =>
+      old.center != center || old.radius != radius || old.color != color;
 }
