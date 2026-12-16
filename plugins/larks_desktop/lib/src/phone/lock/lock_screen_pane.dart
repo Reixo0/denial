@@ -186,6 +186,13 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
   final ValueNotifier<bool> _swipeHint = ValueNotifier<bool>(false);
   Timer? _swipeHintTimer;
 
+  /// Mobile: "Use fingerprint to open <app>" after a tap on a notification
+  /// while the fingerprint can unlock (Android's alternate bouncer, which
+  /// asks for the fingerprint before the PIN). Null when not asking.
+  final ValueNotifier<String?> _fingerprintToOpen = ValueNotifier<String?>(
+    null,
+  );
+
   /// KeyguardIndicationController's DEFAULT_HIDE_DELAY_MS.
   static const Duration _swipeHintDuration = Duration(milliseconds: 3500);
   StreamSubscription<bool>? _screenPowerOffChanges;
@@ -224,6 +231,8 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
   /// user returns to the clean lock screen face—unless the wake was triggered
   /// by fingerprint lockout, in which case the bouncer stays open.
   void _screenPowerOffChanged(bool off) {
+    // The alternate bouncer leaves with the screen, and the tap with it.
+    if (off && _fingerprintToOpen.value != null) _dropFingerprintToOpen();
     if (!off) {
       if (ref.read(authenticationProvider).fingerprintLockedOut) {
         _showAuthentication();
@@ -273,6 +282,7 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
     _clockSmall.dispose();
     _swipeHintTimer?.cancel();
     _swipeHint.dispose();
+    _fingerprintToOpen.dispose();
     super.dispose();
   }
 
@@ -297,6 +307,12 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
   }
 
   void _showSwipeHint() {
+    // A tap outside the alternate bouncer dismisses it and forgets the
+    // notification it would have opened.
+    if (_fingerprintToOpen.value != null) {
+      _dropFingerprintToOpen();
+      return;
+    }
     _swipeHint.value = true;
     _swipeHintTimer?.cancel();
     _swipeHintTimer = Timer(_swipeHintDuration, () {
@@ -647,6 +663,7 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                         fadeDistance:
                             _dragDistance(size.height) * _unlockThreshold,
                         hint: _swipeHint,
+                        fingerprintToOpen: _fingerprintToOpen,
                       ),
                     ),
                     _KeyguardNowPlaying(
@@ -1088,6 +1105,9 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
       return;
     }
     final opening = !_authenticationVisible;
+    // The PIN takes over from the fingerprint; a tapped notification still
+    // opens after it.
+    _fingerprintToOpen.value = null;
     if (opening) {
       setState(() => _authenticationVisible = true);
     }
@@ -1119,8 +1139,38 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
       ref.read(referenceShellProvider.notifier).openNotificationShade();
       return;
     }
+    // Android's alternate bouncer: while the fingerprint can unlock, a
+    // tap asks for it first and leaves the PIN a swipe (or another tap)
+    // away. A fingerprint unlock then opens the notification as the PIN
+    // would.
+    final fingerprintFirst =
+        !widget.desktop &&
+        group != null &&
+        _fingerprintToOpen.value == null &&
+        _fingerprintCanOpen(ref.read(authenticationProvider));
     ref.read(lockNotificationOpenProvider.notifier).request(groupKey);
+    if (fingerprintFirst) {
+      final l10n = context.l10n;
+      _swipeHintTimer?.cancel();
+      _swipeHint.value = false;
+      _fingerprintToOpen.value = l10n.lockFingerprintToOpen(
+        notificationAppName(group.newest.notification, l10n),
+      );
+      return;
+    }
     _showAuthentication();
+  }
+
+  bool _fingerprintCanOpen(AuthenticationState authentication) =>
+      authentication.locked &&
+      authentication.fingerprintReader &&
+      authentication.pinConfigured &&
+      !authentication.fingerprintLockedOut &&
+      !authentication.rateLimited;
+
+  void _dropFingerprintToOpen() {
+    _fingerprintToOpen.value = null;
+    ref.read(lockNotificationOpenProvider.notifier).clear();
   }
 
   void _submitResponse() {
@@ -1135,6 +1185,7 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
   }
 
   void _cancelAuthentication() {
+    _fingerprintToOpen.value = null;
     ref.read(lockNotificationOpenProvider.notifier).clear();
     ref.read(unlockThenProvider.notifier).drop();
     _responseController.clear();

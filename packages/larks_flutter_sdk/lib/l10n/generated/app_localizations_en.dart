@@ -5341,6 +5341,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String lockFingerprintToOpen(String applicationName) {
+    return 'Use fingerprint to open $applicationName';
+  }
+
+  @override
   String lockPinProgress(int entered, int length) {
     return 'PIN, $entered of $length digits entered';
   }

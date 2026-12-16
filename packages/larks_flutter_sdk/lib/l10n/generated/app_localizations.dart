@@ -9466,6 +9466,12 @@ abstract class AppLocalizations {
   /// **'Enter PIN to open {applicationName}'**
   String lockEnterPinToOpen(String applicationName);
 
+  /// Lock screen indication after a notification was tapped while the fingerprint can unlock; it opens once unlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Use fingerprint to open {applicationName}'**
+  String lockFingerprintToOpen(String applicationName);
+
   /// Screen reader label for the lock screen PIN dots.
   ///
   /// In en, this message translates to:
