@@ -235,3 +235,24 @@ fn actions_leave_notifications_the_user_cannot_clear() {
         ));
     }
 }
+
+#[test]
+fn android_notifications_stay_until_android_cancels_them() {
+    let mut store = NotificationStore::default();
+    let notification = Notification {
+        app_package: "com.example.mail".into(),
+        actions: vec![NotificationAction {
+            key: "default".into(),
+            label: "Open".into(),
+            intent: String::new(),
+        }],
+        ..notification(1, -1)
+    };
+    let (id, _) = store.notify(0, notification, None, Instant::now());
+    for _ in 0..2 {
+        assert!(matches!(
+            store.begin_action(id, "default"),
+            ActionDecision::Invoke { resident: true }
+        ));
+    }
+}
