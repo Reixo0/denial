@@ -5086,14 +5086,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String lockFingerprintToOpen(String applicationName) {
-    return '使用指纹打开$applicationName';
-  }
-
-  @override
-  String get lockFingerprintToContinue => '使用指纹继续';
-
-  @override
   String lockPinProgress(int entered, int length) {
     return 'PIN 码，已输入 $entered/$length 位';
   }

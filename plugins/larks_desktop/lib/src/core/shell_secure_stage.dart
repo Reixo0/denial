@@ -371,6 +371,9 @@ class _UnlockVerticalStack extends StatelessWidget {
                     child: currentLockLayer,
                   ),
                 if (currentLockLayer != null && overLock != null) overLock!,
+                // Android's alternate bouncer has its own window over the
+                // lock screen and the shade (AlternateBouncerViewBinder).
+                if (currentLockLayer != null) const AlternateBouncerOverlay(),
               ],
             ),
           );

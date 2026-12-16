@@ -58,9 +58,8 @@ import '../notifications/notification_media.dart'
 import '../gestures/back_gesture_layer.dart' show MobileBackGestureLayer;
 import '../gestures/home_handle.dart' show AndroidHomeHandle;
 import '../theme/phone_scheme.dart'
-    show phoneSchemeOf, phoneShadePanel, phoneShadeScrim;
-import '../shade/pixel_media_card.dart'
-    show PixelMediaCard, mediaCardProvider;
+    show PhoneSurfaceEffects, phoneSchemeOf, phoneShadePanel, phoneShadeScrim;
+import '../shade/pixel_media_card.dart' show PixelMediaCard, mediaCardProvider;
 import '../shade/quick_settings_panel.dart' show PixelShadeViewport;
 import '../shade/notification_shade_list.dart' show LockShadeHandover;
 import '../notifications/notification_pull_expand.dart'
@@ -81,6 +80,7 @@ import 'sim_pin_lock.dart';
 import '../../core/output/phone_desk.dart';
 import '../../core/state/reference_shell_controller.dart';
 
+part 'alternate_bouncer.dart';
 part 'keyguard_clock.dart';
 part 'lock_authentication_panels.dart';
 part 'lock_charging_animation.dart';
