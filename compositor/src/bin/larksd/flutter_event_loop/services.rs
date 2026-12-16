@@ -48,7 +48,14 @@ pub(super) fn start_notification_server(
                                 )
                             },
                         );
-                        crate::notification_sound::play(queue.iter(), quiet, ringer, vibrate);
+                        let in_call = !state.ongoing_calls.is_empty();
+                        crate::notification_sound::play(
+                            queue.iter(),
+                            quiet,
+                            ringer,
+                            vibrate,
+                            in_call,
+                        );
                         state.pending_notification_events.extend(queue.drain(..));
                     }
                 },

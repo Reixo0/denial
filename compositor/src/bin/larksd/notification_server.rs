@@ -832,7 +832,7 @@ fn effective_timeout(notification: &Notification) -> Option<Duration> {
 }
 
 #[allow(clippy::too_many_arguments, reason = "the D-Bus Notify arguments")]
-fn normalize_notification(
+pub(super) fn normalize_notification(
     sender: String,
     app_name: String,
     app_icon: String,
