@@ -6,7 +6,9 @@
 //! (Android's, which keeps its own sound policy), or, unless it is
 //! critical, under Do not disturb. The ringer mode (Android's) silences the
 //! rest too: in vibrate mode the motor pulses Android's default notification
-//! pattern instead, in silent mode nothing happens.
+//! pattern instead, in silent mode nothing happens. With the ringer on, the
+//! sound comes with that pattern too unless "Vibrate for notifications" is
+//! off, as on Android, whether the phone is in use or not.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -35,11 +37,13 @@ pub(crate) enum RingerMode {
 }
 
 /// Plays the sound of the first notification in `events` that makes one,
-/// or vibrates for it in vibrate mode.
+/// and vibrates for it when `vibrate_with_sound` is set; in vibrate mode it
+/// only vibrates.
 pub(super) fn play<'a>(
     events: impl IntoIterator<Item = &'a NotificationEvent>,
     quiet: bool,
     ringer: RingerMode,
+    vibrate_with_sound: bool,
 ) {
     let alerting: Vec<&Notification> = events
         .into_iter()
@@ -51,12 +55,15 @@ pub(super) fn play<'a>(
         .iter()
         .filter(|notification| sounds(notification, muted))
         .find_map(|notification| sound_path(notification));
-    // What would have sounded with the ringer on vibrates instead.
-    let vibrate = sound.is_none()
-        && ringer == RingerMode::Vibrate
-        && alerting
+    // What would have sounded with the ringer on vibrates instead; with the
+    // ringer on, what sounds vibrates too.
+    let vibrate = match ringer {
+        RingerMode::Vibrate => alerting
             .iter()
-            .any(|notification| sounds(notification, quiet));
+            .any(|notification| sounds(notification, quiet)),
+        RingerMode::Normal => vibrate_with_sound && sound.is_some(),
+        RingerMode::Silent => false,
+    };
     if sound.is_none() && !vibrate {
         return;
     }
@@ -70,7 +77,7 @@ pub(super) fn play<'a>(
         }
         *last = Some(now);
     }
-    let Some(path) = sound else {
+    if vibrate {
         // Android's DEFAULT_VIBRATE_PATTERN: 250 ms on, 250 off, 250 on.
         match Command::new("hapticctl")
             .args(["pattern", "250:1,250:0,250:1"])
@@ -79,6 +86,8 @@ pub(super) fn play<'a>(
             Ok(mut child) => drop(std::thread::spawn(move || child.wait())),
             Err(error) => warn!(%error, "could not vibrate for a notification"),
         }
+    }
+    let Some(path) = sound else {
         return;
     };
     match Command::new("pw-play")

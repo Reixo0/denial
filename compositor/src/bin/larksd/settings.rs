@@ -949,6 +949,18 @@ impl SettingsManager {
         }
     }
 
+    /// Android's "Vibrate for notifications" (`sound.notificationVibrate`,
+    /// on unless turned off): with the ringer on, a notification that sounds
+    /// also vibrates.
+    pub(super) fn notification_vibrate(&self) -> bool {
+        self.document
+            .get("sound")
+            .and_then(Value::as_object)
+            .and_then(|sound| sound.get("notificationVibrate"))
+            .and_then(Value::as_bool)
+            .unwrap_or(true)
+    }
+
     pub(super) fn workspace_settings(&self) -> WorkspaceSettings {
         parse_workspace_settings(&self.document).unwrap_or_default()
     }

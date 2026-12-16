@@ -38,16 +38,17 @@ pub(super) fn start_notification_server(
                             .lock()
                             .unwrap_or_else(std::sync::PoisonError::into_inner);
                         state.note_call_notifications(queue.iter());
-                        let (quiet, ringer) = state.wayland.as_ref().map_or(
-                            (false, crate::notification_sound::RingerMode::Normal),
+                        let (quiet, ringer, vibrate) = state.wayland.as_ref().map_or(
+                            (false, crate::notification_sound::RingerMode::Normal, true),
                             |frontend| {
                                 (
                                     frontend.settings.do_not_disturb(),
                                     frontend.settings.ringer_mode(),
+                                    frontend.settings.notification_vibrate(),
                                 )
                             },
                         );
-                        crate::notification_sound::play(queue.iter(), quiet, ringer);
+                        crate::notification_sound::play(queue.iter(), quiet, ringer, vibrate);
                         state.pending_notification_events.extend(queue.drain(..));
                     }
                 },
