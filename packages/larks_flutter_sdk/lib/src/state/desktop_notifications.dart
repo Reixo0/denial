@@ -287,6 +287,11 @@ class DesktopNotificationsController extends Notifier<DesktopNotificationsState>
     String actionKey,
     bool Function() invoke,
   ) {
+    // An Android notification stays until Android cancels it, and taps
+    // again as on Android.
+    if (state.active[notificationId]?.appPackage.isNotEmpty ?? false) {
+      return invoke();
+    }
     final invoked = _invokedActions.putIfAbsent(
       notificationId,
       () => <String>{},

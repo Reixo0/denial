@@ -4,9 +4,16 @@
 //! Nothing plays for an update that doesn't alert, a low-urgency or a call
 //! notification (the calls app rings itself), one that asks for silence
 //! (Android's, which keeps its own sound policy), or, unless it is
-//! critical, under Do not disturb. The ringer mode (Android's) silences the
-//! rest too: in vibrate mode the motor pulses Android's default notification
-//! pattern instead, in silent mode nothing happens.
+//! critical, under Do not disturb.
+//!
+//! The vibration follows Android's NotificationAttentionHelper. A desktop
+//! notification has no channel; Larks treats it as one whose vibration is
+//! "Vibrate for notifications" (`sound.notificationVibrate`), with the
+//! default pattern (config_defaultNotificationVibePattern). In vibrate mode
+//! one that would have sounded but doesn't vibrate gets the fallback pattern
+//! (config_notificationFallbackVibePattern) instead. Nothing vibrates in
+//! silent mode or during a call (mInCallStateOffHook), and every vibration
+//! goes to hapticd as a notification's (USAGE_NOTIFICATION).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -34,30 +41,30 @@ pub(crate) enum RingerMode {
     Silent,
 }
 
+/// config_defaultNotificationVibePattern, in AOSP and on EvolutionX:
+/// 0, 350, 250, 350 ms, as hapticd steps.
+const DEFAULT_VIBRATION: &str = "350:1,250:0,350:1";
+/// config_notificationFallbackVibePattern: 0, 100, 150, 100 ms.
+const FALLBACK_VIBRATION: &str = "100:1,150:0,100:1";
+
+/// What a batch of notification events does.
+#[derive(Debug, PartialEq, Eq)]
+struct Alert {
+    sound: Option<PathBuf>,
+    vibration: Option<&'static str>,
+}
+
 /// Plays the sound of the first notification in `events` that makes one,
-/// or vibrates for it in vibrate mode.
+/// and its vibration.
 pub(super) fn play<'a>(
     events: impl IntoIterator<Item = &'a NotificationEvent>,
     quiet: bool,
     ringer: RingerMode,
+    vibrate_setting: bool,
+    in_call: bool,
 ) {
-    let alerting: Vec<&Notification> = events
-        .into_iter()
-        .filter(|event| event.kind != NotificationEventKind::Closed)
-        .filter_map(|event| event.notification.as_ref())
-        .collect();
-    let muted = quiet || ringer != RingerMode::Normal;
-    let sound = alerting
-        .iter()
-        .filter(|notification| sounds(notification, muted))
-        .find_map(|notification| sound_path(notification));
-    // What would have sounded with the ringer on vibrates instead.
-    let vibrate = sound.is_none()
-        && ringer == RingerMode::Vibrate
-        && alerting
-            .iter()
-            .any(|notification| sounds(notification, quiet));
-    if sound.is_none() && !vibrate {
+    let alert = decide(events, quiet, ringer, vibrate_setting, in_call);
+    if alert.sound.is_none() && alert.vibration.is_none() {
         return;
     }
     let now = Instant::now();
@@ -70,15 +77,16 @@ pub(super) fn play<'a>(
         }
         *last = Some(now);
     }
-    let Some(path) = sound else {
-        // Android's DEFAULT_VIBRATE_PATTERN: 250 ms on, 250 off, 250 on.
+    if let Some(pattern) = alert.vibration {
         match Command::new("hapticctl")
-            .args(["pattern", "250:1,250:0,250:1"])
+            .args(["pattern", pattern, "--usage", "notification"])
             .spawn()
         {
             Ok(mut child) => drop(std::thread::spawn(move || child.wait())),
             Err(error) => warn!(%error, "could not vibrate for a notification"),
         }
+    }
+    let Some(path) = alert.sound else {
         return;
     };
     match Command::new("pw-play")
@@ -90,6 +98,42 @@ pub(super) fn play<'a>(
         Ok(mut child) => drop(std::thread::spawn(move || child.wait())),
         Err(error) => warn!(%error, "could not play a notification sound"),
     }
+}
+
+fn decide<'a>(
+    events: impl IntoIterator<Item = &'a NotificationEvent>,
+    quiet: bool,
+    ringer: RingerMode,
+    vibrate_setting: bool,
+    in_call: bool,
+) -> Alert {
+    let alerting: Vec<&Notification> = events
+        .into_iter()
+        .filter(|event| event.kind != NotificationEventKind::Closed)
+        .filter_map(|event| event.notification.as_ref())
+        .filter(|notification| sounds(notification, quiet))
+        .collect();
+    // Android plays a sound only with the ringer on (and an in-call beep
+    // instead during a call, which the calls app's audio owns here).
+    let sound = if ringer == RingerMode::Normal && !in_call {
+        alerting
+            .iter()
+            .find_map(|notification| sound_path(notification))
+    } else {
+        None
+    };
+    let vibration = if alerting.is_empty() || in_call || ringer == RingerMode::Silent {
+        None
+    } else if vibrate_setting {
+        Some(DEFAULT_VIBRATION)
+    } else if ringer == RingerMode::Vibrate {
+        // "Demote sound to vibration if vibration missing & phone in
+        // vibration mode."
+        Some(FALLBACK_VIBRATION)
+    } else {
+        None
+    };
+    Alert { sound, vibration }
 }
 
 fn sounds(notification: &Notification, quiet: bool) -> bool {
@@ -116,4 +160,76 @@ fn sound_path(notification: &Notification) -> Option<PathBuf> {
                 .map(|extension| Path::new(THEME).join(format!("{name}.{extension}")))
         })
         .find(|path| path.is_file())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::notification_server::normalize_notification;
+    use std::collections::HashMap;
+    use zbus::zvariant::OwnedValue;
+
+    fn posted() -> NotificationEvent {
+        let hints = HashMap::from([("urgency".to_owned(), OwnedValue::from(1u8))]);
+        let mut notification = normalize_notification(
+            String::new(),
+            "app".into(),
+            String::new(),
+            "summary".into(),
+            "body".into(),
+            Vec::new(),
+            &hints,
+            -1,
+        );
+        notification.alert = true;
+        NotificationEvent {
+            kind: NotificationEventKind::Added,
+            notification_id: notification.id,
+            notification: Some(notification),
+            close_reason: 0,
+        }
+    }
+
+    fn vibration(ringer: RingerMode, setting: bool, in_call: bool) -> Option<&'static str> {
+        decide([&posted()], false, ringer, setting, in_call).vibration
+    }
+
+    #[test]
+    fn vibrates_as_android_does() {
+        use RingerMode::*;
+        assert_eq!(vibration(Normal, true, false), Some(DEFAULT_VIBRATION));
+        assert_eq!(vibration(Normal, false, false), None);
+        assert_eq!(vibration(Vibrate, true, false), Some(DEFAULT_VIBRATION));
+        assert_eq!(vibration(Vibrate, false, false), Some(FALLBACK_VIBRATION));
+        assert_eq!(vibration(Silent, true, false), None);
+        assert_eq!(vibration(Normal, true, true), None);
+        assert_eq!(vibration(Vibrate, false, true), None);
+    }
+
+    #[test]
+    fn quiet_notifications_neither_sound_nor_vibrate() {
+        let mut event = posted();
+        event.notification.as_mut().unwrap().alert = false;
+        let alert = decide([&event], false, RingerMode::Vibrate, true, false);
+        assert_eq!(
+            alert,
+            Alert {
+                sound: None,
+                vibration: None
+            }
+        );
+        let low = {
+            let mut event = posted();
+            event.notification.as_mut().unwrap().urgency = NotificationUrgency::Low;
+            event
+        };
+        assert_eq!(
+            decide([&low], false, RingerMode::Normal, true, false).vibration,
+            None
+        );
+        assert_eq!(
+            decide([&posted()], true, RingerMode::Normal, true, false).vibration,
+            None
+        );
+    }
 }

@@ -42,6 +42,21 @@ final class DesktopNotificationReducer {
       }
       updatedActive[id] = notification;
       active = UnmodifiableMapView(updatedActive);
+      // The user dismissed it and its close is on the way: a quiet update
+      // that crosses the close must not bring the card back. Only a new alert
+      // shows it again.
+      if (pending.contains(id) && !notification.alert) {
+        return (
+          state: state.copyWith(
+            active: active,
+            history: history,
+            bannerQueue: banners,
+            pendingDismissals: pending,
+            lastEvent: event,
+          ),
+          evictedId: evictedId,
+        );
+      }
       pending = _removePending(pending, id);
 
       // A quiet update leaves a showing banner in place, with the new content.

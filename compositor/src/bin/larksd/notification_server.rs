@@ -758,6 +758,13 @@ impl NotificationStore {
         {
             return ActionDecision::UnknownAction;
         }
+        // An Android app decides itself whether a notification goes when it
+        // is tapped (FLAG_AUTO_CANCEL) or one of its buttons is pressed; the
+        // bridge cancels it on Android, and its close follows. It can be
+        // tapped again while it stays, as on Android.
+        if !stored.notification.app_package.is_empty() {
+            return ActionDecision::Invoke { resident: true };
+        }
         if !stored.invoked_actions.insert(action_key.to_owned()) {
             return ActionDecision::AlreadyInvoked;
         }
@@ -825,7 +832,7 @@ fn effective_timeout(notification: &Notification) -> Option<Duration> {
 }
 
 #[allow(clippy::too_many_arguments, reason = "the D-Bus Notify arguments")]
-fn normalize_notification(
+pub(super) fn normalize_notification(
     sender: String,
     app_name: String,
     app_icon: String,

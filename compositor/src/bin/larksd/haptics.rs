@@ -56,6 +56,16 @@ impl Kind {
         }
     }
 
+    /// Android's VibrationAttributes usage, which hapticd ranks: the
+    /// fingerprint reader's error is USAGE_HARDWARE_FEEDBACK (biometric
+    /// AcquisitionClient), the rest USAGE_TOUCH.
+    fn usage(self) -> u32 {
+        match self {
+            Kind::FingerprintRejected => 50,
+            _ => 18,
+        }
+    }
+
     fn feedback(self) -> bool {
         !matches!(self, Kind::Prewarm | Kind::FingerprintRejected)
     }
@@ -228,7 +238,8 @@ fn run(receiver: Receiver<Request>) {
                     .iter()
                     .map(|&(ms, strength)| (ms, strength * request.scale))
                     .collect();
-                let id: u64 = proxy.call("PlayPattern", &("", steps))?;
+                let id: u64 =
+                    proxy.call("PlayPatternWithUsage", &("", steps, request.kind.usage()))?;
                 if request.kind == Kind::FingerprintRejected {
                     rejection_until = Some(Instant::now() + Duration::from_millis(130));
                     info!(effect_id = id, "fingerprint rejection haptic accepted");

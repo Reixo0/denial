@@ -186,6 +186,10 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
   final ValueNotifier<bool> _swipeHint = ValueNotifier<bool>(false);
   Timer? _swipeHintTimer;
 
+  /// Mobile: Android's alternate bouncer is up (the fingerprint asked for
+  /// before the PIN after a tap on something the lock protects).
+  bool get _alternateBouncerUp => ref.read(alternateBouncerProvider).showing;
+
   /// KeyguardIndicationController's DEFAULT_HIDE_DELAY_MS.
   static const Duration _swipeHintDuration = Duration(milliseconds: 3500);
   StreamSubscription<bool>? _screenPowerOffChanges;
@@ -224,6 +228,8 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
   /// user returns to the clean lock screen face—unless the wake was triggered
   /// by fingerprint lockout, in which case the bouncer stays open.
   void _screenPowerOffChanged(bool off) {
+    // The alternate bouncer leaves with the screen, and the tap with it.
+    if (off && _alternateBouncerUp) _cancelAuthentication();
     if (!off) {
       if (ref.read(authenticationProvider).fingerprintLockedOut) {
         _showAuthentication();
@@ -260,7 +266,9 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
 
   @override
   void dispose() {
-    if (_pullsShade) LockShadeHandover.held.value = false;
+    // A pull the pane started (an unlock took the lock screen away under
+    // the finger) still holds the shade: let it go, or no later pull opens it.
+    _releaseShadePull();
     _screenPowerOffChanges?.cancel();
     _responseController.clear();
     _responseController.dispose();
@@ -433,6 +441,10 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
         if (next.locked && !(previous?.locked ?? false)) {
           _fingerprintOffered = null;
         }
+        // Unlocked: the alternate bouncer has done its job.
+        if (!next.locked) {
+          ref.read(alternateBouncerProvider.notifier).hide(toGone: true);
+        }
         if (next.locked &&
             next.fingerprintLockedOut &&
             !(previous?.fingerprintLockedOut ?? false)) {
@@ -445,11 +457,21 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
     if (widget.authenticationEnabled && !widget.desktop) {
       ref.listen<int>(
         unlockThenProvider.select((state) => state.request),
-        (_, _) => _showAuthentication(),
+        (_, _) => _askForUnlock(),
       );
       // Back on the credential over the shade.
       ref.listen<int>(
         unlockThenProvider.select((state) => state.cancel),
+        (_, _) => _cancelAuthentication(),
+      );
+      // The alternate bouncer: a tap or a swipe up asks for the PIN
+      // (showPrimaryBouncer), Back gives up the unlock.
+      ref.listen<int>(
+        alternateBouncerProvider.select((state) => state.pinRequest),
+        (_, _) => _showAuthentication(),
+      );
+      ref.listen<int>(
+        alternateBouncerProvider.select((state) => state.backRequest),
         (_, _) => _cancelAuthentication(),
       );
     }
@@ -815,9 +837,7 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                 // Drawn above the bouncer blur and behind the keypad so
                 // charging particles/waves stay crisp (matching EvolutionX).
                 if (!widget.desktop)
-                  _LockChargingAnimation(
-                    ambient: widget.ambientCharging,
-                  ),
+                  _LockChargingAnimation(ambient: widget.ambientCharging),
                 if (revealed == _LockCredential.sim)
                   _MobileSimPinStage(
                     key: const ValueKey<String>('mobile-sim-pin-stage'),
@@ -885,7 +905,19 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
 
   void _blankDisplays() => ref.read(larksBridgeProvider).requestDpmsOff();
 
+  /// Lets go of the shade this pane is pulling, if it is; whether it opens.
+  bool _releaseShadePull([double velocity = 0.0]) {
+    if (!_pullsShade) return false;
+    _pullsShade = false;
+    final opens =
+        ref.read(shadeExpansionProvider).current?.endDrag(velocity) ?? false;
+    RemoteNotificationPull.instance.end(opens: opens);
+    LockShadeHandover.held.value = false;
+    return opens;
+  }
+
   void _beginGesture() {
+    _releaseShadePull();
     if (widget.unlockProgress.value > 0.0) {
       return;
     }
@@ -893,7 +925,6 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
     _motion.stop();
     _dragging = true;
     _directionKnown = false;
-    _pullsShade = false;
     _swipeOffset = 0;
     _peeked = false;
   }
@@ -972,18 +1003,18 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
   }
 
   void _finishGesture(double height, double velocity) {
+    // The shade's pull ends with the finger even when an unlock (the
+    // fingerprint under it) started meanwhile.
+    if (_dragging && _pullsShade) {
+      _dragging = false;
+      _releaseShadePull(velocity);
+      return;
+    }
     if (!_dragging || widget.unlockProgress.value > 0.0) {
       return;
     }
 
     _dragging = false;
-    if (_pullsShade) {
-      _pullsShade = false;
-      final opens = ref.read(shadeExpansionProvider).current?.endDrag(velocity);
-      RemoteNotificationPull.instance.end(opens: opens ?? false);
-      LockShadeHandover.held.value = false;
-      return;
-    }
     final dp = _KeyguardGeometry(MediaQuery.sizeOf(context)).dp;
     final travel = -_swipeOffset;
     final bool opens;
@@ -994,8 +1025,7 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
       opens = false;
     } else {
       opens =
-          velocity <= -_bouncerFlingVelocity * dp ||
-          travel >= height * 0.14;
+          velocity <= -_bouncerFlingVelocity * dp || travel >= height * 0.14;
     }
     final wasPeeked = _peeked;
     _bouncerDragging = false;
@@ -1088,6 +1118,9 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
       return;
     }
     final opening = !_authenticationVisible;
+    // The PIN takes over from the fingerprint; a tapped notification still
+    // opens after it.
+    ref.read(alternateBouncerProvider.notifier).hide();
     if (opening) {
       setState(() => _authenticationVisible = true);
     }
@@ -1119,9 +1152,45 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
       ref.read(referenceShellProvider.notifier).openNotificationShade();
       return;
     }
+    // Android's alternate bouncer: while the fingerprint can unlock, a
+    // tap asks for it first and leaves the PIN a swipe (or another tap)
+    // away. A fingerprint unlock then opens the notification as the PIN
+    // would.
+    final fingerprintFirst =
+        !widget.desktop &&
+        group != null &&
+        !_alternateBouncerUp &&
+        _fingerprintCanOpen(ref.read(authenticationProvider));
     ref.read(lockNotificationOpenProvider.notifier).request(groupKey);
+    if (fingerprintFirst) {
+      _swipeHintTimer?.cancel();
+      _swipeHint.value = false;
+      ref.read(alternateBouncerProvider.notifier).show();
+      return;
+    }
     _showAuthentication();
   }
+
+  /// The shade over the lock screen asked for the unlock (an opened
+  /// notification, an action): the fingerprint first, as on Android,
+  /// while it can unlock; the PIN after that or otherwise.
+  void _askForUnlock() {
+    if (!_alternateBouncerUp &&
+        _fingerprintCanOpen(ref.read(authenticationProvider))) {
+      _swipeHintTimer?.cancel();
+      _swipeHint.value = false;
+      ref.read(alternateBouncerProvider.notifier).show();
+      return;
+    }
+    _showAuthentication();
+  }
+
+  bool _fingerprintCanOpen(AuthenticationState authentication) =>
+      authentication.locked &&
+      authentication.fingerprintReader &&
+      authentication.pinConfigured &&
+      !authentication.fingerprintLockedOut &&
+      !authentication.rateLimited;
 
   void _submitResponse() {
     final prompt = ref.read(authenticationProvider).prompt;
@@ -1135,6 +1204,7 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
   }
 
   void _cancelAuthentication() {
+    ref.read(alternateBouncerProvider.notifier).hide();
     ref.read(lockNotificationOpenProvider.notifier).clear();
     ref.read(unlockThenProvider.notifier).drop();
     _responseController.clear();
@@ -1165,18 +1235,16 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
   }
 
   void _cancelGesture() {
+    if (_dragging && _pullsShade) {
+      _dragging = false;
+      _releaseShadePull();
+      return;
+    }
     if (!_dragging || widget.unlockProgress.value > 0.0) {
       return;
     }
 
     _dragging = false;
-    if (_pullsShade) {
-      _pullsShade = false;
-      ref.read(shadeExpansionProvider).current?.endDrag(0.0);
-      RemoteNotificationPull.instance.end(opens: false);
-      LockShadeHandover.held.value = false;
-      return;
-    }
     _bouncerDragging = false;
     if (_peeked) {
       _peeked = false;

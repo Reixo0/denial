@@ -209,6 +209,8 @@ Status: code done 2026-10-24, deployed on aston 2026-10-24, not validated yet.
 2. Group threshold: 2 members, app fallback included. Decided 2026-10-24.
 3. Tap on a collapsed group: expand, like Android. Decided 2026-10-24.
 4. Tap on the lock screen: asks for the PIN, then opens. Decided 2026-10-24.
+   Since 2026-12-16 it asks for the fingerprint first when it can unlock
+   (Android's alternate bouncer); a swipe or a second tap gives the PIN.
 
 ## Not in this plan
 

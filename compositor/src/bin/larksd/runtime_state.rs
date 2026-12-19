@@ -158,6 +158,11 @@ pub(super) struct RuntimeState {
     /// the calls app's window shows over the lock screen while one does.
     #[cfg(feature = "flutter")]
     pub(super) call_notifications: HashMap<u32, String>,
+    /// The call notifications of calls in progress (category `call`), not
+    /// ringing: Android's off-hook state, in which notifications don't
+    /// vibrate.
+    #[cfg(feature = "flutter")]
+    pub(super) ongoing_calls: HashSet<u32>,
     /// The ringing alarms, with the app id of the window each one's app
     /// shows: that window shows over the lock screen while one rings.
     #[cfg(feature = "flutter")]
@@ -277,6 +282,11 @@ impl RuntimeState {
                 {
                     self.call_notifications
                         .insert(event.notification_id, notification.desktop_entry.clone());
+                    if notification.category == "call" {
+                        self.ongoing_calls.insert(event.notification_id);
+                    } else {
+                        self.ongoing_calls.remove(&event.notification_id);
+                    }
                 }
                 Some(notification)
                     if notification.category == "alarm"
@@ -290,6 +300,7 @@ impl RuntimeState {
                 }
                 _ => {
                     self.call_notifications.remove(&event.notification_id);
+                    self.ongoing_calls.remove(&event.notification_id);
                     self.alarm_notifications.remove(&event.notification_id);
                 }
             }

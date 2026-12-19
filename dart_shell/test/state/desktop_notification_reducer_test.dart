@@ -92,6 +92,51 @@ void main() {
     expect(state.history.first.notification.id, 3);
   });
 
+  test('a quiet update crossing a dismissal does not bring the card back', () {
+    final reducer = DesktopNotificationReducer();
+    var state = const DesktopNotificationsState();
+    DesktopNotificationsState apply(DesktopNotificationEvent event) =>
+        state = reducer.apply(state, event).state;
+
+    apply(notificationEvent(1));
+    apply(notificationEvent(2));
+    // What dismissFromHistory leaves while larksd's close is on the way.
+    state = state.copyWith(
+      history: state.history
+          .where((record) => record.notification.id != 1)
+          .toList(),
+      bannerQueue: const [2],
+      pendingDismissals: const {1},
+    );
+
+    apply(
+      notificationEvent(
+        1,
+        progress: 70,
+        alert: false,
+        kind: DesktopNotificationEventKind.replaced,
+      ),
+    );
+    expect(state.history.map((record) => record.notification.id), [2]);
+    expect(state.bannerQueue, [2]);
+    expect(state.pendingDismissals, {1});
+
+    apply(closeNotification(1, reason: 2));
+    expect(state.active.keys, [2]);
+    expect(state.pendingDismissals, isEmpty);
+
+    // An alert for a dismissal that failed shows the card again.
+    apply(notificationEvent(2));
+    state = state.copyWith(
+      history: const [],
+      bannerQueue: const [],
+      pendingDismissals: const {2},
+    );
+    apply(notificationEvent(2, kind: DesktopNotificationEventKind.replaced));
+    expect(state.history.map((record) => record.notification.id), [2]);
+    expect(state.pendingDismissals, isEmpty);
+  });
+
   test('an alert takes over its group banner', () {
     final reducer = DesktopNotificationReducer();
     var state = const DesktopNotificationsState();

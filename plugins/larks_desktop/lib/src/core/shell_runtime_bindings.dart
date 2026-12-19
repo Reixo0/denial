@@ -118,6 +118,11 @@ class _ShellRuntimeBindingsState extends ConsumerState<ShellRuntimeBindings> {
     ref.listen<bool>(
       referenceShellProvider.select((state) => state.lockLayerVisible),
       (_, lockLayerVisible) {
+        // Android's lock screen keeps a row only for what was not seen
+        // (KeyguardCoordinator's unseen filter): unlocking sees every
+        // notification, and what came while the phone was unlocked was
+        // seen too, so on the lock screen it waits on the shelf.
+        ref.read(desktopNotificationsProvider.notifier).markAllRead();
         if (!lockLayerVisible) {
           openLockNotification(ref);
           return;
