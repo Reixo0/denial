@@ -23,7 +23,10 @@ import '../../core/motion/android_motion.dart';
 import '../../core/output/phone_desk.dart';
 import '../../core/state/quick_settings.dart';
 import '../../core/state/reference_shell_controller.dart';
+import '../../core/state/reference_shell_state.dart' show GestureDragPhase;
 import '../../core/state/system_level_hud.dart';
+import '../gestures/back_gesture_layer.dart' show MobileBackGestureLayer;
+import '../gestures/bottom_gesture_handle.dart' show BottomGestureHandle;
 import '../theme/phone_scheme.dart';
 import 'pixel_volume_panel.dart';
 import '../shade/quick_settings_panel.dart' show PixelShadeViewport;
@@ -127,6 +130,11 @@ class _PixelVolumeDialogState extends ConsumerState<PixelVolumeDialog>
   /// EvolutionX's per-app volume bottom sheet, opened from the app volume button.
   bool _appVolumeOpen = false;
   bool _appVolumeShowing = false;
+
+  /// A swipe on the handle over the sheets closed them and is still under
+  /// way: that handle stays until the finger's gesture ends, or the swipe
+  /// would stop where it is.
+  bool _swipeFromSheets = false;
   Timer? _appVolumeGone;
 
   /// A finger is on a slider: the dialog stays.
@@ -345,6 +353,19 @@ class _PixelVolumeDialogState extends ConsumerState<PixelVolumeDialog>
     });
   }
 
+  void _swipeEnded() {
+    if (_swipeFromSheets && mounted) setState(() => _swipeFromSheets = false);
+  }
+
+  /// Back over the sheets closes the one on top, as Back dismisses a dialog.
+  void _sheetBack() {
+    if (_appVolumeOpen) {
+      _closeAppVolume();
+    } else if (_panelOpen) {
+      _closePanel();
+    }
+  }
+
   void _openSoundSettings() {
     _closePanel();
     ref.read(larksBridgeProvider).launchApplication(<String>[
@@ -424,7 +445,36 @@ class _PixelVolumeDialogState extends ConsumerState<PixelVolumeDialog>
         _present(hud);
       }
     });
-    if (!_onScreen && !_panelShowing && !_appVolumeShowing) {
+    // ACTION_CLOSE_SYSTEM_DIALOGS: going home or to recents dismisses the
+    // sheets (the lock screen already does, through _screenOff). Launcher
+    // sends it as the swipe starts (AbsSwipeUpHandler.onGestureStarted, past
+    // touch slop; QuickSwitchTouchController sideways), not when it lands.
+    ref.listen<bool>(
+      referenceShellProvider.select(
+        (s) =>
+            s.overviewVisible ||
+            s.homeTransitionActive ||
+            s.gesture == GestureDragPhase.up ||
+            s.gesture == GestureDragPhase.left ||
+            s.gesture == GestureDragPhase.right,
+      ),
+      (_, closing) {
+        if (!closing) return;
+        if (_panelOpen || _appVolumeOpen) {
+          setState(
+            () => _swipeFromSheets =
+                ref.read(referenceShellProvider).gesture !=
+                GestureDragPhase.idle,
+          );
+        }
+        if (_appVolumeOpen) _closeAppVolume();
+        if (_panelOpen) _closePanel();
+      },
+    );
+    if (!_onScreen &&
+        !_panelShowing &&
+        !_appVolumeShowing &&
+        !_swipeFromSheets) {
       return const SizedBox.shrink();
     }
     final roles =
@@ -432,35 +482,74 @@ class _PixelVolumeDialogState extends ConsumerState<PixelVolumeDialog>
     final ringer = ref.watch(
       shellSettingsProvider.select((settings) => settings.sound.ringerMode),
     );
-    return PixelShadeViewport(
-      child: Builder(
-        builder: (context) => Stack(
-          fit: StackFit.expand,
-          children: [
-            // The dialog shows over the panel, as on Android.
-            if (_panelShowing)
-              PixelVolumePanel(
-                open: _panelOpen,
-                roles: roles,
-                ringer: ringer,
-                scheme: phoneSchemeOf(context),
-                onClose: _closePanel,
-                onSettings: _openSoundSettings,
-                onConnectDevice: _openBluetoothSettings,
-                onRinger: (mode) => ref
-                    .read(shellSettingsProvider.notifier)
-                    .setRingerMode(mode),
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (_panelShowing || _appVolumeShowing)
+          PixelShadeViewport(
+            child: Builder(
+              builder: (context) => Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (_panelShowing)
+                    PixelVolumePanel(
+                      open: _panelOpen,
+                      roles: roles,
+                      ringer: ringer,
+                      scheme: phoneSchemeOf(context),
+                      onClose: _closePanel,
+                      onSettings: _openSoundSettings,
+                      onConnectDevice: _openBluetoothSettings,
+                      onRinger: (mode) => ref
+                          .read(shellSettingsProvider.notifier)
+                          .setRingerMode(mode),
+                    ),
+                  if (_appVolumeShowing)
+                    PixelAppVolumeSheet(
+                      open: _appVolumeOpen,
+                      scheme: phoneSchemeOf(context),
+                      onClose: _closeAppVolume,
+                    ),
+                ],
               ),
-            if (_appVolumeShowing)
-              PixelAppVolumeSheet(
-                open: _appVolumeOpen,
-                scheme: phoneSchemeOf(context),
-                onClose: _closeAppVolume,
+            ),
+          ),
+        // The sheets are dialogs under the system gestures: Back closes the
+        // one on top, and the navigation bar's handle (drawn over dialogs,
+        // as Android's navigation bar window is) still goes home or to
+        // recents, which closes them. The shade's top edge stays covered,
+        // as on Android, where a touch there lands outside the sheet.
+        if (_panelOpen || _appVolumeOpen || _swipeFromSheets)
+          Stack(
+            key: const ValueKey('volume-sheet-gestures'),
+            fit: StackFit.expand,
+            children: [
+              if (_panelOpen || _appVolumeOpen)
+                MobileBackGestureLayer(onBack: _sheetBack),
+              // Keyed so it stays the same handle when Back's layer goes.
+              // The lift that ends its swipe lets it go, a frame later,
+              // after the handle has acted on the release.
+              Listener(
+                key: const ValueKey('volume-sheet-handle'),
+                behavior: HitTestBehavior.deferToChild,
+                onPointerUp: (_) => _swipeEnded(),
+                onPointerCancel: (_) => _swipeEnded(),
+                // The handle is a Positioned: it needs a Stack of its own.
+                child: const Stack(
+                  fit: StackFit.expand,
+                  children: [BottomGestureHandle()],
+                ),
               ),
-            if (_onScreen) _layout(context, roles, ringer),
-          ],
-        ),
-      ),
+            ],
+          ),
+        // The dialog shows over the panel, as on Android.
+        if (_onScreen)
+          PixelShadeViewport(
+            child: Builder(
+              builder: (context) => _layout(context, roles, ringer),
+            ),
+          ),
+      ],
     );
   }
 
@@ -535,7 +624,27 @@ class _PixelVolumeDialogState extends ConsumerState<PixelVolumeDialog>
       rest.right,
       rest.bottom,
     );
-    final hits = <Rect>[_drawerOpen ? open : rest];
+    // values-land volume_dialog_ringer_drawer_should_open_to_the_side (off
+    // again at sw600dp-land): in landscape the drawer opens to the left of
+    // the slider, the selected mode staying in the slot over it. Its
+    // background is then 60 dp tall and three buttons + 12 dp wide, from the
+    // dialog's right edge (RingerDrawerConstraintsUtils, landscape).
+    final sideways = view.width > view.height && view.shortestSide < 600;
+    Rect sideBackground(double open) => Rect.fromLTRB(
+      rest.right -
+          (_Dimens.width +
+              open *
+                  (buttons * _Dimens.button +
+                      2 * _Dimens.backgroundBottom -
+                      _Dimens.width)),
+      rest.top,
+      rest.right,
+      drawerBottom + _Dimens.backgroundBottom,
+    );
+    final hits = <Rect>[
+      if (sideways && _drawerOpen) sideBackground(1),
+      if (sideways || !_drawerOpen) rest else open,
+    ];
     _hitRects = [for (final rect in hits) _scaled(rect, scale)];
     // Android 17 surface_effect_0 over a 23 dp blur when window blurs are on;
     // opaque surfaceContainer fallback when blurs are off.
@@ -549,6 +658,25 @@ class _PixelVolumeDialogState extends ConsumerState<PixelVolumeDialog>
         ringer != PhoneRingerMode.normal &&
         (active == AudioRole.ringtone || active == AudioRole.notification);
 
+    Widget background(Rect rect, BorderRadius radius) => Positioned.fromRect(
+      rect: rect,
+      child: IgnorePointer(
+        child: windowBlurs
+            ? ShellBackdropBlur(
+                separateChild: true,
+                strength: 23 / 34,
+                borderRadius: radius,
+                child: ColoredBox(color: panelColor),
+              )
+            : DecoratedBox(
+                decoration: BoxDecoration(
+                  color: panelColor,
+                  borderRadius: radius,
+                ),
+              ),
+      ),
+    );
+
     final dialog = Stack(
       fit: StackFit.expand,
       children: [
@@ -556,28 +684,45 @@ class _PixelVolumeDialogState extends ConsumerState<PixelVolumeDialog>
           animation: _drawer,
           builder: (context, _) {
             final t = _drawerCurve.transform(_drawer.value);
-            return Positioned.fromRect(
-              rect: Rect.fromLTRB(
-                rest.left,
-                backgroundTop(t),
-                rest.right,
-                rest.bottom,
-              ),
-              child: IgnorePointer(
-                child: windowBlurs
-                    ? ShellBackdropBlur(
-                        separateChild: true,
-                        strength: 23 / 34,
-                        borderRadius: BorderRadius.circular(_Dimens.radius),
-                        child: ColoredBox(color: panelColor),
-                      )
-                    : DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: panelColor,
-                          borderRadius: BorderRadius.circular(_Dimens.radius),
-                        ),
-                      ),
-              ),
+            if (!sideways) {
+              return background(
+                Rect.fromLTRB(
+                  rest.left,
+                  backgroundTop(t),
+                  rest.right,
+                  rest.bottom,
+                ),
+                BorderRadius.circular(_Dimens.radius),
+              );
+            }
+            // The column stays; the drawer's part left of it grows out of
+            // its top, drawn apart so the translucent fill isn't doubled
+            // where they meet. The column's top-left corner squares off as
+            // the drawer leaves it.
+            final side = sideBackground(t);
+            final grown = rest.left - side.left;
+            const full = Radius.circular(_Dimens.radius);
+            final joint = Radius.circular(
+              _Dimens.radius * (1 - (grown / _Dimens.radius).clamp(0.0, 1.0)),
+            );
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                if (grown > 0)
+                  background(
+                    Rect.fromLTRB(side.left, side.top, rest.left, side.bottom),
+                    const BorderRadius.horizontal(left: full),
+                  ),
+                background(
+                  rest,
+                  BorderRadius.only(
+                    topLeft: joint,
+                    topRight: full,
+                    bottomLeft: full,
+                    bottomRight: full,
+                  ),
+                ),
+              ],
             );
           },
         ),
@@ -585,9 +730,16 @@ class _PixelVolumeDialogState extends ConsumerState<PixelVolumeDialog>
           _RingerButton(
             mode: mode,
             selected: mode == ringer,
-            // From the bottom, ring then mute then vibrate.
-            openBottom: drawerBottom - index * _Dimens.button,
+            // From the bottom, ring then mute then vibrate; sideways, from
+            // the right in the same order.
+            openBottom: sideways
+                ? drawerBottom
+                : drawerBottom - index * _Dimens.button,
             closedBottom: drawerBottom,
+            openCenterX: sideways
+                ? slider.center.dx - index * _Dimens.button
+                : slider.center.dx,
+            sideways: sideways,
             centerX: slider.center.dx,
             drawer: _drawer,
             curve: _drawerCurve,
@@ -1045,13 +1197,17 @@ class _VolumePainter extends CustomPainter {
 /// selected one shows (the others shrink to a line and fade, as in
 /// RingerDrawerConstraintsUtils). The selected one is a 40 dp primary
 /// circle (measured on the emulator); the others are 40 dp squares with
-/// 12 dp corners in surfaceContainerHighest.
+/// 12 dp corners in surfaceContainerHighest. [sideways] (landscape) moves
+/// them along a row to [openCenterX] and shrinks the hidden ones to 1 dp
+/// wide instead of tall.
 class _RingerButton extends StatelessWidget {
   const _RingerButton({
     required this.mode,
     required this.selected,
     required this.openBottom,
     required this.closedBottom,
+    required this.openCenterX,
+    required this.sideways,
     required this.centerX,
     required this.drawer,
     required this.curve,
@@ -1063,6 +1219,8 @@ class _RingerButton extends StatelessWidget {
   final bool selected;
   final double openBottom;
   final double closedBottom;
+  final double openCenterX;
+  final bool sideways;
   final double centerX;
   final AnimationController drawer;
   final Curve curve;
@@ -1090,14 +1248,18 @@ class _RingerButton extends StatelessWidget {
       builder: (context, child) {
         final t = curve.transform(drawer.value);
         final bottom = closedBottom + (openBottom - closedBottom) * t;
-        // Closed, an unselected button is 1 dp tall and transparent.
-        final height = selected ? _size : 1 + (_size - 1) * t;
+        final x = centerX + (openCenterX - centerX) * t;
+        // Closed, an unselected button is 1 dp thin (tall, or wide when
+        // sideways) and transparent, held to its slot's bottom or right.
+        final thin = selected ? _size : 1 + (_size - 1) * t;
+        final height = sideways ? _size : thin;
+        final width = sideways ? thin : _size;
         final opacity = selected ? 1.0 : t;
         final interactive = selected || drawer.value >= 1;
         return Positioned(
-          left: centerX - _size / 2,
+          left: x + _size / 2 - width,
           top: bottom - height,
-          width: _size,
+          width: width,
           height: height,
           child: IgnorePointer(
             ignoring: !interactive,
@@ -1105,6 +1267,8 @@ class _RingerButton extends StatelessWidget {
               opacity: opacity.clamp(0.0, 1.0),
               child: ClipRect(
                 child: OverflowBox(
+                  minWidth: _size,
+                  maxWidth: _size,
                   minHeight: _size,
                   maxHeight: _size,
                   child: child,

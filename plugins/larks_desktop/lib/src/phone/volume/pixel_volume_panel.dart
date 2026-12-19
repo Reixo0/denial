@@ -4,6 +4,7 @@ import '../shade/slider_haptics.dart';
 
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart' show ColorScheme, Icons;
 import 'package:flutter/physics.dart';
 import 'package:flutter/widgets.dart';
@@ -23,10 +24,17 @@ import '../shade/media_output_dialog.dart';
 import '../shade/pixel_media_card.dart' show mediaCardProvider;
 import '../shade/quick_settings_dialogs.dart' show QsDialogFrame;
 
-/// Android 16/17's volume panel (SystemUI `volume/panel`, VolumePanelRoot
-/// in portrait), opened from the volume dialog's settings button: a bottom
-/// sheet with where audio plays, one labelled slider per kind of sound and a
-/// Settings / Done bar. Live Caption is left out (the owner's choice).
+/// Android 16/17's volume panel (SystemUI `volume/panel`, VolumePanelRoot),
+/// opened from the volume dialog's settings button: a bottom sheet with where
+/// audio plays, one labelled slider per kind of sound and a Settings / Done
+/// bar. Live Caption is left out (the owner's choice).
+///
+/// In landscape on a phone (VolumePanelComposeScope: not portrait, not large
+/// screen) it is HorizontalVolumePanelContent: the sliders in a left column
+/// and where audio plays in a right one, each scrolling on its own, at most
+/// 212 dp tall, 4 dp over the bottom bar. The sheet keeps 48 dp from either
+/// side and is at most 800 dp wide (SystemUIDialogFactoryExt
+/// bottomSheetPaddings, VolumeNavigator maxWidth).
 class PixelVolumePanel extends ConsumerStatefulWidget {
   const PixelVolumePanel({
     required this.open,
@@ -64,6 +72,40 @@ const List<AudioRole> _order = <AudioRole>[
   AudioRole.notification,
   AudioRole.alarm,
 ];
+
+/// VolumePanelState: landscape uses the side-by-side layouts unless the
+/// screen is large (smallest width 600 dp and up).
+bool _phoneLandscape(Size view) =>
+    view.width > view.height && view.shortestSide < 600;
+
+/// The volume bottom sheets' place (SystemUIDialogFactoryExt.createBottomSheet
+/// with VolumeNavigator's maxWidth): centred at the bottom, at most 800 dp
+/// wide, clear of the side insets, plus 48 dp a side in landscape.
+Widget _bottomSheetPlace({
+  required BuildContext context,
+  required double slide,
+  required Widget child,
+}) {
+  final view = MediaQuery.sizeOf(context);
+  final insets = MediaQuery.viewPaddingOf(context);
+  final side = _phoneLandscape(view) ? 48.0 : 0.0;
+  return Positioned(
+    left: insets.left + side,
+    right: insets.right + side,
+    bottom: 0,
+    child: Align(
+      alignment: Alignment.bottomCenter,
+      heightFactor: 1,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 800),
+        child: FractionalTranslation(
+          translation: Offset(0, 1 - slide),
+          child: child,
+        ),
+      ),
+    ),
+  );
+}
 
 class _PixelVolumePanelState extends ConsumerState<PixelVolumePanel>
     with SingleTickerProviderStateMixin {
@@ -138,6 +180,136 @@ class _PixelVolumePanelState extends ConsumerState<PixelVolumePanel>
       for (final role in _order)
         if (levels.containsKey(role)) levels[role]!,
     ];
+    final landscape = _phoneLandscape(MediaQuery.sizeOf(context));
+
+    // MediaOutputComponent: where audio plays; a tap opens the output
+    // switcher.
+    final output = GestureDetector(
+      key: _outputRow,
+      behavior: HitTestBehavior.opaque,
+      onTap: _openSwitcher,
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.volumePanelPlaysOn,
+                  style: TextStyle(
+                    fontSize: 14,
+                    height: 20 / 14,
+                    color: scheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  active?.name ?? l10n.volumePanelThisPhone,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 18,
+                    height: 24 / 18,
+                    color: scheme.onSurface,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(
+            width: 56,
+            height: 56,
+            child: Center(
+              child: active == null
+                  ? Icon(
+                      Icons.smartphone_outlined,
+                      size: 24,
+                      color: scheme.primary,
+                    )
+                  : SvgPicture.string(
+                      active.icon,
+                      width: 24,
+                      height: 24,
+                      colorFilter: ColorFilter.mode(
+                        scheme.primary,
+                        BlendMode.srcIn,
+                      ),
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final sliders = [
+      for (final (i, role) in roles.indexed) ...[
+        if (i > 0) const SizedBox(height: 4),
+        Text(
+          _label(context, role.role),
+          style: TextStyle(
+            fontSize: 16,
+            height: 24 / 16,
+            fontWeight: FontWeight.w500,
+            color: scheme.onSurface,
+          ),
+        ),
+        SizedBox(height: 52, child: _slider(role, inScrollable: landscape)),
+      ],
+    ];
+
+    // BottomBarComponent: outlined Settings, filled Done.
+    final bottomBar = SizedBox(
+      height: 48,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          _PillButton(
+            label: l10n.volumePanelSettings,
+            filled: false,
+            scheme: scheme,
+            onTap: widget.onSettings,
+          ),
+          _PillButton(
+            label: l10n.volumePanelDone,
+            filled: true,
+            scheme: scheme,
+            onTap: widget.onClose,
+          ),
+        ],
+      ),
+    );
+
+    final content = landscape
+        // HorizontalVolumePanelContent, 212 dp at most, 4 dp over the bar.
+        ? <Widget>[
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 212),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: sliders,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 20),
+                  Expanded(child: SingleChildScrollView(child: output)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 4),
+            bottomBar,
+          ]
+        : <Widget>[
+            output,
+            const SizedBox(height: 20),
+            ...sliders,
+            const SizedBox(height: 24),
+            bottomBar,
+          ];
 
     final sheet = Container(
       decoration: BoxDecoration(
@@ -148,102 +320,7 @@ class _PixelVolumePanelState extends ConsumerState<PixelVolumePanel>
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // MediaOutputComponent: where audio plays; a tap opens the
-          // output switcher.
-          GestureDetector(
-            key: _outputRow,
-            behavior: HitTestBehavior.opaque,
-            onTap: _openSwitcher,
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l10n.volumePanelPlaysOn,
-                        style: TextStyle(
-                          fontSize: 14,
-                          height: 20 / 14,
-                          color: scheme.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        active?.name ?? l10n.volumePanelThisPhone,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 18,
-                          height: 24 / 18,
-                          color: scheme.onSurface,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                SizedBox(
-                  width: 56,
-                  height: 56,
-                  child: Center(
-                    child: active == null
-                        ? Icon(
-                            Icons.smartphone_outlined,
-                            size: 24,
-                            color: scheme.primary,
-                          )
-                        : SvgPicture.string(
-                            active.icon,
-                            width: 24,
-                            height: 24,
-                            colorFilter: ColorFilter.mode(
-                              scheme.primary,
-                              BlendMode.srcIn,
-                            ),
-                          ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
-          for (final (i, role) in roles.indexed) ...[
-            if (i > 0) const SizedBox(height: 4),
-            Text(
-              _label(context, role.role),
-              style: TextStyle(
-                fontSize: 16,
-                height: 24 / 16,
-                fontWeight: FontWeight.w500,
-                color: scheme.onSurface,
-              ),
-            ),
-            SizedBox(height: 52, child: _slider(role)),
-          ],
-          const SizedBox(height: 24),
-          // BottomBarComponent: outlined Settings, filled Done.
-          SizedBox(
-            height: 48,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                _PillButton(
-                  label: l10n.volumePanelSettings,
-                  filled: false,
-                  scheme: scheme,
-                  onTap: widget.onSettings,
-                ),
-                _PillButton(
-                  label: l10n.volumePanelDone,
-                  filled: true,
-                  scheme: scheme,
-                  onTap: widget.onClose,
-                ),
-              ],
-            ),
-          ),
-        ],
+        children: content,
       ),
     );
 
@@ -271,20 +348,16 @@ class _PixelVolumePanelState extends ConsumerState<PixelVolumePanel>
                 ),
               ),
             ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: FractionalTranslation(
-                translation: Offset(0, 1 - t),
-                child: ShellInputRegion(
-                  debugLabel: 'Volume panel',
-                  active: widget.open,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {},
-                    child: child,
-                  ),
+            _bottomSheetPlace(
+              context: context,
+              slide: t,
+              child: ShellInputRegion(
+                debugLabel: 'Volume panel',
+                active: widget.open,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {},
+                  child: child,
                 ),
               ),
             ),
@@ -325,7 +398,7 @@ class _PixelVolumePanelState extends ConsumerState<PixelVolumePanel>
   /// slider sits at zero with the mode's icon and the notification slider
   /// at zero, disabled. Raising the ring slider rings again; taking it to
   /// zero vibrates.
-  Widget _slider(AudioRoleLevel role) {
+  Widget _slider(AudioRoleLevel role, {required bool inScrollable}) {
     final ringer = widget.ringer;
     final quiet = ringer != PhoneRingerMode.normal;
     final ring = role.role == AudioRole.ringtone;
@@ -343,6 +416,7 @@ class _PixelVolumePanelState extends ConsumerState<PixelVolumePanel>
       icon: icon,
       scheme: widget.scheme,
       enabled: !(notification && quiet),
+      inScrollable: inScrollable,
       onChanged: (level) {
         setState(() => _held[role.role] = level);
         if (ring && quiet && level > 0) widget.onRinger(PhoneRingerMode.normal);
@@ -442,6 +516,7 @@ class PixelPanelSlider extends StatefulWidget {
     this.icon,
     this.iconBuilder,
     this.enabled = true,
+    this.inScrollable = false,
     this.track = 40,
     this.gap = 6,
     this.thumbHeight = 52,
@@ -457,6 +532,11 @@ class PixelPanelSlider extends StatefulWidget {
   final Widget Function(Color color)? iconBuilder;
   final ColorScheme scheme;
   final bool enabled;
+
+  /// Inside a scrolling list: a press doesn't move the thumb until the
+  /// finger goes sideways (or lifts as a tap), so a vertical swipe scrolls
+  /// the list, as Compose's Slider waits for its drag in a scrolling column.
+  final bool inScrollable;
   final ValueChanged<double> onChanged;
   final VoidCallback onEnd;
   final double track;
@@ -495,6 +575,9 @@ class _PanelSliderState extends State<PixelPanelSlider>
   );
   int? _pointer;
 
+  /// A sideways drag in [PixelPanelSlider.inScrollable] mode is under way.
+  bool _dragging = false;
+
   /// Android's volume slider: a tick per volume step (15, STREAM_MUSIC's
   /// default) and at either end.
   // VolumeHapticsConfigsProvider's continuous configs: EvolutionX's volume
@@ -508,7 +591,7 @@ class _PanelSliderState extends State<PixelPanelSlider>
   @override
   void didUpdateWidget(PixelPanelSlider oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_pointer == null && oldWidget.value != widget.value) {
+    if (_pointer == null && !_dragging && oldWidget.value != widget.value) {
       _shown.animateWith(
         SpringSimulation(_spring, _shown.value, widget.value, _shown.velocity),
       );
@@ -539,9 +622,43 @@ class _PanelSliderState extends State<PixelPanelSlider>
     widget.onEnd();
   }
 
+  void _dragStart(double x) {
+    if (!widget.enabled) return;
+    setState(() => _dragging = true);
+    _shown.stop();
+    _set(x);
+  }
+
+  void _dragEnd() {
+    if (!_dragging) return;
+    _haptics.end();
+    setState(() => _dragging = false);
+    widget.onEnd();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final scheme = widget.scheme;
+    final track = _track(context);
+    if (widget.inScrollable) {
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        // The thumb starts from where the finger went down, not from where
+        // the drag was recognised.
+        dragStartBehavior: DragStartBehavior.down,
+        onHorizontalDragStart: (details) =>
+            _dragStart(details.localPosition.dx),
+        onHorizontalDragUpdate: (details) {
+          if (_dragging) _set(details.localPosition.dx);
+        },
+        onHorizontalDragEnd: (_) => _dragEnd(),
+        onHorizontalDragCancel: _dragEnd,
+        onTapUp: (details) {
+          _dragStart(details.localPosition.dx);
+          _dragEnd();
+        },
+        child: track,
+      );
+    }
     return Listener(
       behavior: HitTestBehavior.opaque,
       onPointerDown: (event) {
@@ -555,56 +672,61 @@ class _PanelSliderState extends State<PixelPanelSlider>
       },
       onPointerUp: _up,
       onPointerCancel: _up,
-      child: LayoutBuilder(
-        builder: (context, constraints) => AnimatedBuilder(
-          animation: _shown,
-          builder: (context, _) {
-            final w = constraints.maxWidth;
-            final h = constraints.maxHeight;
-            final value = _shown.value.clamp(0.0, 1.0);
-            final thumbX = value * (w - _thumbWidth) + _thumbWidth / 2;
-            // TrackMeasurePolicy: at the end of the empty part while it has
-            // room for the icon's square, else just left of the thumb.
-            final gap = widget.gap;
-            final onInactive = w - (thumbX + gap) > _iconSquare;
-            final iconLeft = onInactive
-                ? w - _iconSquare
-                : thumbX - gap - _iconSquare;
-            final iconColor =
-                (onInactive
-                        ? widget.iconColor ?? scheme.onSurfaceVariant
-                        : widget.activeIconColor ?? scheme.surfaceContainerHigh)
-                    .withValues(alpha: widget.enabled ? 1 : 0.38);
-            return Stack(
-              children: [
-                Positioned.fill(
-                  child: CustomPaint(
-                    painter: _PanelSliderPainter(
-                      thumbX: thumbX,
-                      scheme: scheme,
-                      track: widget.track,
-                      gap: gap,
-                      thumbHeight: widget.thumbHeight,
-                      inactive:
-                          widget.inactiveColor ?? scheme.surfaceContainerHigh,
-                    ),
+      child: track,
+    );
+  }
+
+  Widget _track(BuildContext context) {
+    final scheme = widget.scheme;
+    return LayoutBuilder(
+      builder: (context, constraints) => AnimatedBuilder(
+        animation: _shown,
+        builder: (context, _) {
+          final w = constraints.maxWidth;
+          final h = constraints.maxHeight;
+          final value = _shown.value.clamp(0.0, 1.0);
+          final thumbX = value * (w - _thumbWidth) + _thumbWidth / 2;
+          // TrackMeasurePolicy: at the end of the empty part while it has
+          // room for the icon's square, else just left of the thumb.
+          final gap = widget.gap;
+          final onInactive = w - (thumbX + gap) > _iconSquare;
+          final iconLeft = onInactive
+              ? w - _iconSquare
+              : thumbX - gap - _iconSquare;
+          final iconColor =
+              (onInactive
+                      ? widget.iconColor ?? scheme.onSurfaceVariant
+                      : widget.activeIconColor ?? scheme.surfaceContainerHigh)
+                  .withValues(alpha: widget.enabled ? 1 : 0.38);
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: CustomPaint(
+                  painter: _PanelSliderPainter(
+                    thumbX: thumbX,
+                    scheme: scheme,
+                    track: widget.track,
+                    gap: gap,
+                    thumbHeight: widget.thumbHeight,
+                    inactive:
+                        widget.inactiveColor ?? scheme.surfaceContainerHigh,
                   ),
                 ),
-                Positioned(
-                  left: math.max(0, iconLeft),
-                  top: (h - _iconSquare) / 2,
-                  width: _iconSquare,
-                  height: _iconSquare,
-                  child: Center(
-                    child:
-                        widget.iconBuilder?.call(iconColor) ??
-                        Icon(widget.icon, size: 24, color: iconColor),
-                  ),
+              ),
+              Positioned(
+                left: math.max(0, iconLeft),
+                top: (h - _iconSquare) / 2,
+                width: _iconSquare,
+                height: _iconSquare,
+                child: Center(
+                  child:
+                      widget.iconBuilder?.call(iconColor) ??
+                      Icon(widget.icon, size: 24, color: iconColor),
                 ),
-              ],
-            );
-          },
-        ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -791,7 +913,20 @@ class _PixelAppVolumeSheetState extends ConsumerState<PixelAppVolumeSheet>
             )
           else
             ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 340),
+              // 340 dp, less in landscape so the sheet stays on screen:
+              // title 26 + 16, bar 20 + 48, padding 24 + 20, the insets.
+              constraints: BoxConstraints(
+                maxHeight: math.max(
+                  80.0,
+                  math.min(
+                    340.0,
+                    MediaQuery.sizeOf(context).height -
+                        padding.top -
+                        padding.bottom -
+                        (24 + 26 + 16 + 20 + 48 + 20),
+                  ),
+                ),
+              ),
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -839,6 +974,7 @@ class _PixelAppVolumeSheetState extends ConsumerState<PixelAppVolumeSheet>
                               : Icons.volume_up_rounded,
                           scheme: scheme,
                           enabled: true,
+                          inScrollable: true,
                           onChanged: (value) {
                             setState(() => _held[stream.id] = value);
                             ref
@@ -903,20 +1039,16 @@ class _PixelAppVolumeSheetState extends ConsumerState<PixelAppVolumeSheet>
                 ),
               ),
             ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: FractionalTranslation(
-                translation: Offset(0, 1 - t),
-                child: ShellInputRegion(
-                  debugLabel: 'App volume panel',
-                  active: widget.open,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {},
-                    child: child,
-                  ),
+            _bottomSheetPlace(
+              context: context,
+              slide: t,
+              child: ShellInputRegion(
+                debugLabel: 'App volume panel',
+                active: widget.open,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {},
+                  child: child,
                 ),
               ),
             ),
