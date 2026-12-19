@@ -266,7 +266,9 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
 
   @override
   void dispose() {
-    if (_pullsShade) LockShadeHandover.held.value = false;
+    // A pull the pane started (an unlock took the lock screen away under
+    // the finger) still holds the shade: let it go, or no later pull opens it.
+    _releaseShadePull();
     _screenPowerOffChanges?.cancel();
     _responseController.clear();
     _responseController.dispose();
@@ -903,7 +905,19 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
 
   void _blankDisplays() => ref.read(larksBridgeProvider).requestDpmsOff();
 
+  /// Lets go of the shade this pane is pulling, if it is; whether it opens.
+  bool _releaseShadePull([double velocity = 0.0]) {
+    if (!_pullsShade) return false;
+    _pullsShade = false;
+    final opens =
+        ref.read(shadeExpansionProvider).current?.endDrag(velocity) ?? false;
+    RemoteNotificationPull.instance.end(opens: opens);
+    LockShadeHandover.held.value = false;
+    return opens;
+  }
+
   void _beginGesture() {
+    _releaseShadePull();
     if (widget.unlockProgress.value > 0.0) {
       return;
     }
@@ -911,7 +925,6 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
     _motion.stop();
     _dragging = true;
     _directionKnown = false;
-    _pullsShade = false;
     _swipeOffset = 0;
     _peeked = false;
   }
@@ -990,18 +1003,18 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
   }
 
   void _finishGesture(double height, double velocity) {
+    // The shade's pull ends with the finger even when an unlock (the
+    // fingerprint under it) started meanwhile.
+    if (_dragging && _pullsShade) {
+      _dragging = false;
+      _releaseShadePull(velocity);
+      return;
+    }
     if (!_dragging || widget.unlockProgress.value > 0.0) {
       return;
     }
 
     _dragging = false;
-    if (_pullsShade) {
-      _pullsShade = false;
-      final opens = ref.read(shadeExpansionProvider).current?.endDrag(velocity);
-      RemoteNotificationPull.instance.end(opens: opens ?? false);
-      LockShadeHandover.held.value = false;
-      return;
-    }
     final dp = _KeyguardGeometry(MediaQuery.sizeOf(context)).dp;
     final travel = -_swipeOffset;
     final bool opens;
@@ -1222,18 +1235,16 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
   }
 
   void _cancelGesture() {
+    if (_dragging && _pullsShade) {
+      _dragging = false;
+      _releaseShadePull();
+      return;
+    }
     if (!_dragging || widget.unlockProgress.value > 0.0) {
       return;
     }
 
     _dragging = false;
-    if (_pullsShade) {
-      _pullsShade = false;
-      ref.read(shadeExpansionProvider).current?.endDrag(0.0);
-      RemoteNotificationPull.instance.end(opens: false);
-      LockShadeHandover.held.value = false;
-      return;
-    }
     _bouncerDragging = false;
     if (_peeked) {
       _peeked = false;

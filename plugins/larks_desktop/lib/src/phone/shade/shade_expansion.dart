@@ -581,6 +581,11 @@ class ShadeExpansion {
   /// The app a launch out of the shade opened covers it: the shade goes at
   /// once, blur and all (ShadeController.instantCollapseShade).
   void collapseNow() {
+    // A drag whose owner never let go (its widget went first) would keep
+    // every later pull from taking the shade; a collapse (the screen going
+    // off, an app covering the shade) ends it, as Android's collapse resets
+    // the panel's tracking.
+    if (_dragging) endDrag(0);
     _catchUp.stop();
     pullsBoth.value = false;
     _bothScale = 1;

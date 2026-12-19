@@ -77,8 +77,12 @@ class _MobileNotificationHistoryState
     with TickerProviderStateMixin {
   final ScrollController _scroll = ScrollController();
   final _rowMotion = _RowMotion();
+  late final _ListShadeDrag _shadeDrag = _ListShadeDrag(
+    expansion: () => widget.expansion,
+    scale: () => _scale,
+  );
   late final _HistoryScrollPhysics _physics = _HistoryScrollPhysics(
-    _ListShadeDrag(expansion: () => widget.expansion, scale: () => _scale),
+    _shadeDrag,
   );
   late final NotificationClearAll _clearAll;
   late final MagneticNotificationSwipeManager _magnetic =
@@ -627,6 +631,7 @@ class _MobileNotificationHistoryState
     widget.progress.removeListener(_observeProgress);
     LockShadeHandover.held.removeListener(_observeProgress);
     widget.scroll?.detach(_scroll);
+    _shadeDrag.dispose();
     _clearAll.dispose();
     _magnetic.dispose();
     _scroll.dispose();
@@ -1058,6 +1063,11 @@ class _ListShadeDrag {
   void _release(double velocity) {
     _holds = false;
     expansion().endDrag(velocity * scale());
+  }
+
+  /// The list goes while its scroll holds the shade: let the shade go.
+  void dispose() {
+    if (_holds) _release(0);
   }
 
   /// Let go at [velocity] dp/s, up is positive; true when the list is not
